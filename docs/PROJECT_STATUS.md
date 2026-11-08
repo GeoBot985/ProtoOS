@@ -1,6 +1,6 @@
 # ProtoOS — Project Status Index
 
-**Updated:** 2026-11-08 (AD-009 Prototype Portfolio adoption)  
+**Updated:** 2026-11-08 (P-01 DOS Host experiment completion)
 **Status:** Documentation/architectural discovery only. **No ProtoOS kernel or OS implementation is claimed by this status file.**
 
 ## Current development stage
@@ -22,6 +22,7 @@
 | Raspberry Pi 5 boot | None | **NOT TESTED / NOT IMPLEMENTED** |
 | Wine port to ProtoOS | None | **NOT TESTED / NOT IMPLEMENTED** (Wine-on-Ubuntu baseline passes; no ProtoOS port) |
 | Linux driver adaptation | None | **NOT TESTED / NOT IMPLEMENTED** |
+| P-01 DOS Host hosted specimen | `docs/experiments/P-01-DOS-HOST.md`; `prototypes/dos-host/` | **PASS — isolated emulator experiment, not a ProtoOS OS capability** |
 
 ## Reporting convention
 

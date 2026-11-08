@@ -16,7 +16,7 @@ Wine is a reference implementation and potential selective source-code donor. We
 
 | Track | Candidate narrow question | Initial proof idea | Current state |
 |---|---|---|---|
-| **DOS Host** | Can a deliberately limited 16-bit DOS program use an independent host's input/output/lifecycle services? | Run a tiny real `.COM` workload through a minimal reused 8086 execution facility and record interactive output/input; emulator-internal scheduling is not native scheduling | **PROPOSED; not authorised to build** |
+| **DOS Host** | Can a deliberately limited 16-bit DOS program use an independent host's input/output/lifecycle services? | Run a tiny real `.COM` workload through a minimal reused 8086 execution facility and record interactive output/input; emulator-internal scheduling is not native scheduling | **P-01 PASS; isolated experiment only** |
 | **Windows Host** (E-01) | Which selected Windows behaviours and Wine implementations can be adapted through minimal explicit host interfaces? | E-01A baseline, then isolated E-01B real Wine timing or similar call path, with backend invocation and negative test | **E-01A PASS; E-01B adapter NOT TESTED** |
 | **Driver Host** (E-02) | Can a selected real Linux driver source component work behind a narrow host kernel/device adapter? | Pin source and demonstrate real exercised driver behaviour without general Linux API emulation | **PROPOSED** |
 | **Execution Host** | What isolation, resource ownership, mapping, concurrency and lifecycle semantics would real applications require? | Focused multi-workload/failure experiments; distinguish simulation from actual CPU protection | **PROPOSED** |
@@ -49,6 +49,7 @@ Before proposing actual kernel implementation, identify which required behaviour
 
 ## Existing evidence
 
+- P-01: A NASM-built 16-bit `.COM` specimen executed under Unicorn 2.1.4 on Windows 11 with a temporary DOS interrupt/console adapter; acceptance tests A–H passed. This is not ProtoOS, a security sandbox, or an approved permanent interface. See `docs/experiments/P-01-DOS-HOST.md` and committed test output.
 - E-01A: Native Windows specimen and Wine 11.0 under Ubuntu 24.04.5/WSL2 both reported PASS; local Wine specimen executed three times with expected output and exit status, as recorded in `docs/LOCAL_WSL_WINE.md` and `docs/experiments/E-01A/`.
 - E-01B: Wine host-service adapter has not been implemented or validated. The baseline is not evidence that a Wine port to ProtoOS works.
 - Bootable ProtoOS, real device drivers, native isolation and Raspberry Pi execution: NOT IMPLEMENTED / NOT TESTED.

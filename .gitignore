@@ -43,4 +43,11 @@ Thumbs.db
 secrets/
 .secrets/
 
+# Isolated DOS Host prototype environment and generated guest images
+prototypes/dos-host/.venv/
+prototypes/dos-host/.pytest_cache/
+prototypes/dos-host/**/__pycache__/
+prototypes/dos-host/src/*.egg-info/
+prototypes/dos-host/examples/*.com
+
 ProtoOS_Project_Foundation/

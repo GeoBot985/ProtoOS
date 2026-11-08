@@ -1,0 +1,59 @@
+P-01 verification evidence
+Date: 2026-11-08
+Host: Windows 11 x64; Python 3.12 virtual environment
+
+=== Runtime/dependency versions ===
+Python 3.12.10
+Name: unicorn
+Version: 2.1.4
+Name: pytest
+Version: 8.4.2
+Name: setuptools
+Version: 80.9.0
+NASM version 2.16.01
+=== Build command: .venv\Scripts\python.exe build_example.py ===
+Built exit-code.com with NASM version 2.16.01
+Built hello.com with NASM version 2.16.01
+Built output.com with NASM version 2.16.01
+Built runaway.com with NASM version 2.16.01
+Built unsupported.com with NASM version 2.16.01
+=== Automated command: .venv\Scripts\python.exe -m pytest -q --tb=short -p no:faulthandler ===
+.........                                                                [100%]
+9 passed in 1.40s
+pytest_exit=0
+
+=== Interactive terminal demonstration ===
+Command: .venv\Scripts\python.exe -m dos_host run examples\hello.com
+Input sent to the active terminal: G (after the prompt remained open for more than 2 seconds)
+Observed guest output after input: GHello, G!<CR><LF>
+Process exit status: 0
+The prompt was emitted before input: Enter your initial:
+=== Repeatable verification command: .\verify.ps1 ===
+Built exit-code.com with NASM version 2.16.01
+Built hello.com with NASM version 2.16.01
+Built output.com with NASM version 2.16.01
+Built runaway.com with NASM version 2.16.01
+Built unsupported-interrupt.com with NASM version 2.16.01
+Built unsupported.com with NASM version 2.16.01
+..........                                                               [100%]
+10 passed in 1.68s
+verify_exit=0
+=== Final verification after callback cleanup and active-time-limit correction ===
+Command: .\verify.ps1
+Built exit-code.com with NASM version 2.16.01
+Built hello.com with NASM version 2.16.01
+Built output.com with NASM version 2.16.01
+Built runaway.com with NASM version 2.16.01
+Built unsupported-interrupt.com with NASM version 2.16.01
+Built unsupported.com with NASM version 2.16.01
+..........                                                               [100%]
+10 passed in 1.63s
+verify_exit=0
+
+=== Final interactive terminal demonstration ===
+Command: .venv\Scripts\python.exe -m dos_host run examples\hello.com
+Prompt: Enter your initial:
+Input sent: G
+Observed guest output: GHello, G!<CR><LF>
+Observed process exit status: 0
+Input was sent after the prompt had waited longer than two seconds.
