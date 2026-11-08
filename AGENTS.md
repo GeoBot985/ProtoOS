@@ -29,6 +29,7 @@ If one is missing or conflicts with another, **stop the affected work and report
 - **Portable by design**: QEMU first; real Raspberry Pi 5 (ARM64, 4 GB) is a physical target. Modern x86-64 and retro 32-bit x86 are other targets or aspirations. Do not promise identical binary compatibility across CPU ISAs.
 - **Power and memory efficiency are architectural goals**: load components only on demand, block idle work on events, minimise pointless CPU wakeups, retain real work, and use selectively assigned presence-aware Eco scheduling. Do **not** globally defer all app wakeups.
 - **GUI is optional and modular**: one shared compositor/window foundation, interchangeable Windows-familiar shells; Windows 7 Aero is a preferred visual reference. The OS must also be able to run headlessly.
+- **Core / auxiliary boundary (AD-008)**: core contracts cover I/O, storage, memory, and networking, with execution and isolation foundations; device-specific Wi-Fi, Ethernet, USB, Bluetooth, printer and driver support extends an auxiliary layer. This is **not** a decision to put every implementation inside the privileged kernel or to choose an IPC/driver process model. No core expansion without explicit owner approval.
 - **Filesystem direction, not blanket implementation permission**: FAT32 for boot/early use and NTFS for potential longer-term storage; exact driver and on-disk-system choices remain subject to discussion.
 
 ## Development workflow (AD-005)
