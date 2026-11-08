@@ -1,0 +1,70 @@
+name: E-01B Wine 11.0 specimen baseline
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: Reason for running this bounded integration test
+        required: false
+        default: Manual E-01B baseline
+permissions:
+  contents: read
+jobs:
+  wine-11-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Wine 11.0 and PE cross tools
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sudo dpkg --add-architecture i386
+          sudo install -d -m 0755 /etc/apt/keyrings
+          sudo wget -qO /etc/apt/keyrings/winehq-archive.key https://dl.winehq.org/wine-builds/winehq.key
+          sudo wget -qO /etc/apt/sources.list.d/winehq-noble.sources https://dl.winehq.org/wine-builds/ubuntu/dists/noble/winehq-noble.sources
+          sudo apt-get update
+          version="$(apt-cache madison winehq-stable | awk '$3 ~ /^11\.0\.0\.0~noble-/ {print $3; exit}')"
+          test -n "$version" || { echo 'Pinned Wine 11.0 package unavailable'; apt-cache madison winehq-stable; exit 2; }
+          echo "WINE_PACKAGE_VERSION=$version" >> "$GITHUB_ENV"
+          sudo apt-get install -y --no-install-recommends "winehq-stable=$version" gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+          wine --version
+          dpkg-query -W -f='${Package}=${Version}\n' winehq-stable wine-stable-amd64 wine-stable
+      - name: Build PE and verify imports
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/e01b"
+          x86_64-w64-mingw32-gcc -O1 -fno-stack-protector -nostdlib \
+            -Wl,-e,main -Wl,--subsystem,console \
+            -o "$RUNNER_TEMP/e01b/e01a.exe" docs/experiments/E-01A/minimal_win64.c -lkernel32
+          x86_64-w64-mingw32-objdump -p "$RUNNER_TEMP/e01b/e01a.exe" | tee "$RUNNER_TEMP/e01b/imports.txt"
+          grep -q 'DLL Name: KERNEL32.dll' "$RUNNER_TEMP/e01b/imports.txt"
+          for fn in GetStdHandle WriteFile VirtualAlloc VirtualFree QueryPerformanceCounter QueryPerformanceFrequency ExitProcess; do grep -Eq "[[:space:]]$fn$" "$RUNNER_TEMP/e01b/imports.txt"; done
+          test "$(grep -c 'DLL Name:' "$RUNNER_TEMP/e01b/imports.txt")" -eq 1
+          echo 'PE import assertions: PASS'
+      - name: Run executable under Wine 11.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          wine --version | tee "$RUNNER_TEMP/e01b/wine-version.txt"
+          [[ "$(wine --version)" == wine-11.0* ]]
+          export WINEPREFIX="$RUNNER_TEMP/e01b/prefix"
+          export WINEDEBUG=-all
+          set +e
+          output="$(wine "$RUNNER_TEMP/e01b/e01a.exe" 2>"$RUNNER_TEMP/e01b/wine-stderr.txt")"
+          code=$?
+          set -e
+          printf '%s\n' "$output" | tee "$RUNNER_TEMP/e01b/stdout.txt"
+          cat "$RUNNER_TEMP/e01b/wine-stderr.txt"
+          [[ "$output" == 'E-01A: stdout, allocation, timing, exit' ]]
+          [[ $code -eq 0 ]]
+          printf 'Exit status: %s\n' "$code" | tee "$RUNNER_TEMP/e01b/result.txt"
+          cat "$RUNNER_TEMP/e01b/wine-stderr.txt" >> "$RUNNER_TEMP/e01b/result.txt"
+      - name: Preserve run evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e01b-wine-11-baseline
+          path: ${{ runner.temp }}/e01b/
+          if-no-files-found: warn
+          retention-days: 14
