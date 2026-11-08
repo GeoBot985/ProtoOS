@@ -39,7 +39,7 @@ jobs:
           set -euxo pipefail
           mkdir -p "$RUNNER_TEMP/e01b"
           x86_64-w64-mingw32-gcc -O1 -fno-stack-protector -nostdlib \
-            -Wl,-e,main -Wl,--subsystem,console \
+            -Dmain=protoos_entry -Wl,-e,protoos_entry -Wl,--subsystem,console \
             -o "$RUNNER_TEMP/e01b/e01a.exe" docs/experiments/E-01A/minimal_win64.c -lkernel32
           x86_64-w64-mingw32-objdump -p "$RUNNER_TEMP/e01b/e01a.exe" | tee "$RUNNER_TEMP/e01b/imports.txt"
           grep -q 'DLL Name: KERNEL32.dll' "$RUNNER_TEMP/e01b/imports.txt"
