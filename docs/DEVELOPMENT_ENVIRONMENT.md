@@ -53,9 +53,16 @@ Verified on this host:
 
 These checks validate the development tools, not ProtoOS. There is no kernel image to boot and no QEMU OS boot test has been performed.
 
+## WSL2 Ubuntu Wine environment
+
+Ubuntu 24.04.5 LTS is installed as the `Ubuntu-24.04` WSL2 distribution and runs as regular user `geo`. WineHQ's explicitly pinned `winehq-stable=11.0.0.0~noble-1` package is installed; `wine --version` reports `wine-11.0`. Linux development tools are recorded in `docs/LOCAL_WSL_WINE.md`. This setup did not enable Windows features or require a restart; the distro and WSL2 were already operational.
+
+The E-01A executable was built and run in that Linux filesystem. Repeatable commands and captured stdout/stderr are in `docs/experiments/E-01A/verify-wsl-wine.sh` and `docs/experiments/E-01A/wine-11.0-run-2026-11-08/`. Wine execution does not constitute a Wine port to ProtoOS.
+
 ## Not installed / outstanding
 
-- **WSL2/Ubuntu:** Not installed or enabled. `wsl.exe` reports that the Windows Subsystem for Linux is not installed. It remains a separate proposed environment for future Wine-hosting and Linux-driver-source experiments. Installing WSL or enabling Windows features may require a restart and requires the owner's approval.
+- Wine is not installed natively on Windows; use the Ubuntu 24.04 WSL2 environment for Wine work.
+- Vulkan, Proton, Raspberry Pi-specific packages and additional Rust targets remain intentionally uninstalled until needed.
 - **WinDbg, CDB, GDB:** Not found on PATH. LLDB is available. No extra debugger package was installed because it is not needed for the current native host and QEMU toolchain checks.
 - **Additional Rust targets:** None installed; only `x86_64-pc-windows-msvc` is present. No ARM target was selected or installed.
 - Vulkan, Proton, Raspberry Pi-specific dependencies, and heavyweight IDEs were not installed.

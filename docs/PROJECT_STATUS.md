@@ -6,7 +6,7 @@
 ## Current development stage
 
 - **Plan:** Approved three-phase iterative strategy; experiment details and build milestones still proposed.
-- **Phase 1 (feasibility):** E-01A documented and natively validated; Wine baseline remains untested.
+- **Phase 1 (feasibility):** E-01A documented; native Windows and Wine 11.0/Ubuntu WSL2 baselines pass.
 - **Phase 2 (bootable skeleton):** Not started.
 - **Phase 3 (contracted modules):** Not started.
 - **Independent review:** Private GitHub repository active; pushed main commits available to connected reviewer.
@@ -20,7 +20,7 @@
 | Development method captured | `docs/DEVELOPMENT_PLAN.md` | Documented |
 | QEMU boot | None | **NOT TESTED / NOT IMPLEMENTED** |
 | Raspberry Pi 5 boot | None | **NOT TESTED / NOT IMPLEMENTED** |
-| Wine port | None | **NOT TESTED / NOT IMPLEMENTED** |
+| Wine port to ProtoOS | None | **NOT TESTED / NOT IMPLEMENTED** (Wine-on-Ubuntu baseline passes; no ProtoOS port) |
 | Linux driver adaptation | None | **NOT TESTED / NOT IMPLEMENTED** |
 
 ## Reporting convention

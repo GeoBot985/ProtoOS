@@ -1,0 +1,12 @@
+E-01A Wine 11.0 local execution evidence
+Date: 2026-11-08
+Distribution: Ubuntu 24.04.5 LTS on WSL2; user geo
+WineHQ package: winehq-stable=11.0.0.0~noble-1
+wine --version: wine-11.0
+Build: x86_64-w64-mingw32-gcc -O1 -fno-stack-protector -nostdlib -Wl,-e,main -Wl,--subsystem,console -o e01a.exe minimal_win64.c mingw-no-constructors.c -lkernel32
+Import verification: PASS; KERNEL32.dll only; GetStdHandle, WriteFile, VirtualAlloc, VirtualFree, QueryPerformanceCounter, QueryPerformanceFrequency, ExitProcess.
+Run 1: PASS; exit 0; stdout matched expected after CR normalization. First-use Wine prefix creation message on stderr.
+Run 2: PASS; exit 0; stdout matched; stderr empty.
+Run 3: PASS; exit 0; stdout matched; stderr empty.
+Program checks stdout byte count, allocates/writes/reads/releases memory, verifies QPC/frequency calls and nondecreasing counter, then calls ExitProcess(0).
+Exact per-run streams: stdout-N.txt and stderr-N.txt. PE import dump: imports.txt. Runtime version: wine-version.txt.

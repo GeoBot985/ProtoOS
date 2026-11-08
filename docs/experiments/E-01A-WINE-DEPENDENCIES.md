@@ -1,6 +1,6 @@
 # E-01A — Wine dependency discovery
 
-**Status:** Source investigation and native specimen validation complete. Wine execution baseline remains **NOT TESTED** because no Linux/Wine runtime is available; no ProtoOS implementation or Wine port is demonstrated.
+**Status:** Source investigation and native specimen validation complete. The local Linux Wine 11.0 execution baseline is **PASS**; no ProtoOS implementation or Wine port is demonstrated.
 
 ## Scope and decisions
 
@@ -26,7 +26,7 @@ Baseline results:
 | Compile PE32+ x86-64 specimen | PASS | `docs/experiments/E-01A/verify.ps1`; VS 2022 Build Tools 17.14.37827.9 / MSVC 14.44.35207; output `%TEMP%\ProtoOS-E01A-test\e01a.exe` |
 | Inspect imports/runtime dependencies | PASS | `dumpbin /imports`; KERNEL32.dll only, seven intended Win32 imports listed above; no CRT DLL |
 | Run on Windows | PASS | Native execution printed `E-01A: stdout, allocation, timing, exit`; return code 0. Program checked allocation/write/free APIs, wrote/read its allocation, and required a nondecreasing performance counter with successful frequency query. |
-| Run under existing Wine | NOT TESTED / unavailable | `wine.exe` and `wineserver` not found; no WSL Wine environment |
+| Run under Wine 11.0 on WSL2 Ubuntu | PASS | Three runs; exact stdout (CRLF normalized), exit status 0; raw outputs under `docs/experiments/E-01A/wine-11.0-run-2026-11-08/` |
 | Observe host syscalls | NOT TESTED | No execution or tracing environment |
 
 No Wine, WSL, compiler toolchain or large dependency was installed. Wine baseline remains blocked by absence of a Linux environment. Smallest practical non-invasive route is an already-provisioned Linux VM/container runner with Wine 11.0 packages or a pre-existing Linux host; this host has neither Docker/Podman nor WSL. Enabling WSL/Windows features or installing a VM stack is outside this task without approval.
@@ -36,7 +36,7 @@ No Wine, WSL, compiler toolchain or large dependency was installed. Wine baselin
 1. `loader/main.c:main` is Wine's Unix launcher entry. It establishes loader state and reserves address ranges; x86-64 loader setup is not equivalent to simply opening a PE as a native process.
 2. `dlls/ntdll/unix/loader.c:__wine_main` initializes the Wine process, loads native/Unix modules, invokes `server_init_process`, completes initialization via `server_init_process_done`, then enters PE startup. The latter calls `signal_init_process`.
 3. `dlls/ntdll/unix/server.c:wine_server_call` marshals request/reply messages to wineserver. `server_init_process` creates/attaches the Unix-domain socket and startup handshake; `server_init_process_done` installs signal support and reports completion. `server/main.c:main`, `server/process.c:new_process` and `init_process_done` are server-side lifecycle counterparts. This means process/thread/handle semantics cannot be reduced to the four app APIs.
-4. Windows API calls in the app are expected to route through KERNEL32/KERNELBASE to NT APIs: `WriteFile` → `NtWriteFile` (`dlls/ntdll/unix/file.c`); `VirtualAlloc/Free` → `NtAllocateVirtualMemory/NtFreeVirtualMemory` (`virtual.c`); performance counter calls → `NtQueryPerformanceCounter` (`sync.c`); `ExitProcess` → process termination (`process.c:NtTerminateProcess`). KERNELBASE wrappers are in `dlls/kernelbase/file.c`, `memory.c`, and process/time modules. The exact executable import table is verified by the focused script.
+4. Windows API calls in the app are expected to route through KERNEL32/KERNELBASE to NT APIs: `WriteFile` → `NtWriteFile` (`dlls/ntdll/unix/file.c`); `VirtualAlloc/Free` → `NtAllocateVirtualMemory/NtFreeVirtualMemory` (`virtual.c`); performance counter calls → `NtQueryPerformanceCounter` (`sync.c`); `ExitProcess` → process termination (`process.c:NtTerminateProcess`). KERNELBASE wrappers are in `dlls/kernelbase/file.c`, `memory.c`, and process/time modules. The Windows/MSVC build import table is verified by the focused Windows script; the separate MinGW/Wine build has its own recorded import listing.
 5. Memory needs page-aligned address-space allocation, reservation/commit and protection, not merely a heap allocator. Wine's loader also uses host VM mappings for its own image/address layout.
 6. Console output is a Windows handle write. Wine backs host objects with file descriptors and server-managed handles; host output requires byte writes, partial/error handling, inherited standard-handle setup, and correct lifetime. A bare `write(1,...)` is not a sufficient contract for all Wine files/console modes.
 7. `NtQueryPerformanceCounter` requires monotonic high-resolution counter behavior and frequency conversion. Correct sleeps/timeouts elsewhere additionally depend on timer and wait semantics; this specimen does not exercise them.
@@ -73,6 +73,6 @@ The script places EXE/OBJ under `%TEMP%\ProtoOS-E01A-test`, not the production t
 - Required project docs read: PASS.
 - Specimen compilation/import verification: PASS (KERNEL32.dll only; seven imports).
 - Windows execution: PASS (expected stdout; checked API return conditions; exit status 0).
-- Wine execution/host syscall capture: NOT TESTED (no Wine/Linux runtime; WSL absent, Docker/Podman absent).
+- Wine execution baseline: PASS (Wine 11.0 exact, three repeated runs). Host syscall tracing remains NOT TESTED.
 - ProtoOS compatibility/port: NOT TESTED; no claim made.
 - E-01B: proposal only, not implemented.

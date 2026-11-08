@@ -1,0 +1,1 @@
+wine: created the configuration directory '/tmp/protoos-e01a-wine.WhnzjV/prefix'
