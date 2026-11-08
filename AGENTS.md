@@ -1,0 +1,56 @@
+# ProtoOS — Standing Instructions for Codex
+
+**Read this file at the start of every task. These are persistent project instructions, not a request to implement anything.**
+
+## Required project context
+
+Before proposing architecture, changing code, editing a contract, or planning a task, **read all three**:
+
+1. `docs/FOUNDING_CHARTER.md` — purpose, permanent design philosophies, scope boundaries.
+2. `docs/ARCHITECTURE_DECISIONS.md` — approved decisions and their precise limits.
+3. `docs/OPEN_QUESTIONS.md` — deliberately undecided matters; do not fill in by assumption.
+
+If one is missing or conflicts with another, **stop the affected work and report the discrepancy**. State which approved decisions and open questions apply to the task. Do not assume a previous conversation contains the current authoritative decision.
+
+## Authority and change control
+
+- The human project owner makes architectural decisions. Codex may propose alternatives, but **must not silently adopt, reverse, expand, or reinterpret** an approved decision.
+- Never treat a proposal, experimental result, placeholder implementation, or convenient library default as an approved architecture.
+- If implementation requires a new architectural choice, explain the alternatives and their consequences, and **request explicit owner approval before implementing that choice**.
+- Changes to the charter, the decision register, or architectural contracts require explicit owner direction. A valid approved change must record what changed, why, any superseded decision, and compatibility implications.
+- A task request authorizes work only within its stated scope. Unless the owner explicitly asks for implementation, **do not begin implementation**.
+
+## Essential non-negotiable project context
+
+- **ProtoOS is a new OS**, defined by portable system contracts rather than by Linux, Windows, or any specific kernel implementation.
+- **Rust-first, not Rust-only**: freely use C/C++ and limited assembly as technically warranted; retain the original source of useful external components when practical.
+- **One human developer owns the machine**: no multi-user model, `sudo`, UAC, or admin role escalation. Do preserve **process memory isolation**, OS integrity, and confinement of untrusted software. Owner authority does not confer unrestricted access on every application.
+- **No general Linux application compatibility or Linux userspace ABI.** Target reuse of *Linux driver source* through a driver-side compatibility environment, and port/adapt **Wine** to run Windows applications on ProtoOS services. Vulkan/Proton are possible later extensions, not initial dependencies.
+- **Portable by design**: QEMU first; real Raspberry Pi 5 (ARM64, 4 GB) is a physical target. Modern x86-64 and retro 32-bit x86 are other targets or aspirations. Do not promise identical binary compatibility across CPU ISAs.
+- **Power and memory efficiency are architectural goals**: load components only on demand, block idle work on events, minimise pointless CPU wakeups, retain real work, and use selectively assigned presence-aware Eco scheduling. Do **not** globally defer all app wakeups.
+- **GUI is optional and modular**: one shared compositor/window foundation, interchangeable Windows-familiar shells; Windows 7 Aero is a preferred visual reference. The OS must also be able to run headlessly.
+- **Filesystem direction, not blanket implementation permission**: FAT32 for boot/early use and NTFS for potential longer-term storage; exact driver and on-disk-system choices remain subject to discussion.
+
+## Development workflow (AD-005)
+
+- **Explore → Decide → Design → Implement → Validate → Reassess.** Do not attempt to one-shot the entire architecture or roadmap.
+- Contract-first at genuine module boundaries; avoid pointless interfaces for tiny internal details.
+- Once an initial bootable baseline exists, keep main bootable. Integrate in small increments and test in QEMU.
+- A module passing unit tests is not complete until its integration and affected contracts are verified.
+- Prove risky assumptions (especially Wine hosting and reuse of Linux driver code) with narrow experiments early, once authorised.
+- Measure RAM, wakeups, latency, and performance where relevant; do not claim efficiency without evidence.
+- Optimise for a limited Codex token budget: **normally one active task**, at most two genuinely independent tasks. Avoid broad agent swarms and repeated full test runs where focused tests suffice.
+- For two simultaneous tasks, use independent branches/worktrees, avoid conflicting files, and integrate deliberately.
+
+## Mandatory completion report for every coding task
+
+Report briefly:
+
+1. What changed and why.
+2. Applicable decision IDs and contracts, and whether they were respected.
+3. Tests actually run and their results (do not imply unrun tests passed).
+4. RAM/power/performance evidence where relevant.
+5. New questions, compromises, or required owner approvals.
+6. Whether the main QEMU boot path still works, or why not tested.
+
+**Rule of interpretation:** If the task conflicts with these documents, flag the conflict. Never hide the conflict by making a 'reasonable' design choice on the owner's behalf.

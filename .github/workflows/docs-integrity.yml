@@ -1,0 +1,30 @@
+name: Documentation integrity only (NOT an OS build/test)
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check-foundation:
+    name: Required project documents exist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify required project instructions and architecture records
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in \
+            AGENTS.md \
+            docs/FOUNDING_CHARTER.md \
+            docs/ARCHITECTURE_DECISIONS.md \
+            docs/OPEN_QUESTIONS.md \
+            docs/DEVELOPMENT_PLAN.md \
+            docs/INDEPENDENT_REVIEW.md; do
+            test -s "$f" || { echo "Missing or empty: $f"; exit 1; }
+          done
+          if grep -R -nE '^<{7} |^={7}$|^>{7} ' AGENTS.md docs/*.md; then
+            echo 'Potential merge conflict markers found.'
+            exit 1
+          fi
+          echo 'Documentation files present. This does not validate or boot ProtoOS.'

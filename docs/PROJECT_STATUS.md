@@ -1,0 +1,28 @@
+# ProtoOS — Project Status Index
+
+**Updated:** 2026-11-08  
+**Status:** Documentation/architectural discovery only. **No ProtoOS kernel or OS implementation is claimed by this status file.**
+
+## Current development stage
+
+- **Plan:** Approved three-phase iterative strategy; experiment details and build milestones still proposed.
+- **Phase 1 (feasibility):** Not authorised / not started.
+- **Phase 2 (bootable skeleton):** Not started.
+- **Phase 3 (contracted modules):** Not started.
+- **Independent review:** GitHub access and commit verification not yet established.
+
+## Evidence index
+
+| Claim | Evidence | Status |
+|---|---|---|
+| Founding philosophy captured | `docs/FOUNDING_CHARTER.md` | Documented |
+| Decisions and open questions recorded | `docs/ARCHITECTURE_DECISIONS.md`; `docs/OPEN_QUESTIONS.md` | Documented |
+| Development method captured | `docs/DEVELOPMENT_PLAN.md` | Documented |
+| QEMU boot | None | **NOT TESTED / NOT IMPLEMENTED** |
+| Raspberry Pi 5 boot | None | **NOT TESTED / NOT IMPLEMENTED** |
+| Wine port | None | **NOT TESTED / NOT IMPLEMENTED** |
+| Linux driver adaptation | None | **NOT TESTED / NOT IMPLEMENTED** |
+
+## Reporting convention
+
+This file is a **navigation aid only** and not independent proof. For each future milestone, attach: **commit SHA**, code paths, test command/results, CI artifact/log location, target architecture, and unresolved questions. The owner can request direct code and CI review via `INDEPENDENT_REVIEW.md`.

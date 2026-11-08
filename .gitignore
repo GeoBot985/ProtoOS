@@ -1,0 +1,46 @@
+# Local OS build output
+/target/
+/build/
+/dist/
+*.o
+*.obj
+*.a
+*.lib
+*.elf
+*.img
+*.iso
+*.qcow2
+*.vhd
+*.vhdx
+*.vdi
+
+# Local test/log output
+/outputs/
+/test-results/
+/logs/
+*.log
+ProtoOS-source-snapshot.zip
+
+# Editor, OS and secrets
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Adjust before vendor imports and publishing artifacts.
+
+# Local credentials and generated tooling state
+.git-credentials
+*.token
+*.secret
+secrets/
+.secrets/
+
+ProtoOS_Project_Foundation/
