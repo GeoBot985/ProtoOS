@@ -9,7 +9,7 @@
 
 ProtoOS is an original, portable, resource-conscious operating environment designed from first principles. It should eventually run directly on supported physical or virtual machines through replaceable platform implementations, and make practical use of existing software through **specific, deliberately chosen compatibility environments**.
 
-The long-term application ambition is Windows software through an adapted Wine environment, not a clone of Windows or Linux. Linux driver source is a possible source of hardware support; Linux application compatibility is **not** a product goal. A native OS interface remains available for software developed expressly for ProtoOS.
+The long-term application ambition is selected Windows software through a lean Windows-compatibility layer informed by Wine's accumulated engineering. We may reuse or adapt specific Wine components, but **are not committed to porting Wine wholesale**. Linux driver source is a possible source of hardware support; Linux application compatibility is **not** a product goal. A native OS interface remains available for software developed expressly for ProtoOS.
 
 This is also a learning project: each architectural choice must be understood, evaluated, recorded, tested when possible, and reversible by deliberate owner decision.
 
@@ -25,7 +25,7 @@ Separate common policies/services from architecture- and board-dependent mechani
 
 ### P-03 — Selective compatibility, not wholesale OS emulation
 
-Reuse source and engineering knowledge where it is worthwhile. The intended external compatibility targets are **Wine's Windows API implementation**, plus **selected Linux hardware-driver source** adapted to ProtoOS. An adapted Wine host runtime does *not* mean providing a general-purpose Linux userspace or Linux binary ABI. Vulkan/Proton may be explored later. Never claim x86 Windows applications run on ARM without additional instruction translation.
+Reuse source and engineering knowledge where it is worthwhile. Study **Wine's Windows API implementations** as a reference and selective source-code donor, plus **selected Linux hardware-driver source** as potential hardware support. No wholesale Wine-port obligation exists; a Wine dependency must not force a general-purpose Linux/POSIX userspace or Linux binary ABI into ProtoOS. Vulkan/Proton may be explored later. Never claim x86 Windows applications run on ARM without additional instruction translation.
 
 ### P-04 — Developer sovereignty, application containment
 
@@ -53,11 +53,11 @@ As a recommendation for later agreement, native resource contracts should make o
 
 ### P-10 — Evidence before complexity
 
-Test assumptions in increasingly realistic contexts. First establish a small correct bootable system; integrate continuously. Use compatibility feasibility experiments early, not after years of infrastructure work. All resource/performance and portability claims require measurable evidence.
+Test assumptions through multiple independent, bounded prototypes before fixing the OS architecture. Do **not** build a bootable kernel merely to advance a prototype. After sufficient evidence and explicit owner approval to construct the OS, establish a minimal correct bootable baseline and integrate continuously. All resource/performance and portability claims require measurable evidence.
 
 ### P-11 — No grand upfront blueprint
 
-The architecture and roadmap evolve through **Explore → Decide → Design → Implement → Validate → Reassess**. Record changes deliberately and keep immediate work bounded. The owner approves architectural changes; Codex may investigate and recommend but may not self-authorise architecture.
+The architecture and roadmap evolve through **Explore → Decide → Design → Implement → Validate → Reassess**, guided by a **Prototype Portfolio** (`PROTOTYPE_PORTFOLIO.md`): parallel or sequential investigations are independent and disposable; their output may be code, design, or knowledge. No shared API, kernel, or integration path should be imposed until the relevant evidence is sufficient. The owner approves architectural changes; Codex may investigate and recommend but may not self-authorise architecture.
 
 ### P-12 — Stable core contracts, expandable auxiliary capabilities
 
@@ -81,6 +81,7 @@ The "auxiliary ring" is a **logical architecture boundary**, not an assertion ab
 - Multi-user login/account/role/ACL systems to separate human users.
 - Mandatory administrator elevation prompts for the owner.
 - An always-running GUI or always-on Wine runtime.
+- A general POSIX/Linux compatibility substrate introduced solely to satisfy Wine or a third-party runtime.
 - Unconditional universal support for every Linux driver, every Windows executable, and every processor architecture.
 - Heavy, always-on local CPU translation/JIT as a prerequisite to boot.
 - Perfect feature parity across Pentium-class hardware, Raspberry Pi, and modern PCs.

@@ -42,7 +42,7 @@
 ## E. Engineering
 
 25. **Repository structure and build:** Rust toolchain, compilation targets, linker, boot image packaging, testing harness, reproducibility and license inventory.
-26. **First vertical slice:** The smallest meaningful system that genuinely boots, demonstrates a contract, and remains testable.
+26. **First OS implementation approval and vertical slice:** What portfolio evidence is sufficient to authorise a kernel, which contracts then need physical verification, and what is the smallest meaningful bootable slice?
 27. **Contract evolution:** Versioning and compatibility rules for approved module interfaces.
 28. **Testing strategy:** Host unit tests vs QEMU/real-metal system tests, failure injection, performance baselines and evidence recording.
 

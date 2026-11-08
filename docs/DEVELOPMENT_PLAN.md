@@ -1,118 +1,95 @@
 # ProtoOS — Evidence-Driven Development Plan
 
-**Version:** 1.0 · **Recorded:** 2026-11-08  
-**Status:** Approved *development approach*; individual experiments, target ordering, contracts, and implementation milestones remain proposals until authorised.  
-**Governing sources:** `FOUNDING_CHARTER.md`, `ARCHITECTURE_DECISIONS.md` (especially AD-005), `OPEN_QUESTIONS.md`.
+**Version:** 1.1 · **Updated:** 2026-11-08  
+**Status:** Owner-approved development strategy (AD-005 as amended by AD-009). Specific new prototypes, contracts, and any OS construction still require separate authorisation.  
+**Governing sources:** `FOUNDING_CHARTER.md`, `ARCHITECTURE_DECISIONS.md`, `OPEN_QUESTIONS.md`, `PROTOTYPE_PORTFOLIO.md`.
 
-## 1. Purpose and controlling principles
+## 1. Strategy: a portfolio, not a progressively growing MVP
 
-Build ProtoOS through **(1) pointed feasibility experiments → (2) a bootable skeleton and contracts → (3) contracted modules integrated continuously**.
+ProtoOS is first **researched through multiple small, independent, disposable prototypes**. We do not build a kernel to demonstrate one workload, force unrelated experiments to use a common API, or assume any prototype should become the production system.
 
-This is **not** a one-shot OS blueprint. Phases may overlap when evidence warrants it; unresolved architectural questions require the owner's decision. The whole-system integration path should remain bootable once established. Every claim about portability, compatibility, memory use or power requires reproducible evidence.
+The stages are:
 
-**Scope boundaries:** ProtoOS is an original Rust-first, not Rust-only OS; Linux **driver source** may be adapted; Wine is the intended Windows application compatibility environment; **no general Linux application ABI**. Vulkan/Proton and retro x86 are later possibilities, not initial prerequisites. Real-metal Raspberry Pi 5 (ARM64, 4 GB) is a physical target. Security separates the sole human owner's unrestricted authority from application isolation.
+1. **Explore with targeted prototypes:** run existing Windows/Linux/WSL/emulator/QEMU-hosted experiments to uncover unavoidable behaviour, performance costs, and risks.
+2. **Synthesize evidence and approve architecture:** compare experiments, identify stable requirements, propose contracts and boundaries, explicitly decide what to build and how.
+3. **Construct and integrate ProtoOS only after approval:** establish a small real bootable baseline, then continuously integrate selected, independently tested components.
 
-## 2. The development cycle
+Stages are decision gates, not a requirement to finish every prototype. Additional experiments can be started whenever an unanswered architectural question warrants them. Once an OS integration path is authorised and bootable, keep it regression-tested.
+
+**Compatibility boundary:** Windows application support means reproducing necessary selected Windows behaviours. Wine is a reference and selective source-code donor, **not** a requirement to port the full Unix-hosted runtime. Never turn ProtoOS into a Linux/POSIX clone to accommodate Wine. Selected Linux driver source is a separate, driver-specific reuse experiment, not a general Linux userspace ABI.
+
+## 2. Working cycle
 
 **Explore → Decide → Design → Implement → Validate → Reassess.**
 
-- **Explore:** Identify risks, constraints, alternatives and evidence needed.
-- **Decide:** Record approved changes in the architecture decision register. No agent-approved architecture.
-- **Design:** Specify a *meaningful* module contract: responsibility, inputs/outputs, failure behaviour, concurrency, resource ownership, optional platform capabilities and tests.
-- **Implement:** Work in small reviewable increments, usually one Codex task at a time.
-- **Validate:** Unit tests, integration/boot tests, and resource measurements where relevant.
-- **Reassess:** Compare evidence to assumptions; propose revisions rather than concealing conflicts.
+- **Explore:** State a hypothesis, alternatives, risk, and what observation would settle it.
+- **Decide:** The owner authorises the experiment and, separately, any architectural choice. A passing test is not architecture approval.
+- **Design:** Specify just enough of a temporary harness and interfaces to measure the hypothesis; **avoid premature permanent common contracts**.
+- **Implement:** Build or adapt a minimal executable specimen. Reuse established code where it reduces experiment cost.
+- **Validate:** Run actual code, including an adverse/failure case where informative; save versioned commands, logs and resource measurements as appropriate.
+- **Reassess:** Stop, extend only to resolve a material uncertainty, or discard. Classify reusable **code**, reusable **design**, and **knowledge-only** results.
 
-The cycle runs *within* each phase. Do not wait until Phase 3 to perform integration tests. Do not use a large stubbed skeleton as evidence of real capability.
+Do not confuse compilation with successful execution, or a hosted experiment with a verified kernel or bare-metal capability.
 
-## 3. Phase 1 — Targeted feasibility experiments
+## 3. Stage A — Independent prototype portfolio (current)
 
-**Objective:** Challenge our highest-risk assumptions cheaply *before* they harden into permanent contracts.
+**Objective:** Challenge ProtoOS's highest-risk assumptions before they harden into requirements or kernel decisions. See `PROTOTYPE_PORTFOLIO.md` for the full candidate register and status.
 
-**Rules:** Every experiment has one hypothesis, a minimal harness, reproducible commands, explicit pass/fail criteria, observed limitations, and a decision it can inform. Keep experimental code clearly separate from the production OS. A host-based proof is not a bare-metal proof, and one adapted driver is not universal Linux-driver compatibility.
+| Track | Core research question | Example bounded evidence |
+|---|---|---|
+| **DOS host** | What is needed to execute a small legacy binary with interactive text I/O? | Tiny .COM program, reproducible host-run input/output and lifecycle, explicit emulator limitations |
+| **Windows host** (E-01) | Which Windows semantics are necessary, and can selected Wine code depend on a narrow native-style host interface? | Baseline Wine run (E-01A PASS on WSL2), then a real selectively adapted source path |
+| **Driver host** (E-02) | Can selected Linux driver source run with narrow, explicit hardware/kernel assumptions? | Pinned driver source, observed callback/operation path, known missing dependencies |
+| **Execution host** | Which execution, isolation, scheduling and memory behaviours are intrinsically required? | Focused hosted or emulated tests, costs and limits; no claim of native kernel isolation |
+| **Storage host** | What resource, error, persistence and recovery semantics are required? | Bounded file operations with failure injection and lifecycle evidence |
+| **Device host** | What I/O events, device discovery, lifecycle and interrupts must a host expose? | Simulated/physical device experiment with traceable event and ownership behaviour |
+| **Portability/power** (E-03/E-04) | Which policies and contracts survive changing architecture/host, and when can idle wakeups be reduced? | Cross-host checks, workload traces, deadlines and limitations |
 
-| Proposed experiment | Question to answer | Minimum useful evidence | What it does **not** prove |
-|---|---|---|---|
-| E-01: Wine-host feasibility | Can selected Wine components use a narrow ProtoOS-style host contract without exposing a general Linux application ABI? | Dependency map, small compiled/working host adaptation, exact required OS services and blockers | Complete Wine or modern-browser compatibility |
-| E-02: Linux-driver-source reuse | Can a pinned, representative Linux driver or meaningful driver portion compile and operate against a small emulated kernel API? | Upstream version and license, actual imported code, adapter calls, exercised device behaviour, logs and limitations | Arbitrary GPU/Wi-Fi drivers work |
-| E-03: Platform portability | Can shared Rust logic run through different CPU/board adapters? | Builds and boot/console evidence for at least two *identified* QEMU architectures, plus differences catalogued | Ready-to-boot Raspberry Pi 5 hardware |
-| E-04: Eco power policy | Can selective event blocking and deferred timers reduce wakeups without violating deadlines? | Repeatable workload, baseline and modified wakeup counts, task completion/latency checks | Measured battery savings on real hardware |
+These are **proposed areas, not a mandate to build every track**. Choose or stop experiments when they answer consequential questions. QEMU may host a prototype; a QEMU **kernel boot** remains a separately authorised experiment.
 
-**Suggested ordering, not fixed:** Investigate E-01 and E-02 early because compatibility risk is existential to the envisioned application ecosystem. Start E-03 early enough to avoid architecture bias. E-04 may begin with a host simulator and later require actual hardware measurement.
+**Stage A evidence gate:** Maintain a succinct ledger of proved, disproved, untested and host-specific assumptions; record candidate contracts without promoting them to approved ABI or kernel obligations.
 
-**Phase 1 gate:** Document which assumptions passed, failed or remain untested; identify contract implications and owner decisions still required. Experiments can continue into later phases.
+## 4. Stage B — Evidence synthesis and owner architecture decisions
 
-## 4. Phase 2 — Bootable skeleton and contract creation
+Once a decision is sufficiently informed, compare relevant experiments and alternatives. Distinguish:
 
-**Objective:** Establish the thinnest **real** execution foundation in QEMU that exercises boundaries we intend to keep.
+- Behaviour applications require from their environment.
+- Historical implementation choices of Wine, DOS, Linux, existing drivers, or test hosts.
+- Minimum genuine privileged mechanisms versus replaceable higher-level services.
+- Costs in memory, latency, energy, portability, failure handling, security and engineering complexity.
+- Code safe to reuse versus designs to recreate versus knowledge-only findings.
 
-**Suggested vertical slice (requires design approval before coding):**
-1. Select the first target architecture, VM machine model and boot path.
-2. Produce a reproducible kernel image and observable serial/console output.
-3. Add minimal, tested memory and execution mechanisms actually needed for the first system contract.
-4. Define and exercise a small platform contract with a real adapter, not only mocks.
-5. Add a reproducible QEMU boot/smoke check tied to the exact commit.
-6. Introduce a second platform adapter when interface assumptions are ready for testing.
+Present each proposed architectural decision with evidence, trade-offs, platform constraints and unresolved questions. **The owner decides** whether and when to authorise the first bootable ProtoOS milestone. No stage-A prototype implicitly triggers it. It is acceptable to defer architecture and run another bounded experiment.
 
-**Do not precommit:** kernel model, IPC mechanism, ABI, file layout, service graph, driver placement, or graphics protocol. These remain open until discussed.
+## 5. Stage C — Separately approved OS construction and integration
 
-**Phase 2 gate:** A repeatably bootable integrated image with clearly identified real vs provisional components, independently reproducible checks, and a documented set of supported platform capabilities.
+**Not authorised yet.** After owner approval, select the first platform and smallest meaningful *real* boot path, establish reproducible boot/console evidence, validate actual memory and execution mechanisms as needed, and exercise an approved contract on a real platform adapter. Do not precommit a monolithic/microkernel layout, syscall/IPC model, driver isolation, module ABI, service graph, filesystem or GUI protocol.
 
-## 5. Phase 3 — Contracted module construction
+Once a baseline genuinely boots, maintain it with focused module tests, QEMU smoke checks and versioned evidence; integrate only selected production components in small increments. A passing hosted prototype is not proof of equivalent behaviour on bare metal. Raspberry Pi 5 and other CPU architectures require separate platform validation.
 
-**Objective:** Add real capabilities to the integrated OS via independently testable modules and small vertical slices.
+## 6. Assignment contract for Codex
 
-A prospective module progresses through:
+Each authorised experiment or implementation task must specify:
 
-1. **Contract proposal and owner review** (for new architectural boundaries).
-2. **Minimal working implementation** against the existing system.
-3. **Focused module tests** including failure behaviour and resource handling.
-4. **System integration and QEMU smoke test** on applicable platforms.
-5. **Measured evidence** of functionality, RAM/wakeups/latency if relevant.
-6. **Owner review and record** of open issues and future work.
+- **One question/goal** and why it matters; the exact scope and things deliberately excluded.
+- **Permitted host** and temporary dependencies; applicable ADRs and open questions.
+- **Observable acceptance criteria**, including error/failure behaviour when appropriate.
+- **Reproducible evidence:** source/version pin, actual commands, logs, exit statuses, changed files, commit SHA, any relevant resource measurements.
+- **Outcome and disposition:** PASS / FAIL / NOT TESTED; reusable code, reusable design or knowledge only; the next question that evidence enables.
+- **Stop condition:** do not turn the experiment into an expanding product or OS; request approval for a separate major follow-up.
 
-Examples of future workstreams (not build-order commitments): process isolation; IPC; FAT32 and later NTFS; native device access; Linux driver adapters; Wine host port; display/compositor and Windows-inspired shell; presence-aware power management; networking; native applications; real Raspberry Pi support. Vulkan/Proton remain optional future work.
+**Execution autonomy:** Codex should research, build, run, debug and retry within the authorised experiment without stopping after a plan. Escalate only genuine external blockers, architectural approvals and high-risk/destructive host changes. Do not fabricate a pass. One active task is normal; at most two independent tasks with separate worktrees/branches.
 
-**Phase 3 is ongoing**, not a single massive final integration event.
+## 7. Testing, cost and independent review
 
-## 6. Task contract: small, evidence-producing Codex assignments
+Keep experimental code isolated from any eventual production OS tree. Use existing Windows/WSL/Linux/QEMU tooling whenever appropriate; avoid unnecessary VM or kernel creation. Focus tests on each edit and run broader integration tests at real gates. Measure RAM, latency, idle wakeups and power when the hypothesis requires it; do not infer hardware energy from kernel size.
 
-Each authorised coding task should name:
+Independent review is described in `INDEPENDENT_REVIEW.md`. ChatGPT can inspect pushed GitHub commits and supporting evidence but does not thereby execute Windows or local WSL tests. Keep `PROJECT_STATUS.md` as a navigational index, not a substitute for source and logs.
 
-- **Goal / user-visible capability:** one precise objective.
-- **Scope and non-goals:** files/modules to touch, exclusions, and unresolved choices Codex must escalate.
-- **Applicable ADRs/contracts:** exact references, not vague statements.
-- **Acceptance tests:** repeatable commands, expected results and failure modes.
-- **Resource expectations:** measurements, or an explanation why not yet measurable.
-- **Evidence output:** commit SHA, changed paths, concise test log paths, observable boot/device result.
-- **Handoff:** what is now true, what remains unproven, and next likely question.
+## 8. Change authority and next actions
 
-**No false-green reports:** mark tests **PASS / FAIL / NOT RUN / NOT AVAILABLE**. Missing evidence is **unknown**, not a pass.
+Owner approval is mandatory for architectural decisions, new binding cross-prototype interfaces, or starting a ProtoOS kernel. AD-005's continuous OS integration obligation applies **after** the owner authorises bootable OS construction. `PROTOTYPE_PORTFOLIO.md` is a working catalogue of candidate experiments; adding an idea there does not authorise implementation.
 
-## 7. Testing and token economy
+**Current evidence:** E-01A Windows and local Wine 11.0 baseline are recorded as passing. E-01B host-service replacement is not demonstrated. No ProtoOS kernel or Wine-to-ProtoOS port has been built.
 
-- One normal Codex task/session. At most two independent sessions, with separate branches/worktrees and a deliberate merge.
-- Host unit tests when they are meaningful, focused QEMU integration checks when platform behaviour matters, real-metal tests when supported.
-- Prefer *focused tests on each edit*, broader smoke tests when integrating. A full regression suite runs at meaningful gates and before release, not reflexively after every tiny file change.
-- Record exact commands, versions/target, exit code, test result and commit. Keep logs and test artifacts accessible without Codex prose.
-- Never trade away correctness, process isolation or legitimate-work deadlines to meet an arbitrary efficiency target.
-- Keep the default/main branch bootable after the boot baseline exists; an explicit experimental branch may be broken while the experiment is in progress.
-
-## 8. Independent project visibility and review
-
-**Mandatory companion:** [`INDEPENDENT_REVIEW.md`](INDEPENDENT_REVIEW.md).
-
-Use Git commits and, preferably, an owner-controlled **private GitHub repository** as the primary review interface. ChatGPT can inspect committed/pushed source, contracts, diffs and available CI evidence through its GitHub connection independently of Codex summaries. Uncommitted local work is **not visible** through GitHub. A local snapshot ZIP is the fallback, with a recorded commit and dirty-tree state.
-
-A brief `PROJECT_STATUS.md` helps navigation but is **not** proof of implementation. Evidence must point to actual commits, code paths, tests, logs or artifacts. Preserve secrets and licensed third-party material appropriately.
-
-## 9. Change control
-
-The owner may change any decision deliberately. Codex must never change the charter, decision status, or shared contract merely to make an implementation pass. Flag conflicts and seek approval; record supersession and consequences. The plan itself is living, and updates must distinguish **approved strategy** from **proposed milestone**.
-
-## 10. Immediate non-coding next steps
-
-- Make the ProtoOS folder a versioned repository and push an initial private remote, if the owner chooses GitHub.
-- Verify ChatGPT's GitHub connection can read the repository and its actual files.
-- Establish the status/evidence format and first independent review.
-- Agree on the first feasibility experiment before authorising any OS implementation.
+**Next selection:** Choose one narrow hypothesis—DOS host, Windows host adapter or another portfolio track—then issue an explicit Codex execution assignment. No OS implementation is automatically next.

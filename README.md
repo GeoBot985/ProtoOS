@@ -1,6 +1,6 @@
 # ProtoOS — Project Foundation and Development Plan
 
-ProtoOS is an original, portable, Rust-first (not Rust-only) operating-system project. This repository contains its governance and development-planning documents; it does not contain an OS implementation or authorise an immediate implementation milestone. The architecture is intentionally developed through bounded evidence-producing work.
+ProtoOS is an original, portable, Rust-first (not Rust-only) operating-system project. It uses an **evidence-led Prototype Portfolio**: separate, disposable experiments inform architecture before the owner authorises kernel construction. This repository does not contain an OS implementation. Wine is a Windows-compatibility reference and potential source-code donor, not a requirement to implement a Linux/POSIX clone.
 
 ## Project files
 
@@ -24,7 +24,8 @@ ProtoOS/
 
 - `AGENTS.md` gives Codex the standing project instructions and required reading order.
 - `docs/FOUNDING_CHARTER.md`, `docs/ARCHITECTURE_DECISIONS.md`, and `docs/OPEN_QUESTIONS.md` define the project vision, approved decisions, and unresolved questions.
-- `docs/DEVELOPMENT_PLAN.md` describes the evidence-driven phases; individual experiments and milestones still require authorisation.
+- `docs/DEVELOPMENT_PLAN.md` describes portfolio-first evidence gathering and the later, separately approved integration gates.
+- `docs/PROTOTYPE_PORTFOLIO.md` lists independent proposed experiment tracks, evidence standards, and stop criteria; individual prototypes still require authorisation.
 - `docs/INDEPENDENT_REVIEW.md` explains how to inspect committed source, Git history, CI and test artifacts independently.
 - `docs/PROJECT_STATUS.md` is a navigation aid, not evidence that code or tests work.
 - `.github/workflows/docs-integrity.yml` checks documentation integrity only. A green result is not evidence that the OS builds or boots.

@@ -58,7 +58,7 @@
 
 **Status:** APPROVED
 
-**Decision:** Use an iterative Explore → Decide → Design → Implement → Validate → Reassess loop. Define meaningful component contracts before implementation; develop modules independently where possible but continuously integrate them into a bootable OS. Use focused testing and measured performance/resource evidence. Prove high-risk Wine-hosting and Linux-driver reuse assumptions early through narrow authorised experiments. Do not create a fully detailed one-shot OS plan.
+**Decision (amended by AD-009):** Use an iterative Explore → Decide → Design → Implement → Validate → Reassess loop. During pre-kernel research, run independent, evidence-producing prototypes **without an obligation to integrate them** or grow one MVP into an OS. Do not force permanent common contracts before the experiments. If and when the owner authorises OS implementation, define meaningful module contracts and integrate selected production modules into a continuously tested bootable system. Use focused testing and measured performance/resource evidence. Test high-risk Windows compatibility and Linux-driver-source reuse through narrow experiments. No one-shot OS blueprint.
 
 **Codex usage:** Normally one task/session at a time; at most two independent ones when valuable. Worktree/branch isolation for concurrent edits. Conserve subscription tokens; avoid agent swarms and wasteful full test repetition. Once the initial QEMU baseline is bootable, protect it against regressions.
 
@@ -68,9 +68,9 @@
 
 **Status:** APPROVED (scope correction)
 
-**Decision:** ProtoOS will **not** provide general Linux userspace application compatibility. Intended reuse is (a) Linux **hardware driver source** via a driver-oriented adaptation/compatibility environment, and (b) **Wine** adapted to our OS to execute Windows applications. Optional later Proton/Vulkan work is separate. Native applications may also be built for ProtoOS.
+**Decision (clarified with AD-009):** ProtoOS will **not** provide general Linux userspace application compatibility. Intended reuse is (a) selected Linux **hardware-driver source** via narrow driver-oriented adapters and (b) study/reuse/adaptation of **selected Wine Windows-compatibility implementations**, where evidence justifies them, to support chosen Windows applications. **A full Wine runtime port is not required or preapproved.** A smaller original compatibility implementation remains an option. Optional later Proton/Vulkan work is separate; native applications may also be built for ProtoOS.
 
-**Important boundaries:** A Linux *driver* compatibility layer is not a Linux *application* compatibility layer. Supporting Wine may still require implementing or porting selected Unix-like host services **within Wine's adaptation**, without exposing a general Linux ABI. Wine does not translate x86 instructions to ARM; an ARM platform running x86 Windows binaries would need an additional translator.
+**Important boundaries:** A Linux *driver* compatibility layer is not a Linux *application* compatibility layer. Wine's POSIX/Unix dependencies are implementation details to assess, isolate, replace or reject—not requirements to recreate Linux or POSIX under ProtoOS. Limited Unix-like helpers, if genuinely justified, must remain private to an optional compatibility module and must not dictate kernel contracts. Wine does not translate x86 instructions to ARM; an ARM platform running x86 Windows binaries would need an additional translator.
 
 **Not decided:** Exact Wine port approach, Linux driver kernel API subset, whether driver processes are isolated, graphics backend, specific application compatibility milestones.
 
@@ -100,6 +100,22 @@
 
 **Not decided:** Exact kernel structure; IPC versus shared-memory/direct-call boundaries; placement of protocol stacks, filesystems, and driver processes; DMA/IOMMU and interrupt mediation; driver isolation and failure recovery; lifecycle, power, and versioning of auxiliary components.
 
+## AD-009 — Evidence-led Prototype Portfolio before OS implementation
+
+**Status:** APPROVED · **Date:** 2026-11-08
+
+**Problem:** Growing a single MVP or building a kernel too early would lock ProtoOS into untested assumptions, and adapting all of Wine could accidentally turn Linux/POSIX host details into OS requirements.
+
+**Decision:** Before selecting the detailed OS architecture, investigate separate, bounded prototypes for relevant problems (e.g. DOS host/input-output, Windows compatibility, driver reuse, execution/isolation, storage, device events, portability and power). Each prototype answers a focused engineering question on whatever temporary Windows, Linux/WSL, emulator or QEMU host is appropriate. The prototypes are **not obliged to become the OS, integrate with each other, share a premature API, or be carried to product completeness**. Stop when the experiment has enough reproducible evidence to inform a decision; classify its output as reusable code, reusable design or knowledge only.
+
+**Authority and integration gate:** Prototype findings never approve kernel placement, IPC, ABI, common service contracts or construction of a bootable kernel. Those require separate owner decisions after evidence synthesis. After OS construction is specifically authorised, retain AD-005's rule to integrate selected production components incrementally and keep an established bootable baseline working.
+
+**Foreign-code boundary:** Wine is a reference and possible selective source-code donor, not a mandated wholesale port; no general POSIX/Linux compatibility substrate may be built solely to make Wine work. Selected Linux driver adaptations likewise must not dictate the OS design.
+
+**Evidence:** See `docs/PROTOTYPE_PORTFOLIO.md` for candidate tracks, scope and experiment dossiers. E-01A demonstrates Windows/Wine baseline execution **on Linux**, not a ProtoOS port.
+
+**Not decided:** Which prototypes to run next or in what order, their implementation languages, cross-prototype contracts, OS architecture, kernel or service design, or implementation commencement.
+
 ---
 
 ## Directional choices that are not yet architectural approvals
@@ -117,6 +133,7 @@
 
 ## Change record
 
+- **2026-11-08:** AD-009 approved: independent disposable prototype portfolio before kernel design; clarified AD-005 sequencing and AD-006's selective Wine reuse/no POSIX-clone boundary.
 - **2026-11-08:** AD-008 approved in principle: core I/O, storage, memory and networking capabilities, with replaceable auxiliary device-specific implementations; privileged-kernel placement remains open.
 - **2026-11-08:** Initial authoritative capture of user-approved AD-001 through AD-007 and clarification that **general Linux application compatibility is explicitly out of scope**. No technical implementation decisions are implied by this documentation capture.
 

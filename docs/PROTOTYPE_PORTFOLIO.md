@@ -1,0 +1,54 @@
+# ProtoOS — Prototype Portfolio
+
+**Adopted:** 2026-11-08 · **Authority:** AD-009  
+**Status:** Approved research strategy; *individual new prototypes remain proposed until authorised*.  
+**This is a laboratory inventory, not an integrated product backlog.**
+
+## Purpose and governing limits
+
+Investigate independent parts of the envisioned operating system using the cheapest realistic host. A prototype may run as a Windows program, a Linux/WSL process, inside QEMU, or with a hardware/device simulator. It **does not need to become ProtoOS**, run on bare metal, use the final OS API, or integrate with sibling prototypes.
+
+Design the OS from verified requirements and explicitly approved decisions, **not by accumulating one growing MVP**. Do not build a kernel merely to demonstrate console input/output, DOS execution, or Wine operation. No common API or kernel/user-space boundary should be cemented only because multiple experiments need an expedient interface.
+
+Wine is a reference implementation and potential selective source-code donor. We will not build a Linux/POSIX clone solely to run Wine. Existing Wine POSIX calls are evidence of Wine's host choices, not automatically ProtoOS requirements. Apply the same discipline to Linux-driver-source reuse.
+
+## Portfolio candidates
+
+| Track | Candidate narrow question | Initial proof idea | Current state |
+|---|---|---|---|
+| **DOS Host** | Can a deliberately limited 16-bit DOS program use an independent host's input/output/lifecycle services? | Run a tiny real `.COM` workload through a minimal reused 8086 execution facility and record interactive output/input; emulator-internal scheduling is not native scheduling | **PROPOSED; not authorised to build** |
+| **Windows Host** (E-01) | Which selected Windows behaviours and Wine implementations can be adapted through minimal explicit host interfaces? | E-01A baseline, then isolated E-01B real Wine timing or similar call path, with backend invocation and negative test | **E-01A PASS; E-01B adapter NOT TESTED** |
+| **Driver Host** (E-02) | Can a selected real Linux driver source component work behind a narrow host kernel/device adapter? | Pin source and demonstrate real exercised driver behaviour without general Linux API emulation | **PROPOSED** |
+| **Execution Host** | What isolation, resource ownership, mapping, concurrency and lifecycle semantics would real applications require? | Focused multi-workload/failure experiments; distinguish simulation from actual CPU protection | **PROPOSED** |
+| **Storage Host** | Which persistence, file handle, lifetime, rollback and crash failure behaviours are unavoidable? | Hosted file experiments with explicit failure injection | **PROPOSED** |
+| **Device Host** | How should discovery, events, interrupts, DMA and shutdown be represented, without premature kernel placement? | Simulated or selected physical device trace with lifecycle/failure checks | **PROPOSED** |
+| **Portability Host** (E-03) | What behaviours can remain platform-independent and what must remain hardware-specific? | Compare bounded logic/adapters on two real host/CPU targets; QEMU guest boot only if separately approved | **PROPOSED** |
+| **Power Host** (E-04) | Can event-driven behaviour reduce wakeups while meeting deadlines? | Repeatable baseline and intervention with wakeup counts and latency/deadline checks | **PROPOSED** |
+
+The list is not exhaustive and the order is not fixed. **A candidate is not a commitment to implement a complete subsystem.** A prototype is finished once its architectural question is answered sufficiently, or a material blocker/failure is documented. Avoid adding features simply to make the demonstration more impressive.
+
+## Prototype dossier (copy for an authorised experiment)
+
+- **ID / single question:** 
+- **Owner-authorised scope:** what may be implemented, what must not.
+- **Host and dependencies:** OS, runtime, upstream revision, privileges and temporary tooling.
+- **Competing hypotheses:** what evidence could favour each.
+- **Minimal actual workload:** executable inputs/outputs or device operations, not diagrams alone.
+- **Acceptance / falsification:** observable expected success, negative case, limits.
+- **Results:** exact commands, logs, exit codes, versions, actual measurements; PASS / FAIL / NOT RUN.
+- **Requirements learned:** distinguish unavoidable semantics from implementation artifacts.
+- **Disposition:** REUSE CODE / REUSE DESIGN / KNOWLEDGE ONLY / INCONCLUSIVE.
+- **What remains open / stop condition:** what would justify a separate follow-up.
+- **Commit and independent review references:** pushed SHA and evidence location.
+
+## Synthesis gate, not integration pressure
+
+Periodically compare findings across tracks. Promote a candidate service contract or architecture decision **only through explicit owner review**. Keep incompatible prototype interfaces independent until evidence makes a shared contract worthwhile.
+
+Before proposing actual kernel implementation, identify which required behaviours have real evidence, what remains uncertain, the expected cost of proposed privileged primitives, alternatives, and a smallest meaningful platform proof. The owner decides whether evidence is sufficient. Until then, **there is no ProtoOS kernel implementation milestone**.
+
+## Existing evidence
+
+- E-01A: Native Windows specimen and Wine 11.0 under Ubuntu 24.04.5/WSL2 both reported PASS; local Wine specimen executed three times with expected output and exit status, as recorded in `docs/LOCAL_WSL_WINE.md` and `docs/experiments/E-01A/`.
+- E-01B: Wine host-service adapter has not been implemented or validated. The baseline is not evidence that a Wine port to ProtoOS works.
+- Bootable ProtoOS, real device drivers, native isolation and Raspberry Pi execution: NOT IMPLEMENTED / NOT TESTED.
