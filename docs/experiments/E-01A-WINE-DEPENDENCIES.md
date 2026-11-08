@@ -1,6 +1,6 @@
 # E-01A — Wine dependency discovery
 
-**Status:** Partial source investigation complete; Windows binary build/import inspection and Wine runtime baseline **NOT TESTED** because neither a Windows compiler/import tool nor Wine is installed on PATH. No ProtoOS implementation or Wine port is demonstrated.
+**Status:** Source investigation and native specimen validation complete. Wine execution baseline remains **NOT TESTED** because no Linux/Wine runtime is available; no ProtoOS implementation or Wine port is demonstrated.
 
 ## Scope and decisions
 
@@ -13,23 +13,23 @@ Read `AGENTS.md`, charter, architecture decision register, open questions, devel
 - Peeled source commit: `db11d0fe6a169c457e23d007e20404643d067aa8`
 - Checkout: `%TEMP%\ProtoOS-E01A\wine`, outside tracked tree, detached at the peeled commit.
 - Retrieval: `git clone --depth 1 --branch wine-11.0 https://gitlab.winehq.org/wine/wine.git $env:TEMP\ProtoOS-E01A\wine`; `git -C $env:TEMP\ProtoOS-E01A\wine rev-parse HEAD` → above SHA.
-- Host is Windows. At audit, `Get-Command` found no `wine`, `wineserver`, `cl`, `clang-cl`, `lld-link`, `llvm-readobj`, `dumpbin`, or `gh` on PATH. Git works. No WSL/Linux Wine environment was used or installed. Exact versions for absent tools: not applicable.
+- Host is Windows. At initial plain-PowerShell probe, developer tools were not on PATH; `tools/verify-development-environment.ps1` runs `vswhere` and captures the installed VS 2022 Build Tools environment through `VsDevCmd.bat`. The E-01A script now invokes that initializer. Wine/wineserver, Docker and Podman are unavailable; `wsl --status` reports WSL is not installed. No WSL feature was enabled and no Linux distribution or Wine runtime was installed.
 
 ## Test specimen
 
-`minimal_win64.c` calls `GetStdHandle`, `WriteFile`, `VirtualAlloc`, `VirtualFree`, `QueryPerformanceFrequency`, `QueryPerformanceCounter`, and `ExitProcess`. It has no intentional CRT calls. Intended imports are from `KERNEL32.dll`; actual imports and any compiler-added imports are **NOT TESTED** because compilation and PE import inspection were unavailable. The source and `verify.ps1` are provided; script emits to a temp folder, builds with MSVC `cl` + Windows SDK, runs `dumpbin /imports`, then runs natively (or with `-RunWine`).
+`minimal_win64.c` calls `GetStdHandle`, `WriteFile`, `VirtualAlloc`, `VirtualFree`, `QueryPerformanceFrequency`, `QueryPerformanceCounter`, and `ExitProcess`. It has no intentional CRT calls. Intended imports are from `KERNEL32.dll`; actual imports were inspected from the built PE. Observed imports: `KERNEL32.dll` only, with `GetStdHandle`, `WriteFile`, `VirtualAlloc`, `VirtualFree`, `QueryPerformanceCounter`, `QueryPerformanceFrequency`, and `ExitProcess`; no CRT DLL import appeared. The source and `verify.ps1` are provided; script emits to a temp folder, builds with MSVC `cl` + Windows SDK, runs `dumpbin /imports`, then runs natively (or with `-RunWine`).
 
 Baseline results:
 
 | Activity | Result | Evidence |
 |---|---|---|
-| Compile PE32+ x86-64 specimen | NOT TESTED | `cl.exe` unavailable on PATH; no MSVC linker/SDK probe succeeded |
-| Inspect imports/runtime dependencies | NOT TESTED | `dumpbin.exe` unavailable; cannot assert imports from source alone |
-| Run on Windows | NOT TESTED | No compiler-generated executable |
+| Compile PE32+ x86-64 specimen | PASS | `docs/experiments/E-01A/verify.ps1`; VS 2022 Build Tools 17.14.37827.9 / MSVC 14.44.35207; output `%TEMP%\ProtoOS-E01A-test\e01a.exe` |
+| Inspect imports/runtime dependencies | PASS | `dumpbin /imports`; KERNEL32.dll only, seven intended Win32 imports listed above; no CRT DLL |
+| Run on Windows | PASS | Native execution printed `E-01A: stdout, allocation, timing, exit`; return code 0. Program checked allocation/write/free APIs, wrote/read its allocation, and required a nondecreasing performance counter with successful frequency query. |
 | Run under existing Wine | NOT TESTED / unavailable | `wine.exe` and `wineserver` not found; no WSL Wine environment |
 | Observe host syscalls | NOT TESTED | No execution or tracing environment |
 
-No Wine, WSL, compiler toolchain or large dependency was installed. The blocker is recorded rather than inferred around.
+No Wine, WSL, compiler toolchain or large dependency was installed. Wine baseline remains blocked by absence of a Linux environment. Smallest practical non-invasive route is an already-provisioned Linux VM/container runner with Wine 11.0 packages or a pre-existing Linux host; this host has neither Docker/Podman nor WSL. Enabling WSL/Windows features or installing a VM stack is outside this task without approval.
 
 ## Source-backed execution path (bounded)
 
@@ -45,7 +45,7 @@ No Wine, WSL, compiler toolchain or large dependency was installed. The blocker 
 
 ### Dependency conclusions
 
-The structured inventory is `dependency-inventory.csv`. Unavoidable for the selected observable behavior: PE/DLL loading, process address space with protection, output handles, monotonic timing, and process termination/exit status. Runtime startup additionally requires threads/stacks/TLS, IPC or an equivalent object/lifecycle service, synchronization/waits, and exception/fault handling. libc, ELF dynamic loading, POSIX signal APIs and Unix sockets are **Wine implementation dependencies in this revision**, not approved ProtoOS ABI requirements. Replacing them is possible in principle but expensive; mapping semantics, not syscall names, is the work. The hardest areas appear to be x86-64 exception/SEH integration, process/thread lifecycle and wineserver-equivalent handle/object behavior. This is a source-based estimate, not porting evidence.
+The structured inventory is `E-01A-WINE-DEPENDENCIES.csv` (12 data rows; fixed 10-column schema). Unavoidable for the selected observable behavior: PE/DLL loading, process address space with protection, output handles, monotonic timing, and process termination/exit status. Runtime startup additionally requires threads/stacks/TLS, IPC or an equivalent object/lifecycle service, synchronization/waits, and exception/fault handling. libc, ELF dynamic loading, POSIX signal APIs and Unix sockets are **Wine implementation dependencies in this revision**, not approved ProtoOS ABI requirements. Replacing them is possible in principle but expensive; mapping semantics, not syscall names, is the work. The hardest areas appear to be x86-64 exception/SEH integration, process/thread lifecycle and wineserver-equivalent handle/object behavior. This is a source-based estimate, not porting evidence.
 
 ## E-01B proposal (not implemented)
 
@@ -55,6 +55,8 @@ Acceptance: pinned source SHA; reproducible build command; same binary and input
 
 ## Reproduction commands and limitations
 
+`./docs/experiments/E-01A/verify.ps1` (from normal PowerShell) initializes the existing Build Tools environment through the repository verification script, compiles, inspects imports and executes natively. Observed command output: build/import/native execution PASS; exit status 0. CSV schema validation: `Import-Csv` confirmed 12 rows and 10 columns; a field-name/count assertion passed. `git diff --check` passed. `./docs/experiments/E-01A/verify.ps1 -RunWine` is expected to stop with Wine unavailable on this host.
+
 From a Visual Studio Developer PowerShell with Windows SDK:
 
 ```powershell
@@ -63,14 +65,14 @@ From a Visual Studio Developer PowerShell with Windows SDK:
 .\docs\experiments\E-01A\verify.ps1 -RunWine
 ```
 
-The script places EXE/OBJ under `%TEMP%\ProtoOS-E01A-test`, not the production tree. Current environment could not run it. No RAM, power or performance claim is made. Main QEMU boot path: **NOT TESTED**; no kernel code was changed and the repo has no OS boot path at this stage.
+The script places EXE/OBJ under `%TEMP%\ProtoOS-E01A-test`, not the production tree. No syscall tracing was performed. No RAM, power or performance claim is made. Main QEMU boot path: **NOT TESTED**; no kernel code was changed and the repo has no OS boot path at this stage.
 
 ## Validation summary
 
 - Source revision checkout: PASS (detached checkout at pinned commit).
 - Required project docs read: PASS.
-- Specimen compilation/import verification: NOT TESTED (missing compiler, SDK/linker/import tools).
-- Windows execution: NOT TESTED.
-- Wine execution/host syscall capture: NOT TESTED (Wine runtime unavailable).
+- Specimen compilation/import verification: PASS (KERNEL32.dll only; seven imports).
+- Windows execution: PASS (expected stdout; checked API return conditions; exit status 0).
+- Wine execution/host syscall capture: NOT TESTED (no Wine/Linux runtime; WSL absent, Docker/Podman absent).
 - ProtoOS compatibility/port: NOT TESTED; no claim made.
 - E-01B: proposal only, not implemented.
