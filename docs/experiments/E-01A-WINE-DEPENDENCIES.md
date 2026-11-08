@@ -1,0 +1,76 @@
+# E-01A — Wine dependency discovery
+
+**Status:** Partial source investigation complete; Windows binary build/import inspection and Wine runtime baseline **NOT TESTED** because neither a Windows compiler/import tool nor Wine is installed on PATH. No ProtoOS implementation or Wine port is demonstrated.
+
+## Scope and decisions
+
+Read `AGENTS.md`, charter, architecture decision register, open questions, development plan and independent review protocol before work. Applicable: AD-001 (Rust-first, not exclusive), AD-005 (evidence-led experiments), AD-006 (Wine target, no general Linux app ABI), AD-007 (portability goal), AD-008 (core capability vs auxiliary boundary is conceptual only). Relevant open question: OQ-13, Wine host semantics, with OQ-1/2/4/5/6 for process/memory/concurrency. No kernel/service placement is selected or implied here. No approved decision was changed.
+
+## Source pin and environment
+
+- Upstream: official Wine GitLab repository, `https://gitlab.winehq.org/wine/wine`
+- Tag: `wine-11.0` (annotated tag object `ce295733f9a67970b7f60d7af201f2ac16441a50`)
+- Peeled source commit: `db11d0fe6a169c457e23d007e20404643d067aa8`
+- Checkout: `%TEMP%\ProtoOS-E01A\wine`, outside tracked tree, detached at the peeled commit.
+- Retrieval: `git clone --depth 1 --branch wine-11.0 https://gitlab.winehq.org/wine/wine.git $env:TEMP\ProtoOS-E01A\wine`; `git -C $env:TEMP\ProtoOS-E01A\wine rev-parse HEAD` → above SHA.
+- Host is Windows. At audit, `Get-Command` found no `wine`, `wineserver`, `cl`, `clang-cl`, `lld-link`, `llvm-readobj`, `dumpbin`, or `gh` on PATH. Git works. No WSL/Linux Wine environment was used or installed. Exact versions for absent tools: not applicable.
+
+## Test specimen
+
+`minimal_win64.c` calls `GetStdHandle`, `WriteFile`, `VirtualAlloc`, `VirtualFree`, `QueryPerformanceFrequency`, `QueryPerformanceCounter`, and `ExitProcess`. It has no intentional CRT calls. Intended imports are from `KERNEL32.dll`; actual imports and any compiler-added imports are **NOT TESTED** because compilation and PE import inspection were unavailable. The source and `verify.ps1` are provided; script emits to a temp folder, builds with MSVC `cl` + Windows SDK, runs `dumpbin /imports`, then runs natively (or with `-RunWine`).
+
+Baseline results:
+
+| Activity | Result | Evidence |
+|---|---|---|
+| Compile PE32+ x86-64 specimen | NOT TESTED | `cl.exe` unavailable on PATH; no MSVC linker/SDK probe succeeded |
+| Inspect imports/runtime dependencies | NOT TESTED | `dumpbin.exe` unavailable; cannot assert imports from source alone |
+| Run on Windows | NOT TESTED | No compiler-generated executable |
+| Run under existing Wine | NOT TESTED / unavailable | `wine.exe` and `wineserver` not found; no WSL Wine environment |
+| Observe host syscalls | NOT TESTED | No execution or tracing environment |
+
+No Wine, WSL, compiler toolchain or large dependency was installed. The blocker is recorded rather than inferred around.
+
+## Source-backed execution path (bounded)
+
+1. `loader/main.c:main` is Wine's Unix launcher entry. It establishes loader state and reserves address ranges; x86-64 loader setup is not equivalent to simply opening a PE as a native process.
+2. `dlls/ntdll/unix/loader.c:__wine_main` initializes the Wine process, loads native/Unix modules, invokes `server_init_process`, completes initialization via `server_init_process_done`, then enters PE startup. The latter calls `signal_init_process`.
+3. `dlls/ntdll/unix/server.c:wine_server_call` marshals request/reply messages to wineserver. `server_init_process` creates/attaches the Unix-domain socket and startup handshake; `server_init_process_done` installs signal support and reports completion. `server/main.c:main`, `server/process.c:new_process` and `init_process_done` are server-side lifecycle counterparts. This means process/thread/handle semantics cannot be reduced to the four app APIs.
+4. Windows API calls in the app are expected to route through KERNEL32/KERNELBASE to NT APIs: `WriteFile` → `NtWriteFile` (`dlls/ntdll/unix/file.c`); `VirtualAlloc/Free` → `NtAllocateVirtualMemory/NtFreeVirtualMemory` (`virtual.c`); performance counter calls → `NtQueryPerformanceCounter` (`sync.c`); `ExitProcess` → process termination (`process.c:NtTerminateProcess`). KERNELBASE wrappers are in `dlls/kernelbase/file.c`, `memory.c`, and process/time modules. The exact executable import table remains unverified.
+5. Memory needs page-aligned address-space allocation, reservation/commit and protection, not merely a heap allocator. Wine's loader also uses host VM mappings for its own image/address layout.
+6. Console output is a Windows handle write. Wine backs host objects with file descriptors and server-managed handles; host output requires byte writes, partial/error handling, inherited standard-handle setup, and correct lifetime. A bare `write(1,...)` is not a sufficient contract for all Wine files/console modes.
+7. `NtQueryPerformanceCounter` requires monotonic high-resolution counter behavior and frequency conversion. Correct sleeps/timeouts elsewhere additionally depend on timer and wait semantics; this specimen does not exercise them.
+8. x86-64 `signal_init_process` (`signal_x86_64.c`) installs handlers for SIGINT, SIGFPE, SIGSEGV, SIGILL, SIGTRAP, SIGBUS, SIGUSR1 and others, uses `sigaction` and alternate signal stacks (`sigaltstack` in server startup), and maps host fault context into Windows exception behavior. A fault-free specimen still starts under this machinery. This signal path is one of the most expensive incompatibilities to replace.
+9. Startup creates an initial process/thread, stack, PEB/TEB, TLS, loader structures, waits/notifications and server objects. The normal runtime therefore requires more host facilities than the test's explicit API surface.
+
+### Dependency conclusions
+
+The structured inventory is `dependency-inventory.csv`. Unavoidable for the selected observable behavior: PE/DLL loading, process address space with protection, output handles, monotonic timing, and process termination/exit status. Runtime startup additionally requires threads/stacks/TLS, IPC or an equivalent object/lifecycle service, synchronization/waits, and exception/fault handling. libc, ELF dynamic loading, POSIX signal APIs and Unix sockets are **Wine implementation dependencies in this revision**, not approved ProtoOS ABI requirements. Replacing them is possible in principle but expensive; mapping semantics, not syscall names, is the work. The hardest areas appear to be x86-64 exception/SEH integration, process/thread lifecycle and wineserver-equivalent handle/object behavior. This is a source-based estimate, not porting evidence.
+
+## E-01B proposal (not implemented)
+
+Smallest meaningful experiment: build one isolated Wine `ntdll`/kernelbase path on the existing supported POSIX host with a narrow compile-time host-call shim for only the specimen's output, VM reserve/commit/release, monotonic counter and current-process exit. Run the unmodified specimen under Wine and compare exact output, allocation contents/protection/release, counter monotonicity and exit status against the ordinary Wine backend. Keep wineserver and full signal/process startup unchanged initially; instrument which calls reach the shim. This exercises real Wine wrapper/NT code and measures the true boundary.
+
+Acceptance: pinned source SHA; reproducible build command; same binary and input; test records backend path and each shim call; exact stdout and exit code; allocation is writable only while committed and is released; counter nondecreasing with reported frequency; ordinary Wine baseline agrees. A required unshimmed host call must be listed as a discovered dependency, not silently forwarded. E-01B would **not** prove operation on ProtoOS, eliminate Linux ABI dependencies in Wine's remaining runtime, replace wineserver/signals/threading, validate arbitrary Windows programs, or establish kernel-vs-service placement. A truly ProtoOS-host execution would be a later experiment after an actual host adapter exists.
+
+## Reproduction commands and limitations
+
+From a Visual Studio Developer PowerShell with Windows SDK:
+
+```powershell
+.\docs\experiments\E-01A\verify.ps1
+# Later, only where Wine is installed and configured:
+.\docs\experiments\E-01A\verify.ps1 -RunWine
+```
+
+The script places EXE/OBJ under `%TEMP%\ProtoOS-E01A-test`, not the production tree. Current environment could not run it. No RAM, power or performance claim is made. Main QEMU boot path: **NOT TESTED**; no kernel code was changed and the repo has no OS boot path at this stage.
+
+## Validation summary
+
+- Source revision checkout: PASS (detached checkout at pinned commit).
+- Required project docs read: PASS.
+- Specimen compilation/import verification: NOT TESTED (missing compiler, SDK/linker/import tools).
+- Windows execution: NOT TESTED.
+- Wine execution/host syscall capture: NOT TESTED (Wine runtime unavailable).
+- ProtoOS compatibility/port: NOT TESTED; no claim made.
+- E-01B: proposal only, not implemented.
