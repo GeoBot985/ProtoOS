@@ -1,27 +1,49 @@
-# ProtoOS — Founding Project Documents
+# ProtoOS — Project Foundation and Development Plan
 
-This is the **documentation foundation only** for the ProtoOS project. It contains no operating-system implementation and commits the project to no immediate development milestone.
+ProtoOS is an original, portable, Rust-first (not Rust-only) operating-system project. This repository contains its governance and development-planning documents; it does not contain an OS implementation or authorise an immediate implementation milestone. The architecture is intentionally developed through bounded evidence-producing work.
 
-## Installation
-
-Copy `AGENTS.md` into the **root of the ProtoOS Codex project/repository**, and copy the `docs/` folder alongside it:
+## Project files
 
 ```text
 ProtoOS/
 ├── AGENTS.md
+├── README.md
+├── .gitignore
+├── .github/workflows/docs-integrity.yml
 └── docs/
     ├── FOUNDING_CHARTER.md
     ├── ARCHITECTURE_DECISIONS.md
-    └── OPEN_QUESTIONS.md
+    ├── OPEN_QUESTIONS.md
+    ├── DEVELOPMENT_PLAN.md
+    ├── INDEPENDENT_REVIEW.md
+    ├── DEVELOPMENT_ENVIRONMENT.md
+    └── PROJECT_STATUS.md
 ```
 
-Read and review the documents before treating the first capture as final. They are intended to preserve earlier explicit owner choices while distinguishing genuine open questions.
+## Governance
 
-Codex reads `AGENTS.md` as project instructions when a new session starts in the repository. The additional documents are **not automatically loaded as instructions**: `AGENTS.md` explicitly directs Codex to read them. Restart Codex/open a new session after placing or changing project instructions. Project instruction files must remain within Codex's instruction budget.
+- `AGENTS.md` gives Codex the standing project instructions and required reading order.
+- `docs/FOUNDING_CHARTER.md`, `docs/ARCHITECTURE_DECISIONS.md`, and `docs/OPEN_QUESTIONS.md` define the project vision, approved decisions, and unresolved questions.
+- `docs/DEVELOPMENT_PLAN.md` describes the evidence-driven phases; individual experiments and milestones still require authorisation.
+- `docs/INDEPENDENT_REVIEW.md` explains how to inspect committed source, Git history, CI and test artifacts independently.
+- `docs/PROJECT_STATUS.md` is a navigation aid, not evidence that code or tests work.
+- `.github/workflows/docs-integrity.yml` checks documentation integrity only. A green result is not evidence that the OS builds or boots.
 
-## Safeguard
+## Setting up a local Codex project
 
-The repository instructions require **explicit owner approval** for architecture changes, but agent instructions are not an immutable technical lock. Review diffs to foundational documents before merging, and consider adding automated change-control checks once implementation begins.
+When using a fresh clone, open the repository root as the Codex project. Codex reads `AGENTS.md` as project instructions; it is directed to read the other required documents because they are not automatically loaded as instructions. Restart or open a new Codex session after changing project instructions.
+
+The original foundation documents were intended to be copied into the root of the local ProtoOS project alongside `docs/`. If adapting them to another project folder, preserve the directory structure and review differences before replacing any existing files.
+
+## Safeguards
+
+The repository instructions require explicit owner approval for architecture changes, but agent instructions are not an immutable technical lock. Review diffs to foundational documents before merging, and use automated change-control checks where appropriate. Preserve existing architecture decisions and keep open questions unresolved until the owner decides them.
+
+## First non-coding check
+
+1. Confirm the repository is private and that the connected GitHub account can read it.
+2. Ask ChatGPT to independently read `AGENTS.md`, `docs/ARCHITECTURE_DECISIONS.md`, and `docs/DEVELOPMENT_PLAN.md` from the connected repository and report the exact commit SHA.
+3. Ask Codex to read the founding and development documents without editing them. Confirm its summary respects the exclusion of general Linux application compatibility.
 
 ## Quick verification prompt
 

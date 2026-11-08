@@ -53,7 +53,7 @@
 31. **Driver adapter scope:** How do we organise reusable version-pinned Linux API shims across selected driver families without recreating large parts of Linux, and how do we test their runtime semantics?
 32. **Device lifecycle:** How are bus discovery, interrupts, DMA, power state, dependency loading, driver restart, and hotplug coordinated across the core/auxiliary boundary?
 
-## Decisions explicitly *not* to infer## Decisions explicitly *not* to infer
+## Decisions explicitly *not* to infer
 
 - Linux driver reuse does not authorise Linux application binaries or Linux userspace ABI.
 - Wine's presence does not mean any particular Windows app is proven compatible.

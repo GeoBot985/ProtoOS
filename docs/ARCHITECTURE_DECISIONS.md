@@ -102,8 +102,6 @@
 
 ---
 
-## Directional choices that are not yet architectural approvals---
-
 ## Directional choices that are not yet architectural approvals
 
 | Topic | Current direction | Status |

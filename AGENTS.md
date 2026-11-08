@@ -10,6 +10,13 @@ Before proposing architecture, changing code, editing a contract, or planning a 
 2. `docs/ARCHITECTURE_DECISIONS.md` — approved decisions and their precise limits.
 3. `docs/OPEN_QUESTIONS.md` — deliberately undecided matters; do not fill in by assumption.
 
+Before proposing a milestone, conducting an experiment, or implementing a component, also read:
+
+- `docs/DEVELOPMENT_PLAN.md` — the evidence-driven phases and task acceptance standards.
+- `docs/INDEPENDENT_REVIEW.md` — how progress is verified from actual source, commits and test artifacts.
+
+`docs/PROJECT_STATUS.md` is a navigation aid, not evidence of implementation or test success. Independent ChatGPT inspection requires pushed commits in an accessible repository or an owner-provided source snapshot; uncommitted local work is not visible through GitHub. Include the Git commit SHA (or explicitly `UNCOMMITTED`), changed paths and actual command results in task handoffs. A green documentation-integrity workflow is not evidence that ProtoOS builds or boots.
+
 If one is missing or conflicts with another, **stop the affected work and report the discrepancy**. State which approved decisions and open questions apply to the task. Do not assume a previous conversation contains the current authoritative decision.
 
 ## Authority and change control

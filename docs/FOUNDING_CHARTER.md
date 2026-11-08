@@ -65,7 +65,7 @@ The architecture and roadmap evolve through **Explore → Decide → Design → 
 
 The "auxiliary ring" is a **logical architecture boundary**, not an assertion about x86 privilege levels or where every protocol runs. A capability being essential to the OS does not mean its implementation has to execute in privileged kernel space. Concrete process placement, interface semantics, DMA/interrupt mediation, and service-to-core communication remain open. Keep shared compatibility facilities targeted to selected hardware instead of recreating all Linux driver subsystems.
 
-## 3. Intended environment and software outcomes## 3. Intended environment and software outcomes
+## 3. Intended environment and software outcomes
 
 - **Virtual first:** QEMU for repeatable boot and system integration tests.
 - **Real hardware:** Raspberry Pi 5, 4 GB RAM, ARM64, as the first identified physical target.
