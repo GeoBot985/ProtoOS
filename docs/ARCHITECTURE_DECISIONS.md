@@ -84,7 +84,25 @@
 
 **Not decided:** Whether the kernel itself is replaceable, exact low-level contract boundaries, mandatory architecture parity, or initial ISA implementation order.
 
+## AD-008 — Stable core capabilities with an extensible auxiliary layer
+
+**Status:** APPROVED IN PRINCIPLE (boundary philosophy; not a selected kernel implementation)
+
+**Decision:** Define the common ProtoOS foundation around the essential capabilities of **input/output, storage, memory, and networking**, alongside the previously agreed execution and isolation mechanisms. Device-specific implementations and optional functionality belong in a replaceable **auxiliary layer** ("auxiliary ring"): examples include Wi-Fi, wired Ethernet, USB, Bluetooth, printers, and the relevant device drivers and compatibility adapters. New supported hardware should normally extend the auxiliary layer and reuse existing core contracts, without modifying the protected core.
+
+**Important interpretation:** "Core" here means **essential OS capabilities/contracts**, **not** a decision to place entire networking stacks, storage filesystems, or input subsystems inside the privileged kernel. The auxiliary ring is a conceptual component boundary, **not an x86 CPU privilege ring**. Kernel-versus-service placement, execution isolation, and call/IPC mechanisms remain undecided. Necessary CPU/interrupt/MMU mechanisms and hardware mediation still need platform-specific implementations.
+
+**Extension and change control:** Keep the protected core small, stable, and difficult to change, **not physically immutable**. Add device-specific behaviour and foreign-driver interfaces outside the core whenever sound. Change a core mechanism only if evidence identifies a fundamental deficiency and the owner explicitly approves the architectural revision. An agent must never expand core responsibilities merely for implementation convenience.
+
+**Linux driver reuse:** Develop only the Linux kernel API adapters and supporting semantics required by selected driver sources, preferably reusable across similar drivers. A successful first port does **not** imply that unrelated drivers automatically work; API versioning, kernel assumptions, device buses, DMA, concurrency, and required support subsystems must be examined and tested.
+
+**Intent:** Preserve portability and a lean baseline while allowing incremental device support without continually enlarging the privileged core.
+
+**Not decided:** Exact kernel structure; IPC versus shared-memory/direct-call boundaries; placement of protocol stacks, filesystems, and driver processes; DMA/IOMMU and interrupt mediation; driver isolation and failure recovery; lifecycle, power, and versioning of auxiliary components.
+
 ---
+
+## Directional choices that are not yet architectural approvals---
 
 ## Directional choices that are not yet architectural approvals
 
@@ -101,12 +119,13 @@
 
 ## Change record
 
+- **2026-11-08:** AD-008 approved in principle: core I/O, storage, memory and networking capabilities, with replaceable auxiliary device-specific implementations; privileged-kernel placement remains open.
 - **2026-11-08:** Initial authoritative capture of user-approved AD-001 through AD-007 and clarification that **general Linux application compatibility is explicitly out of scope**. No technical implementation decisions are implied by this documentation capture.
 
 ## Template for an additional decision
 
 ```text
-## AD-008 — <title>
+## AD-009 — <title>
 Status: PROPOSED | APPROVED | APPROVED IN PRINCIPLE | SUPERSEDED
 Date: YYYY-MM-DD
 Problem: ...
