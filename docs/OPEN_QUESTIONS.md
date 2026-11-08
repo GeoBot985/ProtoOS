@@ -46,7 +46,14 @@
 27. **Contract evolution:** Versioning and compatibility rules for approved module interfaces.
 28. **Testing strategy:** Host unit tests vs QEMU/real-metal system tests, failure injection, performance baselines and evidence recording.
 
-## Decisions explicitly *not* to infer
+## F. Core / auxiliary-ring boundaries (AD-008 direction agreed; mechanics open)
+
+29. **Essential capability contracts:** What exactly do core input/output, storage, memory, and networking interfaces guarantee, and which elements belong in separate services rather than privileged kernel code?
+30. **Auxiliary execution:** In-kernel versus isolated/user-space implementations, direct calls versus IPC/shared memory, and performance/failure isolation trade-offs.
+31. **Driver adapter scope:** How do we organise reusable version-pinned Linux API shims across selected driver families without recreating large parts of Linux, and how do we test their runtime semantics?
+32. **Device lifecycle:** How are bus discovery, interrupts, DMA, power state, dependency loading, driver restart, and hotplug coordinated across the core/auxiliary boundary?
+
+## Decisions explicitly *not* to infer## Decisions explicitly *not* to infer
 
 - Linux driver reuse does not authorise Linux application binaries or Linux userspace ABI.
 - Wine's presence does not mean any particular Windows app is proven compatible.
@@ -56,5 +63,7 @@
 - Low idle CPU usage does not prove low device/platform power.
 - A learned idle baseline does not prove an app can be safely frozen.
 - A convenient temporary implementation is not an approved permanent architecture.
+- An essential **core capability** does not mean its full implementation belongs inside a privileged kernel.
+- An **auxiliary ring** does not imply CPU hardware privilege rings or approval of a specific IPC/service model.
 
 Keep the list current as the owner approves design decisions. Move settled answers into `ARCHITECTURE_DECISIONS.md`, retaining enough rationale for future Codex sessions.
