@@ -19,7 +19,9 @@ if ($LASTEXITCODE) { throw 'dumpbin failed.' }
 $txt = $imports -join "`n"; $expected = 'GetStdHandle','WriteFile','VirtualAlloc','VirtualFree','QueryPerformanceCounter','QueryPerformanceFrequency','ExitProcess'
 $dlls = @([regex]::Matches($txt,'(?im)^\s*([A-Z0-9_.-]+\.dll)\s*$') | ForEach-Object {$_.Groups[1].Value})
 if ($dlls.Count -ne 1 -or $dlls[0] -ne 'KERNEL32.dll') { throw "Unexpected imported DLLs: $($dlls -join ',')" }
-foreach ($name in $expected) { if ($txt -notmatch ("(?m)\b" + [regex]::Escape($name) + "\b")) { throw "Missing import: $name" } }
+$actualImports = @([regex]::Matches($txt,'(?m)^\s+\d+\s+([A-Za-z_][A-Za-z0-9_]*)\s*$') | ForEach-Object {$_.Groups[1].Value} | Sort-Object -Unique)
+$expectedSorted = @($expected | Sort-Object -Unique)
+if (Compare-Object $expectedSorted $actualImports) { throw "Import function set mismatch. Expected: $($expectedSorted -join ','); actual: $($actualImports -join ',')" }
 if ($RunWine) { $wine=Get-Command wine.exe -ErrorAction SilentlyContinue; if(!$wine){throw 'Wine runtime unavailable.'}; $run=& $wine.Source $exe 2>&1 } else { $run=& $exe 2>&1 }
 $code=$LASTEXITCODE; $actual=($run|Out-String).Trim(); $want='E-01A: stdout, allocation, timing, exit'
 if ($code -ne 0) { throw "Execution exit code $code" }; if ($actual -ne $want) { throw "Unexpected stdout: [$actual]" }
