@@ -1,0 +1,6 @@
+CSV schema: PASS
+Imported DLLs: KERNEL32.dll
+Imported functions: GetStdHandle,WriteFile,VirtualAlloc,VirtualFree,QueryPerformanceCounter,QueryPerformanceFrequency,ExitProcess
+Stdout: E-01A: stdout, allocation, timing, exit
+Exit code: 0
+Assertions: PASS

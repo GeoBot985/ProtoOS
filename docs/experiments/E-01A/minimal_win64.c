@@ -15,6 +15,7 @@ int main(void)
     page = VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     if (!page) ExitProcess(3);
     *(volatile DWORD *)page = 0xE01A;
+    if (*(volatile DWORD *)page != 0xE01A) ExitProcess(6);
     if (!QueryPerformanceFrequency(&frequency) ||
         !QueryPerformanceCounter(&before) ||
         !QueryPerformanceCounter(&after) || after.QuadPart < before.QuadPart)
@@ -22,3 +23,5 @@ int main(void)
     if (!VirtualFree(page, 0, MEM_RELEASE)) ExitProcess(5);
     ExitProcess(0);
 }
+
+

@@ -1,15 +1,15 @@
 # ProtoOS — Project Status Index
 
-**Updated:** 2026-11-08  
+**Updated:** 2026-11-08 (E-01A completion)  
 **Status:** Documentation/architectural discovery only. **No ProtoOS kernel or OS implementation is claimed by this status file.**
 
 ## Current development stage
 
 - **Plan:** Approved three-phase iterative strategy; experiment details and build milestones still proposed.
-- **Phase 1 (feasibility):** Not authorised / not started.
+- **Phase 1 (feasibility):** E-01A documented and natively validated; Wine baseline remains untested.
 - **Phase 2 (bootable skeleton):** Not started.
 - **Phase 3 (contracted modules):** Not started.
-- **Independent review:** GitHub access and commit verification not yet established.
+- **Independent review:** Private GitHub repository active; pushed main commits available to connected reviewer.
 
 ## Evidence index
 
@@ -32,3 +32,4 @@ This file is a **navigation aid only** and not independent proof. For each futur
 - Phase 1 feasibility: E-01A source investigation documented; Windows x64 specimen build, PE import inspection, and native execution PASS. See `docs/experiments/E-01A-WINE-DEPENDENCIES.md` and adjacent CSV/source/script.
 - Wine-on-Linux baseline: **NOT TESTED**; Wine, WSL, Docker and Podman are unavailable. No Wine port or ProtoOS compatibility is claimed.
 - GitHub independent review: private repository `GeoBot985/ProtoOS`, `main`; this status is updated in the E-01A completion commit.
+
