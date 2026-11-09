@@ -1,0 +1,88 @@
+name: M-01 QEMU kernel regression
+
+on:
+  pull_request:
+    paths:
+      - "kernel/**"
+      - "docs/milestones/M-01-KERNEL-FOUNDATION.md"
+      - ".github/workflows/m01-qemu-regression.yml"
+  push:
+    branches: [main, milestone/m01-kernel-foundation]
+    paths:
+      - "kernel/**"
+      - "docs/milestones/M-01-KERNEL-FOUNDATION.md"
+      - ".github/workflows/m01-qemu-regression.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  m01-qemu-regression:
+    name: Build, validate and boot M-01
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      PROTOOS_M01_SOURCE_SHA: ${{ github.sha }}
+      M01_CACHE_DIR: ${{ runner.temp }}/protoos-m01
+    steps:
+      - name: Check out the exact source revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Install pinned QEMU
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes qemu-system-x86=1:8.2.2+ds-0ubuntu1.18
+          qemu-system-x86_64 --version
+          dpkg-query --show --showformat='${Package} ${Version}\n' qemu-system-x86
+
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install nightly-2026-11-08 --profile minimal \
+            --component llvm-tools-preview --component rust-src \
+            --target x86_64-unknown-none
+          rustc +nightly-2026-11-08 --version --verbose
+          cargo +nightly-2026-11-08 --version
+
+      - name: Check Rust formatting
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo fmt --all -- --check
+
+      - name: Build locked kernel and boot image
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$M01_CACHE_DIR/evidence"
+          python3 kernel/scripts/build.py 2>&1 | tee "$M01_CACHE_DIR/evidence/ci-build.log"
+
+      - name: Run validator positive and negative controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s kernel/tests -v 2>&1 | \
+            tee "$M01_CACHE_DIR/evidence/ci-validator-tests.log"
+
+      - name: Run three independent QEMU boots
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 kernel/scripts/run_qemu.py --runs 3 --timeout 20 2>&1 | \
+            tee "$M01_CACHE_DIR/evidence/ci-qemu-runs.log"
+
+      - name: Upload image, build metadata and raw boot evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: m01-qemu-${{ github.sha }}
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            ${{ runner.temp }}/protoos-m01/artifacts/*
+            ${{ runner.temp }}/protoos-m01/evidence/*

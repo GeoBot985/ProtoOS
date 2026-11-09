@@ -51,3 +51,10 @@ prototypes/dos-host/src/*.egg-info/
 prototypes/dos-host/examples/*.com
 
 ProtoOS_Project_Foundation/
+
+# Cargo build products in nested kernel workspaces
+**/target/
+
+# Python verification-script caches
+__pycache__/
+*.py[cod]

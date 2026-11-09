@@ -1,36 +1,36 @@
 # ProtoOS — Project Status Index
 
-**Updated:** 2026-11-08 (P-01 DOS Host experiment completion)
-**Status:** Documentation/architectural discovery only. **No ProtoOS kernel or OS implementation is claimed by this status file.**
+**Updated:** 2026-11-09
+**Status:** M-01 is authorized and under verification on its isolated milestone branch. No M-01 source is integrated into main yet.
 
 ## Current development stage
 
-- **Plan:** AD-009 Prototype Portfolio approved. Independent hosted prototypes precede kernel design; individual new experiments and kernel milestones require separate authorisation.
-- **Phase 1 (feasibility):** E-01A documented; native Windows and Wine 11.0/Ubuntu WSL2 baselines pass.
-- **Evidence synthesis / architecture selection:** Not started; no kernel design approved.
-- **OS construction / continuous integration:** Not authorised or started.
-- **Independent review:** Private GitHub repository active; pushed main commits available to connected reviewer.
+- **Approved architecture:** AD-016 records the bounded first integrated kernel foundation; OQ-7, OQ-25 and OQ-26 carry the M-01-only selections. Other architectural questions remain open.
+- **Prototype Portfolio:** Independent host experiments and R-01 evidence synthesis remain isolated from production source.
+- **M-00:** Completed x86-64 QEMU bootstrap/isolation experiment on milestone/m00-native-bootstrap-isolation. Not a production kernel.
+- **P-09:** Completed hosted native service-boundary experiment on prototype/p09-native-service-boundary. Not a production service/IPC implementation.
+- **M-01:** Owner-issued goal is in progress on milestone/m01-kernel-foundation. Local build, validator and three QEMU runs pass. Hosted workflow and main integration are pending.
+- **Independent review:** Private GitHub repository GeoBot985/ProtoOS; inspect pushed commits and workflow artifacts directly.
 
 ## Evidence index
 
 | Claim | Evidence | Status |
 |---|---|---|
-| Founding philosophy captured | `docs/FOUNDING_CHARTER.md` | Documented |
-| Decisions and open questions recorded | `docs/ARCHITECTURE_DECISIONS.md`; `docs/OPEN_QUESTIONS.md` | Documented |
-| Development method captured | `docs/DEVELOPMENT_PLAN.md` | Documented |
-| QEMU boot | None | **NOT TESTED / NOT IMPLEMENTED** |
-| Raspberry Pi 5 boot | None | **NOT TESTED / NOT IMPLEMENTED** |
-| Wine port to ProtoOS | None | **NOT TESTED / NOT IMPLEMENTED** (Wine-on-Ubuntu baseline passes; no ProtoOS port) |
-| Linux driver adaptation | None | **NOT TESTED / NOT IMPLEMENTED** |
-| P-01 DOS Host hosted specimen | `docs/experiments/P-01-DOS-HOST.md`; `prototypes/dos-host/` | **PASS — isolated emulator experiment, not a ProtoOS OS capability** |
+| Founding philosophy and approved architecture | docs/FOUNDING_CHARTER.md; docs/ARCHITECTURE_DECISIONS.md | Recorded |
+| Development strategy and unresolved choices | docs/DEVELOPMENT_PLAN.md; docs/OPEN_QUESTIONS.md | Recorded; OQ details remain open |
+| E-01A Windows specimen and Wine 11.0 Ubuntu baseline | docs/experiments/E-01A-WINE-DEPENDENCIES.md; docs/LOCAL_WSL_WINE.md | PASS; does not demonstrate a ProtoOS Wine host |
+| P-01 DOS host | docs/experiments/P-01-DOS-HOST.md; prototypes/dos-host/ | PASS; isolated emulator experiment |
+| P-02 through P-09 and R-01 | corresponding remote branches prototype/p02 through prototype/p09 and review/r01-portfolio-synthesis | Independent experiments/synthesis; not production integrations |
+| M-00 x86-64 QEMU isolation | milestone/m00-native-bootstrap-isolation; docs/milestones/M-00-NATIVE-ISOLATION.md | PASS; isolated experiment |
+| M-01 bootable kernel | milestone/m01-kernel-foundation; docs/milestones/M-01-KERNEL-FOUNDATION.md | Local G0–G5 evidence PASS; hosted check and main integration pending |
+| Production QEMU boot on main | No M-01 files integrated yet | NOT YET VERIFIED |
+
+## M-01 scope boundary
+
+The goal covers a Rust-first no_std x86-64 QEMU boot, supervisor page tables, GDT/TSS/IDT and exception handling, two fixed CPL3 test contexts, memory isolation, fault containment and automated regression checks.
+
+It does not implement a production scheduler, dynamic processes, application loader, permanent syscall ABI, resource manager, IPC/service system, general allocator, driver framework, filesystem, networking, GUI, Wine host, ARM64 or physical-device support. M-02 and subsequent milestones require separate owner approval.
 
 ## Reporting convention
 
-This file is a **navigation aid only** and not independent proof. For each future milestone, attach: **commit SHA**, code paths, test command/results, CI artifact/log location, target architecture, and unresolved questions. The owner can request direct code and CI review via `INDEPENDENT_REVIEW.md`.
-
-## E-01A update (2026-11-08)
-
-- Phase 1 feasibility: E-01A source investigation documented; Windows x64 specimen build, PE import inspection, and native execution PASS. See `docs/experiments/E-01A-WINE-DEPENDENCIES.md` and adjacent CSV/source/script.
-- Wine-on-Linux baseline: **PASS** (Ubuntu 24.04.5 under local WSL2, Wine 11.0, three runs); see `docs/LOCAL_WSL_WINE.md` and `docs/experiments/E-01A/wine-11.0-run-2026-11-08/`. No Wine port or ProtoOS compatibility is claimed.
-- GitHub independent review: private repository `GeoBot985/ProtoOS`, `main`; this status is updated in the E-01A completion commit.
-
+This index does not prove a feature works. Use the exact source commit, workflow run/artifacts and reproducible commands in the milestone report. A documentation-integrity job is not OS build or boot evidence.

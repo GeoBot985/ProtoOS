@@ -1,0 +1,580 @@
+//! Minimal x86-64 GDT, TSS, IDT and exception diagnostics for M-01.
+use core::arch::{asm, global_asm};
+
+const KERNEL_CODE: u64 = 0x00af_9a00_0000_ffff;
+const KERNEL_DATA: u64 = 0x00cf_9200_0000_ffff;
+const USER_DATA: u64 = 0x00cf_f200_0000_ffff;
+const USER_CODE: u64 = 0x00af_fa00_0000_ffff;
+const TSS_TYPE_PRESENT: u64 = 0x89 << 40;
+const USER_RETURN_MAGIC: u64 = 0x4d30_3055_5345_52;
+const USER_FAULT_MAGIC: u64 = 0x4d30_3046_4155_4c54;
+
+#[unsafe(no_mangle)]
+static mut M01_ACTIVE_KERNEL_RSP: u64 = 0;
+static mut ACTIVE_USER_CONTEXT: u8 = 0;
+static mut ACTIVE_TEST_ID: u8 = 0;
+static mut ACTIVE_PROBE_ID: u8 = 0;
+static mut EXPECTED_FAULT_ADDRESS: u64 = 0;
+static mut EXPECTED_FAULT_ERROR: u64 = 0;
+static mut LAST_OUTCOME: u8 = 0;
+static mut LAST_FAULT_VECTOR: u64 = 0;
+static mut LAST_FAULT_CPL: u64 = 0;
+static mut LAST_FAULT_ADDRESS: u64 = 0;
+static mut LAST_FAULT_ERROR: u64 = 0;
+
+#[derive(Clone, Copy)]
+pub struct UserOutcome {
+    pub completed: bool,
+    pub vector: u64,
+    pub cpl: u64,
+    pub address: u64,
+    pub error: u64,
+}
+
+#[repr(C, packed)]
+struct Tss {
+    reserved0: u32,
+    rsp0: u64,
+    rsp1: u64,
+    rsp2: u64,
+    reserved1: u64,
+    ist: [u64; 7],
+    reserved2: u64,
+    reserved3: u16,
+    iomap_base: u16,
+}
+
+impl Tss {
+    const fn new() -> Self {
+        Self {
+            reserved0: 0,
+            rsp0: 0,
+            rsp1: 0,
+            rsp2: 0,
+            reserved1: 0,
+            ist: [0; 7],
+            reserved2: 0,
+            reserved3: 0,
+            iomap_base: core::mem::size_of::<Self>() as u16,
+        }
+    }
+}
+
+#[repr(C, packed)]
+#[derive(Clone, Copy)]
+struct Gate {
+    offset_low: u16,
+    selector: u16,
+    ist: u8,
+    attributes: u8,
+    offset_mid: u16,
+    offset_high: u32,
+    reserved: u32,
+}
+
+impl Gate {
+    const fn missing() -> Self {
+        Self {
+            offset_low: 0,
+            selector: 0,
+            ist: 0,
+            attributes: 0,
+            offset_mid: 0,
+            offset_high: 0,
+            reserved: 0,
+        }
+    }
+
+    fn interrupt(handler: u64, ist: u8) -> Self {
+        Self {
+            offset_low: handler as u16,
+            selector: 0x08,
+            ist: ist & 7,
+            attributes: 0x8e,
+            offset_mid: (handler >> 16) as u16,
+            offset_high: (handler >> 32) as u32,
+            reserved: 0,
+        }
+    }
+}
+
+#[repr(C, packed)]
+struct DescriptorPointer {
+    limit: u16,
+    base: u64,
+}
+
+#[repr(C, align(16))]
+struct Stack([u8; 16 * 1024]);
+
+static mut GDT: [u64; 7] = [0; 7];
+static mut TSS: Tss = Tss::new();
+static mut IDT: [Gate; 256] = [Gate::missing(); 256];
+static mut RING0_STACK: Stack = Stack([0; 16 * 1024]);
+static mut DOUBLE_FAULT_STACK: Stack = Stack([0; 16 * 1024]);
+static mut EXPECTING_PAGE_FAULT: bool = false;
+
+unsafe extern "C" {
+    fn m01_load_gdt(pointer: *const DescriptorPointer);
+    fn m01_isr0();
+    fn m01_isr1();
+    fn m01_isr2();
+    fn m01_isr3();
+    fn m01_isr4();
+    fn m01_isr5();
+    fn m01_isr6();
+    fn m01_isr7();
+    fn m01_isr8();
+    fn m01_isr9();
+    fn m01_isr10();
+    fn m01_isr11();
+    fn m01_isr12();
+    fn m01_isr13();
+    fn m01_isr14();
+    fn m01_isr15();
+    fn m01_isr16();
+    fn m01_isr17();
+    fn m01_isr18();
+    fn m01_isr19();
+    fn m01_isr20();
+    fn m01_isr21();
+    fn m01_isr22();
+    fn m01_isr23();
+    fn m01_isr24();
+    fn m01_isr25();
+    fn m01_isr26();
+    fn m01_isr27();
+    fn m01_isr28();
+    fn m01_isr29();
+    fn m01_isr30();
+    fn m01_isr31();
+    fn m01_isr128();
+    fn m01_isr129();
+    fn m01_privileged_pf_probe();
+    fn m01_privileged_pf_recover();
+    fn m01_enter_user(entry: u64, stack: u64);
+}
+
+global_asm!(
+    r#"
+.macro ISR_NOERR n
+.global m01_isr\n
+m01_isr\n:
+    push 0
+    push \n
+    jmp m01_exception_common
+.endm
+.macro ISR_ERR n
+.global m01_isr\n
+m01_isr\n:
+    push \n
+    jmp m01_exception_common
+.endm
+ISR_NOERR 0
+ISR_NOERR 1
+ISR_NOERR 2
+ISR_NOERR 3
+ISR_NOERR 4
+ISR_NOERR 5
+ISR_NOERR 6
+ISR_NOERR 7
+ISR_ERR 8
+ISR_NOERR 9
+ISR_ERR 10
+ISR_ERR 11
+ISR_ERR 12
+ISR_ERR 13
+ISR_ERR 14
+ISR_NOERR 15
+ISR_NOERR 16
+ISR_ERR 17
+ISR_NOERR 18
+ISR_NOERR 19
+ISR_NOERR 20
+ISR_ERR 21
+ISR_NOERR 22
+ISR_NOERR 23
+ISR_NOERR 24
+ISR_NOERR 25
+ISR_NOERR 26
+ISR_NOERR 27
+ISR_NOERR 28
+ISR_ERR 29
+ISR_ERR 30
+ISR_NOERR 31
+ISR_NOERR 128
+ISR_NOERR 129
+
+.global m01_exception_common
+m01_exception_common:
+    cld
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rbp
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+    mov r12, rsp
+    mov rdi, [r12 + 120]
+    mov rsi, [r12 + 128]
+    mov rdx, [r12 + 136]
+    mov rcx, [r12 + 144]
+    mov r8,  [r12 + 152]
+    mov r9,  [r12 + 112]
+    and rsp, -16
+    call m01_exception_dispatch
+    mov [r12 + 136], rax
+    movabs rdx, 0x4d303055534552
+    cmp rax, rdx
+    je .Luser_return
+    movabs rdx, 0x4d30304641554c54
+    cmp rax, rdx
+    jne .Lnormal_exception_return
+    cmp qword ptr [r12 + 120], 14
+    jne .Lnormal_exception_return
+.Luser_return:
+    mov rsp, qword ptr [rip + M01_ACTIVE_KERNEL_RSP]
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    pop rbp
+    ret
+.Lnormal_exception_return:
+    mov rsp, r12
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 16
+    iretq
+"#
+);
+
+#[unsafe(no_mangle)]
+extern "C" fn m01_exception_dispatch(
+    vector: u64,
+    error: u64,
+    rip: u64,
+    cs: u64,
+    rflags: u64,
+    saved_rax: u64,
+) -> u64 {
+    let cpl = cs & 3;
+    if vector == 3 {
+        if cpl == 0 {
+            crate::serial::line("M01|EXCEPTION|INT3|CPL0|PASS");
+            return rip;
+        }
+        crate::serial::line("M01|EXCEPTION|FAIL|INT3-CPL");
+        crate::exit_qemu(0x11)
+    }
+    if vector == 129 {
+        let context = unsafe { core::ptr::addr_of!(ACTIVE_USER_CONTEXT).read_volatile() };
+        let test_id = unsafe { core::ptr::addr_of!(ACTIVE_TEST_ID).read_volatile() };
+        if cpl == 3 && saved_rax == test_id as u64 && test_id != 0 && (context == 1 || context == 2)
+        {
+            unsafe {
+                core::ptr::addr_of_mut!(ACTIVE_PROBE_ID).write_volatile(test_id);
+            }
+            return rip;
+        }
+        crate::serial::line("M01|EXCEPTION|FAIL|PROBE-ANNOUNCE");
+        crate::serial::hex("M01|EXCEPTION|CPL|", cpl);
+        crate::serial::hex("M01|EXCEPTION|RAX|", saved_rax);
+        crate::exit_qemu(0x11)
+    }
+    if vector == 128 {
+        let context = unsafe { core::ptr::addr_of!(ACTIVE_USER_CONTEXT).read_volatile() };
+        let test_id = unsafe { core::ptr::addr_of!(ACTIVE_TEST_ID).read_volatile() };
+        let active_probe = unsafe { core::ptr::addr_of!(ACTIVE_PROBE_ID).read_volatile() };
+        let expected_fault = unsafe { core::ptr::addr_of!(EXPECTED_FAULT_ADDRESS).read_volatile() };
+        if cpl == 3
+            && saved_rax == 1
+            && test_id == active_probe
+            && ((rflags >> 12) & 3) == 0
+            && expected_fault == 0
+        {
+            unsafe {
+                core::ptr::addr_of_mut!(LAST_OUTCOME).write_volatile(1);
+            }
+            crate::serial::hex("M01|USER|COMPLETION|TEST_ID|", test_id as u64);
+            if context == 1 {
+                crate::serial::line("M01|USER|A|CPL3|COMPLETE");
+            } else if context == 2 {
+                crate::serial::line("M01|USER|B|CPL3|COMPLETE");
+            }
+            return USER_RETURN_MAGIC;
+        }
+        crate::serial::line("M01|EXCEPTION|FAIL|USER-COMPLETION");
+        crate::serial::hex("M01|EXCEPTION|CPL|", cpl);
+        crate::serial::hex("M01|EXCEPTION|RAX|", saved_rax);
+        crate::exit_qemu(0x11)
+    }
+    crate::serial::hex("M01|EXCEPTION|ERROR|", error);
+    let cr2: u64;
+    unsafe {
+        asm!("mov {}, cr2", out(reg) cr2, options(nomem, nostack, preserves_flags));
+    }
+    if vector == 14 && cpl == 3 {
+        let context = unsafe { core::ptr::addr_of!(ACTIVE_USER_CONTEXT).read_volatile() };
+        let test_id = unsafe { core::ptr::addr_of!(ACTIVE_TEST_ID).read_volatile() };
+        let active_probe = unsafe { core::ptr::addr_of!(ACTIVE_PROBE_ID).read_volatile() };
+        let expected_address =
+            unsafe { core::ptr::addr_of!(EXPECTED_FAULT_ADDRESS).read_volatile() };
+        let expected_error = unsafe { core::ptr::addr_of!(EXPECTED_FAULT_ERROR).read_volatile() };
+        if test_id != 0
+            && active_probe == test_id
+            && expected_address == cr2
+            && expected_error == error
+            && (context == 1 || context == 2)
+            && ((rflags >> 12) & 3) == 0
+        {
+            unsafe {
+                core::ptr::addr_of_mut!(LAST_OUTCOME).write_volatile(2);
+                core::ptr::addr_of_mut!(LAST_FAULT_VECTOR).write_volatile(vector);
+                core::ptr::addr_of_mut!(LAST_FAULT_CPL).write_volatile(cpl);
+                core::ptr::addr_of_mut!(LAST_FAULT_ADDRESS).write_volatile(cr2);
+                core::ptr::addr_of_mut!(LAST_FAULT_ERROR).write_volatile(error);
+            }
+            crate::serial::hex("M01|FAULT|TEST_ID|", test_id as u64);
+            crate::serial::hex("M01|FAULT|VECTOR|", vector);
+            crate::serial::hex("M01|FAULT|CPL|", cpl);
+            crate::serial::hex("M01|FAULT|CR2|", cr2);
+            crate::serial::hex("M01|FAULT|ERROR|", error);
+            return USER_FAULT_MAGIC;
+        }
+    }
+    if vector == 14 && cpl == 0 && error == 0 && cr2 == 0x1000_0000 {
+        let expected = unsafe { core::ptr::addr_of!(EXPECTING_PAGE_FAULT).read_volatile() };
+        if expected {
+            crate::serial::hex("M01|EXCEPTION|PAGE_FAULT|VECTOR|", vector);
+            crate::serial::hex("M01|EXCEPTION|PAGE_FAULT|CPL|", cpl);
+            crate::serial::hex("M01|EXCEPTION|PAGE_FAULT|CR2|", cr2);
+            crate::serial::hex("M01|EXCEPTION|PAGE_FAULT|ERROR|", error);
+            crate::serial::line("M01|EXCEPTION|PAGE_FAULT|RECOVERED|PASS");
+            return m01_privileged_pf_recover as *const () as u64;
+        }
+    }
+    crate::serial::line("M01|EXCEPTION|FAIL|UNEXPECTED");
+    crate::serial::hex("M01|EXCEPTION|VECTOR|", vector);
+    crate::serial::hex("M01|EXCEPTION|CPL|", cpl);
+    crate::serial::hex("M01|EXCEPTION|RIP|", rip);
+    if vector == 14 {
+        crate::serial::hex("M01|EXCEPTION|CR2|", cr2);
+    }
+    crate::exit_qemu(0x11)
+}
+
+pub unsafe fn install() -> Result<(), &'static str> {
+    unsafe {
+        asm!("cli", options(nomem, nostack, preserves_flags));
+    }
+    let gdt = core::ptr::addr_of_mut!(GDT).cast::<u64>();
+    let tss = core::ptr::addr_of_mut!(TSS);
+    let ring0_top = unsafe {
+        core::ptr::addr_of_mut!(RING0_STACK)
+            .cast::<u8>()
+            .add(core::mem::size_of::<Stack>()) as u64
+    };
+    let df_top = unsafe {
+        core::ptr::addr_of_mut!(DOUBLE_FAULT_STACK)
+            .cast::<u8>()
+            .add(core::mem::size_of::<Stack>()) as u64
+    };
+    unsafe {
+        core::ptr::addr_of_mut!((*tss).rsp0).write_unaligned(ring0_top);
+        core::ptr::addr_of_mut!((*tss).ist[0]).write_unaligned(df_top);
+        gdt.add(0).write_volatile(0);
+        gdt.add(1).write_volatile(KERNEL_CODE);
+        gdt.add(2).write_volatile(KERNEL_DATA);
+        gdt.add(3).write_volatile(USER_DATA);
+        gdt.add(4).write_volatile(USER_CODE);
+        let base = tss as u64;
+        let limit = (core::mem::size_of::<Tss>() - 1) as u64;
+        let low = (limit & 0xffff)
+            | ((base & 0x00ff_ffff) << 16)
+            | TSS_TYPE_PRESENT
+            | (((limit >> 16) & 0xf) << 48)
+            | (((base >> 24) & 0xff) << 56);
+        gdt.add(5).write_volatile(low);
+        gdt.add(6).write_volatile(base >> 32);
+    }
+    let gdt_pointer = DescriptorPointer {
+        limit: (7 * 8 - 1) as u16,
+        base: gdt as u64,
+    };
+    unsafe {
+        m01_load_gdt(&gdt_pointer);
+    }
+
+    let handlers: [usize; 32] = [
+        m01_isr0 as *const () as usize,
+        m01_isr1 as *const () as usize,
+        m01_isr2 as *const () as usize,
+        m01_isr3 as *const () as usize,
+        m01_isr4 as *const () as usize,
+        m01_isr5 as *const () as usize,
+        m01_isr6 as *const () as usize,
+        m01_isr7 as *const () as usize,
+        m01_isr8 as *const () as usize,
+        m01_isr9 as *const () as usize,
+        m01_isr10 as *const () as usize,
+        m01_isr11 as *const () as usize,
+        m01_isr12 as *const () as usize,
+        m01_isr13 as *const () as usize,
+        m01_isr14 as *const () as usize,
+        m01_isr15 as *const () as usize,
+        m01_isr16 as *const () as usize,
+        m01_isr17 as *const () as usize,
+        m01_isr18 as *const () as usize,
+        m01_isr19 as *const () as usize,
+        m01_isr20 as *const () as usize,
+        m01_isr21 as *const () as usize,
+        m01_isr22 as *const () as usize,
+        m01_isr23 as *const () as usize,
+        m01_isr24 as *const () as usize,
+        m01_isr25 as *const () as usize,
+        m01_isr26 as *const () as usize,
+        m01_isr27 as *const () as usize,
+        m01_isr28 as *const () as usize,
+        m01_isr29 as *const () as usize,
+        m01_isr30 as *const () as usize,
+        m01_isr31 as *const () as usize,
+    ];
+    let idt = core::ptr::addr_of_mut!(IDT).cast::<Gate>();
+    for vector in 0..32 {
+        let gate = Gate::interrupt(handlers[vector] as u64, if vector == 8 { 1 } else { 0 });
+        unsafe {
+            idt.add(vector).write_unaligned(gate);
+        }
+    }
+    unsafe {
+        let mut completion_gate = Gate::interrupt(m01_isr128 as *const () as u64, 0);
+        completion_gate.attributes = 0xee; // present, DPL 3, 64-bit interrupt gate
+        idt.add(128).write_unaligned(completion_gate);
+        let mut probe_gate = Gate::interrupt(m01_isr129 as *const () as u64, 0);
+        probe_gate.attributes = 0xee;
+        idt.add(129).write_unaligned(probe_gate);
+    }
+    let idt_pointer = DescriptorPointer {
+        limit: (core::mem::size_of::<[Gate; 256]>() - 1) as u16,
+        base: idt as u64,
+    };
+    unsafe {
+        asm!("lidt [{}]", in(reg) &idt_pointer, options(readonly, nostack, preserves_flags));
+    }
+    Ok(())
+}
+
+pub unsafe fn test_privileged_page_fault() {
+    unsafe {
+        core::ptr::addr_of_mut!(EXPECTING_PAGE_FAULT).write_volatile(true);
+    }
+    unsafe {
+        m01_privileged_pf_probe();
+    }
+    unsafe {
+        core::ptr::addr_of_mut!(EXPECTING_PAGE_FAULT).write_volatile(false);
+    }
+}
+
+pub unsafe fn enter_user(
+    context: u8,
+    test_id: u8,
+    expected_address: u64,
+    expected_error: u64,
+    entry: u64,
+    stack: u64,
+) -> UserOutcome {
+    unsafe {
+        core::ptr::addr_of_mut!(ACTIVE_USER_CONTEXT).write_volatile(context);
+        core::ptr::addr_of_mut!(ACTIVE_TEST_ID).write_volatile(test_id);
+        core::ptr::addr_of_mut!(ACTIVE_PROBE_ID).write_volatile(0);
+        core::ptr::addr_of_mut!(EXPECTED_FAULT_ADDRESS).write_volatile(expected_address);
+        core::ptr::addr_of_mut!(EXPECTED_FAULT_ERROR).write_volatile(expected_error);
+        core::ptr::addr_of_mut!(LAST_OUTCOME).write_volatile(0);
+    }
+    unsafe {
+        m01_enter_user(entry, stack);
+    }
+    let outcome = UserOutcome {
+        completed: unsafe { core::ptr::addr_of!(LAST_OUTCOME).read_volatile() == 1 },
+        vector: unsafe { core::ptr::addr_of!(LAST_FAULT_VECTOR).read_volatile() },
+        cpl: unsafe { core::ptr::addr_of!(LAST_FAULT_CPL).read_volatile() },
+        address: unsafe { core::ptr::addr_of!(LAST_FAULT_ADDRESS).read_volatile() },
+        error: unsafe { core::ptr::addr_of!(LAST_FAULT_ERROR).read_volatile() },
+    };
+    unsafe {
+        core::ptr::addr_of_mut!(ACTIVE_USER_CONTEXT).write_volatile(0);
+        core::ptr::addr_of_mut!(ACTIVE_TEST_ID).write_volatile(0);
+        core::ptr::addr_of_mut!(ACTIVE_PROBE_ID).write_volatile(0);
+        core::ptr::addr_of_mut!(EXPECTED_FAULT_ADDRESS).write_volatile(0);
+        core::ptr::addr_of_mut!(EXPECTED_FAULT_ERROR).write_volatile(0);
+    }
+    outcome
+}
+
+global_asm!(
+    r#"
+.global m01_load_gdt
+m01_load_gdt:
+    lgdt [rdi]
+    push 0x08
+    lea rax, [rip + 1f]
+    push rax
+    retfq
+1:
+    mov ax, 0x10
+    mov ds, ax
+    mov es, ax
+    mov ss, ax
+    mov ax, 0x28
+    ltr ax
+    ret
+
+.global m01_privileged_pf_probe
+m01_privileged_pf_probe:
+    mov rax, qword ptr [0x10000000]
+.global m01_privileged_pf_recover
+m01_privileged_pf_recover:
+    ret
+
+.global m01_enter_user
+m01_enter_user:
+    push rbp
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov qword ptr [rip + M01_ACTIVE_KERNEL_RSP], rsp
+    push 0x1b
+    push rsi
+    push 0x2
+    push 0x23
+    push rdi
+    iretq
+"#
+);

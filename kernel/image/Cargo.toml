@@ -1,0 +1,9 @@
+[package]
+name = "m01-image"
+version = "0.1.0"
+edition = "2024"
+build = "build.rs"
+
+[build-dependencies]
+bootloader = { version = "=0.11.17", default-features = false, features = ["bios"] }
+kernel = { path = "../core", artifact = "bin", target = "x86_64-unknown-none" }

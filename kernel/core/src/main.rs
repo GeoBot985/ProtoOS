@@ -1,0 +1,287 @@
+#![no_std]
+#![no_main]
+
+use bootloader_api::{BootInfo, BootloaderConfig, config::Mapping, entry_point};
+
+const BOOTLOADER_CONFIG: BootloaderConfig = {
+    let mut config = BootloaderConfig::new_default();
+    // Temporary inspection window used only to copy the boot stack's physical
+    // frames into the ProtoOS-owned page tables before replacing CR3.
+    config.mappings.physical_memory = Some(Mapping::FixedAddress(0x0000_4000_0000_0000));
+    config
+};
+
+entry_point!(kernel_main, config = &BOOTLOADER_CONFIG);
+
+mod arch;
+pub use arch::x86_64::boot::{exit_qemu, serial};
+use arch::x86_64::{boot, contexts, exceptions, paging};
+
+fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
+    serial::init();
+    serial::line("M01|BOOT|START");
+
+    let (cr0, cr4, efer) = boot::cpu_state();
+    if (cr0 & (1 << 31)) == 0 || (cr4 & (1 << 5)) == 0 || (efer & (1 << 10)) == 0 {
+        serial::line("M01|BOOT|FAIL|long-mode-state");
+        exit_qemu(0x11)
+    }
+
+    serial::line("M01|BOOT|LONG_MODE");
+    let kernel_offset = _boot_info.kernel_image_offset;
+    let physical_offset = match _boot_info.physical_memory_offset.into_option() {
+        Some(offset) => offset,
+        None => {
+            serial::line("M01|MMU|FAIL|missing-physical-memory-map");
+            exit_qemu(0x11)
+        }
+    };
+    let paging = match unsafe {
+        paging::install(
+            kernel_offset,
+            physical_offset,
+            _boot_info.kernel_stack_bottom,
+            _boot_info.kernel_stack_len,
+        )
+    } {
+        Ok(report) => report,
+        Err(_) => {
+            serial::line("M01|MMU|FAIL|cr3-install");
+            exit_qemu(0x11)
+        }
+    };
+    serial::hex("M01|MMU|CR3|", paging.active_cr3);
+    serial::hex("M01|MMU|OLD_CR3|", paging.previous_cr3);
+    serial::hex("M01|MMU|KERNEL_OFFSET|", paging.kernel_offset);
+    serial::hex("M01|MMU|IDENTITY_BYTES|", paging.identity_mapped_bytes);
+    serial::hex("M01|MMU|STACK_BYTES|", paging.stack_mapped_bytes);
+    if !paging.supervisor_only {
+        serial::line("M01|MMU|FAIL|unexpected-user-mapping");
+        exit_qemu(0x11)
+    }
+    serial::line("M01|MMU|SUPERVISOR_MAP|PASS");
+    serial::line("M01|MMU|CR3_SWITCHED");
+    if unsafe { exceptions::install() }.is_err() {
+        serial::line("M01|CPU|FAIL|descriptor-install");
+        exit_qemu(0x11)
+    }
+    serial::line("M01|CPU|GDT_TSS_IDT|PASS");
+    boot::breakpoint();
+    unsafe {
+        exceptions::test_privileged_page_fault();
+    }
+    let kernel_root = match paging::kernel_root_physical() {
+        Ok(root) => root,
+        Err(_) => {
+            serial::line("M01|USER|FAIL|kernel-cr3");
+            exit_qemu(0x11)
+        }
+    };
+    let user_contexts = match unsafe { contexts::prepare() } {
+        Ok(contexts) => contexts,
+        Err(_) => {
+            serial::line("M01|USER|FAIL|context-setup");
+            exit_qemu(0x11)
+        }
+    };
+    serial::line("M01|USER|CONTEXTS|PREPARED");
+    let [a, b] = user_contexts;
+    for context in user_contexts {
+        if context.id == 1 {
+            serial::hex("M01|USER|A|CR3|", context.root_physical);
+            serial::hex("M01|USER|A|CODE_FRAME|", context.code_physical);
+            serial::hex("M01|USER|A|DATA_FRAME|", context.data_physical);
+            serial::hex("M01|USER|A|STACK_FRAME|", context.stack_physical);
+        } else {
+            serial::hex("M01|USER|B|CR3|", context.root_physical);
+            serial::hex("M01|USER|B|CODE_FRAME|", context.code_physical);
+            serial::hex("M01|USER|B|DATA_FRAME|", context.data_physical);
+            serial::hex("M01|USER|B|STACK_FRAME|", context.stack_physical);
+        }
+    }
+    serial::hex("M01|USER|SUPERVISOR_FRAME|", a.supervisor_virtual);
+
+    // A faults, then B proves continued execution; B then faults, then A proves
+    // continued execution in the reverse direction. Remaining probes are independent.
+    if !run_probe(
+        a,
+        5,
+        "M01|TEST|05|A3|CROSS_READ|DENIED|PASS",
+        a.other_data_virtual,
+        contexts::ProbeOperation::Read { expected: None },
+        Some((a.other_data_virtual, 4)),
+        kernel_root,
+    ) || !run_probe(
+        b,
+        2,
+        "M01|TEST|02|B1|PRIVATE_READ|ALLOWED|PASS",
+        b.data_virtual,
+        contexts::ProbeOperation::Read {
+            expected: Some(contexts::initial_data_value()),
+        },
+        None,
+        kernel_root,
+    ) || !run_probe(
+        b,
+        7,
+        "M01|TEST|07|B3|CROSS_READ|DENIED|PASS",
+        b.other_data_virtual,
+        contexts::ProbeOperation::Read { expected: None },
+        Some((b.other_data_virtual, 4)),
+        kernel_root,
+    ) || !run_probe(
+        a,
+        1,
+        "M01|TEST|01|A1|PRIVATE_READ|ALLOWED|PASS",
+        a.data_virtual,
+        contexts::ProbeOperation::Read {
+            expected: Some(contexts::initial_data_value()),
+        },
+        None,
+        kernel_root,
+    ) || !run_probe(
+        a,
+        3,
+        "M01|TEST|03|A2|PRIVATE_WRITE|ALLOWED|PASS",
+        a.data_virtual,
+        contexts::ProbeOperation::Write {
+            value: 0xa11c_e001_a11c_e001,
+            verify: true,
+        },
+        None,
+        kernel_root,
+    ) || !run_probe(
+        b,
+        4,
+        "M01|TEST|04|B2|PRIVATE_WRITE|ALLOWED|PASS",
+        b.data_virtual,
+        contexts::ProbeOperation::Write {
+            value: 0xb22d_e002_b22d_e002,
+            verify: true,
+        },
+        None,
+        kernel_root,
+    ) || !run_probe(
+        a,
+        6,
+        "M01|TEST|06|A4|CROSS_WRITE|DENIED|PASS",
+        a.other_data_virtual,
+        contexts::ProbeOperation::Write {
+            value: 0xaaaa_aaaa_aaaa_aaaa,
+            verify: false,
+        },
+        Some((a.other_data_virtual, 6)),
+        kernel_root,
+    ) || !run_probe(
+        b,
+        8,
+        "M01|TEST|08|B4|CROSS_WRITE|DENIED|PASS",
+        b.other_data_virtual,
+        contexts::ProbeOperation::Write {
+            value: 0xbbbb_bbbb_bbbb_bbbb,
+            verify: false,
+        },
+        Some((b.other_data_virtual, 6)),
+        kernel_root,
+    ) || !run_probe(
+        a,
+        9,
+        "M01|TEST|09|A5|SUPERVISOR_READ|DENIED|PASS",
+        a.supervisor_virtual,
+        contexts::ProbeOperation::Read { expected: None },
+        Some((a.supervisor_virtual, 5)),
+        kernel_root,
+    ) || !run_probe(
+        a,
+        10,
+        "M01|TEST|10|A6|SUPERVISOR_WRITE|DENIED|PASS",
+        a.supervisor_virtual,
+        contexts::ProbeOperation::Write {
+            value: 0xcafe_cafe_cafe_cafe,
+            verify: false,
+        },
+        Some((a.supervisor_virtual, 7)),
+        kernel_root,
+    ) || !run_probe(
+        b,
+        11,
+        "M01|TEST|11|B5|SUPERVISOR_READ|DENIED|PASS",
+        b.supervisor_virtual,
+        contexts::ProbeOperation::Read { expected: None },
+        Some((b.supervisor_virtual, 5)),
+        kernel_root,
+    ) || !run_probe(
+        b,
+        12,
+        "M01|TEST|12|B6|SUPERVISOR_WRITE|DENIED|PASS",
+        b.supervisor_virtual,
+        contexts::ProbeOperation::Write {
+            value: 0xcafe_cafe_cafe_cafe,
+            verify: false,
+        },
+        Some((b.supervisor_virtual, 7)),
+        kernel_root,
+    ) {
+        serial::line("M01|USER|FAIL|probe-suite");
+        exit_qemu(0x11)
+    }
+
+    if unsafe { contexts::read_data(a) } != 0xa11c_e001_a11c_e001
+        || unsafe { contexts::read_data(b) } != 0xb22d_e002_b22d_e002
+        || unsafe { contexts::supervisor_sentinel() } != contexts::supervisor_sentinel_value()
+    {
+        serial::line("M01|USER|FAIL|sentinel-integrity");
+        exit_qemu(0x11)
+    }
+    serial::line("M01|TEST|SENTINELS|INTACT|PASS");
+    serial::line("M01|BOOT|SERIAL_OK");
+    serial::line("M01|BOOT|PASS");
+    exit_qemu(0x10)
+}
+
+fn run_probe(
+    context: contexts::Context,
+    test_id: u8,
+    marker: &str,
+    target: u64,
+    operation: contexts::ProbeOperation,
+    expected_fault: Option<(u64, u64)>,
+    kernel_root: u64,
+) -> bool {
+    unsafe {
+        contexts::prepare_probe(context, test_id, target, operation);
+    }
+    paging::activate(context.root_physical);
+    let (fault_address, fault_error) = expected_fault.unwrap_or((0, 0));
+    let outcome = unsafe {
+        exceptions::enter_user(
+            context.id,
+            test_id,
+            fault_address,
+            fault_error,
+            context.entry,
+            context.stack_top,
+        )
+    };
+    paging::activate(kernel_root);
+    let passed = match expected_fault {
+        None => outcome.completed,
+        Some((address, error)) => {
+            !outcome.completed
+                && outcome.vector == 14
+                && outcome.cpl == 3
+                && outcome.address == address
+                && outcome.error == error
+        }
+    };
+    if passed {
+        serial::line(marker);
+    }
+    passed
+}
+
+#[panic_handler]
+fn panic(_info: &core::panic::PanicInfo) -> ! {
+    serial::line("M01|BOOT|FAIL|panic");
+    exit_qemu(0x11)
+}
