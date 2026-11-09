@@ -116,6 +116,77 @@
 
 **Not decided:** Which prototypes to run next or in what order, their implementation languages, cross-prototype contracts, OS architecture, kernel or service design, or implementation commencement.
 
+## AD-010 — Resource Ownership and Lifecycle Guarantees
+
+**Status:** APPROVED IN PRINCIPLE<br>
+**Date:** 2026-11-09
+
+**Problem:** ProtoOS needs consistent resource ownership and lifecycle behaviour without a human multi-user permission hierarchy. Applications must remain isolated, and resource failures must not automatically compromise other applications or the OS. P-04, P-05, P-06 and P-07 provide evidence for explicit lifecycle and recovery rules, but not a final ProtoOS resource representation.
+
+**Approved principles:**
+
+1. Every managed resource must have identifiable ownership or a responsible managing service.
+2. Applications must not automatically gain access to another application's private resources.
+3. Access to protected resources must be checked against the caller's authority.
+4. Resource sharing and authority transfer must occur through deliberate, authorised operations.
+5. Creation, use, cancellation, closing, failure and recovery must have defined lifecycle semantics.
+6. Destroyed resources must not accidentally be accessed through stale references that have been reused for replacement objects.
+7. Pending operations must have defined completion, cancellation, timeout and failure outcomes.
+8. Cancellation and completion races must not generate duplicate terminal reporting for the same operation within a surviving execution context.
+9. Revocation must prevent further unauthorised access and define how operations already in progress are resolved.
+10. Resource cleanup must occur after normal closure and be supported after process or service failure.
+11. Errors must distinguish relevant failure categories, including invalid references, unavailable resources, cancellation, timeout and revoked authority.
+12. The implementation must not assume that cancellation can reverse an operation already completed by hardware or persistent storage.
+
+Where an acknowledgement is lost during process failure, the actual outcome may be unknown to the caller. Lifecycle management does not promise exactly-once external effects.
+
+**Scope:** These are behavioural guarantees, not an approved universal object model. Specific resource classes may require different mechanisms, provided they satisfy the relevant requirements.
+
+**Still open:** Opaque handle versus explicit capability versus service-owned identifier; handle representation and size; resource namespace and generation encoding; rights delegation and transfer; revocation mechanism and timing guarantees; privileged implementation placement; in-process versus IPC access; shared resources and reference counting; memory mapping and ownership; driver and device ownership; performance and memory costs; native application ABI; and compatibility mapping for selected Wine and Linux-driver components.
+
+**Relationship to existing decisions:** AD-010 refines requirements implied by AD-003 and AD-008 and supersedes neither. It introduces no human user hierarchy, sudo, UAC or privilege-elevation process. It selects no kernel architecture.
+
+**Evidence:** R-01 and relevant observations from P-04 through P-07, distinguishing host implementation from ProtoOS requirements.
+
+## AD-011 — Evidence-Based Verification Policy
+
+**Status:** APPROVED<br>
+**Date:** 2026-11-09
+
+**Problem:** Different engineering claims require different forms of verification. Hosted tests are useful for portable logic and compatibility experiments but cannot establish native ProtoOS isolation, boot behaviour, physical interrupt handling or energy consumption. Testing must be reproducible without imposing irrelevant and expensive validation on every experiment.
+
+**Approved policy:** Use claim-specific, risk-proportionate evidence.
+
+### Level 1 — Logic and source verification
+
+Suitable for deterministic algorithms, serialization and validation, state transitions, pure library functionality, static analysis, sanitizers, unit tests and controlled fault injection. Level 1 tests do not establish privileged OS or physical hardware behaviour.
+
+### Level 2 — Hosted integration
+
+Suitable for Windows/Linux host API behaviour, foreign-code adaptation, host process and resource lifetimes, native host filesystem operations, host-mediated asynchronous I/O, and cross-ISA application execution under suitable emulation. Hosted isolation is not ProtoOS-enforced isolation. QEMU user-mode application execution belongs here, not in guest-system verification.
+
+### Level 3 — Emulated-system verification
+
+Suitable for claims involving OS image boot, kernel initialization, target-controlled page tables, privilege transitions, MMU enforcement, exception handling, interrupt controllers and emulated devices, and guest-system scheduling and integration. A QEMU guest result must identify the actual emulated architecture, machine, device configuration and observed behaviour. It does not automatically establish physical hardware correctness or energy consumption.
+
+### Level 4 — Physical hardware verification
+
+Required for claims that inherently concern particular physical boards or firmware, physical device operation, hardware-specific interrupt/DMA/IOMMU behaviour, actual suspend/resume, physical power states, hardware timing guarantees, or whole-system energy consumption. Use appropriate instrumentation, identified hardware and controlled repeatable workloads. A physical test is not required for an unrelated, purely portable algorithm.
+
+### General evidence requirements
+
+For each substantive test, retain source revision and relevant dependency versions; host or target environment; toolchain information; reproduction commands; workload and inputs; expected results; actual outputs and exit status; negative tests where informative; and limitations and untested claims. Performance and energy claims also need appropriate baselines, repeated observations, measurement methodology and acceptance criteria.
+
+Use R-01's E0–E4 confidence classifications to distinguish reproduced tests, source-backed records, indirect conclusions, hypotheses and unsupported evidence. These classifications describe evidence quality, not mandatory stages every implementation must pass.
+
+### Research efficiency
+
+Use the narrowest legitimate evidence tier and test set sufficient for the claim. Expand verification when integration risk, failures or new architecture assumptions require it. Do not repeatedly run expensive tests without a meaningful reason. A successful documentation-integrity CI job is not a functional implementation test.
+
+**Still open:** Exact CI pipelines and protected branch rules; test runners and infrastructure; performance and reliability thresholds; hardware target inventory; regression frequency; boot acceptance markers; production release gates; test coverage targets; and power measurement instrumentation.
+
+**Relationship to existing decisions:** AD-011 formalizes verification principles already present in AD-005 and AD-009 and supersedes neither. It does not authorise kernel development or impose a universal requirement to use QEMU or physical hardware for every change.
+
 ---
 
 ## Directional choices that are not yet architectural approvals
@@ -133,6 +204,7 @@
 
 ## Change record
 
+- **2026-11-09:** AD-010 approved in principle: resource ownership and lifecycle behavioural guarantees; AD-011 approved: claim-specific, risk-proportionate verification policy. OQ-4 and OQ-28 updated accordingly; representation, mechanisms and verification infrastructure remain open. No kernel or integration work authorised.
 - **2026-11-08:** AD-009 approved: independent disposable prototype portfolio before kernel design; clarified AD-005 sequencing and AD-006's selective Wine reuse/no POSIX-clone boundary.
 - **2026-11-08:** AD-008 approved in principle: core I/O, storage, memory and networking capabilities, with replaceable auxiliary device-specific implementations; privileged-kernel placement remains open.
 - **2026-11-08:** Initial authoritative capture of user-approved AD-001 through AD-007 and clarification that **general Linux application compatibility is explicitly out of scope**. No technical implementation decisions are implied by this documentation capture.

@@ -8,9 +8,13 @@
 1. **Kernel/system boundary:** Which operations must be privileged and which can be replaceable services? Monolithic, microkernel, hybrid or another structure?
 2. **Contract granularity:** Which contracts are stable cross-architecture interfaces, and which must explicitly expose platform capabilities?
 3. **Native ABI and loading:** What execution format, process model, system-call ABI and dynamic linking strategy will native applications use?
-4. **Resource model:** How are memory, devices, handles, capabilities, errors, revocation and ownership represented without multi-user accounts?
-5. **Concurrency:** Scheduling policy, threads, multicore scaling, interrupts, IPC and real-time deadlines.
+4. **Resource model:** How are memory, devices, handles, capabilities, errors, revocation and ownership represented without multi-user accounts? **AD-010 approves behavioural guarantees only; OQ-4 remains OPEN for detailed mechanism selection.**
+5. **Scheduler architecture:** Scheduling algorithm and policy remain OPEN, including preemptive scheduling; scheduling classes and priorities; interactive responsiveness; fairness and starvation prevention; CPU allocation across cores; deadline-sensitive work; event blocking and wakeup semantics; context-switch overhead; workload-aware scheduling; background-task deferral; coordination with power management; resource contention; and application isolation. Threading, multicore scaling, interrupts, IPC and real-time deadlines also remain open.
 6. **Memory:** Page-table abstractions, physical/virtual allocators, sharing, copy-on-write, protection, memory pressure and swap/hibernation interactions.
+
+**OQ-4 — OPEN for detailed mechanism selection (AD-010, 2026-11-09):** Ownership, caller-authorized access, deliberate sharing/authority transfer, defined lifecycles, stale-reference rejection, pending-operation outcomes, revocation, cleanup/recovery and useful error distinctions are approved behavioural principles. Exact handle/capability representation remains undecided. Transfer, revocation, lifetime and error mechanisms remain to be designed and tested. Kernel-versus-service placement remains undecided. Security and performance implications still need evaluation. No universal object model, ABI or implementation placement is approved.
+
+**OQ-5 — OPEN (scheduler architecture undecided):** No scheduling algorithm or policy is approved. A separate **OQ-5 Scheduler Architecture Review** is proposed before P-08 so that any later experiment tests meaningful candidate policies. This is a proposed review, not approval to implement a scheduler. Preserve AD-004's existing demand-driven and selectively assigned Eco principles; do not infer global deferral of application wakeups.
 
 ## B. Boot and machines
 
@@ -44,7 +48,9 @@
 25. **Repository structure and build:** Rust toolchain, compilation targets, linker, boot image packaging, testing harness, reproducibility and license inventory.
 26. **First OS implementation approval and vertical slice:** What portfolio evidence is sufficient to authorise a kernel, which contracts then need physical verification, and what is the smallest meaningful bootable slice?
 27. **Contract evolution:** Versioning and compatibility rules for approved module interfaces.
-28. **Testing strategy:** Host unit tests vs QEMU/real-metal system tests, failure injection, performance baselines and evidence recording.
+28. **Testing strategy:** Host unit tests vs QEMU/real-metal system tests, failure injection, performance baselines and evidence recording. **AD-011 approves the claim-specific, risk-proportionate evidence policy; OQ-28 remains partially OPEN for implementation details.**
+
+**OQ-28 — Partially OPEN for implementation details (AD-011, 2026-11-09):** The overarching four-level evidence policy and general evidence-record requirements are approved. Detailed CI implementation, target-specific verification infrastructure, performance thresholds and regression gates remain open. Hardware-test requirements must correspond to the actual claim; not every experiment requires all four levels. Protected branch rules, runners, release gates, coverage targets and instrumentation are also undecided.
 
 ## F. Core / auxiliary-ring boundaries (AD-008 direction agreed; mechanics open)
 
