@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           rustup toolchain install nightly-2026-11-08 --profile minimal \
-            --component llvm-tools-preview --component rust-src \
+            --component llvm-tools-preview --component rust-src --component rustfmt \
             --target x86_64-unknown-none
           rustc +nightly-2026-11-08 --version --verbose
           cargo +nightly-2026-11-08 --version
@@ -52,7 +52,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cargo fmt --all -- --check
+          find kernel -type f -name '*.rs' -print0 | \
+            xargs -0 rustfmt +nightly-2026-11-08 --edition 2024 --check
 
       - name: Build locked kernel and boot image
         shell: bash
@@ -66,6 +67,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export M01_CACHE_DIR="$RUNNER_TEMP/protoos-m01"
           python3 -m unittest discover -s kernel/tests -v 2>&1 | \
             tee "$M01_CACHE_DIR/evidence/ci-validator-tests.log"
 
