@@ -25,8 +25,6 @@ jobs:
       contents: read
     env:
       PROTOOS_M01_SOURCE_SHA: ${{ github.sha }}
-      M01_CACHE_DIR: ${{ runner.temp }}/protoos-m02
-      M01_EVIDENCE_DIR: ${{ runner.temp }}/protoos-m02/evidence
     steps:
       - name: Check out the exact source revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -61,37 +59,44 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$M01_EVIDENCE_DIR"
+          mkdir -p "$RUNNER_TEMP/protoos-m02/evidence"
           rustc --edition 2024 --test kernel/tests/m02_frames_host.rs \
             -o "$RUNNER_TEMP/m02-frames-host-tests"
-          "$RUNNER_TEMP/m02-frames-host-tests" 2>&1 | tee "$M01_EVIDENCE_DIR/m02-host-state-machine.log"
+          "$RUNNER_TEMP/m02-frames-host-tests" 2>&1 | tee "$RUNNER_TEMP/protoos-m02/evidence/m02-host-state-machine.log"
 
       - name: Run M-01 and M-02 validator controls
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/protoos-m02/evidence"
           python3 -m unittest discover -s kernel/tests -v 2>&1 | \
-            tee "$M01_EVIDENCE_DIR/host-validator-tests.log"
+            tee "$RUNNER_TEMP/protoos-m02/evidence/host-validator-tests.log"
 
       - name: Build locked kernel and BIOS image
         shell: bash
         run: |
           set -euo pipefail
-          python3 kernel/scripts/build.py 2>&1 | tee "$M01_EVIDENCE_DIR/m02-build.log"
+          export M01_CACHE_DIR="$RUNNER_TEMP/protoos-m02"
+          mkdir -p "$M01_CACHE_DIR/evidence"
+          python3 kernel/scripts/build.py 2>&1 | tee "$M01_CACHE_DIR/evidence/m02-build.log"
 
       - name: Run three independent M-01 and M-02 QEMU boots
         shell: bash
         run: |
           set -euo pipefail
+          export M01_CACHE_DIR="$RUNNER_TEMP/protoos-m02"
+          mkdir -p "$M01_CACHE_DIR/evidence"
           python3 kernel/scripts/run_qemu.py --runs 3 --timeout 20 2>&1 | \
-            tee "$M01_EVIDENCE_DIR/m02-qemu-runs.log"
+            tee "$M01_CACHE_DIR/evidence/m02-qemu-runs.log"
 
       - name: Validate M-02 lifecycle evidence and measurements
         shell: bash
         run: |
           set -euo pipefail
+          export M01_CACHE_DIR="$RUNNER_TEMP/protoos-m02"
+          mkdir -p "$M01_CACHE_DIR/evidence"
           python3 kernel/scripts/verify_m02.py 2>&1 | \
-            tee "$M01_EVIDENCE_DIR/m02-evidence-validation.log"
+            tee "$M01_CACHE_DIR/evidence/m02-evidence-validation.log"
 
       - name: Upload source-attributed build and boot evidence
         if: always()
