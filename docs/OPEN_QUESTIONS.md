@@ -50,6 +50,10 @@
 27. **Contract evolution:** Versioning and compatibility rules for approved module interfaces.
 28. **Testing strategy:** Host unit tests vs QEMU/real-metal system tests, failure injection, performance baselines and evidence recording. **AD-011 approves the claim-specific, risk-proportionate evidence policy; OQ-28 remains partially OPEN for implementation details.**
 
+**OQ-7 — OPEN beyond M-00 (AD-013, 2026-11-09):** x86-64 QEMU is selected only as the target for the explicitly authorised M-00 experiment. This does not select the permanent first platform or architecture. ARM64, Raspberry Pi 5 and all broader target sequencing remain open.
+
+**OQ-26 — LIMITED M-00 AUTHORISATION; broader question OPEN (AD-013, 2026-11-09):** The owner authorised the bounded M-00 native bootstrap and memory-isolation experiment on x86-64 QEMU. This is not unrestricted OS or kernel development approval. Broader kernel architecture, production integration and subsequent milestones remain open and require separate owner approval.
+
 **OQ-28 — Partially OPEN for implementation details (AD-011, 2026-11-09):** The overarching four-level evidence policy and general evidence-record requirements are approved. Detailed CI implementation, target-specific verification infrastructure, performance thresholds and regression gates remain open. Hardware-test requirements must correspond to the actual claim; not every experiment requires all four levels. Protected branch rules, runners, release gates, coverage targets and instrumentation are also undecided.
 
 ## F. Core / auxiliary-ring boundaries (AD-008 direction agreed; mechanics open)

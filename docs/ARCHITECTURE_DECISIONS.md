@@ -252,6 +252,75 @@ It does not authorise a kernel, implementation of a native scheduler, permanent 
 
 Prior owner scheduler review; R-01's open scheduling, responsiveness and energy evidence gaps; and applicable observations from P-04, P-06 and P-07. These experiments did not implement or benchmark a ProtoOS scheduler. Hosted results are not treated as ProtoOS scheduler measurements.
 
+## AD-013 — Authorisation of the First Native ProtoOS Milestone
+
+**Status:** APPROVED
+**Date:** 2026-11-09
+
+**Problem**
+
+Eight hosted prototypes have provided evidence for selected compatibility behaviours, resource lifetimes, fault containment by existing host operating systems, device-event handling, deterministic portability and scheduling-policy feasibility.
+
+However, no original ProtoOS implementation has booted or demonstrated its own memory protection and execution isolation. Hosted evidence cannot establish those properties.
+
+**Owner decision**
+
+Authorise M-00 as a bounded x86-64 QEMU-only native bootstrap and memory-isolation experiment.
+
+Permitted work includes:
+
+- Minimal boot integration.
+- Original privileged Rust `no_std` code.
+- Limited x86-64 assembly where required.
+- Serial diagnostics.
+- Page-table creation and switching.
+- Minimal descriptor tables.
+- Exception handling.
+- Privilege transitions.
+- Two unprivileged test contexts.
+- Fixed-size experimental memory structures.
+- Deterministic fault injection.
+- QEMU verification and regression tests.
+
+**Required result**
+
+Demonstrate that original ProtoOS-controlled execution can enter user mode, enforce private memory mappings, reject unauthorised accesses and contain a fault without terminating unrelated test execution.
+
+**Scope limits**
+
+M-00 does not authorise:
+
+- A general process manager.
+- A production scheduler.
+- Persistent system-call or IPC interfaces.
+- A production memory allocator.
+- General device drivers.
+- Filesystem implementation.
+- Networking.
+- Application loading.
+- Wine or Linux driver integration.
+- GUI development.
+- Physical hardware modification.
+- A permanent microkernel, monolithic or hybrid architecture selection.
+
+Experimental privileged mechanisms and internal test interfaces are permitted only where needed to establish the stated hypothesis.
+
+**Verification**
+
+Apply AD-011 Level 3 evidence requirements. Reproducible QEMU execution and negative fault tests are mandatory. A boot marker alone does not constitute M-00 completion.
+
+**Still open**
+
+OQ-1, OQ-2, OQ-3, OQ-4, OQ-5, OQ-6, OQ-7, OQ-10, OQ-12, OQ-23, OQ-26, OQ-29 and OQ-30 remain open wherever their implementation choices extend beyond this experiment.
+
+**Stopping condition**
+
+After successful verification, stop and request a separate owner decision before constructing or integrating further production OS subsystems. M-00 must not automatically become the permanent kernel architecture.
+
+**Relationship to existing decisions**
+
+AD-013 is a limited exception to the pre-kernel implementation prohibition in AD-009, granted through explicit owner approval. It does not supersede AD-009's evidence-led workflow. AD-001 through AD-012 remain binding within their approved scope.
+
 ---
 
 ## Directional choices that are not yet architectural approvals
@@ -269,6 +338,7 @@ Prior owner scheduler review; R-01's open scheduling, responsiveness and energy 
 
 ## Change record
 
+- **2026-11-09:** AD-013 approved by the project owner: authorises only the bounded M-00 x86-64 QEMU native bootstrap and memory-isolation experiment. OQ-7 records an M-00-only target selection; OQ-26 remains open for broader first-OS approval and implementation scope. No general kernel or production subsystem development is authorised.
 - **2026-11-09:** AD-012 approved in principle: preemptive, fair, responsive, event-driven and demand-aware scheduling principles. OQ-5 updated but remains open for every algorithm and implementation mechanism; P-08 is authorized as an independent hosted experiment only. No native scheduler or kernel work authorised.
 - **2026-11-09:** AD-010 approved in principle: resource ownership and lifecycle behavioural guarantees; AD-011 approved: claim-specific, risk-proportionate verification policy. OQ-4 and OQ-28 updated accordingly; representation, mechanisms and verification infrastructure remain open. No kernel or integration work authorised.
 - **2026-11-08:** AD-009 approved: independent disposable prototype portfolio before kernel design; clarified AD-005 sequencing and AD-006's selective Wine reuse/no POSIX-clone boundary.
