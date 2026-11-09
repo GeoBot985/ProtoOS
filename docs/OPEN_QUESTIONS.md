@@ -14,7 +14,7 @@
 
 **OQ-4 — OPEN for detailed mechanism selection (AD-010, 2026-11-09):** Ownership, caller-authorized access, deliberate sharing/authority transfer, defined lifecycles, stale-reference rejection, pending-operation outcomes, revocation, cleanup/recovery and useful error distinctions are approved behavioural principles. Exact handle/capability representation remains undecided. Transfer, revocation, lifetime and error mechanisms remain to be designed and tested. Kernel-versus-service placement remains undecided. Security and performance implications still need evaluation. No universal object model, ABI or implementation placement is approved.
 
-**OQ-5 — OPEN (scheduler architecture undecided):** No scheduling algorithm or policy is approved. A separate **OQ-5 Scheduler Architecture Review** is proposed before P-08 so that any later experiment tests meaningful candidate policies. This is a proposed review, not approval to implement a scheduler. Preserve AD-004's existing demand-driven and selectively assigned Eco principles; do not infer global deferral of application wakeups.
+**OQ-5 — OPEN for scheduling mechanisms (AD-012, 2026-11-09):** AD-012 approves scheduling requirements and principles only. Exact algorithm, priority/weight model, queues, quantum/preemption timing, context switches, multicore organization and balancing, real-time/deadline policy, timers, affinity, placement, ABI, power coordination and performance cost remain undecided. P-08 is an owner-authorized independent hosted policy and event-wait experiment, not kernel or native scheduler implementation. Preserve AD-004's demand-driven and selectively assigned Eco principles; do not infer global deferral of application wakeups.
 
 ## B. Boot and machines
 

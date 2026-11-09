@@ -187,6 +187,71 @@ Use the narrowest legitimate evidence tier and test set sufficient for the claim
 
 **Relationship to existing decisions:** AD-011 formalizes verification principles already present in AD-005 and AD-009 and supersedes neither. It does not authorise kernel development or impose a universal requirement to use QEMU or physical hardware for every change.
 
+## AD-012 — Responsive, Fair and Demand-Driven Scheduling
+
+**Status:** APPROVED IN PRINCIPLE<br>
+**Date:** 2026-11-09
+
+**Problem**
+
+ProtoOS requires reliable CPU scheduling for interactive desktop applications, background workloads, multimedia, system services and eventual multicore hardware.
+
+The project values responsiveness, fairness and resource efficiency without attempting to invent a novel scheduling algorithm or reproduce another OS scheduler wholesale.
+
+**Approved principles**
+
+1. ProtoOS shall support preemptive multitasking.
+2. Ordinary runnable applications shall receive fair CPU service.
+3. CPU-intensive work shall not indefinitely starve unrelated runnable applications or protected system functions.
+4. Interactive responsiveness may be improved through bounded, temporary scheduling adjustments.
+5. Applications shall not automatically gain unrestricted priority merely because they are in the foreground.
+6. Genuine deadline-sensitive work shall be accommodated where justified, with safeguards against CPU monopolization.
+7. Runnable and blocked states shall be distinguished explicitly.
+8. Tasks blocked awaiting events shall not consume CPU solely to poll for completion.
+9. The scheduler shall support efficient idle behaviour where target timer and hardware capabilities permit.
+10. Deferrable background work and timers may be coordinated with AD-004's power-management policy without violating legitimate deadlines or useful background activity.
+11. Multicore scheduling shall consider fairness, CPU locality, load balance and migration overhead.
+12. Scheduling complexity and overhead must be justified by observed benefits.
+13. Scheduling policy shall respect application isolation and resource-authority principles from AD-003 and AD-010.
+
+**Scope**
+
+These are scheduling requirements and design principles, not implementation choices.
+
+**Still open**
+
+- Exact scheduling algorithm.
+- Priority and weight representation.
+- Round-robin versus virtual-runtime or other fair scheduling.
+- Queue data structures.
+- Quantum and preemption timing.
+- Context-switch implementation.
+- Multicore queue organization.
+- Load balancing and migration.
+- Priority inheritance and synchronization interactions.
+- Real-time scheduling classes.
+- Deadline admission and CPU budgets.
+- Timer resolution and tickless mechanisms.
+- CPU affinity and topology awareness.
+- Kernel versus service boundaries.
+- Scheduling ABI.
+- Power-state coordination mechanisms.
+- Performance thresholds and implementation cost.
+
+**Relationship to existing decisions**
+
+AD-012 refines AD-004's energy and responsiveness direction.
+
+It is consistent with AD-003, AD-005, AD-008, AD-010 and AD-011.
+
+It does not supersede any of them.
+
+It does not authorise a kernel, implementation of a native scheduler, permanent API or architecture selection.
+
+**Evidence**
+
+Prior owner scheduler review; R-01's open scheduling, responsiveness and energy evidence gaps; and applicable observations from P-04, P-06 and P-07. These experiments did not implement or benchmark a ProtoOS scheduler. Hosted results are not treated as ProtoOS scheduler measurements.
+
 ---
 
 ## Directional choices that are not yet architectural approvals
@@ -204,6 +269,7 @@ Use the narrowest legitimate evidence tier and test set sufficient for the claim
 
 ## Change record
 
+- **2026-11-09:** AD-012 approved in principle: preemptive, fair, responsive, event-driven and demand-aware scheduling principles. OQ-5 updated but remains open for every algorithm and implementation mechanism; P-08 is authorized as an independent hosted experiment only. No native scheduler or kernel work authorised.
 - **2026-11-09:** AD-010 approved in principle: resource ownership and lifecycle behavioural guarantees; AD-011 approved: claim-specific, risk-proportionate verification policy. OQ-4 and OQ-28 updated accordingly; representation, mechanisms and verification infrastructure remain open. No kernel or integration work authorised.
 - **2026-11-08:** AD-009 approved: independent disposable prototype portfolio before kernel design; clarified AD-005 sequencing and AD-006's selective Wine reuse/no POSIX-clone boundary.
 - **2026-11-08:** AD-008 approved in principle: core I/O, storage, memory and networking capabilities, with replaceable auxiliary device-specific implementations; privileged-kernel placement remains open.
