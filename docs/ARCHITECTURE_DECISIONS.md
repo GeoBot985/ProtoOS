@@ -321,6 +321,179 @@ After successful verification, stop and request a separate owner decision before
 
 AD-013 is a limited exception to the pre-kernel implementation prohibition in AD-009, granted through explicit owner approval. It does not supersede AD-009's evidence-led workflow. AD-001 through AD-012 remain binding within their approved scope.
 
+## AD-014 — Small-Core Hybrid Kernel and Service-Oriented System
+
+**Status:** APPROVED
+
+**Date:** 2026-11-09
+
+### Problem
+
+ProtoOS requires a durable kernel/system boundary capable of supporting hardware-enforced process isolation, cross-platform implementation, resource-conscious execution, extensible device support and selected Windows software compatibility.
+
+A fully monolithic design risks accumulating unnecessary privileged code and broadening the impact of driver or service faults.
+
+A strictly minimal microkernel design may impose avoidable restrictions on complex driver adaptation, hardware integration and performance-sensitive subsystems.
+
+The approved architecture must preserve isolation and modularity without committing prematurely to specific communication protocols, driver implementations or kernel internals.
+
+### Owner decision
+
+ProtoOS shall pursue a **small-core hybrid kernel architecture with service-oriented system organization**.
+
+The privileged kernel shall provide the minimum foundational mechanisms needed for:
+
+1. CPU privilege transitions, exceptions and controlled execution.
+2. Hardware-enforced virtual-memory protection and address-space isolation.
+3. Thread execution control, context switching and scheduling enforcement.
+4. Enforcement of resource ownership and access authority.
+5. Essential low-level interrupt, timer and hardware mediation.
+6. Security-sensitive device-memory and DMA authorization mechanisms where supported and required.
+
+The exact internal design and interface representation remain subject to subsequent decisions.
+
+### Service placement policy
+
+Higher-level operating-system functionality shall preferably run in isolated, replaceable services.
+
+Candidate user-space functions include:
+
+- Filesystem implementations and storage policy.
+- Network protocol services.
+- Device management and selected hardware drivers.
+- Display compositing and desktop environments.
+- Native application support services.
+- Selected Windows compatibility components.
+- Auxiliary hardware and compatibility services.
+
+These are preferred placement directions, not an irrevocable assignment of every implementation.
+
+A capability being essential to the operating system does not require its complete implementation to reside in the privileged kernel.
+
+This interpretation preserves AD-008.
+
+### Privileged driver exception
+
+Selected driver or hardware-support components may execute in privileged space only where justified.
+
+Acceptable justifications include:
+
+- Required hardware functionality that cannot practically be provided through the available isolated mechanisms.
+- Bootstrap or platform-initialization requirements.
+- Hardware constraints.
+- Measured performance or latency requirements.
+- A documented integration limitation involving selected existing driver implementations.
+
+Such an exception must be explicit and justified.
+
+The presence of Linux kernel dependencies alone shall not automatically authorize porting large Linux subsystems into ProtoOS.
+
+Modular privileged components remain part of the kernel's failure and security domain.
+
+Driver isolation is therefore preferred where practical, but is not an absolute requirement.
+
+Exact placement of individual drivers remains open under OQ-11, OQ-12, OQ-30, OQ-31 and OQ-32.
+
+### Communication and data movement
+
+The architecture shall permit efficient communication between protected components.
+
+Where justified, future designs may use direct privileged calls, validated requests, controlled shared memory, event notification or batched operations.
+
+However, AD-014 does not select an IPC transport or require all data movement to pass through message copying.
+
+The eventual design must preserve resource ownership, memory protection, failure containment and correct lifecycle semantics under AD-003 and AD-010.
+
+Performance-sensitive interfaces must be measured before making irreversible placement decisions.
+
+### Power and resource efficiency
+
+Isolated services shall not automatically become always-running background processes.
+
+Service activation, event blocking, cancellation, shutdown and idle behaviour should support the demand-driven principles of AD-004 and the scheduler requirements of AD-012.
+
+Measure total system resource costs, including memory, wakeups, context switching and communication overhead where relevant.
+
+Do not optimize for kernel size alone.
+
+### Portability
+
+Common OS policies and stable contracts shall remain independent of x86-64, ARM64 and specific hardware platforms where feasible.
+
+CPU privilege, MMU, interrupt-controller and hardware mechanisms require architecture-specific implementations.
+
+The hybrid-kernel direction does not select a permanent boot protocol, initial production platform or universal hardware capability set.
+
+### Compatibility constraints
+
+The native ProtoOS foundation must remain independent of:
+
+- Linux/POSIX application ABI requirements.
+- Windows-specific kernel semantics.
+- Mandatory wholesale Wine integration.
+- Wholesale Linux kernel/DRM subsystem replication.
+- A particular GPU vendor or graphics API.
+- A particular retro-game execution or virtualization implementation.
+
+Selected Wine and Linux driver source may be reused through appropriately bounded components in accordance with AD-006 and AD-008.
+
+### Evidence and rationale
+
+The decision is informed by:
+
+- P-03's selective Linux driver adaptation evidence.
+- P-04's hosted fault-containment observations.
+- P-06's device-event and lifecycle experiments.
+- P-07's portability evidence.
+- P-08's scheduling and blocking-event research.
+- R-01's capability and decision synthesis.
+- M-00's successful QEMU-level privilege and memory-isolation proof.
+
+These experiments establish useful mechanisms and constraints, but do not measure the performance of a production hybrid kernel.
+
+No general driver-host model, IPC implementation or production kernel was benchmarked.
+
+### Explicitly unresolved
+
+AD-014 does **not** select:
+
+- A kernel object model.
+- A native system-call ABI.
+- IPC transport or message representation.
+- Shared-memory protocol.
+- Handle or capability encoding.
+- Resource revocation implementation.
+- Scheduling algorithm, run queues or quantum.
+- Thread representation or process ABI.
+- Physical or virtual memory allocator.
+- Production page-table abstraction.
+- Driver ABI or driver-host framework.
+- General DMA/IOMMU implementation.
+- Individual driver placement.
+- Dynamic kernel-module loading.
+- Service-manager or service-restart architecture.
+- Filesystem or network API.
+- Production x86-64 versus ARM64 platform sequencing.
+- Permanent virtualization, GPU or Retro architecture.
+
+These require subsequent evidence and owner approval.
+
+### Relationship to existing decisions
+
+AD-014 refines the architectural direction established by AD-003, AD-005, AD-006, AD-007, AD-008, AD-010, AD-011 and AD-012.
+
+It does not supersede those decisions.
+
+AD-013 remains the historical authorisation for the bounded M-00 experiment. AD-014 does not retroactively convert M-00 into a production kernel implementation.
+
+### Implementation authority
+
+**AD-014 approves architecture policy only.**
+
+It does not authorize M-01, production kernel construction, service integration, syscall implementation, IPC development, scheduler development or driver porting.
+
+Every subsequent implementation milestone requires a separate owner-approved scope and acceptance criteria.
+
 ---
 
 ## Directional choices that are not yet architectural approvals
@@ -338,6 +511,7 @@ AD-013 is a limited exception to the pre-kernel implementation prohibition in AD
 
 ## Change record
 
+- **2026-11-09:** AD-014 approved by the project owner: ProtoOS shall use a small-core hybrid kernel architecture with isolated services preferred by default and explicitly justified privileged driver exceptions. OQ-1 is resolved at architectural-policy level; detailed kernel mechanisms, interfaces and driver placement remain open. No implementation milestone was authorised.
 - **2026-11-09:** AD-013 approved by the project owner: authorises only the bounded M-00 x86-64 QEMU native bootstrap and memory-isolation experiment. OQ-7 records an M-00-only target selection; OQ-26 remains open for broader first-OS approval and implementation scope. No general kernel or production subsystem development is authorised.
 - **2026-11-09:** AD-012 approved in principle: preemptive, fair, responsive, event-driven and demand-aware scheduling principles. OQ-5 updated but remains open for every algorithm and implementation mechanism; P-08 is authorized as an independent hosted experiment only. No native scheduler or kernel work authorised.
 - **2026-11-09:** AD-010 approved in principle: resource ownership and lifecycle behavioural guarantees; AD-011 approved: claim-specific, risk-proportionate verification policy. OQ-4 and OQ-28 updated accordingly; representation, mechanisms and verification infrastructure remain open. No kernel or integration work authorised.
