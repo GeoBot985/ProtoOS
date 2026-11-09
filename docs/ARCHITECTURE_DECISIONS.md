@@ -494,6 +494,256 @@ It does not authorize M-01, production kernel construction, service integration,
 
 Every subsequent implementation milestone requires a separate owner-approved scope and acceptance criteria.
 
+## AD-015 — Capability-Oriented Resource Authority and Efficient Service Communication
+
+**Status:** APPROVED
+
+**Date:** 2026-11-09
+
+### Problem
+
+ProtoOS's approved small-core hybrid architecture places applications and many replaceable services in separate protection domains.
+
+Those components require a coherent method for:
+
+- Identifying and accessing resources.
+- Restricting access according to granted authority.
+- Sharing resources without exposing unrelated memory or devices.
+- Communicating across isolation boundaries.
+- Transferring large volumes of data efficiently.
+- Completing asynchronous operations without continuous polling.
+- Handling resource closure, service failure, revocation and recovery.
+
+A design based purely on globally accessible resource identifiers could compromise application isolation.
+
+Conversely, requiring every operation and byte of transferred data to pass through a heavyweight message-copying interface could impose avoidable overhead.
+
+The architecture requires clear authority and communication principles without prematurely defining a universal object model or fixed IPC ABI.
+
+### Owner decision — Resource authority
+
+ProtoOS shall adopt a **capability-oriented resource-authority policy**.
+
+Protected-resource access must be checked against authority explicitly granted to the caller.
+
+Applications shall use lightweight process-local handles or references, subject to the eventual resource-model design.
+
+The handle or reference is not itself permission to access arbitrary resources. The applicable trusted authority mechanism must establish:
+
+- The resource to which it refers.
+- The authority held by the caller.
+- The permitted operations.
+- The resource's valid lifetime.
+- Relevant sharing, transfer and revocation conditions.
+
+These are required behaviours, not a selection of a particular handle-table implementation.
+
+### Delegation and sharing
+
+Protected resources may be shared or delegated only through deliberate, authorised operations.
+
+Delegation shall be rights-limited:
+
+- A delegating party cannot grant authority it does not possess.
+- A recipient does not automatically acquire access to unrelated resources.
+- Resource sharing must not bypass process isolation.
+- Authority transfer and duplication must have defined lifecycle consequences.
+- Stale references must not silently grant access to replacement resources.
+
+The implementation must preserve the resource lifecycle and revocation guarantees approved under AD-010.
+
+This decision does not select the binary representation of rights, delegation mechanism, transfer protocol or revocation implementation.
+
+### Service communication — Control plane
+
+Interactions between isolated services should generally use small, validated control requests and responses.
+
+Control operations may include:
+
+- Creating or opening resources.
+- Configuring devices.
+- Submitting work.
+- Requesting access to an authorised resource.
+- Querying operation status.
+- Initiating cancellation or closure.
+
+The architecture should support clear request identity, authority validation and defined outcomes.
+
+However, this policy does not require every operation to use a message or establish a permanent message format.
+
+Direct calls remain appropriate within a protection domain and for justified privileged mechanisms.
+
+### Service communication — Data plane
+
+ProtoOS shall permit authorised shared memory for efficient bulk-data exchange.
+
+Examples may include:
+
+- Graphics framebuffers.
+- Media buffers.
+- Storage transfers.
+- Network buffers.
+- Large application data.
+- GPU command or data buffers where justified.
+
+Shared access must remain subject to appropriate authority, ownership, protection, lifetime and synchronization rules.
+
+The architecture shall not require unnecessary copies merely because two components operate in separate protection domains.
+
+However, zero-copy operation is not guaranteed. Actual hardware, cache coherence, DMA restrictions, synchronization and buffer formats may require copying or staging.
+
+The design must not expose arbitrary physical memory or device registers to an untrusted process.
+
+### Event-driven operation
+
+Asynchronous operations should support event-driven completion and blocking waits.
+
+Tasks genuinely waiting for an event should not consume CPU continuously to poll for completion.
+
+Batching and shared submission/completion structures may be considered where measurable benefits justify them.
+
+The eventual event model must preserve the responsiveness, fairness and demand-driven scheduling principles approved under AD-004 and AD-012.
+
+No event queue, notification ABI, scheduler integration or batching implementation is selected by AD-015.
+
+### Failure and lifecycle behaviour
+
+Resource and communication mechanisms must preserve the guarantees of AD-010.
+
+In particular:
+
+1. Resource access shall not silently expand after service failure or restart.
+2. Invalid and stale references must be rejected.
+3. Pending requests must have defined completion and failure outcomes.
+4. Cancellation and completion races must not produce duplicate terminal reporting within a surviving execution context.
+5. Resource cleanup must be supported after normal closure and process/service failure.
+6. Loss of an acknowledgement may leave the caller uncertain whether an external operation completed.
+7. Revocation must prevent further unauthorised access according to defined future mechanisms.
+8. Revocation and cancellation cannot be assumed to reverse completed hardware or persistent-storage operations.
+
+Closing a local handle must not automatically be equated with revoking every separately authorised reference held by another party.
+
+The exact cancellation, cleanup, generation, revocation, transfer and recovery mechanisms remain open.
+
+### Performance and resource efficiency
+
+Communication designs must be evaluated using measured costs where relevant:
+
+- Request/response latency.
+- Tail latency.
+- Context switches and wakeups.
+- Memory-copy and allocation overhead.
+- Shared-buffer management costs.
+- Per-service and whole-system memory usage.
+- CPU idle activity.
+- Recovery and service-restart costs.
+
+The design should avoid unconditional polling, unnecessary copying and mandatory activation of services that have no work.
+
+No specific latency, throughput or memory-performance claim is approved without appropriate evidence.
+
+### Portability and compatibility
+
+The resource-authority and communication policies shall remain independent of a particular CPU architecture or host operating system wherever feasible.
+
+Platform-dependent protection mechanisms may differ across x86-64 and ARM64.
+
+Selected Wine and Linux-driver components may use private adaptation layers, but their host-specific interfaces shall not automatically become ProtoOS kernel contracts.
+
+AD-015 introduces no Linux/POSIX userspace ABI, Windows kernel ABI or universal foreign-driver ABI.
+
+### Alternatives considered
+
+The review considered:
+
+- Global resource identifiers.
+- Service-owned resource identifiers.
+- Opaque process-local handles.
+- Explicit capabilities and authority tokens.
+- Capability-oriented handles/references.
+- Direct calls.
+- Message passing.
+- Shared-memory communication.
+- Event notification.
+- Batched asynchronous communication.
+
+The approved direction combines capability-oriented authority with lightweight local references and workload-appropriate communication.
+
+No single transport or representation is imposed on all resource types.
+
+### Rationale and evidence
+
+AD-015 follows the approved kernel architecture of AD-014 and the resource lifecycle principles of AD-010.
+
+P-04, P-05 and P-06 demonstrated relevant lifecycle and failure behaviours on existing operating systems.
+
+R-01 identified unresolved resource and communication boundaries and the limitations of the hosted evidence.
+
+M-00 demonstrated hardware-enforced guest memory isolation on x86-64 QEMU.
+
+None of these experiments validates a production ProtoOS resource manager, IPC implementation or shared-memory communication mechanism.
+
+The policy therefore establishes architectural direction without claiming implementation performance or production correctness.
+
+### Explicitly unresolved
+
+AD-015 does not select:
+
+- Universal kernel object representation.
+- Handle size, format or encoding.
+- Capability-table structure.
+- Resource namespace and generation encoding.
+- Rights-bit representation.
+- Delegation/transfer syscall semantics.
+- Revocation algorithm or timing guarantees.
+- Service-owned resource lookup mechanism.
+- Permanent IPC ABI.
+- IPC message format or framing.
+- Synchronous versus asynchronous transport implementation.
+- Shared-memory allocation and mapping API.
+- Shared-memory synchronization protocol.
+- Copy-on-write or page-grant mechanisms.
+- Kernel versus service ownership of every resource class.
+- Completion-queue or event representation.
+- Notification and wakeup implementation.
+- Scheduler algorithm or run queues.
+- Priority inheritance.
+- Service-management implementation.
+- Driver ABI.
+- DMA/IOMMU implementation.
+- Native application ABI.
+- Production performance thresholds.
+
+The detailed mechanisms remain subject to future investigation and explicit owner approval.
+
+### Relationship to existing decisions
+
+AD-015 refines AD-010's resource-lifecycle guarantees and AD-014's hybrid-kernel/service architecture.
+
+It is consistent with AD-003, AD-004, AD-005, AD-006, AD-008, AD-011 and AD-012.
+
+It supersedes no approved decision.
+
+### Implementation authority
+
+**AD-015 authorises architectural policy only.**
+
+It does not authorise:
+
+- M-01.
+- Production kernel implementation.
+- A resource manager.
+- A capability system.
+- A process handle table.
+- An IPC implementation.
+- A shared-memory protocol.
+- Scheduler or event-queue implementation.
+- Driver development.
+- Integration of M-00 experimental code.
+- Any other production OS subsystem.
+
+Separate owner approval is required for subsequent implementation.
+
 ---
 
 ## Directional choices that are not yet architectural approvals
@@ -511,6 +761,7 @@ Every subsequent implementation milestone requires a separate owner-approved sco
 
 ## Change record
 
+- **2026-11-09:** AD-015 approved by the project owner: capability-oriented resource authority through lightweight process-local handles or references, explicit rights-limited delegation, validated message-based service control, authorised shared memory for bulk data and event-driven completion. OQ-4 and OQ-30 are resolved only at the policy level; detailed representations, IPC, memory, ABI and scheduler mechanisms remain open. M-01 remains unauthorised.
 - **2026-11-09:** AD-014 approved by the project owner: ProtoOS shall use a small-core hybrid kernel architecture with isolated services preferred by default and explicitly justified privileged driver exceptions. OQ-1 is resolved at architectural-policy level; detailed kernel mechanisms, interfaces and driver placement remain open. No implementation milestone was authorised.
 - **2026-11-09:** AD-013 approved by the project owner: authorises only the bounded M-00 x86-64 QEMU native bootstrap and memory-isolation experiment. OQ-7 records an M-00-only target selection; OQ-26 remains open for broader first-OS approval and implementation scope. No general kernel or production subsystem development is authorised.
 - **2026-11-09:** AD-012 approved in principle: preemptive, fair, responsive, event-driven and demand-aware scheduling principles. OQ-5 updated but remains open for every algorithm and implementation mechanism; P-08 is authorized as an independent hosted experiment only. No native scheduler or kernel work authorised.
