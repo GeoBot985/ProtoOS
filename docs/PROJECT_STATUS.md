@@ -1,7 +1,7 @@
 # ProtoOS — Project Status Index
 
 **Updated:** 2026-11-09
-**Status:** M-01 is authorized and under verification on its isolated milestone branch. No M-01 source is integrated into main yet.
+**Status:** M-01 is authorized; its isolated branch passed local and hosted G0–G5 verification. Main integration and the final main-branch QEMU regression are pending.
 
 ## Current development stage
 
@@ -9,7 +9,7 @@
 - **Prototype Portfolio:** Independent host experiments and R-01 evidence synthesis remain isolated from production source.
 - **M-00:** Completed x86-64 QEMU bootstrap/isolation experiment on milestone/m00-native-bootstrap-isolation. Not a production kernel.
 - **P-09:** Completed hosted native service-boundary experiment on prototype/p09-native-service-boundary. Not a production service/IPC implementation.
-- **M-01:** Owner-issued goal is in progress on milestone/m01-kernel-foundation. Local build, validator and three QEMU runs pass. Hosted workflow and main integration are pending.
+- **M-01:** Owner-issued goal is in progress on milestone/m01-kernel-foundation. Local and hosted build, validator and three QEMU runs pass; hosted regression run 42636225212 is attached to source SHA 1905bd0fa4c14363cd4650e8ea6d8fa2c94d04f7. Main integration is pending.
 - **Independent review:** Private GitHub repository GeoBot985/ProtoOS; inspect pushed commits and workflow artifacts directly.
 
 ## Evidence index
@@ -22,7 +22,7 @@
 | P-01 DOS host | docs/experiments/P-01-DOS-HOST.md; prototypes/dos-host/ | PASS; isolated emulator experiment |
 | P-02 through P-09 and R-01 | corresponding remote branches prototype/p02 through prototype/p09 and review/r01-portfolio-synthesis | Independent experiments/synthesis; not production integrations |
 | M-00 x86-64 QEMU isolation | milestone/m00-native-bootstrap-isolation; docs/milestones/M-00-NATIVE-ISOLATION.md | PASS; isolated experiment |
-| M-01 bootable kernel | milestone/m01-kernel-foundation; docs/milestones/M-01-KERNEL-FOUNDATION.md | Local G0–G5 evidence PASS; hosted check and main integration pending |
+| M-01 bootable kernel | milestone/m01-kernel-foundation; docs/milestones/M-01-KERNEL-FOUNDATION.md | Local and hosted G0–G5 PASS; main integration pending |
 | Production QEMU boot on main | No M-01 files integrated yet | NOT YET VERIFIED |
 
 ## M-01 scope boundary

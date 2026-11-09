@@ -1,6 +1,6 @@
 # M-01 — Integrated Kernel Bootstrap and Isolation Foundation
 
-**Status:** IMPLEMENTATION BRANCH — LOCAL G0–G5 EVIDENCE PASS; HOSTED CHECK AND MAIN INTEGRATION PENDING
+**Status:** IMPLEMENTATION BRANCH — G0–G5 EVIDENCE PASS LOCALLY AND IN HOSTED CI; MAIN INTEGRATION PENDING
 **Authorisation:** AD-016 on main at 1a14efd16b30c1a99edd1efb2f89880b198513bd, followed by the owner’s separately issued conditional M-01 goal
 **Initial main:** 1a14efd16b30c1a99edd1efb2f89880b198513bd
 **Implementation branch:** milestone/m01-kernel-foundation
@@ -80,22 +80,22 @@ The first compile attempts exposed a missing host image-package target and, afte
 
 The workflow is .github/workflows/m01-qemu-regression.yml. It is path-filtered for kernel and milestone-report changes; runs on relevant pull requests, pushes to milestone/m01-kernel-foundation and main, and manual dispatch; uses Ubuntu 24.04, pinned Rust/QEMU and action commit SHAs; has a 30-minute job timeout; runs locked build, all validator tests and three QEMU boots; and uploads image/build metadata plus raw logs for 30 days.
 
-Hosted branch result and integrated-main result are recorded here after those runs complete. A green documentation-integrity workflow is not a substitute for this QEMU regression job.
+Hosted branch result: PASS on source SHA `1905bd0fa4c14363cd4650e8ea6d8fa2c94d04f7`, workflow run [42636225212](https://github.com/GeoBot985/ProtoOS/actions/runs/42636225212). Formatting, pinned locked build, all 17 validator tests, three independent QEMU boots, and evidence upload passed. The run uploaded build metadata and raw boot evidence. A separate documentation-integrity run also passed but is not OS build/boot evidence. Integrated-main result remains pending.
 
 ## Gate status
 
 | Gate | Current result | Evidence |
 |---|---|---|
 | G0 — Authority and source isolation | PASS | AD-016 present on main; owner separately issued the conditional goal; separate M-01 worktree; M-00 and P-09 branches unchanged. |
-| G1 — Maintainable build and boot | PASS locally | Pinned locked build; clean Linux-cache image; three local QEMU boots. Hosted regression pending. |
+| G1 — Maintainable build and boot | PASS | Pinned locked build; clean Linux-cache image; three local QEMU boots; hosted regression passed on `1905bd0fa4c14363cd4650e8ea6d8fa2c94d04f7`. |
 | G2 — Memory/privilege foundation | PASS locally | ProtoOS CR3/root check; supervisor U/S permissions; GDT/TSS/IDT; ring transitions; verified CPU fault provenance. |
 | G3 — Two protected contexts | PASS locally | Distinct roots/frames; positive private operations; eight enforced negative accesses; sentinels intact. |
 | G4 — Fault containment | PASS locally | A faults then B completes; B faults then A completes; both return to supervisor test control. |
-| G5 — CI and evidence integrity | PARTIAL | 17 local validator tests and three local boots pass; hosted run pending. |
+| G5 — CI and evidence integrity | PASS | Local and hosted validation passed; hosted run 42636225212 uploaded raw build and boot artifacts. |
 | G6 — Controlled main integration | NOT RUN | Waiting for hosted G5 and final scope review. |
 
 ## Remaining questions and next integration
 
 AD-016's x86-64 target, repository baseline and bounded scope remain the only approved M-01 choices. The permanent syscall/native ABI, process creation, scheduler, general allocator, resource/capability representation, IPC/service model, driver ABI and all subsequent platforms/subsystems remain open and out of scope.
 
-Once the implementation-branch workflow succeeds, review only the M-01 changes, fast-forward main, and require this same QEMU workflow to pass on the integrated main SHA. Stop after M-01; M-02 and later work require separate approval.
+After final scope review, fast-forward main, then require this same QEMU workflow to pass on the integrated main SHA. Stop after M-01; M-02 and later work require separate approval.
