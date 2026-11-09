@@ -25,7 +25,6 @@ jobs:
       contents: read
     env:
       PROTOOS_M01_SOURCE_SHA: ${{ github.sha }}
-      M01_CACHE_DIR: ${{ runner.temp }}/protoos-m01
     steps:
       - name: Check out the exact source revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -59,6 +58,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export M01_CACHE_DIR="$RUNNER_TEMP/protoos-m01"
           mkdir -p "$M01_CACHE_DIR/evidence"
           python3 kernel/scripts/build.py 2>&1 | tee "$M01_CACHE_DIR/evidence/ci-build.log"
 
@@ -73,6 +73,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export M01_CACHE_DIR="$RUNNER_TEMP/protoos-m01"
           python3 kernel/scripts/run_qemu.py --runs 3 --timeout 20 2>&1 | \
             tee "$M01_CACHE_DIR/evidence/ci-qemu-runs.log"
 
