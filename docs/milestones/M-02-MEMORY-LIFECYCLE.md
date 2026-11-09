@@ -1,9 +1,12 @@
 # M-02 — Memory Ownership and Lifecycle Foundation
 
-**Status:** Implementation and local verification complete; hosted CI and main integration pending.  
-**Authority:** AD-017 registered on main at `218943dfb267dd035aab617e4b57aac637adec93`, followed by the owner's separately issued M-02 goal.  
-**Implementation branch:** `milestone/m02-memory-lifecycle`  
-**Starting main:** `218943dfb267dd035aab617e4b57aac637adec93`  
+**Status:** Implementation and local verification complete; hosted CI and main integration pending.
+
+**Authority:** AD-017 registered on main at `218943dfb267dd035aab617e4b57aac637adec93`, followed by the owner's separately issued M-02 goal.
+
+**Implementation branch:** `milestone/m02-memory-lifecycle`
+
+**Starting main:** `218943dfb267dd035aab617e4b57aac637adec93`
 **Target:** x86-64 QEMU 8.2.2, `pc-i440fx-8.2`, `qemu64`, one TCG vCPU, 256 MiB.
 
 ## Outcome and boundary
