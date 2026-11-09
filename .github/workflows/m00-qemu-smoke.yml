@@ -1,0 +1,69 @@
+name: M-00 QEMU smoke
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  m00-g4:
+    if: github.ref == 'refs/heads/milestone/m00-native-bootstrap-isolation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the requested milestone revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Install the pinned QEMU package
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes qemu-system-x86=1:8.2.2+ds-0ubuntu1.18
+          qemu-system-x86_64 --version
+          dpkg-query --show --showformat='${Package} ${Version}\n' qemu-system-x86
+
+      - name: Install the pinned Rust toolchain components
+        run: |
+          rustup toolchain install nightly-2026-11-08 --profile minimal \
+            --component llvm-tools-preview --component rust-src \
+            --target x86_64-unknown-none
+          rustc +nightly-2026-11-08 --version --verbose
+          cargo +nightly-2026-11-08 --version
+
+      - name: Build M-00
+        env:
+          PROTOOS_M00_SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -o pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          mkdir -p milestones/m00-native-isolation/evidence
+          python3 milestones/m00-native-isolation/scripts/build.py 2>&1 | \
+            tee milestones/m00-native-isolation/evidence/ci-build.log
+
+      - name: Run evidence-validator negative controls
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -s milestones/m00-native-isolation/tests -v 2>&1 | \
+            tee milestones/m00-native-isolation/evidence/ci-validator-tests.log
+
+      - name: Run three QEMU isolation repetitions
+        env:
+          PROTOOS_M00_SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -o pipefail
+          python3 milestones/m00-native-isolation/scripts/run_qemu.py --runs 3 --timeout 20 2>&1 | \
+            tee milestones/m00-native-isolation/evidence/ci-qemu-runs.log
+
+      - name: Upload build and QEMU evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: m00-qemu-${{ github.sha }}
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            milestones/m00-native-isolation/evidence/ci-*.log
+            milestones/m00-native-isolation/evidence/g4-runs.json
+            milestones/m00-native-isolation/evidence/g4-run-*.serial.log
+            milestones/m00-native-isolation/evidence/g4-run-*.qemu-stderr.log\n
