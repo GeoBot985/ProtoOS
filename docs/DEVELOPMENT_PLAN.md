@@ -63,9 +63,9 @@ Present each proposed architectural decision with evidence, trade-offs, platform
 
 ## 5. Stage C — Separately approved OS construction and integration
 
-AD-016 approves the bounded M-01 x86-64 QEMU foundation, and the owner separately issued its implementation goal after the AD-016 registration gate passed. M-01 is in progress on milestone/m01-kernel-foundation. This does not approve general OS construction beyond AD-016 or any later milestone.
+AD-016 approves the bounded M-01 x86-64 QEMU foundation, and the owner separately issued its implementation goal after the AD-016 registration gate passed. M-01 is complete and integrated on main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`, with local and hosted G0–G6 verification. This does not approve general OS construction beyond AD-016 or any later milestone.
 
-Once the M-01 baseline is integrated, preserve it with focused module tests, QEMU regression checks and versioned evidence. A passing QEMU result is not proof of equivalent behavior on bare metal. Raspberry Pi 5 and other CPU architectures require separate platform validation. All M-01 exclusions and open questions remain in force.
+Preserve the integrated M-01 baseline with focused module tests, QEMU regression checks and versioned evidence. A passing QEMU result is not proof of equivalent behavior on bare metal. Raspberry Pi 5 and other CPU architectures require separate platform validation. All M-01 exclusions and open questions remain in force.
 
 ## 6. Assignment contract for Codex
 
@@ -90,6 +90,6 @@ Independent review is described in `INDEPENDENT_REVIEW.md`. ChatGPT can inspect 
 
 Owner approval is mandatory for architectural decisions, new binding cross-prototype interfaces, or starting a ProtoOS kernel. AD-005's continuous OS integration obligation applies **after** the owner authorises bootable OS construction. `PROTOTYPE_PORTFOLIO.md` is a working catalogue of candidate experiments; adding an idea there does not authorise implementation.
 
-**Current evidence:** E-01A Windows and local Wine 11.0 baseline are recorded as passing. E-01B host-service replacement is not demonstrated. M-00 and P-09 remain isolated evidence. AD-016 now approves only the bounded M-01 foundation; its separately issued implementation goal is active on milestone/m01-kernel-foundation. No M-01 files are integrated into main until verification gates pass. No Wine-to-ProtoOS port has been built.
+**Current evidence:** E-01A Windows and local Wine 11.0 baseline are recorded as passing. E-01B host-service replacement is not demonstrated. M-00 and P-09 remain isolated evidence. AD-016 approves only the bounded M-01 foundation; its separately issued implementation goal completed with all gates passing and the work integrated on main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`. No Wine-to-ProtoOS port has been built.
 
-**Next selection:** No further milestone is selected or authorized during M-01. After M-01 completes, any next production milestone requires separate explicit owner approval.
+**Next selection:** No further milestone is selected or authorized. Any next production milestone requires separate explicit owner approval.

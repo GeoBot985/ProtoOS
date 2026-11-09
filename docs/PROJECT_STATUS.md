@@ -1,7 +1,7 @@
 # ProtoOS — Project Status Index
 
 **Updated:** 2026-11-09
-**Status:** M-01 is authorized; its isolated branch passed local and hosted G0–G5 verification. Main integration and the final main-branch QEMU regression are pending.
+**Status:** M-01 is integrated on main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`; local and hosted G0–G6 verification passed.
 
 ## Current development stage
 
@@ -9,7 +9,7 @@
 - **Prototype Portfolio:** Independent host experiments and R-01 evidence synthesis remain isolated from production source.
 - **M-00:** Completed x86-64 QEMU bootstrap/isolation experiment on milestone/m00-native-bootstrap-isolation. Not a production kernel.
 - **P-09:** Completed hosted native service-boundary experiment on prototype/p09-native-service-boundary. Not a production service/IPC implementation.
-- **M-01:** Owner-issued goal is in progress on milestone/m01-kernel-foundation. Local and hosted build, validator and three QEMU runs pass; hosted regression run 42636225212 is attached to source SHA 1905bd0fa4c14363cd4650e8ea6d8fa2c94d04f7. Main integration is pending.
+- **M-01:** Completed on main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`. Local and hosted build, validator and three QEMU runs pass; final main regression run [42637280996](https://github.com/GeoBot985/ProtoOS/actions/runs/42637280996) and documentation-integrity run [42637281007](https://github.com/GeoBot985/ProtoOS/actions/runs/42637281007) passed.
 - **Independent review:** Private GitHub repository GeoBot985/ProtoOS; inspect pushed commits and workflow artifacts directly.
 
 ## Evidence index
@@ -22,8 +22,8 @@
 | P-01 DOS host | docs/experiments/P-01-DOS-HOST.md; prototypes/dos-host/ | PASS; isolated emulator experiment |
 | P-02 through P-09 and R-01 | corresponding remote branches prototype/p02 through prototype/p09 and review/r01-portfolio-synthesis | Independent experiments/synthesis; not production integrations |
 | M-00 x86-64 QEMU isolation | milestone/m00-native-bootstrap-isolation; docs/milestones/M-00-NATIVE-ISOLATION.md | PASS; isolated experiment |
-| M-01 bootable kernel | milestone/m01-kernel-foundation; docs/milestones/M-01-KERNEL-FOUNDATION.md | Local and hosted G0–G5 PASS; main integration pending |
-| Production QEMU boot on main | No M-01 files integrated yet | NOT YET VERIFIED |
+| M-01 bootable kernel | main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`; docs/milestones/M-01-KERNEL-FOUNDATION.md | G0–G6 PASS; final main regression run 42637280996 passed |
+| Production QEMU boot on main | Same source SHA; hosted M-01 QEMU regression | PASS for the bounded M-01 x86-64 QEMU test path; not bare-metal evidence |
 
 ## M-01 scope boundary
 

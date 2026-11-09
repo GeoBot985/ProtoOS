@@ -1,6 +1,6 @@
 # M-01 — Integrated Kernel Bootstrap and Isolation Foundation
 
-**Status:** IMPLEMENTATION BRANCH — G0–G5 EVIDENCE PASS LOCALLY AND IN HOSTED CI; MAIN INTEGRATION PENDING
+**Status:** M-01 INTEGRATED ON MAIN — G0–G6 PASS LOCALLY AND IN HOSTED CI
 **Authorisation:** AD-016 on main at 1a14efd16b30c1a99edd1efb2f89880b198513bd, followed by the owner’s separately issued conditional M-01 goal
 **Initial main:** 1a14efd16b30c1a99edd1efb2f89880b198513bd
 **Implementation branch:** milestone/m01-kernel-foundation
@@ -80,7 +80,7 @@ The first compile attempts exposed a missing host image-package target and, afte
 
 The workflow is .github/workflows/m01-qemu-regression.yml. It is path-filtered for kernel and milestone-report changes; runs on relevant pull requests, pushes to milestone/m01-kernel-foundation and main, and manual dispatch; uses Ubuntu 24.04, pinned Rust/QEMU and action commit SHAs; has a 30-minute job timeout; runs locked build, all validator tests and three QEMU boots; and uploads image/build metadata plus raw logs for 30 days.
 
-Hosted branch result: PASS on source SHA `1905bd0fa4c14363cd4650e8ea6d8fa2c94d04f7`, workflow run [42636225212](https://github.com/GeoBot985/ProtoOS/actions/runs/42636225212). Formatting, pinned locked build, all 17 validator tests, three independent QEMU boots, and evidence upload passed. The run uploaded build metadata and raw boot evidence. A separate documentation-integrity run also passed but is not OS build/boot evidence. Integrated-main result remains pending.
+Hosted branch result: PASS on source SHA `1905bd0fa4c14363cd4650e8ea6d8fa2c94d04f7`, workflow run [42636225212](https://github.com/GeoBot985/ProtoOS/actions/runs/42636225212). Formatting, pinned locked build, all 17 validator tests, three independent QEMU boots, and evidence upload passed. The evidence-recording branch commit `2bf463556d68ef157042bf03d58352e4ae04c3b1` passed the same regression in [run 42636763581](https://github.com/GeoBot985/ProtoOS/actions/runs/42636763581). After final scope review, the branch was fast-forwarded to main. Integrated-main source SHA `2bf463556d68ef157042bf03d58352e4ae04c3b1` passed formatting, pinned locked build, all 17 validator tests, three independent QEMU boots and evidence upload in [run 42637280996](https://github.com/GeoBot985/ProtoOS/actions/runs/42637280996). Documentation integrity passed in [run 42637281007](https://github.com/GeoBot985/ProtoOS/actions/runs/42637281007); that workflow is not OS build/boot evidence.
 
 ## Gate status
 
@@ -92,10 +92,10 @@ Hosted branch result: PASS on source SHA `1905bd0fa4c14363cd4650e8ea6d8fa2c94d04
 | G3 — Two protected contexts | PASS locally | Distinct roots/frames; positive private operations; eight enforced negative accesses; sentinels intact. |
 | G4 — Fault containment | PASS locally | A faults then B completes; B faults then A completes; both return to supervisor test control. |
 | G5 — CI and evidence integrity | PASS | Local and hosted validation passed; hosted run 42636225212 uploaded raw build and boot artifacts. |
-| G6 — Controlled main integration | NOT RUN | Waiting for hosted G5 and final scope review. |
+| G6 — Controlled main integration | PASS | Fast-forward only from authorized main baseline `1a14efd16b30c1a99edd1efb2f89880b198513bd` to `2bf463556d68ef157042bf03d58352e4ae04c3b1`; final main regression run 42637280996 passed. |
 
 ## Remaining questions and next integration
 
 AD-016's x86-64 target, repository baseline and bounded scope remain the only approved M-01 choices. The permanent syscall/native ABI, process creation, scheduler, general allocator, resource/capability representation, IPC/service model, driver ABI and all subsequent platforms/subsystems remain open and out of scope.
 
-After final scope review, fast-forward main, then require this same QEMU workflow to pass on the integrated main SHA. Stop after M-01; M-02 and later work require separate approval.
+M-01 is complete at the integrated main SHA above. Stop here; M-02 and later work require separate approval.
