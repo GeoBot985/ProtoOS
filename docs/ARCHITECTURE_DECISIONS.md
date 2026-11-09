@@ -892,6 +892,190 @@ Implementation requires a separately issued owner instruction under the bounded 
 
 No subsequent milestone receives automatic implementation authority.
 
+## AD-017 — Bounded M-02 Memory Ownership and Lifecycle Foundation
+
+**Status:** APPROVED — SCOPE ONLY; IMPLEMENTATION REQUIRES SEPARATE OWNER-ISSUED GOAL
+**Date:** 2026-11-09
+
+### Problem
+
+M-01 established the first integrated ProtoOS kernel foundation, including native x86-64 QEMU boot, supervisor-controlled paging, hardware-enforced CPL3 isolation and fault containment.
+
+However, its user contexts, physical frames and page-table structures are statically allocated for the lifetime of the test.
+
+There is no mechanism for allocating usable physical frames, recording their ownership, safely removing mappings, reclaiming released frames or preventing stale access following reuse.
+
+The R-02 review established a bounded approach for addressing these gaps without requiring a permanent process model, syscall ABI, scheduler, capability representation or general virtual-memory subsystem.
+
+### Owner decision
+
+Approve the bounded scope of:
+
+**M-02 — Memory Ownership and Lifecycle Foundation**
+
+M-02 shall extend the integrated M-01 kernel with controlled physical-frame acquisition, ownership, mapping, unmapping, release and safe reuse.
+
+The milestone shall establish:
+
+1. Conservative discovery of usable 4 KiB physical frames.
+2. Exclusion of unavailable, reserved and already-owned frames.
+3. A bounded internal physical-frame allocator.
+4. Explicit internal frame ownership and allocation state.
+5. Rejection of invalid, stale, forged and wrong-owner operations.
+6. Checked user mapping and unmapping into the two existing fixed CPL3 contexts.
+7. Hardware-enforced virtual-memory permissions.
+8. Correct translation invalidation before physical-frame reuse.
+9. Zeroing before a frame becomes accessible to a new owner.
+10. Deterministic exhaustion and allocation-failure behaviour.
+11. Safe release and reconciliation of all test allocations.
+12. Preservation of the complete M-01 regression baseline.
+
+M-02 is a limited production-oriented increment, not authorisation for unrestricted memory-management or operating-system development.
+
+### Platform selection
+
+Continue the M-01 test configuration for M-02 only:
+
+- x86-64 QEMU.
+- QEMU 8.2.2.
+- `pc-i440fx-8.2`.
+- `qemu64`.
+- One TCG virtual CPU.
+- 256 MiB configured guest RAM.
+- Pinned Rust `no_std` toolchain.
+- Serial diagnostics and reproducible guest verification.
+
+No broader platform selection is implied.
+
+### Bounded implementation approach
+
+For M-02, approve a small private bitmap-based allocation mechanism with:
+
+- A scan cursor.
+- Per-frame ownership state.
+- Mapping-state tracking.
+- Generation-based stale-reference detection.
+- Defined allocation/release errors.
+
+The implementation may use statically reserved allocator metadata and the existing fixed page-table structures.
+
+Dynamic mappings shall be confined to explicitly reserved scratch virtual addresses in the existing test contexts.
+
+The selected data structures are **M-02-specific implementation choices**, not permanent ProtoOS resource contracts.
+
+This decision does not establish:
+
+- A universal physical allocator algorithm.
+- A public memory-management API.
+- A native process handle.
+- A capability representation.
+- A permanent mapping ABI.
+- A general memory service.
+- A universal ownership namespace.
+
+Any later replacement or generalisation requires appropriate architectural review.
+
+### Safeguard 1 — Conservative memory ownership
+
+The allocator shall derive available frames from the bootloader-provided physical-memory map.
+
+Only complete 4 KiB frames classified as usable may be allocated.
+
+All non-usable, reserved or unknown memory must remain unavailable.
+
+If map entries overlap, restrictions take precedence.
+
+Bootloader-owned structures, the kernel image, active stacks, page tables, fixed-context frames, allocator metadata, firmware/device regions and other reserved resources must not be reclaimed.
+
+Unsupported ranges, capacity overruns, arithmetic overflow or unresolved ownership must fail safely before any affected frame is exposed.
+
+No bootloader-memory reclamation is authorised in M-02.
+
+### Safeguard 2 — Revocation before reuse
+
+A physical frame may be released only when its live ownership and mapping state permit release.
+
+Unmapping shall remove the correct mapping and invalidate the affected address-space translation before the frame can be reassigned.
+
+The previous owner must not retain access through a stale virtual address or obsolete generation-bearing internal reference.
+
+An old lease must not gain authority when its physical frame is reused.
+
+Frames must be zeroed before publication to a new owner.
+
+Invalid operations must not leave partially modified allocator or page-table state.
+
+This milestone verifies these guarantees only in its single-CPU, PCID-disabled QEMU configuration.
+
+### Safeguard 3 — Verification integrity
+
+M-02 requires:
+
+- Host-side deterministic state-machine tests.
+- Positive and negative allocator tests.
+- Actual QEMU execution of mapping and protection scenarios.
+- Explicit stale-address and stale-generation tests.
+- Demonstrated physical-frame reuse and content zeroing.
+- Exhaustion tests with accurate identification of the tested capacity.
+- At least three independent QEMU correctness runs.
+- Strict source-attributed evidence validation.
+- Continued passing M-01 regression tests.
+- Measurement of allocator metadata and relevant operation costs.
+
+A synthetic quota-exhaustion test must not be reported as exhaustion of all physical machine memory.
+
+A successful build, serial success marker or hosted logic test alone is not sufficient to establish native memory-protection correctness.
+
+### Explicit exclusions
+
+M-02 does not authorise:
+
+- General process creation.
+- Dynamic executable loading.
+- A permanent native syscall ABI.
+- General scheduling or concurrent allocator use.
+- IPC, service communication or service management.
+- Universal resource/capability management.
+- Public shared-memory APIs.
+- Copy-on-write.
+- Swap, hibernation or memory-pressure policy.
+- General contiguous or DMA allocation.
+- NUMA or SMP memory management.
+- IOMMU support.
+- Physical device drivers.
+- Filesystem, networking, graphics or GPU development.
+- ARM64 or Raspberry Pi implementation.
+- Physical-hardware modification.
+- Bootloader resource reclamation.
+- M-03 or subsequent milestones.
+
+### Relationship to existing decisions
+
+AD-017 extends the bounded production foundation established by AD-016.
+
+It implements a limited subset of the memory lifecycle requirements under AD-010, within the hybrid-kernel direction of AD-014 and authority policy of AD-015.
+
+It preserves the verification requirements of AD-011 and the incremental integration requirements of AD-005.
+
+It does not supersede any approved architecture decision.
+
+Detailed mechanisms remain open under OQ-3, OQ-4, OQ-5, OQ-6, OQ-23, OQ-25, OQ-26, OQ-27 and OQ-30 wherever they extend beyond this milestone.
+
+### Execution authority
+
+This decision approves the M-02 scope.
+
+It does not independently authorise implementation.
+
+M-02 may begin only after:
+
+1. AD-017 is correctly registered.
+2. The registration is integrated into authoritative main.
+3. Documentation validation passes.
+4. The owner separately and explicitly issues the M-02 implementation goal.
+
+No subsequent milestone receives automatic implementation authority.
+
 ## Directional choices that are not yet architectural approvals
 
 | Topic | Current direction | Status |
@@ -907,6 +1091,7 @@ No subsequent milestone receives automatic implementation authority.
 
 ## Change record
 
+- **2026-11-09:** AD-017 approved by the project owner: authorizes only the bounded M-02 memory ownership and lifecycle scope on the existing x86-64 QEMU configuration. Records conservative boot-memory ownership, revocation/TLB invalidation before frame reuse, and source-attributed verification safeguards. M-02 implementation requires a separate owner-issued goal; no later milestone is authorized.
 - **2026-11-09:** AD-015 approved by the project owner: capability-oriented resource authority through lightweight process-local handles or references, explicit rights-limited delegation, validated message-based service control, authorised shared memory for bulk data and event-driven completion. OQ-4 and OQ-30 are resolved only at the policy level; detailed representations, IPC, memory, ABI and scheduler mechanisms remain open. M-01 remains unauthorised.
 - **2026-11-09:** AD-014 approved by the project owner: ProtoOS shall use a small-core hybrid kernel architecture with isolated services preferred by default and explicitly justified privileged driver exceptions. OQ-1 is resolved at architectural-policy level; detailed kernel mechanisms, interfaces and driver placement remain open. No implementation milestone was authorised.
 - **2026-11-09:** AD-013 approved by the project owner: authorises only the bounded M-00 x86-64 QEMU native bootstrap and memory-isolation experiment. OQ-7 records an M-00-only target selection; OQ-26 remains open for broader first-OS approval and implementation scope. No general kernel or production subsystem development is authorised.
