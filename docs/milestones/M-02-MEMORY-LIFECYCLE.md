@@ -74,7 +74,7 @@ python3 kernel/scripts/verify_m02.py
 
 The repeatable build and QEMU commands use `M01_CACHE_DIR=/home/geo/.cache/protoos-m02`, outside the source tree, and require `PROTOOS_M01_SOURCE_SHA` to identify the exact tested Git revision.
 
-Local results before hosted integration: eight shared allocator state-machine tests passed; all 25 Python validator tests passed (17 M-01 and eight M-02 positive/negative controls); the locked kernel/image build passed; all three independent QEMU boots passed the M-01 and M-02 validators and exited with debug-exit status 33. The local image was 2,589,696 bytes with SHA-256 `2bb2c67763465e79fe573e09099284f500bfd14d0d5e12a2f78780538fbd4c63`. Local pre-commit experiments used the starting revision as a temporary build label; the hosted workflow is the authoritative exact-source result and must be recorded below after it completes.
+Local results for the exact pushed source revision `f3578451ba85e86c9cd41a8bec2543048c86a718`: eight shared allocator state-machine tests passed; all 25 Python validator tests passed (17 M-01 and eight M-02 positive/negative controls); the locked kernel/image build passed; all three independent QEMU boots passed the M-01 and M-02 validators and exited with debug-exit status 33. The local image was 2,589,696 bytes with SHA-256 `2bb2c67763465e79fe573e09099284f500bfd14d0d5e12a2f78780538fbd4c63`. Earlier exploratory runs temporarily labeled the starting revision; they are superseded by this exact-source local run and the hosted workflow evidence recorded below.
 
 Raw serial, QEMU stdout/stderr, build logs, source/tool metadata and structured per-run results are written beneath the cache evidence directory. The GitHub Actions job uploads them as a 30-day artifact. The strict verifier rejects missing/duplicate/out-of-order markers, fabricated success, unexpected faults, bad fault provenance, different-PFN reuse, owner/generation errors, nonzero readback before B's write, false cleanup counts, missing performance samples, wrong exit status, timeout and panic/failure markers.
 
@@ -103,11 +103,20 @@ These are noisy QEMU TCG observations, not calibrated hardware latency, physical
 | G4 — Release/reuse/failure atomicity | PASS locally | A-to-B same-PFN reuse is verified, generation advances, B reads zero before write, stale lease and double release reject, malformed mapping/PTE requests leave state unchanged, and accounting reconciles. |
 | G5 — M-01 regression/isolation | PASS locally | Existing M-01 validator passed in each of the three QEMU boots without relaxing its markers or fault checks; supervisor and private-frame protections remain enforced. |
 | G6 — Verification/evidence/measurements | PASS locally | Locked build; eight allocator tests; 25 combined positive/negative validator tests; three independent QEMU boots, raw outputs and structured results; metadata and five-sample operation timings recorded. |
-| G7 — Review/integration | PENDING | Awaiting pushed exact-source branch, passing hosted M-02 and M-01 checks, fast-forward integration and regression on integrated main. |
+| G7 — Review/integration | PASS | Scope and diff reviewed against AD-017 and R-02; exact pushed source `f3578451ba85e86c9cd41a8bec2543048c86a718` passed M-02 and M-01 hosted workflows on the PR, was fast-forwarded to main without rewriting history, and passed both workflows again on integrated main. |
 
 ## Hosted CI and integration record
 
-To be completed with the exact implementation SHA, Actions run URLs, uploaded artifact, integrated main SHA and post-integration workflow results after the remote checks pass. A green documentation-integrity job alone does not establish any M-02 gate.
+The exact implementation SHA `f3578451ba85e86c9cd41a8bec2543048c86a718` was fast-forwarded from `milestone/m02-memory-lifecycle` to `main`; the integrated main SHA is identical. The PR is [#2](https://github.com/GeoBot985/ProtoOS/pull/2).
+
+- PR M-02 workflow: [run 42685343268](https://github.com/GeoBot985/ProtoOS/actions/runs/42685343268) — PASS; formatting, eight allocator tests, 25 Python validator tests, locked build, three independent QEMU boots, strict M-02 evidence validation and artifact upload.
+- PR M-01 regression: [run 42685343075](https://github.com/GeoBot985/ProtoOS/actions/runs/42685343075) — PASS; existing M-01 validation and three independent QEMU boots.
+- PR documentation integrity: [run 42685343720](https://github.com/GeoBot985/ProtoOS/actions/runs/42685343720) — PASS.
+- Integrated-main M-02 workflow: [run 42685967794](https://github.com/GeoBot985/ProtoOS/actions/runs/42685967794) — PASS with the same full M-02 suite and three QEMU boots. The 30-day artifact is `m02-memory-lifecycle-f3578451ba85e86c9cd41a8bec2543048c86a718` (artifact ID `13704826500`, SHA-256 `0bf1a96d788d76d0d967dfdb2c39c75cdc7951aaa9198e5a73b47b5e0d880741`).
+- Integrated-main M-01 regression: [run 42685967462](https://github.com/GeoBot985/ProtoOS/actions/runs/42685967462) — PASS; original validation and three QEMU boots.
+- Integrated-main documentation integrity: [run 42685967842](https://github.com/GeoBot985/ProtoOS/actions/runs/42685967842) — PASS. This check is documentation-only and is not counted as build or boot evidence.
+
+An initial M-02 workflow attempt failed before creating a job because `runner.temp` was referenced from a job-level environment block. The path setup was moved into step shell commands; the corrected PR and integrated-main workflow runs above completed successfully. No failed attempt is represented as a passing test.
 
 ## Limitations and open questions
 
