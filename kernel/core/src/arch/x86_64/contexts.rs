@@ -1,6 +1,7 @@
 //! Two fixed M-01 contexts with private user mappings and probe payloads.
 use core::ptr;
 
+use crate::frames::Lease;
 use crate::paging;
 
 const USER_BASE: u64 = 0x0000_0080_0000_0000; // PML4 slot 1.
@@ -12,6 +13,7 @@ const PRESENT: u64 = 1;
 const WRITABLE: u64 = 1 << 1;
 const USER: u64 = 1 << 2;
 const NX: u64 = 1 << 63;
+const SCRATCH_OFFSET: u64 = 0x7000;
 
 #[repr(C, align(4096))]
 struct Page([u8; 4096]);
@@ -50,7 +52,21 @@ pub struct Context {
     pub code_physical: u64,
     pub data_physical: u64,
     pub stack_physical: u64,
+    scratch_virtual: u64,
+    page_table: *mut u64,
+    pub reserved_frames: [u64; 8],
 }
+
+#[derive(Clone, Copy)]
+pub enum ScratchProtection {
+    ReadWriteNx,
+    ReadOnlyNx,
+}
+
+pub const SCRATCH_PRESENT: u64 = 1;
+pub const SCRATCH_WRITABLE: u64 = 1 << 1;
+pub const SCRATCH_USER: u64 = 1 << 2;
+pub const SCRATCH_NX: u64 = 1 << 63;
 
 #[derive(Clone, Copy)]
 pub enum ProbeOperation {
@@ -217,10 +233,113 @@ unsafe fn make_context(
         data_virtual: data_va,
         other_data_virtual: other_region + 0x3000,
         supervisor_virtual,
+        scratch_virtual: region + SCRATCH_OFFSET,
+        page_table: pt_entries,
+        reserved_frames: [
+            root_phys,
+            pdpt_phys,
+            pd_phys,
+            pt_phys,
+            code_phys,
+            data_phys,
+            stack_phys,
+            supervisor_virtual,
+        ],
         code_physical: code_phys,
         data_physical: data_phys,
         stack_physical: stack_phys,
     })
+}
+
+pub fn scratch_virtual(context: Context) -> u64 {
+    context.scratch_virtual
+}
+
+pub fn map_scratch(
+    context: Context,
+    lease: Lease,
+    protection: ScratchProtection,
+) -> Result<(), &'static str> {
+    let flags = match protection {
+        ScratchProtection::ReadWriteNx => {
+            SCRATCH_PRESENT | SCRATCH_WRITABLE | SCRATCH_USER | SCRATCH_NX
+        }
+        ScratchProtection::ReadOnlyNx => SCRATCH_PRESENT | SCRATCH_USER | SCRATCH_NX,
+    };
+    map_scratch_request(context, lease, context.scratch_virtual, flags)
+}
+
+/// Checked, private request path retained so malformed requests can be tested
+/// for rejection atomicity. Only the one pre-reserved scratch page is accepted.
+pub fn map_scratch_request(
+    context: Context,
+    lease: Lease,
+    requested_va: u64,
+    flags: u64,
+) -> Result<(), &'static str> {
+    if context.id != 1 && context.id != 2 {
+        return Err("scratch mapping context is not one of the two fixed contexts");
+    }
+    if crate::arch::x86_64::memory::validate_map(lease).is_err() {
+        return Err("scratch mapping lease is not currently allocatable");
+    }
+    if lease.owner != context.id || (lease.frame as u64 * PAGE_SIZE) & (PAGE_SIZE - 1) != 0 {
+        return Err("scratch mapping owner or frame alignment invalid");
+    }
+    let expected_va = USER_BASE + context.id as u64 * CONTEXT_REGION + SCRATCH_OFFSET;
+    if requested_va >= 0x0000_8000_0000_0000
+        || requested_va & (PAGE_SIZE - 1) != 0
+        || requested_va != expected_va
+    {
+        return Err("scratch mapping address invalid");
+    }
+    let valid_flags = flags == (SCRATCH_PRESENT | SCRATCH_USER | SCRATCH_NX)
+        || flags == (SCRATCH_PRESENT | SCRATCH_WRITABLE | SCRATCH_USER | SCRATCH_NX);
+    if !valid_flags {
+        return Err("scratch mapping protection invalid");
+    }
+    let index = ((requested_va >> 12) & 0x1ff) as usize;
+    let pte = unsafe { context.page_table.add(index) };
+    if unsafe { pte.read_volatile() } & PRESENT != 0 {
+        return Err("scratch page table slot occupied");
+    }
+    unsafe {
+        pte.write_volatile(lease.frame as u64 * PAGE_SIZE | flags);
+    }
+    Ok(())
+}
+
+pub fn scratch_pte(context: Context) -> u64 {
+    let index = ((context.scratch_virtual >> 12) & 0x1ff) as usize;
+    unsafe { context.page_table.add(index).read_volatile() }
+}
+
+pub unsafe fn unmap_scratch(
+    context: Context,
+    lease: Lease,
+    kernel_root: u64,
+) -> Result<(), &'static str> {
+    if crate::arch::x86_64::memory::validate_live(lease).is_err() {
+        return Err("scratch unmap lease is not live");
+    }
+    if lease.owner != context.id {
+        return Err("scratch unmap owner invalid");
+    }
+    let index = ((context.scratch_virtual >> 12) & 0x1ff) as usize;
+    let pte = unsafe { context.page_table.add(index) };
+    let value = unsafe { pte.read_volatile() };
+    if value & PRESENT == 0 || value & 0x000f_ffff_ffff_f000 != lease.frame as u64 * PAGE_SIZE {
+        return Err("scratch unmap lease does not match PTE");
+    }
+    unsafe {
+        pte.write_volatile(0);
+    }
+    paging::activate(context.root_physical);
+    unsafe {
+        core::arch::asm!("invlpg [{}]", in(reg) context.scratch_virtual, options(nostack, preserves_flags));
+    }
+    paging::activate(kernel_root);
+    Ok(())
 }
 
 pub unsafe fn prepare_probe(context: Context, test_id: u8, target: u64, operation: ProbeOperation) {

@@ -1,15 +1,16 @@
 # ProtoOS — Project Status Index
 
 **Updated:** 2026-11-09
-**Status:** M-01 is integrated on main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`; local and hosted G0–G6 verification passed.
+**Status:** AD-017 is registered on main at `218943dfb267dd035aab617e4b57aac637adec93`. M-02 has been separately issued and is under implementation on `milestone/m02-memory-lifecycle`; local G0–G6 checks pass. Hosted CI, source review and main integration are pending.
 
 ## Current development stage
 
-- **Approved architecture:** AD-016 records the bounded first integrated kernel foundation; OQ-7, OQ-25 and OQ-26 carry the M-01-only selections. Other architectural questions remain open.
+- **Approved architecture:** AD-016 records the bounded M-01 foundation. AD-017 approves the bounded M-02 memory-lifecycle scope only. Both implementations required separate owner-issued goals; broader architecture questions remain open.
 - **Prototype Portfolio:** Independent host experiments and R-01 evidence synthesis remain isolated from production source.
 - **M-00:** Completed x86-64 QEMU bootstrap/isolation experiment on milestone/m00-native-bootstrap-isolation. Not a production kernel.
 - **P-09:** Completed hosted native service-boundary experiment on prototype/p09-native-service-boundary. Not a production service/IPC implementation.
 - **M-01:** Completed on main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`. Local and hosted build, validator and three QEMU runs pass; final main regression run [42637280996](https://github.com/GeoBot985/ProtoOS/actions/runs/42637280996) and documentation-integrity run [42637281007](https://github.com/GeoBot985/ProtoOS/actions/runs/42637281007) passed.
+- **M-02:** Authorized under AD-017. Implementation and local G0–G6 checks are recorded in `docs/milestones/M-02-MEMORY-LIFECYCLE.md`; branch `milestone/m02-memory-lifecycle` is awaiting hosted CI, final review and controlled integration. It has no public memory API and does not authorize M-03.
 - **Independent review:** Private GitHub repository GeoBot985/ProtoOS; inspect pushed commits and workflow artifacts directly.
 
 ## Evidence index
@@ -23,13 +24,14 @@
 | P-02 through P-09 and R-01 | corresponding remote branches prototype/p02 through prototype/p09 and review/r01-portfolio-synthesis | Independent experiments/synthesis; not production integrations |
 | M-00 x86-64 QEMU isolation | milestone/m00-native-bootstrap-isolation; docs/milestones/M-00-NATIVE-ISOLATION.md | PASS; isolated experiment |
 | M-01 bootable kernel | main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`; docs/milestones/M-01-KERNEL-FOUNDATION.md | G0–G6 PASS; final main regression run 42637280996 passed |
+| M-02 memory ownership/lifecycle | branch `milestone/m02-memory-lifecycle`; docs/milestones/M-02-MEMORY-LIFECYCLE.md | Local G0–G6 PASS; hosted checks and integration pending |
 | Production QEMU boot on main | Same source SHA; hosted M-01 QEMU regression | PASS for the bounded M-01 x86-64 QEMU test path; not bare-metal evidence |
 
 ## M-01 scope boundary
 
 The goal covers a Rust-first no_std x86-64 QEMU boot, supervisor page tables, GDT/TSS/IDT and exception handling, two fixed CPL3 test contexts, memory isolation, fault containment and automated regression checks.
 
-It does not implement a production scheduler, dynamic processes, application loader, permanent syscall ABI, resource manager, IPC/service system, general allocator, driver framework, filesystem, networking, GUI, Wine host, ARM64 or physical-device support. M-02 and subsequent milestones require separate owner approval.
+It does not implement a production scheduler, dynamic processes, application loader, permanent syscall ABI, general resource manager, IPC/service system, driver framework, filesystem, networking, GUI, Wine host, ARM64 or physical-device support. M-02 is separately authorized and bounded by AD-017; M-03 and subsequent milestones remain unauthorized.
 
 ## Reporting convention
 

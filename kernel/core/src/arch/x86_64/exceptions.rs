@@ -319,11 +319,24 @@ extern "C" fn m01_exception_dispatch(
             unsafe {
                 core::ptr::addr_of_mut!(LAST_OUTCOME).write_volatile(1);
             }
-            crate::serial::hex("M01|USER|COMPLETION|TEST_ID|", test_id as u64);
+            let prefix = if test_id >= 20 {
+                "M02|USER|COMPLETION|TEST_ID|"
+            } else {
+                "M01|USER|COMPLETION|TEST_ID|"
+            };
+            crate::serial::hex(prefix, test_id as u64);
             if context == 1 {
-                crate::serial::line("M01|USER|A|CPL3|COMPLETE");
+                crate::serial::line(if test_id >= 20 {
+                    "M02|USER|A|CPL3|COMPLETE"
+                } else {
+                    "M01|USER|A|CPL3|COMPLETE"
+                });
             } else if context == 2 {
-                crate::serial::line("M01|USER|B|CPL3|COMPLETE");
+                crate::serial::line(if test_id >= 20 {
+                    "M02|USER|B|CPL3|COMPLETE"
+                } else {
+                    "M01|USER|B|CPL3|COMPLETE"
+                });
             }
             return USER_RETURN_MAGIC;
         }
@@ -358,11 +371,19 @@ extern "C" fn m01_exception_dispatch(
                 core::ptr::addr_of_mut!(LAST_FAULT_ADDRESS).write_volatile(cr2);
                 core::ptr::addr_of_mut!(LAST_FAULT_ERROR).write_volatile(error);
             }
-            crate::serial::hex("M01|FAULT|TEST_ID|", test_id as u64);
-            crate::serial::hex("M01|FAULT|VECTOR|", vector);
-            crate::serial::hex("M01|FAULT|CPL|", cpl);
-            crate::serial::hex("M01|FAULT|CR2|", cr2);
-            crate::serial::hex("M01|FAULT|ERROR|", error);
+            if test_id >= 20 {
+                crate::serial::hex("M02|FAULT|TEST_ID|", test_id as u64);
+                crate::serial::hex("M02|FAULT|VECTOR|", vector);
+                crate::serial::hex("M02|FAULT|CPL|", cpl);
+                crate::serial::hex("M02|FAULT|CR2|", cr2);
+                crate::serial::hex("M02|FAULT|ERROR|", error);
+            } else {
+                crate::serial::hex("M01|FAULT|TEST_ID|", test_id as u64);
+                crate::serial::hex("M01|FAULT|VECTOR|", vector);
+                crate::serial::hex("M01|FAULT|CPL|", cpl);
+                crate::serial::hex("M01|FAULT|CR2|", cr2);
+                crate::serial::hex("M01|FAULT|ERROR|", error);
+            }
             return USER_FAULT_MAGIC;
         }
     }
@@ -509,9 +530,58 @@ pub unsafe fn enter_user(
     stack: u64,
 ) -> UserOutcome {
     unsafe {
+        enter_user_inner(
+            context,
+            test_id,
+            expected_address,
+            expected_error,
+            entry,
+            stack,
+            false,
+        )
+    }
+}
+
+/// Enter a fixed context when the first instruction fetch itself is expected to
+/// fault (used to verify NX enforcement before user code can announce a probe).
+pub unsafe fn enter_user_expected_fetch_fault(
+    context: u8,
+    test_id: u8,
+    expected_address: u64,
+    expected_error: u64,
+    entry: u64,
+    stack: u64,
+) -> UserOutcome {
+    unsafe {
+        enter_user_inner(
+            context,
+            test_id,
+            expected_address,
+            expected_error,
+            entry,
+            stack,
+            true,
+        )
+    }
+}
+
+unsafe fn enter_user_inner(
+    context: u8,
+    test_id: u8,
+    expected_address: u64,
+    expected_error: u64,
+    entry: u64,
+    stack: u64,
+    preannounce: bool,
+) -> UserOutcome {
+    unsafe {
         core::ptr::addr_of_mut!(ACTIVE_USER_CONTEXT).write_volatile(context);
         core::ptr::addr_of_mut!(ACTIVE_TEST_ID).write_volatile(test_id);
-        core::ptr::addr_of_mut!(ACTIVE_PROBE_ID).write_volatile(0);
+        core::ptr::addr_of_mut!(ACTIVE_PROBE_ID).write_volatile(if preannounce {
+            test_id
+        } else {
+            0
+        });
         core::ptr::addr_of_mut!(EXPECTED_FAULT_ADDRESS).write_volatile(expected_address);
         core::ptr::addr_of_mut!(EXPECTED_FAULT_ERROR).write_volatile(expected_error);
         core::ptr::addr_of_mut!(LAST_OUTCOME).write_volatile(0);

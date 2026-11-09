@@ -14,15 +14,29 @@ const BOOTLOADER_CONFIG: BootloaderConfig = {
 entry_point!(kernel_main, config = &BOOTLOADER_CONFIG);
 
 mod arch;
+mod frames;
 pub use arch::x86_64::boot::{exit_qemu, serial};
-use arch::x86_64::{boot, contexts, exceptions, paging};
+use arch::x86_64::{boot, contexts, exceptions, m02, memory, paging};
 
 fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     serial::init();
     serial::line("M01|BOOT|START");
 
+    let boot_snapshot = match memory::capture_boot_map(_boot_info) {
+        Ok(snapshot) => snapshot,
+        Err(_) => {
+            serial::line("M02|FAIL|BOOT-MAP-CAPTURE");
+            exit_qemu(0x11)
+        }
+    };
+
     let (cr0, cr4, efer) = boot::cpu_state();
-    if (cr0 & (1 << 31)) == 0 || (cr4 & (1 << 5)) == 0 || (efer & (1 << 10)) == 0 {
+    if (cr0 & (1 << 31)) == 0
+        || (cr4 & (1 << 5)) == 0
+        || (efer & (1 << 10)) == 0
+        || (efer & (1 << 11)) == 0
+        || (cr4 & (1 << 17)) != 0
+    {
         serial::line("M01|BOOT|FAIL|long-mode-state");
         exit_qemu(0x11)
     }
@@ -234,6 +248,7 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
         exit_qemu(0x11)
     }
     serial::line("M01|TEST|SENTINELS|INTACT|PASS");
+    m02::run(user_contexts, kernel_root, boot_snapshot);
     serial::line("M01|BOOT|SERIAL_OK");
     serial::line("M01|BOOT|PASS");
     exit_qemu(0x10)

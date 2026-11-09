@@ -237,6 +237,35 @@ pub fn kernel_root_physical() -> Result<u64, &'static str> {
     physical_address(core::ptr::addr_of!(ROOT) as u64).map(|p| p & PHYS_MASK)
 }
 
+pub fn reserved_table_frames() -> Result<[u64; 6], &'static str> {
+    Ok([
+        page_phys_addr(core::ptr::addr_of!(ROOT) as u64)?,
+        page_phys_addr(core::ptr::addr_of!(IDENTITY_PDPT) as u64)?,
+        page_phys_addr(core::ptr::addr_of!(IDENTITY_DIRECTORY) as u64)?,
+        page_phys_addr(core::ptr::addr_of!(STACK_PDPT) as u64)?,
+        page_phys_addr(core::ptr::addr_of!(STACK_DIRECTORY) as u64)?,
+        page_phys_addr(core::ptr::addr_of!(STACK_TABLE) as u64)?,
+    ])
+}
+
+pub unsafe fn zero_physical_frame(physical: u64) -> Result<(), &'static str> {
+    if physical & (PAGE_SIZE - 1) != 0 || physical >= GUEST_RAM {
+        return Err("allocator frame outside identity-mapped RAM");
+    }
+    let offset = unsafe { core::ptr::addr_of!(PHYSICAL_OFFSET).read_volatile() };
+    if offset == 0 || offset.checked_add(physical).is_none() {
+        return Err("physical-memory mapping unavailable for zeroing");
+    }
+    unsafe {
+        core::ptr::write_bytes((offset + physical) as *mut u8, 0, PAGE_SIZE as usize);
+    }
+    Ok(())
+}
+
+fn page_phys_addr(virtual_address: u64) -> Result<u64, &'static str> {
+    Ok(physical_address(virtual_address)? & PHYS_MASK)
+}
+
 fn phys_ptr<T>(offset: u64, physical: u64) -> *const T {
     (offset + physical) as *const T
 }
