@@ -22,7 +22,7 @@
 
 ## B. Boot and machines
 
-7. **First kernel target:** QEMU `virt` ARM64, QEMU x86-64, or another initial platform? What minimal VM device set?
+7. **First kernel target (OQ-7):** x86-64 QEMU is approved solely for M-01. ARM64, Raspberry Pi 5, physical x86-64 and permanent target sequencing remain open.
 8. **Pi 5 support:** Raspberry Pi boot firmware handoff, initial console, timers, interrupt routing, RP1 peripherals, memory map, boot medium and device tree.
 9. **Retro support:** Whether and when to implement 32-bit x86/Pentium-class architecture, including limitations in compiler targets and hardware capabilities.
 10. **Portability tests:** What must be identical across platforms and what can be optional/degraded?
@@ -49,14 +49,16 @@
 
 ## E. Engineering
 
-25. **Repository structure and build:** Rust toolchain, compilation targets, linker, boot image packaging, testing harness, reproducibility and license inventory.
-26. **First OS implementation approval and vertical slice:** What portfolio evidence is sufficient to authorise a kernel, which contracts then need physical verification, and what is the smallest meaningful bootable slice?
+25. **Repository structure and build (OQ-25):** M-01 approves a top-level `kernel/` directory, reproducible native build and automated QEMU regression requirements. Permanent cross-platform build organization, boot protocols, toolchain evolution and release packaging remain open.
+26. **First OS implementation approval and vertical slice (OQ-26):** The bounded M-01 scope is approved under AD-016; general subsystem implementation and subsequent milestones remain unauthorized.
 27. **Contract evolution:** Versioning and compatibility rules for approved module interfaces.
 28. **Testing strategy:** Host unit tests vs QEMU/real-metal system tests, failure injection, performance baselines and evidence recording. **AD-011 approves the claim-specific, risk-proportionate evidence policy; OQ-28 remains partially OPEN for implementation details.**
 
-**OQ-7 — OPEN beyond M-00 (AD-013, 2026-11-09):** x86-64 QEMU is selected only as the target for the explicitly authorised M-00 experiment. This does not select the permanent first platform or architecture. ARM64, Raspberry Pi 5 and all broader target sequencing remain open.
+**OQ-7 — M-01 TARGET SELECTED; BROADER TARGET SEQUENCING OPEN (AD-016, 2026-11-09):** x86-64 QEMU is approved solely as the M-01 initial implementation target. ARM64, Raspberry Pi 5, physical x86-64 and permanent target sequencing remain open.
 
-**OQ-26 — LIMITED M-00 AUTHORISATION; broader question OPEN (AD-013, 2026-11-09):** The owner authorised the bounded M-00 native bootstrap and memory-isolation experiment on x86-64 QEMU. This is not unrestricted OS or kernel development approval. Broader kernel architecture, production integration and subsequent milestones remain open and require separate owner approval.
+**OQ-25 — M-01 REPOSITORY BASELINE APPROVED; BROADER BUILD DESIGN OPEN (AD-016, 2026-11-09):** A top-level `kernel/` directory, reproducible native build and automated QEMU regression requirements are approved for M-01. Permanent cross-platform build organization, boot protocols, toolchain evolution and release packaging remain open.
+
+**OQ-26 — BOUNDED M-01 SCOPE APPROVED; SEPARATE EXECUTION REQUIRED (AD-016, 2026-11-09):** The owner approved M-01 as the first integrated production-oriented kernel foundation, limited to boot, memory protection, privilege transitions, two fixed CPL3 contexts, fault containment and automated verification. No general kernel subsystem implementation or subsequent milestone is authorised.
 
 **OQ-28 — Partially OPEN for implementation details (AD-011, 2026-11-09):** The overarching four-level evidence policy and general evidence-record requirements are approved. Detailed CI implementation, target-specific verification infrastructure, performance thresholds and regression gates remain open. Hardware-test requirements must correspond to the actual claim; not every experiment requires all four levels. Protected branch rules, runners, release gates, coverage targets and instrumentation are also undecided.
 

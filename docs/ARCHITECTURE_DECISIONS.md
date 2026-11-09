@@ -746,6 +746,152 @@ Separate owner approval is required for subsequent implementation.
 
 ---
 
+## AD-016 — Authorisation and Scope of the First Integrated ProtoOS Kernel Foundation
+
+**Status:** APPROVED — SCOPE ONLY; EXECUTION SUBJECT TO SEPARATE GOAL
+**Date:** 2026-11-09
+
+### Problem
+
+ProtoOS has completed independent foundational research and native experiments, including M-00 and P-09.
+
+M-00 demonstrated kernel-controlled page tables, privilege transitions, protected user contexts and fault containment on x86-64 QEMU.
+
+P-09 demonstrated bounded cooperation between independent CPL3 contexts, controlled shared-memory access, access revocation and client continuation after a service fault.
+
+Those experiments remain isolated and are not production kernel implementations.
+
+AD-014 and AD-015 establish the broad hybrid-kernel, resource-authority and communication policies.
+
+ProtoOS now requires a stable, maintainable, continuously tested kernel foundation into which subsequent approved components can be integrated.
+
+### Owner decision
+
+Approve the bounded scope of:
+
+**M-01 — Integrated Kernel Bootstrap and Isolation Foundation**
+
+The milestone will create the first production-oriented ProtoOS kernel foundation.
+
+It shall establish:
+
+1. A maintainable Rust-first `no_std` kernel codebase.
+2. Repeatable native boot on x86-64 QEMU.
+3. Kernel-controlled supervisor page tables.
+4. Essential GDT, TSS and IDT infrastructure.
+5. Correct exception handling and privilege transitions.
+6. Two fixed protected CPL3 test contexts.
+7. Hardware-enforced private and supervisor-only memory mappings.
+8. Fault containment without corrupting unrelated execution state.
+9. Automated QEMU smoke and negative verification tests.
+10. Controlled integration into `main` after all acceptance gates pass.
+
+M-01 is the beginning of continuous production-oriented OS integration under AD-005, not approval to construct the full operating system.
+
+### Target selection
+
+Select **x86-64 QEMU for M-01 only**.
+
+The initial reference environment is:
+
+- QEMU 8.2.2.
+- `pc-i440fx-8.2`.
+- `qemu64`.
+- One virtual CPU.
+- 256 MiB configured RAM.
+- Serial diagnostics.
+- Reproducible virtual boot image.
+
+The boot environment may initially use the version-pinned rust-osdev bootloader approach validated by M-00.
+
+This is a replaceable bootstrap dependency, not a permanent native boot protocol.
+
+ARM64, Raspberry Pi 5, physical x86-64 hardware and other target configurations remain open for later milestones.
+
+### Repository and portability direction
+
+Approve a dedicated top-level `kernel/` production source tree for M-01.
+
+The implementation shall distinguish platform-independent kernel logic from x86-64-specific execution mechanisms where practical.
+
+The precise internal module organization may be selected during implementation, provided it does not introduce an unapproved permanent ABI or undermine future architecture portability.
+
+M-00 and P-09 remain in separate experimental branches.
+
+Their code may be selectively adapted after source review, but their branches must not be wholesale merged into `main`.
+
+### Required verification
+
+M-01 must pass AD-011 Level 3 system verification.
+
+At minimum:
+
+- Actual boot into ProtoOS-controlled code.
+- Correct transition to CPL3.
+- Distinct user address spaces.
+- Successful authorised memory operations.
+- Rejected unauthorised user-memory operations.
+- Correct page-fault provenance.
+- Context continuation after another context faults.
+- Intact supervisor and private-data sentinels.
+- Repeatable QEMU results.
+- Negative validator tests.
+- Successful automated regression workflow on relevant changes.
+
+A serial success marker or successful compilation alone does not satisfy M-01.
+
+### Required source-control outcome
+
+After verification, integrate only reviewed M-01 production files, tests, tooling and documentation into `main`.
+
+The result must establish a reproducible QEMU boot baseline that later production changes are required to preserve.
+
+Do not merge M-00 or P-09 implementation history or evidence into `main`.
+
+### Explicit exclusions
+
+M-01 does not authorise:
+
+- General process creation.
+- Dynamic application loading.
+- A permanent native syscall ABI.
+- A production scheduler.
+- General memory allocators or memory-pressure management.
+- A resource/capability manager.
+- IPC or shared-memory transport.
+- A service manager.
+- A driver framework.
+- Filesystems or networking.
+- Graphics, GPU acceleration or a desktop.
+- Wine or Windows compatibility integration.
+- Physical hardware testing or modification.
+- ARM64 kernel implementation.
+- Subsequent production milestones.
+
+Fixed test-only traps, mappings and context handoffs are permitted solely where necessary to verify the M-01 foundation.
+
+They must be clearly distinguished from production contracts.
+
+### Relationship to approved decisions
+
+AD-016 implements the transition to a narrowly scoped production foundation under AD-005 and AD-009.
+
+It is consistent with AD-003, AD-004, AD-007, AD-010, AD-011, AD-012, AD-014 and AD-015.
+
+It does not supersede any previous decision.
+
+AD-013 remains the historical authority for M-00 only.
+
+### Execution authority
+
+This decision records the approved M-01 scope.
+
+AD-016 alone does not initiate implementation.
+
+Implementation requires a separately issued owner instruction under the bounded M-01 Codex execution goal.
+
+No subsequent milestone receives automatic implementation authority.
+
 ## Directional choices that are not yet architectural approvals
 
 | Topic | Current direction | Status |
