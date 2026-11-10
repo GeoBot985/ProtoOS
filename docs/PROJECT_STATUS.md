@@ -1,7 +1,7 @@
 # ProtoOS — Project Status Index
 
 **Updated:** 2026-11-10
-**Status:** AD-018 is registered on main at `008d70d9135e42c1e63f02433e5ef013f7cd7972`. The owner separately issued M-03. Bounded M-03 is integrated on `main` at `5ff90d29838008b060821b124c1e8cb9691a2f0c` via PR #4. Local, PR and post-merge M-01/M-02/M-03 regressions passed; see the milestone report for exact source SHAs and artifacts. No M-04 work is included.
+**Status:** AD-018 and AD-019 are registered on `main`; M-03 is integrated at `5ff90d29838008b060821b124c1e8cb9691a2f0c`. The owner separately issued M-04 implementation. Its isolated branch `milestone/m04-native-application` has locally passed the M-04 native matrix, six QEMU rollback injections and M-01/M-02/M-03 regressions. Hosted CI and controlled integration are pending; see the M-04 milestone report. M-05 is not authorised.
 
 ## Current development stage
 
@@ -11,7 +11,8 @@
 - **P-09:** Completed hosted native service-boundary experiment on prototype/p09-native-service-boundary. Not a production service/IPC implementation.
 - **M-01:** Completed on main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`. Local and hosted build, validator and three QEMU runs pass; final main regression run [42637280996](https://github.com/GeoBot985/ProtoOS/actions/runs/42637280996) and documentation-integrity run [42637281007](https://github.com/GeoBot985/ProtoOS/actions/runs/42637281007) passed.
 - **M-02:** Completed under AD-017 at implementation commit `f3578451ba85e86c9cd41a8bec2543048c86a718` on `main`. Local and hosted G0–G7 evidence, including three integrated-main QEMU boots, is recorded in `docs/milestones/M-02-MEMORY-LIFECYCLE.md`. It adds no public memory API; M-03 has its separate AD-018 authority and owner-issued goal.
-- **M-03:** AD-018 bounded implementation is integrated on `main` by PR #4. Local and hosted checks passed: three cold QEMU boots each in standard, idle and fault modes, plus independent M-01/M-02 regressions. See `docs/milestones/M-03-EXECUTION-LIFECYCLE.md` for run/artifact links and limitations. No M-04 work is included.
+- **M-03:** AD-018 bounded implementation is integrated on `main` by PR #4. Local and hosted checks passed: three cold QEMU boots each in standard, idle and fault modes, plus independent M-01/M-02 regressions. See `docs/milestones/M-03-EXECUTION-LIFECYCLE.md` for run/artifact links and limitations.
+- **M-04:** AD-019 is registered as APPROVED — SCOPE ONLY; the owner separately issued implementation. On `milestone/m04-native-application`, local evidence currently passes G0–G9 and G11: 12 required native boots, six injected rollback boots, and prior M-01/M-02/M-03 regression suites. Focused hosted CI, artifact retention and integration remain pending. See `docs/milestones/M-04-NATIVE-APPLICATION.md`.
 - **Independent review:** Private GitHub repository GeoBot985/ProtoOS; inspect pushed commits and workflow artifacts directly.
 
 ## Evidence index
@@ -27,13 +28,14 @@
 | M-01 bootable kernel | main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`; docs/milestones/M-01-KERNEL-FOUNDATION.md | G0–G6 PASS; final main regression run 42637280996 passed |
 | M-02 memory ownership/lifecycle | main at implementation commit `f3578451ba85e86c9cd41a8bec2543048c86a718`; docs/milestones/M-02-MEMORY-LIFECYCLE.md | G0–G7 PASS; integrated-main M-02 run 42685967794 and M-01 regression run 42685967462 passed |
 | M-03 execution/event lifecycle | main `5ff90d29838008b060821b124c1e8cb9691a2f0c`; docs/milestones/M-03-EXECUTION-LIFECYCLE.md | G0–G11 PASS; local, PR and main M-01/M-02/M-03 checks passed; artifacts retained |
+| M-04 native application loading/execution | `milestone/m04-native-application`; docs/milestones/M-04-NATIVE-APPLICATION.md | Local M-04 native/rollback and M-01/M-02/M-03 checks pass; hosted CI and integration pending |
 | Production QEMU boot on main | Same tested source SHA; hosted M-01 QEMU regression | PASS for the bounded M-01 x86-64 QEMU test path; not bare-metal evidence |
 
 ## M-01 scope boundary
 
 The goal covers a Rust-first no_std x86-64 QEMU boot, supervisor page tables, GDT/TSS/IDT and exception handling, two fixed CPL3 test contexts, memory isolation, fault containment and automated regression checks.
 
-It does not implement a production scheduler, dynamic processes, application loader, permanent syscall ABI, general resource manager, IPC/service system, driver framework, filesystem, networking, GUI, Wine host, ARM64 or physical-device support. M-02 remains bounded by AD-017 and M-03 by AD-018. No broader scheduler/process/API policy or M-04 work is authorized here.
+It does not implement a production scheduler, dynamic processes, permanent syscall ABI, general resource manager, IPC/service system, driver framework, filesystem, networking, GUI, Wine host, ARM64 or physical-device support. M-02 remains bounded by AD-017, M-03 by AD-018, and M-04 by AD-019 plus its separate owner-issued implementation goal. No broader scheduler/process/API policy or M-05 work is authorized.
 
 ## Reporting convention
 

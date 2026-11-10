@@ -8,6 +8,9 @@ default = []
 m03-standard = []
 m03-idle = []
 m03-fault = []
+m04 = []
 
 [dependencies]
 bootloader_api = "=0.11.17"
+protoos-elf64 = { path = "../../elf64" }
+protoos-fwcfg = { path = "../../fwcfg" }

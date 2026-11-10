@@ -5,8 +5,12 @@
     all(feature = "m03-standard", feature = "m03-idle"),
     all(feature = "m03-standard", feature = "m03-fault"),
     all(feature = "m03-idle", feature = "m03-fault"),
+    all(
+        any(feature = "m03-standard", feature = "m03-idle", feature = "m03-fault"),
+        feature = "m04",
+    )
 ))]
-compile_error!("select exactly one M-03 execution mode");
+compile_error!("select at most one M-03/M-04 execution mode");
 
 use bootloader_api::{BootInfo, BootloaderConfig, config::Mapping, entry_point};
 
@@ -268,6 +272,9 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     arch::x86_64::m03::run(user_contexts, kernel_root, arch::x86_64::m03::Mode::Idle);
     #[cfg(feature = "m03-fault")]
     arch::x86_64::m03::run(user_contexts, kernel_root, arch::x86_64::m03::Mode::Fault);
+
+    #[cfg(feature = "m04")]
+    arch::x86_64::m04::run(user_contexts, kernel_root);
 
     serial::line("M01|BOOT|SERIAL_OK");
     serial::line("M01|BOOT|PASS");

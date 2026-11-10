@@ -23,6 +23,9 @@ const COMMAND_START: u64 = 5;
 const COMMAND_CPU_DONE: u64 = 6;
 const COMMAND_FAIL: u64 = 0xff;
 const COMMAND_FAULT: u64 = 0xfe;
+const COMMAND_M04_PEER_DONE: u64 = 7;
+const COMMAND_M04_REPORT: u64 = 1;
+const COMMAND_M04_EXIT: u64 = 2;
 const USER_RFLAGS: u64 = 0x202;
 const USER_DATA_SELECTOR: u64 = 0x1b;
 const USER_CODE_SELECTOR: u64 = 0x23;
@@ -37,6 +40,7 @@ pub enum Mode {
     Standard,
     Idle,
     Fault,
+    Application,
 }
 
 impl Mode {
@@ -45,6 +49,7 @@ impl Mode {
             Self::Standard => 1,
             Self::Idle => 2,
             Self::Fault => 3,
+            Self::Application => 4,
         }
     }
 }
@@ -151,6 +156,11 @@ static mut CURRENT_TIMER_ARMED: bool = false;
 static mut ORIGINAL_PIC_MASKS: (u8, u8) = (0xff, 0xff);
 static mut MODE_RESULT_FAULT: bool = false;
 static mut BLOCKED_B_SERVICE_BASE: u64 = 0;
+static mut APPLICATION_IMAGE: Option<crate::arch::x86_64::m04::LoadedImage> = None;
+static mut APPLICATION_RESULT: Option<u64> = None;
+static mut APPLICATION_EXIT: Option<u8> = None;
+static mut APPLICATION_PEER_DONE: bool = false;
+static mut APPLICATION_BASE_COUNTS: (usize, usize, usize) = (0, 0, 0);
 
 unsafe extern "C" {
     static m03_user_a_start: u8;
@@ -165,9 +175,31 @@ unsafe extern "C" {
     static m03_user_a_fault_end: u8;
     static m03_user_b_fault_start: u8;
     static m03_user_b_fault_end: u8;
+    static m04_peer_start: u8;
+    static m04_peer_end: u8;
 }
 
 pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64, mode: Mode) {
+    run_inner(user_contexts, kernel_root, mode);
+}
+
+pub fn run_application(
+    user_contexts: [contexts::Context; 2],
+    kernel_root: u64,
+    image: crate::arch::x86_64::m04::LoadedImage,
+    baseline_counts: (usize, usize, usize),
+) {
+    unsafe {
+        core::ptr::addr_of_mut!(APPLICATION_IMAGE).write_volatile(Some(image));
+        core::ptr::addr_of_mut!(APPLICATION_RESULT).write_volatile(None);
+        core::ptr::addr_of_mut!(APPLICATION_EXIT).write_volatile(None);
+        core::ptr::addr_of_mut!(APPLICATION_PEER_DONE).write_volatile(false);
+        core::ptr::addr_of_mut!(APPLICATION_BASE_COUNTS).write_volatile(baseline_counts);
+    }
+    run_inner(user_contexts, kernel_root, Mode::Application);
+}
+
+fn run_inner(user_contexts: [contexts::Context; 2], kernel_root: u64, mode: Mode) {
     unsafe {
         asm!("cli", options(nomem, nostack));
     }
@@ -176,11 +208,16 @@ pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64, mode: Mode) 
         Mode::Standard => "M03|MODE|STANDARD",
         Mode::Idle => "M03|MODE|IDLE",
         Mode::Fault => "M03|MODE|FAULT",
+        Mode::Application => "M04|MODE|APPLICATION",
     });
     unsafe {
         core::ptr::addr_of_mut!(ACTIVE_MODE).write_volatile(mode.id());
         core::ptr::addr_of_mut!(KERNEL_ROOT).write_volatile(kernel_root);
-        core::ptr::addr_of_mut!(INITIAL_COUNTS).write_volatile(memory::counts());
+        core::ptr::addr_of_mut!(INITIAL_COUNTS).write_volatile(if mode == Mode::Application {
+            core::ptr::addr_of!(APPLICATION_BASE_COUNTS).read_volatile()
+        } else {
+            memory::counts()
+        });
         core::ptr::addr_of_mut!(LAST_RELEASED).write_volatile(None);
         core::ptr::addr_of_mut!(IDLE_DEADLINE_PENDING).write_volatile(false);
         core::ptr::addr_of_mut!(IDLE_ENTRIES).write_volatile(0);
@@ -230,29 +267,83 @@ pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64, mode: Mode) 
     }
 
     for id in 0..2 {
-        let context = user_contexts[id];
-        let (lease, _, _) =
-            memory::acquire(context.id).unwrap_or_else(|_| fail("m03-frame-acquire"));
-        if contexts::map_scratch(context, lease, contexts::ScratchProtection::ReadWriteNx).is_err()
-            || memory::mark_mapped(lease, true).is_err()
-        {
-            fail("m03-scratch-map");
+        let mut context = user_contexts[id];
+        let application_task = mode == Mode::Application && id == 0;
+        if application_task {
+            let image = unsafe { core::ptr::addr_of!(APPLICATION_IMAGE).read_volatile() }
+                .unwrap_or_else(|| fail("application-image-missing"));
+            context.entry = image.entry;
+            context.stack_top = image.stack_top;
         }
-        unsafe {
-            initialize_user_data(lease, id);
+        let mut lease = None;
+        if !application_task {
+            let (acquired, _, _) =
+                memory::acquire(context.id).unwrap_or_else(|_| fail("m03-frame-acquire"));
+            if contexts::map_scratch(context, acquired, contexts::ScratchProtection::ReadWriteNx)
+                .is_err()
+                || memory::mark_mapped(acquired, true).is_err()
+            {
+                fail("m03-scratch-map");
+            }
+            unsafe {
+                initialize_user_data(acquired, id);
+            }
+            lease = Some(acquired);
         }
         let code = user_program(mode, id);
+        let mut application_image = None;
         unsafe {
-            core::ptr::write_bytes(context.code_pointer, 0x90, 4096);
-            core::ptr::copy_nonoverlapping(code.0, context.code_pointer, code.1);
+            if application_task {
+                application_image = core::ptr::addr_of!(APPLICATION_IMAGE).read_volatile();
+            }
+            if !application_task {
+                core::ptr::write_bytes(context.code_pointer, 0x90, 4096);
+                core::ptr::copy_nonoverlapping(code.0, context.code_pointer, code.1);
+            }
             let task = task_mut(id);
             task.context = Some(context);
-            task.lease = Some(lease);
+            task.lease = lease;
             task.xstate = core::ptr::addr_of_mut!(XSTATES).cast::<XState>().add(id);
-            task.frame = make_initial_frame(id, context, mode);
+        }
+        if application_task && crate::arch::x86_64::m04::inject_at("entry-frame") {
+            *task_mut(id) = Task::new();
+            crate::arch::x86_64::m04::rollback_for_lifecycle_injection(
+                context,
+                kernel_root,
+                &mut application_image.unwrap_or_else(|| fail("application-image-missing")),
+                unsafe { core::ptr::addr_of!(APPLICATION_BASE_COUNTS).read_volatile() },
+                "entry-frame",
+            );
+        }
+        let frame = unsafe { make_initial_frame(id, context, mode) };
+        if application_task {
+            if !valid_application_initial_frame(frame, context) {
+                *task_mut(id) = Task::new();
+                crate::arch::x86_64::m04::rollback_for_lifecycle_injection(
+                    context,
+                    kernel_root,
+                    &mut application_image.unwrap_or_else(|| fail("application-image-missing")),
+                    unsafe { core::ptr::addr_of!(APPLICATION_BASE_COUNTS).read_volatile() },
+                    "entry-frame-validation",
+                );
+            }
+            crate::serial::line("M04|TASK|A|FRAME_VALIDATED|PASS");
+        }
+        task_mut(id).frame = frame;
+        if application_task && crate::arch::x86_64::m04::inject_at("task-registration") {
+            *task_mut(id) = Task::new();
+            crate::arch::x86_64::m04::rollback_for_lifecycle_injection(
+                context,
+                kernel_root,
+                &mut application_image.unwrap_or_else(|| fail("application-image-missing")),
+                unsafe { core::ptr::addr_of!(APPLICATION_BASE_COUNTS).read_volatile() },
+                "task-registration",
+            );
         }
         crate::serial::hex(
-            if id == 0 {
+            if mode == Mode::Application && id == 0 {
+                "M04|TASK|A|CR3|"
+            } else if id == 0 {
                 "M03|TASK|A|CR3|"
             } else {
                 "M03|TASK|B|CR3|"
@@ -260,21 +351,25 @@ pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64, mode: Mode) 
             context.root_physical,
         );
         crate::serial::hex(
-            if id == 0 {
+            if mode == Mode::Application && id == 0 {
+                "M04|TASK|A|KERNEL_STACK|"
+            } else if id == 0 {
                 "M03|TASK|A|KERNEL_STACK|"
             } else {
                 "M03|TASK|B|KERNEL_STACK|"
             },
             stack_top(id),
         );
-        crate::serial::hex(
-            if id == 0 {
-                "M03|TASK|A|FRAME|"
-            } else {
-                "M03|TASK|B|FRAME|"
-            },
-            FrameAllocator::frame_physical(lease),
-        );
+        if let Some(lease) = lease {
+            crate::serial::hex(
+                if id == 0 {
+                    "M03|TASK|A|FRAME|"
+                } else {
+                    "M03|TASK|B|FRAME|"
+                },
+                FrameAllocator::frame_physical(lease),
+            );
+        }
     }
 
     arm_timer();
@@ -329,9 +424,11 @@ extern "C" fn m03_exception_dispatch(frame: *mut TrapFrame, vector: u64) -> u64 
                 let next = schedule
                     .task
                     .unwrap_or_else(|| fail("timer-dispatch-missing-task"));
-                crate::serial::line(match (current, next) {
-                    (0, 1) => "M03|PREEMPT|A_TO_B",
-                    (1, 0) => "M03|PREEMPT|B_TO_A",
+                crate::serial::line(match (current, next, mode()) {
+                    (0, 1, Mode::Application) => "M04|SCHEDULE|PREEMPT|A_TO_B",
+                    (1, 0, Mode::Application) => "M04|SCHEDULE|PREEMPT|B_TO_A",
+                    (0, 1, _) => "M03|PREEMPT|A_TO_B",
+                    (1, 0, _) => "M03|PREEMPT|B_TO_A",
                     _ => fail("invalid-preemption-pair"),
                 });
             }
@@ -362,6 +459,9 @@ extern "C" fn m03_exception_dispatch(frame: *mut TrapFrame, vector: u64) -> u64 
     if vector < 32 {
         return contain_user_fault(current, frame);
     }
+    if vector == 131 {
+        return application_trap(current, saved, frame);
+    }
     if vector != VECTOR_USER_TEST {
         fail("unexpected-m03-vector");
     }
@@ -374,13 +474,37 @@ extern "C" fn m03_exception_dispatch(frame: *mut TrapFrame, vector: u64) -> u64 
                 fail("task-started-twice");
             }
             task.started = true;
-            crate::serial::line(if current == 0 {
+            crate::serial::line(if mode() == Mode::Application && current == 0 {
+                "M04|TASK|A|START|CPL3"
+            } else if mode() == Mode::Application {
+                "M04|TASK|B|START|CPL3"
+            } else if current == 0 {
                 "M03|TASK|A|START"
             } else {
                 "M03|TASK|B|START"
             });
             saved.rax = 0;
             prepare_return(current)
+        }
+        COMMAND_M04_PEER_DONE => {
+            if mode() != Mode::Application || current != 1 || !task_ref(1).started {
+                fail("invalid-application-peer-completion");
+            }
+            unsafe {
+                core::ptr::addr_of_mut!(APPLICATION_PEER_DONE).write_volatile(true);
+            }
+            crate::serial::line("M04|PEER|B|CONTINUED|PASS");
+            terminate_task(current);
+            let schedule = unsafe { &mut *core::ptr::addr_of_mut!(LIFECYCLE) }
+                .terminate_current()
+                .unwrap_or_else(|_| fail("application-peer-termination"));
+            match select_after(schedule, mode()) {
+                Some(next) => {
+                    update_timer_for_runnable();
+                    prepare_return(next)
+                }
+                None => idle_or_exit(mode()),
+            }
         }
         COMMAND_CPU_DONE => {
             let task = task_mut(current);
@@ -504,16 +628,56 @@ extern "C" fn m03_exception_dispatch(frame: *mut TrapFrame, vector: u64) -> u64 
     }
 }
 
+fn valid_application_initial_frame(frame: *mut TrapFrame, context: contexts::Context) -> bool {
+    if frame.is_null() {
+        return false;
+    }
+    let saved = unsafe { &*frame };
+    saved.rip == context.entry
+        && saved.rsp == context.stack_top - core::mem::size_of::<u64>() as u64
+        && saved.rsp & 0xf == 8
+        && saved.cs == USER_CODE_SELECTOR
+        && saved.ss == USER_DATA_SELECTOR
+        && saved.rflags == USER_RFLAGS
+        && saved.rdi == context.supervisor_virtual
+        && saved.rsi == 0
+        && saved.rax == 0
+        && saved.rbx == 0
+        && saved.rcx == 0
+        && saved.rdx == 0
+        && saved.rbp == 0
+        && saved.r8 == 0
+        && saved.r9 == 0
+        && saved.r10 == 0
+        && saved.r11 == 0
+        && saved.r12 == 0
+        && saved.r13 == 0
+        && saved.r14 == 0
+        && saved.r15 == 0
+}
+
 unsafe fn make_initial_frame(id: usize, context: contexts::Context, mode: Mode) -> *mut TrapFrame {
     let kernel_stack_top = stack_top(id) - core::mem::size_of::<u64>() as u64;
     let frame_address = kernel_stack_top - core::mem::size_of::<TrapFrame>() as u64;
     let frame = frame_address as *mut TrapFrame;
     unsafe {
         frame.write(TrapFrame {
-            rdi: context.scratch_virtual(),
-            rsi: context.supervisor_virtual,
+            rdi: if mode == Mode::Application && id == 0 {
+                context.supervisor_virtual
+            } else {
+                context.scratch_virtual()
+            },
+            rsi: if mode == Mode::Application && id == 0 {
+                0
+            } else {
+                context.supervisor_virtual
+            },
             r12: if id == 0 {
-                0xa11c_a11c_a11c_a11c
+                if mode == Mode::Application {
+                    0
+                } else {
+                    0xa11c_a11c_a11c_a11c
+                }
             } else {
                 0xb22d_b22d_b22d_b22d
             },
@@ -581,6 +745,11 @@ fn user_program(mode: Mode, id: usize) -> (*const u8, usize) {
                 &raw const m03_user_b_fault_end as usize
                     - &raw const m03_user_b_fault_start as usize,
             ),
+            (Mode::Application, 0) => (core::ptr::null(), 0),
+            (Mode::Application, 1) => (
+                &raw const m04_peer_start,
+                &raw const m04_peer_end as usize - &raw const m04_peer_start as usize,
+            ),
             _ => fail("invalid-task-mode"),
         }
     }
@@ -595,6 +764,7 @@ fn mode() -> Mode {
         1 => Mode::Standard,
         2 => Mode::Idle,
         3 => Mode::Fault,
+        4 => Mode::Application,
         _ => fail("invalid-active-mode"),
     }
 }
@@ -645,13 +815,17 @@ fn validate_resumable_frame(id: usize, frame: *const TrapFrame) {
     let context = task_ref(id)
         .context
         .unwrap_or_else(|| fail("resumable-context-missing"));
+    let instruction_valid = if mode() == Mode::Application && id == 0 {
+        saved.rip >= protoos_elf64::TASK_A_BASE && saved.rip < protoos_elf64::TASK_A_END
+    } else {
+        saved.rip >= context.entry && saved.rip < context.entry + PAGE_SIZE
+    };
     if saved.cs != USER_CODE_SELECTOR
         || saved.ss != USER_DATA_SELECTOR
         || saved.rflags & 0x202 != 0x202
         || saved.rsp < context.stack_top - PAGE_SIZE
         || saved.rsp > context.stack_top
-        || saved.rip < context.entry
-        || saved.rip >= context.entry + PAGE_SIZE
+        || !instruction_valid
     {
         crate::serial::hex("M03|FRAME|ID|", id as u64);
         crate::serial::hex("M03|FRAME|RIP|", saved.rip);
@@ -739,12 +913,61 @@ fn prepare_return(id: usize) -> u64 {
     if exceptions::task_rsp0() != stack_top(id) || read_cr3() != context.root_physical {
         fail("task-cr3-rsp0-pair-mismatch");
     }
-    crate::serial::line(if id == 0 {
+    crate::serial::line(if mode() == Mode::Application && id == 0 {
+        "M04|RESUME|A"
+    } else if mode() == Mode::Application {
+        "M04|RESUME|B"
+    } else if id == 0 {
         "M03|RESUME|A"
     } else {
         "M03|RESUME|B"
     });
     task.frame as u64
+}
+
+fn application_trap(id: usize, saved: &mut TrapFrame, _frame: *mut TrapFrame) -> u64 {
+    if mode() != Mode::Application || id != 0 || saved.cs & 3 != 3 || !task_ref(id).started {
+        fail("invalid-application-trap-caller");
+    }
+    match saved.rax {
+        COMMAND_M04_REPORT => {
+            if unsafe { core::ptr::addr_of!(APPLICATION_RESULT).read_volatile() }.is_some() {
+                fail("duplicate-application-result");
+            }
+            unsafe {
+                core::ptr::addr_of_mut!(APPLICATION_RESULT).write_volatile(Some(saved.rbx));
+            }
+            crate::serial::hex("M04|APP|RESULT|", saved.rbx);
+            saved.rax = 0;
+            prepare_return(id)
+        }
+        COMMAND_M04_EXIT => {
+            let result = unsafe { core::ptr::addr_of!(APPLICATION_RESULT).read_volatile() }
+                .unwrap_or_else(|| fail("application-exit-before-result"));
+            let status =
+                u8::try_from(saved.rbx).unwrap_or_else(|_| fail("application-exit-status-range"));
+            if unsafe { core::ptr::addr_of!(APPLICATION_EXIT).read_volatile() }.is_some() {
+                fail("duplicate-application-exit");
+            }
+            unsafe {
+                core::ptr::addr_of_mut!(APPLICATION_EXIT).write_volatile(Some(status));
+            }
+            crate::serial::hex("M04|APP|EXIT_STATUS|", status as u64);
+            crate::serial::hex("M04|APP|FINAL_RESULT|", result);
+            terminate_task(id);
+            let schedule = unsafe { &mut *core::ptr::addr_of_mut!(LIFECYCLE) }
+                .terminate_current()
+                .unwrap_or_else(|_| fail("application-exit-transition"));
+            match select_after(schedule, mode()) {
+                Some(next) => {
+                    update_timer_for_runnable();
+                    prepare_return(next)
+                }
+                None => idle_or_exit(mode()),
+            }
+        }
+        _ => fail("unknown-application-trap-command"),
+    }
 }
 
 fn terminate_task(id: usize) {
@@ -787,6 +1010,40 @@ fn terminate_task(id: usize) {
         unsafe {
             task_mut(id).lease = None;
         }
+    }
+    if id == 0 && mode() == Mode::Application {
+        let mut image = unsafe { core::ptr::addr_of!(APPLICATION_IMAGE).read_volatile() }
+            .unwrap_or_else(|| fail("application-cleanup-image-missing"));
+        let context = task
+            .context
+            .unwrap_or_else(|| fail("application-cleanup-context-missing"));
+        for index in (0..image.page_count).rev() {
+            let lease =
+                image.leases[index].unwrap_or_else(|| fail("application-cleanup-lease-missing"));
+            if unsafe {
+                contexts::unmap_application_page(
+                    context,
+                    image.pages[index],
+                    lease,
+                    core::ptr::addr_of!(KERNEL_ROOT).read_volatile(),
+                )
+            }
+            .is_err()
+            {
+                fail("application-cleanup-revocation-failed");
+            }
+            if memory::mark_mapped(lease, false).is_err() || memory::release(lease).is_err() {
+                fail("application-cleanup-release-failed");
+            }
+            unsafe {
+                core::ptr::addr_of_mut!(LAST_RELEASED).write_volatile(Some(lease));
+            }
+            image.leases[index] = None;
+        }
+        unsafe {
+            core::ptr::addr_of_mut!(APPLICATION_IMAGE).write_volatile(None);
+        }
+        crate::serial::line("M04|CLEANUP|A|REVOKE_RELEASE|PASS");
     }
     unsafe {
         task_mut(id).terminated_once = true;
@@ -906,29 +1163,39 @@ fn contain_user_fault(id: usize, frame: *mut TrapFrame) -> u64 {
     let context = task_ref(id)
         .context
         .unwrap_or_else(|| fail("fault-context-missing"));
-    if mode() != Mode::Fault
-        || id != 1
-        || saved.vector != 14
-        || cpl != 3
-        || address != context.supervisor_virtual
-        || saved.error != 7
-    {
+    let expected_fault = (mode() == Mode::Fault && id == 1 && saved.error == 7)
+        || (mode() == Mode::Application && id == 0 && saved.error == 5);
+    if !expected_fault || saved.vector != 14 || cpl != 3 || address != context.supervisor_virtual {
         fail("unexpected-task-fault-provenance");
     }
-    validate_saved_gpr(id, frame);
-    validate_task_output(id);
-    unsafe {
-        core::ptr::addr_of_mut!(MODE_RESULT_FAULT).write_volatile(true);
+    if mode() == Mode::Application {
+        crate::serial::line("M04|FAULT|A|VECTOR14|CPL3|SUPERVISOR_READ|PASS");
+    } else {
+        validate_saved_gpr(id, frame);
+        validate_task_output(id);
+        unsafe {
+            core::ptr::addr_of_mut!(MODE_RESULT_FAULT).write_volatile(true);
+        }
     }
-    crate::serial::line("M03|FAULT|B|CONTAINED|PASS");
-    crate::serial::line("M03|TASK|B|TERMINATED|FAULT");
+    crate::serial::line(if mode() == Mode::Application {
+        "M04|TASK|A|TERMINATED|FAULT"
+    } else {
+        "M03|FAULT|B|CONTAINED|PASS"
+    });
+    if mode() != Mode::Application {
+        crate::serial::line("M03|TASK|B|TERMINATED|FAULT");
+    }
     terminate_task(id);
     let schedule = unsafe { &mut *core::ptr::addr_of_mut!(LIFECYCLE) }
         .terminate_current()
         .unwrap_or_else(|_| fail("fault-termination-transition"));
-    let next = select_after(schedule, mode()).unwrap_or_else(|| fail("fault-peer-missing"));
-    update_timer_for_runnable();
-    prepare_return(next)
+    match select_after(schedule, mode()) {
+        Some(next) => {
+            update_timer_for_runnable();
+            prepare_return(next)
+        }
+        None => idle_or_exit(mode()),
+    }
 }
 
 fn idle_or_exit(current_mode: Mode) -> u64 {
@@ -1177,6 +1444,31 @@ fn verify_terminal_result(mode: Mode) {
         }
         _ => {}
     }
+    if mode == Mode::Application {
+        if !unsafe { core::ptr::addr_of!(APPLICATION_PEER_DONE).read_volatile() }
+            || !task_ref(0).started
+            || !task_ref(1).started
+            || task_ref(0).cpu_preemptions == 0
+        {
+            fail("application-schedule-or-peer-evidence-missing");
+        }
+        let result = unsafe { core::ptr::addr_of!(APPLICATION_RESULT).read_volatile() };
+        let status = unsafe { core::ptr::addr_of!(APPLICATION_EXIT).read_volatile() };
+        if let (Some(result), Some(0)) = (result, status) {
+            crate::serial::hex("M04|APP|ACCEPTED_RESULT|", result);
+            crate::serial::line("M04|SCENARIO|APPLICATION|PASS");
+        } else if result.is_none()
+            && status.is_none()
+            && task_ref(0).fault_vector == 14
+            && task_ref(0).fault_cpl == 3
+            && task_ref(0).fault_address == task_ref(0).context.unwrap().supervisor_virtual
+            && task_ref(0).fault_error == 5
+        {
+            crate::serial::line("M04|SCENARIO|FAULT|PASS");
+        } else {
+            fail("application-terminal-result-invalid");
+        }
+    }
     if mode == Mode::Standard
         && (task_ref(0).cpu_preemptions == 0 || task_ref(1).cpu_preemptions == 0)
     {
@@ -1307,6 +1599,7 @@ fn emit_metrics(mode: Mode) {
         Mode::Standard => "M03|SCENARIO|STANDARD|PASS",
         Mode::Idle => "M03|SCENARIO|IDLE|PASS",
         Mode::Fault => "M03|SCENARIO|FAULT|PASS",
+        Mode::Application => "M04|RUN|PASS",
     });
 }
 
@@ -1523,5 +1816,19 @@ m03_user_b_fault_start:
     ud2
 .global m03_user_b_fault_end
 m03_user_b_fault_end:
+
+.global m04_peer_start
+m04_peer_start:
+    mov eax, 5
+    int 0x82
+    mov ecx, 4000000
+1:
+    dec ecx
+    jnz 1b
+    mov eax, 7
+    int 0x82
+    ud2
+.global m04_peer_end
+m04_peer_end:
 "#
 );

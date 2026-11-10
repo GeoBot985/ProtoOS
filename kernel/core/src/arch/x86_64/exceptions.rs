@@ -160,6 +160,7 @@ unsafe extern "C" {
     fn m01_isr128();
     fn m01_isr129();
     fn m01_isr130();
+    fn m01_isr131();
     fn m01_privileged_pf_probe();
     fn m01_privileged_pf_recover();
     fn m01_enter_user(entry: u64, stack: u64);
@@ -221,6 +222,7 @@ ISR_NOERR 32
 ISR_NOERR 128
 ISR_NOERR 129
 ISR_NOERR 130
+ISR_NOERR 131
 
 .global m01_exception_common
 m01_exception_common:
@@ -245,6 +247,8 @@ m01_exception_common:
     cmp rax, 32
     je .Lm03_dispatch
     cmp rax, 130
+    je .Lm03_dispatch
+    cmp rax, 131
     je .Lm03_dispatch
     cmp byte ptr [rip + M03_ACTIVE], 0
     je .Lm01_dispatch
@@ -608,6 +612,9 @@ pub unsafe fn install_m03_vectors() {
         let mut task_gate = Gate::interrupt(m01_isr130 as *const () as u64, 0);
         task_gate.attributes = 0xee;
         idt.add(130).write_unaligned(task_gate);
+        let mut application_gate = Gate::interrupt(m01_isr131 as *const () as u64, 0);
+        application_gate.attributes = 0xee;
+        idt.add(131).write_unaligned(application_gate);
     }
 }
 
