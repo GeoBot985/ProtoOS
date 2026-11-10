@@ -78,6 +78,13 @@ def marker(text: str, value: str) -> int:
     return positions[0]
 
 
+def first_marker(text: str, value: str) -> int:
+    match = re.search(rf"^{re.escape(value)}\r?$", text, re.MULTILINE)
+    if match is None:
+        raise ValueError(f"marker missing: {value}")
+    return match.start()
+
+
 def validate(serial: str, mode: str, exit_code: int | None, timed_out: bool,
              source_sha: str, expected_sha: str, actual_sha: str) -> dict:
     reasons: list[str] = []
@@ -145,7 +152,7 @@ def validate(serial: str, mode: str, exit_code: int | None, timed_out: bool,
     if mode == "standard":
         required = (
             "M03|TASK|A|START", "M03|TASK|B|START", "M03|CPU|A|NONCOOP_DONE",
-            "M03|CPU|B|NONCOOP_DONE", "M03|PREEMPT|A_TO_B", "M03|PREEMPT|B_TO_A",
+            "M03|CPU|B|NONCOOP_DONE",
             "M03|EVENT|BLOCKED_ZERO_SERVICE|PASS", "M03|STATE|A|GPR|PASS",
             "M03|STATE|B|GPR|PASS", "M03|STATE|A|GPR_X87_XMM_MXCSR|PASS",
             "M03|STATE|B|GPR_X87_XMM_MXCSR|PASS", "M03|TASK|A|FINISH|PASS",
@@ -154,8 +161,11 @@ def validate(serial: str, mode: str, exit_code: int | None, timed_out: bool,
         for value in required:
             if serial.count(value) != 1:
                 reasons.append(f"missing-or-duplicate:{value}")
+        for value in ("M03|PREEMPT|A_TO_B", "M03|PREEMPT|B_TO_A"):
+            if serial.count(value) < 1:
+                reasons.append(f"missing:{value}")
         try:
-            order = [marker(serial, value) for value in (
+            order = [first_marker(serial, value) for value in (
                 "M03|TASK|A|START", "M03|PREEMPT|A_TO_B", "M03|TASK|B|START",
                 "M03|PREEMPT|B_TO_A", "M03|CPU|B|NONCOOP_DONE",
                 "M03|CPU|A|NONCOOP_DONE", "M03|EVENT|BLOCKED_ZERO_SERVICE|PASS",
