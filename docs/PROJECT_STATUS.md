@@ -7,7 +7,7 @@
 
 - **R-06:** Review source `07f1825ccb33c567d209810d5a89e1e469a649bf`; documentation review complete, no FAT/kernel changes in that review.
 - **AD-020:** Explicitly owner-approved on 2026-11-10, registered with the R-06 documentation package. Approval is scope only: portable, bounded read-only FAT16/FAT32 foundation, temporary ramdisk transport and mandatory CR3/reserved-frame/writable-alias safety gate.
-- **S-01:** Owner-authorized from `d1bbc9b6b9cf7b9a2f3c207413fccd8b8fad78f8`; implementation is on isolated branch `milestone/s01-shared-fat-readonly` at `96ac64a01bb787462b790a877921d2681207daeb`, with follow-up validation/report commit pending. G0 passed three cold boots before guest filesystem access; local host tests, 51 S-01 QEMU boots, and M-01/M-02/M-03 regressions passed. M-04 regression workflow and independent review are pending. Not integrated. See `docs/experiments/S-01-FAT-READONLY.md` and the S-01 workflow. S-02 remains unauthorized.
+- **S-01:** Owner-authorized from `d1bbc9b6b9cf7b9a2f3c207413fccd8b8fad78f8`; implementation is on isolated branch `milestone/s01-shared-fat-readonly` (source commit `96ac64a01bb787462b790a877921d2681207daeb`; local evidence/report commits follow). G0 passed three cold boots before guest filesystem access; local host tests, 51 S-01 QEMU boots, and unchanged M-01–M-04 regressions passed, including 12/12 M-04 native boots and 6/6 rollback injections. Hosted S-01 workflow and independent review are pending. Not integrated. See `docs/experiments/S-01-FAT-READONLY.md` and the S-01 workflow. S-02 remains unauthorized.
 - **S-02:** NOT AUTHORIZED. Requires independently reviewed/integrated S-01 and a separate owner decision. No writable FAT code, physical block driver or persistent storage claim.
 
 ## Current development stage
@@ -36,7 +36,7 @@
 | M-02 memory ownership/lifecycle | main at implementation commit `f3578451ba85e86c9cd41a8bec2543048c86a718`; docs/milestones/M-02-MEMORY-LIFECYCLE.md | G0–G7 PASS; integrated-main M-02 run 42685967794 and M-01 regression run 42685967462 passed |
 | M-03 execution/event lifecycle | main `5ff90d29838008b060821b124c1e8cb9691a2f0c`; docs/milestones/M-03-EXECUTION-LIFECYCLE.md | G0–G11 PASS; local, PR and main M-01/M-02/M-03 checks passed; artifacts retained |
 | M-04 native application loading/execution | `main` at `e4ad6db2a8742e481247f33f56f45a82e6cc0838`; docs/milestones/M-04-NATIVE-APPLICATION.md | G0–G12 PASS; hosted M-04 12/12, rollback 6/6 and M-01/M-02/M-03 regression pass; artifact retained |
-| S-01 shared read-only FAT16/FAT32 | `milestone/s01-shared-fat-readonly` from `d1bbc9b6b9cf7b9a2f3c207413fccd8b8fad78f8`; docs/experiments/S-01-FAT-READONLY.md | G0, host parser, 17 x 3 QEMU matrix and M-01–M-03 regression PASS locally; M-04 hosted verification and independent review pending; not integrated |
+| S-01 shared read-only FAT16/FAT32 | `milestone/s01-shared-fat-readonly` from `d1bbc9b6b9cf7b9a2f3c207413fccd8b8fad78f8`; docs/experiments/S-01-FAT-READONLY.md | G0, host parser, 17 x 3 QEMU matrix and unchanged M-01–M-04 regressions PASS locally; hosted S-01 workflow and independent review pending; not integrated |
 | Production QEMU boot on main | Same tested source SHA; hosted M-01 QEMU regression | PASS for the bounded M-01 x86-64 QEMU test path; not bare-metal evidence |
 
 ## M-01 scope boundary

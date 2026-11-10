@@ -1,0 +1,59 @@
+
+Elf file type is EXEC (Executable file)
+Entry point 0x8001001000
+There are 3 program headers, starting at offset 64
+
+Program Headers:
+  Type           Offset             VirtAddr           PhysAddr
+                 FileSiz            MemSiz              Flags  Align
+  LOAD           0x0000000000001000 0x0000008001001000 0x0000008001001000
+                 0x00000000000000e4 0x00000000000000e4  R E    0x1000
+  LOAD           0x0000000000002000 0x0000008001002000 0x0000008001002000
+                 0x0000000000000000 0x0000000000000008  RW     0x1000
+  GNU_STACK      0x0000000000000000 0x0000000000000000 0x0000000000000000
+                 0x0000000000000000 0x0000000000000000  RW     0x0
+
+ Section to Segment mapping:
+  Segment Sections...
+   00     .text 
+   01     .bss 
+   02     
+
+Elf file type is EXEC (Executable file)
+Entry point 0x8001001000
+There are 2 program headers, starting at offset 64
+
+Program Headers:
+  Type           Offset             VirtAddr           PhysAddr
+                 FileSiz            MemSiz              Flags  Align
+  LOAD           0x0000000000001000 0x0000008001001000 0x0000008001001000
+                 0x0000000000000129 0x0000000000000129  R E    0x1000
+  GNU_STACK      0x0000000000000000 0x0000000000000000 0x0000000000000000
+                 0x0000000000000000 0x0000000000000000  RW     0x0
+
+ Section to Segment mapping:
+  Segment Sections...
+   00     .text 
+   01     
+
+Elf file type is EXEC (Executable file)
+Entry point 0x8001001000
+There are 2 program headers, starting at offset 64
+
+Program Headers:
+  Type           Offset             VirtAddr           PhysAddr
+                 FileSiz            MemSiz              Flags  Align
+  LOAD           0x0000000000001000 0x0000008001001000 0x0000008001001000
+                 0x0000000000000054 0x0000000000000054  R E    0x1000
+  GNU_STACK      0x0000000000000000 0x0000000000000000 0x0000000000000000
+                 0x0000000000000000 0x0000000000000000  RW     0x0
+
+ Section to Segment mapping:
+  Segment Sections...
+   00     .text 
+   01     
+e0f807a1dc0a6d32fa88fb741d4fde21f4624ccfb75d01817e423402214b3402  /home/geo/.cache/protoos-s01/m04-regressions/artifacts/apps/a1.elf
+1ae3ce4a7d0e9924cf28ac2a65c5ad7a6d5d97b1c0dc720399910d7c77b2ef34  /home/geo/.cache/protoos-s01/m04-regressions/artifacts/apps/a2.elf
+302fb08297b5648aa460bf8d85660ae2edc08c43cdb92f021258575bb7c1231a  /home/geo/.cache/protoos-s01/m04-regressions/artifacts/apps/fault.elf
+fcf00097be5120a0ba829c00cc696ab3da23e04d3916e8efbc51ab5975efd8a7  /home/geo/.cache/protoos-s01/m04-regressions/artifacts/apps/invalid.elf
+ARTIFACT_DIR=/home/geo/.cache/protoos-s01/m04-regressions/artifacts/apps

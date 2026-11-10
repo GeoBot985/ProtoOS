@@ -1,0 +1,47 @@
+   Compiling protoos-elf64 v0.1.0 (/mnt/c/Users/Geo/Documents/Codex/ProtoOS.worktrees/s01-shared-fat-readonly/elf64)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.64s
+     Running unittests src/lib.rs (elf64/target/debug/build/protoos-elf64/966dfce140e60995/out/protoos_elf64-966dfce140e60995)
+
+running 33 tests
+test tests::accepts_simple_exec ... ok
+test tests::ignores_section_metadata ... ok
+test tests::accepts_zero_file_backed_bss_segment ... ok
+test tests::rejects_bad_header_size ... ok
+test tests::rejects_bad_machine ... ok
+test tests::rejects_bad_magic ... ok
+test tests::rejects_bad_phdr_size ... ok
+test tests::rejects_dynamic_tls_and_phdr_headers ... ok
+test tests::rejects_empty_load_segment ... ok
+test tests::rejects_excess_phdr_count ... ok
+test tests::rejects_executable_stack ... ok
+test tests::rejects_file_offset_addition_overflow ... ok
+test tests::rejects_filesz_larger_than_memsz ... ok
+test tests::rejects_ident_version ... ok
+test tests::rejects_interp_header ... ok
+test tests::rejects_load_that_overlaps_guard_stack ... ok
+test tests::rejects_more_than_sixteen_pages ... ok
+test tests::rejects_non_exec_type ... ok
+test tests::rejects_non_file_backed_entry ... ok
+test tests::rejects_out_of_file_segment ... ok
+test tests::rejects_file_larger_than_limit ... ok
+test tests::rejects_overlapping_page_ranges ... ok
+test tests::rejects_segment_outside_task_window ... ok
+test tests::rejects_more_than_four_load_segments ... ok
+test tests::rejects_truncated_header ... ok
+test tests::rejects_segment_vaddr_overflow ... ok
+test tests::rejects_unknown_stack_permission_bits ... ok
+test tests::rejects_phdr_table_outside_input ... ok
+test tests::rejects_unsupported_alignment ... ok
+test tests::rejects_wrong_endianness ... ok
+test tests::sha256_known_vectors ... ok
+test tests::rejects_wx ... ok
+test tests::rejects_wrong_class ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests protoos_elf64
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
