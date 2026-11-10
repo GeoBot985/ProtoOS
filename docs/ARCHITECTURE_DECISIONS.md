@@ -1259,6 +1259,42 @@ AD-019 extends the bounded implementation path established by AD-016, AD-017 and
 
 **AD-019 approves M-04 scope only.** Implementation requires (1) AD-019 registered on authoritative main, (2) passing documentation-integrity validation, and (3) the owner's separate explicit issuance of the standalone M-04 implementation goal. Registration does not issue that goal. No later milestone is authorised.
 
+## AD-020 — Shared FAT16/FAT32 Storage Foundation
+
+**Status:** APPROVED — SCOPE ONLY  
+**Date:** 2026-11-10  
+**Authority:** Explicit owner acceptance of R-06 and the independently reviewed recommendation, with the memory-protection clarification below.
+
+### Problem and decision
+
+ProtoOS requires an early, portable FAT storage capability without prematurely choosing physical disk drivers, a privileged filesystem implementation, IPC, a DOS/Windows API, or a permanent storage ABI.
+
+The owner approves developing a **shared, portable, allocation-bounded `no_std` FAT16/FAT32 library**, separate from hardware transports and OS compatibility mechanisms. Start with the separately issued **S-01 read-only implementation goal**, using a checked block-read interface and identical parser logic in hosted tests and the existing x86-64 QEMU guest. The initial guest input may be a bootloader-provided, RAM-backed FAT image, avoiding a new disk controller driver. Raw FAT volumes and explicitly selected MBR primary partitions (0–3) are in scope; FAT12, GPT, extended/logical partitions, formatting, and general block-device support are not. Physical storage and filesystem service placement remain undecided.
+
+**S-02 write support** is a future, separately authorized goal only after independently reviewed and integrated S-01. S-02 would require explicit write/flush ordering, FAT mirror and FAT32 FSInfo handling, failure injection, independent host interoperability and candid separation of exported RAM snapshots, persistent writes and crash consistency. This AD does not issue S-02 or promise crash-safe transactions.
+
+### Mandatory S-01 mapping and protection gate
+
+Before executing FAT parser code against the ramdisk in the guest, prove the bootloader's ramdisk virtual/physical address, full length and reserved-frame ownership; translate/provide a bounded, supervisor-only, read-only and NX guest view that works **after ProtoOS replaces CR3**. Check every page and validate guest failures safely. Stop and request another owner decision if this cannot be done as a narrow change without weakening existing M-01/M-02 protection and lifecycle guarantees.
+
+**Read-only semantics must not be overstated:** the current x86-64 kernel has broad supervisor-writable physical-memory mappings, so a new read-only virtual alias alone does not make its backing frames immutable. S-01 must inventory and explicitly report any writable aliases, test the actual permitted/forbidden accesses and prevent untrusted CPL3 access; distinguish parser/API read-only, read-only alias permissions, and physical-page immutability. A stronger global alias-removal/memory-manager redesign is **not** silently authorized by AD-020. No new user-accessible mapping is allowed.
+
+### Constraints and evidence
+
+Use geometry-based FAT type determination, checked partition/volume arithmetic, bounded chain walks and explicit corruption/unsupported/I/O errors; do not use a general heap or unbounded recursion. FAT16 fixed-root, FAT32 root-cluster and bounded nested traversal are included. Support validated 8.3 names and checksum-validated read-only VFAT long names as specified in R-06. Test externally generated FAT16/FAT32/raw/MBR specimens, correct content and fragmentation, malicious/malformed media, and early failure without panic, indefinite loops or out-of-bounds reads.
+
+Use a temporary 64 MiB maximum guest FAT32 specimen on the 256 MiB QEMU experiment as a **resource planning limit**, not a permanent volume limit. Measure actual parser code, scratch/static data, bootloader RAM consumption and reserved frames rather than treating R-06 estimates as verified results.
+
+Follow AD-011: retain source SHA, fixture-tool versions/commands/hashes, host tests, property/fuzz evidence, at least three cold QEMU boots per essential positive and negative mode, raw serial/QEMU output and validator results; rerun M-01–M-04 regressions unchanged before accepting S-01. QEMU evidence establishes only the identified emulated configuration, not real-device or ARM64 behaviour.
+
+### Consequences, exclusions and retained decisions
+
+This approves a **storage foundation and bounded experiment**, not a permanent privileged filesystem, process service, mounted-volume namespace, file-handle API, application ABI, general allocator, ATA/virtio driver, DOS INT 21h API, Linux/POSIX compatibility layer, Win32 implementation, NTFS/exFAT support or a production filesystem. Keep device I/O separate from parsing, and keep guest-specific unsafe mapping out of the portable parser. Do not adopt upstream `rust-fatfs` without pinning, source audit and bounded `no_std` verification; reuse versus a narrow custom implementation remains an implementation-level evidence decision.
+
+**Supersedes:** None. This is consistent with AD-003, AD-005/AD-009, AD-008, AD-010/AD-011, AD-014/AD-015 and AD-019. OQ-15 (writable persistence, crash consistency, subsequent formats), OQ-2/4/6/23/29/30 (permanent contracts and mechanisms) remain open. R-06 at commit `07f1825ccb33c567d209810d5a89e1e469a649bf` is the proposal and scope/evidence reference.
+
+**Issuance:** AD-020 registration on `main` and passing documentation-integrity checks are prerequisites to S-01 implementation. The owner separately authorizes S-01; approval of this architecture alone never authorizes S-02 or subsequent phases.
+
 ## Directional choices that are not yet architectural approvals
 
 | Topic | Current direction | Status |
@@ -1273,6 +1309,8 @@ AD-019 extends the bounded implementation path established by AD-016, AD-017 and
 | Native filesystem | No custom on-disk filesystem expected initially | DIRECTION, not a prohibition if later justified |
 
 ## Change record
+
+- **2026-11-10:** AD-020 approved by the owner after R-06 independent review: bounded portable, read-only FAT16/FAT32 foundation and temporary bootloader ramdisk QEMU transport; S-01 mapping/alias gate is mandatory. S-02 and permanent storage contracts remain separate/unapproved; no earlier AD superseded.
 
 - **2026-11-10:** AD-019 approved by the project owner as scope only for bounded M-04 native application loading/execution on x86-64 QEMU: external fw_cfg discovery/validation, restricted static ELF64 ET_EXEC semantics, fixed task-A context with task-B peer, bounded mappings/ownership, temporary result/exit traps, and required QEMU rejection/fault/cleanup evidence. It preserves M-01/M-02/M-03 regressions and does not approve a permanent ABI, general process manager, third task or later milestone. M-04 requires a separate owner-issued implementation goal.
 - **2026-11-10:** AD-018 approved by the project owner as scope only: two fixed CPL3 tasks, timer preemption and temporary FIFO round robin, one internal event, independent no-ready idle wake, complete interrupted state preservation, normal/fault termination and M-02 frame cleanup. All prior M-01/M-02 regression paths must remain independently executable. Permanent scheduling, process, timer and IPC contracts remain open; M-03 needs separate implementation issuance.

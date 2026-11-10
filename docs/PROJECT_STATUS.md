@@ -3,6 +3,13 @@
 **Updated:** 2026-11-10
 **Status:** AD-018 and AD-019 are registered on `main`; M-03 is integrated at `5ff90d29838008b060821b124c1e8cb9691a2f0c`. M-04 is integrated on `main` at `e4ad6db2a8742e481247f33f56f45a82e6cc0838`; its owner-authorised G0–G12 scope is complete with local and hosted evidence. M-05 is not authorised. See the M-04 milestone report for exact source revisions, workflow runs, artifact, and the retried M-03 validator-order failure.
 
+## Storage readiness and owner authorization (2026-11-10)
+
+- **R-06:** Review source `07f1825ccb33c567d209810d5a89e1e469a649bf`; documentation review complete, no FAT/kernel changes in that review.
+- **AD-020:** Explicitly owner-approved on 2026-11-10, registered with the R-06 documentation package. Approval is scope only: portable, bounded read-only FAT16/FAT32 foundation, temporary ramdisk transport and mandatory CR3/reserved-frame/writable-alias safety gate.
+- **S-01:** Separately owner-issued; documentation at `docs/milestones/S-01-FAT-READONLY-GOAL.md`. **AUTHORIZED, NOT IMPLEMENTED**. Begin from the then-current `main` only after AD-020 is integrated and doc validation passes; G0 mapping proof precedes guest filesystem reads. Review and integration are later gates.
+- **S-02:** NOT AUTHORIZED. Requires independently reviewed/integrated S-01 and a separate owner decision. No writable FAT code, physical block driver or persistent storage claim.
+
 ## Current development stage
 
 - **Approved architecture:** AD-016 records the bounded M-01 foundation; AD-017 approves the bounded M-02 memory-lifecycle scope; AD-018 approves only the bounded M-03 two-task execution/event experiment. Each implementation required its separate owner-issued goal; broader architecture questions remain open.
