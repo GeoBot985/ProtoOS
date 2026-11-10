@@ -309,6 +309,7 @@ fn run_inner(user_contexts: [contexts::Context; 2], kernel_root: u64, mode: Mode
             *task_mut(id) = Task::new();
             crate::arch::x86_64::m04::rollback_for_lifecycle_injection(
                 context,
+                user_contexts[0],
                 kernel_root,
                 &mut application_image.unwrap_or_else(|| fail("application-image-missing")),
                 unsafe { core::ptr::addr_of!(APPLICATION_BASE_COUNTS).read_volatile() },
@@ -321,6 +322,7 @@ fn run_inner(user_contexts: [contexts::Context; 2], kernel_root: u64, mode: Mode
                 *task_mut(id) = Task::new();
                 crate::arch::x86_64::m04::rollback_for_lifecycle_injection(
                     context,
+                    user_contexts[0],
                     kernel_root,
                     &mut application_image.unwrap_or_else(|| fail("application-image-missing")),
                     unsafe { core::ptr::addr_of!(APPLICATION_BASE_COUNTS).read_volatile() },
@@ -334,6 +336,7 @@ fn run_inner(user_contexts: [contexts::Context; 2], kernel_root: u64, mode: Mode
             *task_mut(id) = Task::new();
             crate::arch::x86_64::m04::rollback_for_lifecycle_injection(
                 context,
+                user_contexts[0],
                 kernel_root,
                 &mut application_image.unwrap_or_else(|| fail("application-image-missing")),
                 unsafe { core::ptr::addr_of!(APPLICATION_BASE_COUNTS).read_volatile() },

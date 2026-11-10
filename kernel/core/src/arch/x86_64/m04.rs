@@ -189,7 +189,7 @@ pub fn load_from_fwcfg(
     contexts::clear_task_a_static_mappings(context, kernel_root).map_err(|_| Failure::Mapping)?;
     let result = populate_image(context, kernel_root, payload, &plan, &mut image);
     if let Err(error) = result {
-        rollback_image(context, kernel_root, &mut image);
+        rollback_image(context, context, kernel_root, &mut image);
         return Err(error);
     }
     let mappings_valid = (0..image.page_count).all(|index| {
@@ -205,7 +205,7 @@ pub fn load_from_fwcfg(
     });
     let guard_valid = contexts::application_page_absent(context, GUARD_VA) == Ok(true);
     if !mappings_valid || !guard_valid {
-        rollback_image(context, kernel_root, &mut image);
+        rollback_image(context, context, kernel_root, &mut image);
         return Err(Failure::Mapping);
     }
     for index in 0..image.page_count {
@@ -220,22 +220,25 @@ pub fn load_from_fwcfg(
     Ok(image)
 }
 
-fn verify_rollback(context: contexts::Context, baseline: (usize, usize, usize)) {
-    if memory::counts() != baseline || !contexts::task_a_static_mappings_restored(context) {
+fn verify_rollback(restoration_context: contexts::Context, baseline: (usize, usize, usize)) {
+    if memory::counts() != baseline
+        || !contexts::task_a_static_mappings_restored(restoration_context)
+    {
         crate::serial::line("M04|FAIL|ROLLBACK_STATE_MISMATCH");
         crate::exit_qemu(0x11);
     }
 }
 
 pub fn rollback_for_lifecycle_injection(
-    context: contexts::Context,
+    application_context: contexts::Context,
+    restoration_context: contexts::Context,
     kernel_root: u64,
     image: &mut LoadedImage,
     baseline: (usize, usize, usize),
     stage: &'static str,
 ) -> ! {
-    rollback_image(context, kernel_root, image);
-    verify_rollback(context, baseline);
+    rollback_image(application_context, restoration_context, kernel_root, image);
+    verify_rollback(restoration_context, baseline);
     crate::serial::line(match stage {
         "entry-frame" | "entry-frame-validation" => "M04|INJECT|STAGE|entry-frame",
         _ => "M04|INJECT|STAGE|task-registration",
@@ -334,14 +337,24 @@ fn populate_image(
     Ok(())
 }
 
-fn rollback_image(context: contexts::Context, kernel_root: u64, image: &mut LoadedImage) {
+fn rollback_image(
+    application_context: contexts::Context,
+    restoration_context: contexts::Context,
+    kernel_root: u64,
+    image: &mut LoadedImage,
+) {
     for index in (0..image.page_count).rev() {
         let Some(lease) = image.leases[index] else {
             continue;
         };
         if image.pte_mapped[index] {
-            if contexts::unmap_application_page(context, image.pages[index], lease, kernel_root)
-                .is_err()
+            if contexts::unmap_application_page(
+                application_context,
+                image.pages[index],
+                lease,
+                kernel_root,
+            )
+            .is_err()
             {
                 crate::serial::line("M04|ROLLBACK|FAIL|REVOCATION");
                 crate::exit_qemu(0x11);
@@ -362,7 +375,7 @@ fn rollback_image(context: contexts::Context, kernel_root: u64, image: &mut Load
         image.leases[index] = None;
     }
     image.page_count = 0;
-    if contexts::restore_task_a_static_mappings(context, kernel_root).is_err() {
+    if contexts::restore_task_a_static_mappings(restoration_context, kernel_root).is_err() {
         crate::serial::line("M04|ROLLBACK|FAIL|RESTORE_STATIC");
         crate::exit_qemu(0x11);
     }
