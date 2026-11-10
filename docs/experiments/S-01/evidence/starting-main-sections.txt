@@ -1,0 +1,22 @@
+/home/geo/.cache/protoos-s01/measure-starting-main/artifacts/kernel.elf  :
+section                size     addr
+.dynsym                  24      568
+.gnu.hash                28      592
+.hash                    16      620
+.dynstr                   1      636
+.rela.dyn              5472      640
+.rodata               10869     6112
+.bootloader-config      133    16981
+.eh_frame_hdr            12    17116
+.eh_frame                28    17128
+.text                 87455    21264
+.data.rel.ro           3864   112816
+.dynamic                224   116680
+.got                    528   116904
+.relro_padding         1352   117432
+.data                  3912   121528
+.bss                 524464   126976
+.comment                148        0
+Total                638530
+
+

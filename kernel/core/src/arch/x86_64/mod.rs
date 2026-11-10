@@ -6,3 +6,18 @@ pub mod m03;
 pub mod m04;
 pub mod memory;
 pub mod paging;
+#[cfg(any(
+    feature = "s01",
+    feature = "s01-mbr",
+    feature = "s01-negative",
+    feature = "s01-mbr-negative"
+))]
+pub mod s01_fs;
+#[cfg(any(
+    feature = "s01-g0",
+    feature = "s01",
+    feature = "s01-mbr",
+    feature = "s01-negative",
+    feature = "s01-mbr-negative"
+))]
+pub mod s01_g0;

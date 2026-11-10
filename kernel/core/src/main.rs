@@ -11,6 +11,16 @@
     )
 ))]
 compile_error!("select at most one M-03/M-04 execution mode");
+#[cfg(all(
+    feature = "s01-g0",
+    any(
+        feature = "s01",
+        feature = "s01-mbr",
+        feature = "s01-negative",
+        feature = "s01-mbr-negative"
+    )
+))]
+compile_error!("select one S-01 mode");
 
 use bootloader_api::{BootInfo, BootloaderConfig, config::Mapping, entry_point};
 
@@ -19,6 +29,12 @@ const BOOTLOADER_CONFIG: BootloaderConfig = {
     // Temporary inspection window used only to copy the boot stack's physical
     // frames into the ProtoOS-owned page tables before replacing CR3.
     config.mappings.physical_memory = Some(Mapping::FixedAddress(0x0000_4000_0000_0000));
+    // Reserve a known PML4 slot for the post-CR3 S-01 read-only ramdisk view.
+    config.mappings.ramdisk_memory = Mapping::FixedAddress(0x0000_0200_0000_0000);
+    // Keep other bootloader-created mappings out of the bounded S-01 PML4 slot.
+    config.mappings.framebuffer = Mapping::FixedAddress(0x0000_0280_0000_0000);
+    config.mappings.kernel_stack = Mapping::FixedAddress(0x0000_0300_0000_0000);
+    config.mappings.boot_info = Mapping::FixedAddress(0x0000_0380_0000_0000);
     config
 };
 
@@ -34,7 +50,7 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     serial::init();
     serial::line("M01|BOOT|START");
 
-    let boot_snapshot = match memory::capture_boot_map(_boot_info) {
+    let mut boot_snapshot = match memory::capture_boot_map(_boot_info) {
         Ok(snapshot) => snapshot,
         Err(_) => {
             serial::line("M02|FAIL|BOOT-MAP-CAPTURE");
@@ -68,6 +84,8 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
             physical_offset,
             _boot_info.kernel_stack_bottom,
             _boot_info.kernel_stack_len,
+            boot_snapshot.ramdisk_virtual,
+            boot_snapshot.ramdisk_len,
         )
     } {
         Ok(report) => report,
@@ -81,6 +99,9 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     serial::hex("M01|MMU|KERNEL_OFFSET|", paging.kernel_offset);
     serial::hex("M01|MMU|IDENTITY_BYTES|", paging.identity_mapped_bytes);
     serial::hex("M01|MMU|STACK_BYTES|", paging.stack_mapped_bytes);
+    serial::hex("S01|G0|RAMDISK_PHYSICAL|", paging.ramdisk_physical_start);
+    serial::hex("S01|G0|RAMDISK_LENGTH|", paging.ramdisk_len);
+    boot_snapshot.ramdisk_physical = paging.ramdisk_physical_start;
     if !paging.supervisor_only {
         serial::line("M01|MMU|FAIL|unexpected-user-mapping");
         exit_qemu(0x11)
@@ -262,6 +283,43 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     serial::line("M01|TEST|SENTINELS|INTACT|PASS");
     m02::run(user_contexts, kernel_root, boot_snapshot);
 
+    #[cfg(any(
+        feature = "s01-g0",
+        feature = "s01",
+        feature = "s01-mbr",
+        feature = "s01-negative",
+        feature = "s01-mbr-negative"
+    ))]
+    {
+        serial::line("M01|BOOT|SERIAL_OK");
+        serial::line("M01|BOOT|PASS");
+    }
+
+    #[cfg(any(
+        feature = "s01-g0",
+        feature = "s01",
+        feature = "s01-mbr",
+        feature = "s01-negative",
+        feature = "s01-mbr-negative"
+    ))]
+    {
+        arch::x86_64::s01_g0::after_cr3(
+            paging.ramdisk_physical_start,
+            paging.ramdisk_len,
+            boot_snapshot.ramdisk_virtual,
+            physical_offset,
+            user_contexts,
+            kernel_root,
+        );
+    }
+    #[cfg(any(
+        feature = "s01",
+        feature = "s01-mbr",
+        feature = "s01-negative",
+        feature = "s01-mbr-negative"
+    ))]
+    arch::x86_64::s01_fs::run(paging.ramdisk_len);
+
     #[cfg(feature = "m03-standard")]
     arch::x86_64::m03::run(
         user_contexts,
@@ -276,8 +334,17 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     #[cfg(feature = "m04")]
     arch::x86_64::m04::run(user_contexts, kernel_root);
 
-    serial::line("M01|BOOT|SERIAL_OK");
-    serial::line("M01|BOOT|PASS");
+    #[cfg(not(any(
+        feature = "s01-g0",
+        feature = "s01",
+        feature = "s01-mbr",
+        feature = "s01-negative",
+        feature = "s01-mbr-negative"
+    )))]
+    {
+        serial::line("M01|BOOT|SERIAL_OK");
+        serial::line("M01|BOOT|PASS");
+    }
     exit_qemu(0x10)
 }
 

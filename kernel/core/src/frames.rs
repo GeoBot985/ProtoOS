@@ -278,6 +278,13 @@ impl FrameAllocator {
     pub fn high_water(&self) -> usize {
         self.high_water
     }
+    pub fn frame_is_free(&self, frame: u32) -> Result<bool, Error> {
+        let index = frame as usize;
+        if index >= FRAME_COUNT {
+            return Err(Error::InvalidFrame);
+        }
+        Ok(self.is_free(index))
+    }
     pub fn frame_physical(lease: Lease) -> u64 {
         lease.frame as u64 * PAGE_SIZE
     }

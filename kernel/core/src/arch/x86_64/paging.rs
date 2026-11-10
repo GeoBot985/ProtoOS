@@ -11,6 +11,8 @@ const TWO_MIB: u64 = 2 * 1024 * 1024;
 const GUEST_RAM: u64 = 256 * 1024 * 1024;
 const MAP_ENTRIES: usize = (GUEST_RAM / TWO_MIB) as usize;
 const PHYS_MASK: u64 = 0x000f_ffff_ffff_f000;
+const RAMDISK_BASE: u64 = 0x0000_0200_0000_0000;
+const RAMDISK_MAX_PAGES: usize = (64 * 1024 * 1024 / PAGE_SIZE) as usize;
 
 #[repr(C, align(4096))]
 struct Table([u64; 512]);
@@ -21,6 +23,10 @@ static mut IDENTITY_DIRECTORY: Table = Table([0; 512]);
 static mut STACK_PDPT: Table = Table([0; 512]);
 static mut STACK_DIRECTORY: Table = Table([0; 512]);
 static mut STACK_TABLE: Table = Table([0; 512]);
+static mut RAMDISK_PDPT: Table = Table([0; 512]);
+static mut RAMDISK_DIRECTORY: Table = Table([0; 512]);
+static mut RAMDISK_TABLES: [Table; RAMDISK_MAX_PAGES / 512] =
+    [const { Table([0; 512]) }; RAMDISK_MAX_PAGES / 512];
 static mut PHYSICAL_OFFSET: u64 = 0;
 
 pub struct PagingReport {
@@ -30,6 +36,8 @@ pub struct PagingReport {
     pub identity_mapped_bytes: u64,
     pub stack_mapped_bytes: u64,
     pub supervisor_only: bool,
+    pub ramdisk_physical_start: u64,
+    pub ramdisk_len: u64,
 }
 
 pub unsafe fn install(
@@ -37,6 +45,8 @@ pub unsafe fn install(
     physical_offset: u64,
     stack_bottom: u64,
     stack_len: u64,
+    ramdisk_virtual: u64,
+    ramdisk_len: u64,
 ) -> Result<PagingReport, &'static str> {
     if kernel_offset & ((1 << 39) - 1) != 0 || ((kernel_offset >> 39) & 0x1ff) != 2 {
         return Err("unexpected bootloader kernel virtual offset");
@@ -63,12 +73,21 @@ pub unsafe fn install(
         return Err("bootloader physical-memory view is missing or user-accessible");
     }
 
+    let ramdisk_physical_start =
+        validate_ramdisk(ramdisk_virtual, ramdisk_len, previous_cr3, physical_offset)?;
+    if ramdisk_len != 0 && ramdisk_virtual != RAMDISK_BASE {
+        return Err("bootloader ramdisk mapping differs from the reserved S-01 address");
+    }
+
     let root_ptr = core::ptr::addr_of_mut!(ROOT).cast::<u64>();
     let identity_pdpt_ptr = core::ptr::addr_of_mut!(IDENTITY_PDPT).cast::<u64>();
     let identity_directory_ptr = core::ptr::addr_of_mut!(IDENTITY_DIRECTORY).cast::<u64>();
     let stack_pdpt_ptr = core::ptr::addr_of_mut!(STACK_PDPT).cast::<u64>();
     let stack_directory_ptr = core::ptr::addr_of_mut!(STACK_DIRECTORY).cast::<u64>();
     let stack_table_ptr = core::ptr::addr_of_mut!(STACK_TABLE).cast::<u64>();
+    let ramdisk_pdpt_ptr = core::ptr::addr_of_mut!(RAMDISK_PDPT).cast::<u64>();
+    let ramdisk_directory_ptr = core::ptr::addr_of_mut!(RAMDISK_DIRECTORY).cast::<u64>();
+    let ramdisk_tables_ptr = core::ptr::addr_of_mut!(RAMDISK_TABLES).cast::<u64>();
     let root_phys = translate(root_ptr as u64, previous_cr3, physical_offset)? & PHYS_MASK;
     let identity_pdpt_phys =
         translate(identity_pdpt_ptr as u64, previous_cr3, physical_offset)? & PHYS_MASK;
@@ -80,6 +99,27 @@ pub unsafe fn install(
         translate(stack_directory_ptr as u64, previous_cr3, physical_offset)? & PHYS_MASK;
     let stack_table_phys =
         translate(stack_table_ptr as u64, previous_cr3, physical_offset)? & PHYS_MASK;
+    let ramdisk_pdpt_phys =
+        translate(ramdisk_pdpt_ptr as u64, previous_cr3, physical_offset)? & PHYS_MASK;
+    let ramdisk_directory_phys =
+        translate(ramdisk_directory_ptr as u64, previous_cr3, physical_offset)? & PHYS_MASK;
+    let ramdisk_tables_phys =
+        translate(ramdisk_tables_ptr as u64, previous_cr3, physical_offset)? & PHYS_MASK;
+    // The page-table pool is a contiguous static array, but its physical
+    // backing is determined by the bootloader's ELF mapping. Verify every
+    // page before using physical-base arithmetic to install the leaves.
+    for table_page in 0..RAMDISK_MAX_PAGES / 512 {
+        let table_va = (ramdisk_tables_ptr as u64)
+            .checked_add(table_page as u64 * PAGE_SIZE)
+            .ok_or("ramdisk page-table virtual address overflow")?;
+        let table_pa = translate(table_va, previous_cr3, physical_offset)? & PHYS_MASK;
+        let expected = ramdisk_tables_phys
+            .checked_add(table_page as u64 * PAGE_SIZE)
+            .ok_or("ramdisk page-table physical address overflow")?;
+        if table_pa != expected {
+            return Err("ramdisk page-table pool is not physically contiguous");
+        }
+    }
     if [
         root_phys,
         identity_pdpt_phys,
@@ -87,6 +127,9 @@ pub unsafe fn install(
         stack_pdpt_phys,
         stack_directory_phys,
         stack_table_phys,
+        ramdisk_pdpt_phys,
+        ramdisk_directory_phys,
+        ramdisk_tables_phys,
     ]
     .iter()
     .any(|p| p & (PAGE_SIZE - 1) != 0)
@@ -100,6 +143,8 @@ pub unsafe fn install(
     let pd_i = ((stack_bottom >> 21) & 0x1ff) as usize;
     if pml4_i == 0
         || pml4_i == 2
+        || pml4_i == 3
+        || pml4_i == 4
         || ((stack_top - 1) >> 39) & 0x1ff != pml4_i as u64
         || ((stack_top - 1) >> 30) & 0x1ff != pdpt_i as u64
         || ((stack_top - 1) >> 21) & 0x1ff != pd_i as u64
@@ -115,6 +160,11 @@ pub unsafe fn install(
             stack_pdpt_ptr.add(i).write_volatile(0);
             stack_directory_ptr.add(i).write_volatile(0);
             stack_table_ptr.add(i).write_volatile(0);
+            ramdisk_pdpt_ptr.add(i).write_volatile(0);
+            ramdisk_directory_ptr.add(i).write_volatile(0);
+        }
+        for i in 0..(RAMDISK_MAX_PAGES / 512) * 512 {
+            ramdisk_tables_ptr.add(i).write_volatile(0);
         }
         for i in 0..MAP_ENTRIES {
             identity_directory_ptr
@@ -131,6 +181,27 @@ pub unsafe fn install(
             .add(pml4_i)
             .write_volatile(stack_pdpt_phys | PRESENT | WRITABLE);
         root_ptr.add(128).write_volatile(old_physical_entry & !USER);
+        if ramdisk_len != 0 {
+            root_ptr
+                .add(4)
+                .write_volatile(ramdisk_pdpt_phys | PRESENT | WRITABLE);
+            ramdisk_pdpt_ptr.write_volatile(ramdisk_directory_phys | PRESENT | WRITABLE);
+            let pages = (ramdisk_len + PAGE_SIZE - 1) / PAGE_SIZE;
+            for page_index in 0..pages as usize {
+                let table_index = page_index / 512;
+                let entry_index = page_index % 512;
+                let table_phys = ramdisk_tables_phys + (table_index as u64 * PAGE_SIZE);
+                if entry_index == 0 {
+                    ramdisk_directory_ptr
+                        .add(table_index)
+                        .write_volatile(table_phys | PRESENT | WRITABLE);
+                }
+                let physical = ramdisk_physical_start + page_index as u64 * PAGE_SIZE;
+                ramdisk_tables_ptr
+                    .add(page_index)
+                    .write_volatile(physical | PRESENT | NX);
+            }
+        }
         identity_pdpt_ptr
             .add(0)
             .write_volatile(identity_directory_phys | PRESENT | WRITABLE);
@@ -187,6 +258,8 @@ pub unsafe fn install(
     let supervisor_only = unsafe {
         root_ptr.add(0).read_volatile() & USER == 0
             && root_ptr.add(2).read_volatile() & USER == 0
+            && root_ptr.add(4).read_volatile() & USER == 0
+            && root_ptr.add(pml4_i).read_volatile() & USER == 0
             && stack_table_ptr
                 .add(((stack_bottom >> 12) & 0x1ff) as usize)
                 .read_volatile()
@@ -202,7 +275,66 @@ pub unsafe fn install(
         identity_mapped_bytes: GUEST_RAM,
         stack_mapped_bytes: stack_len,
         supervisor_only,
+        ramdisk_physical_start,
+        ramdisk_len,
     })
+}
+
+fn validate_ramdisk(
+    virtual_start: u64,
+    length: u64,
+    previous_cr3: u64,
+    physical_offset: u64,
+) -> Result<u64, &'static str> {
+    if length == 0 {
+        if virtual_start != 0 {
+            return Err("ramdisk address is present with zero length");
+        }
+        return Ok(0);
+    }
+    const MAX_RAMDISK_BYTES: u64 = 64 * 1024 * 1024;
+    if length > MAX_RAMDISK_BYTES
+        || virtual_start == 0
+        || virtual_start & (PAGE_SIZE - 1) != 0
+        || virtual_start.checked_add(length).is_none()
+    {
+        return Err("ramdisk address or size is unsupported");
+    }
+    let first = translate(virtual_start, previous_cr3, physical_offset)?;
+    let physical_start = first & !(PAGE_SIZE - 1);
+    let page_count = length
+        .checked_add(PAGE_SIZE - 1)
+        .ok_or("ramdisk page count overflow")?
+        / PAGE_SIZE;
+    for page in 0..page_count {
+        let virtual_page = virtual_start
+            .checked_add(
+                page.checked_mul(PAGE_SIZE)
+                    .ok_or("ramdisk page offset overflow")?,
+            )
+            .ok_or("ramdisk virtual page overflow")?;
+        let physical = translate(virtual_page, previous_cr3, physical_offset)?;
+        let expected = physical_start
+            .checked_add(
+                page.checked_mul(PAGE_SIZE)
+                    .ok_or("ramdisk page offset overflow")?,
+            )
+            .ok_or("ramdisk physical page overflow")?;
+        if physical & !(PAGE_SIZE - 1) != expected || expected >= GUEST_RAM {
+            return Err("ramdisk is noncontiguous or outside the bounded guest RAM map");
+        }
+    }
+    let physical_end = physical_start
+        .checked_add(
+            page_count
+                .checked_mul(PAGE_SIZE)
+                .ok_or("ramdisk mapped length overflow")?,
+        )
+        .ok_or("ramdisk physical range overflow")?;
+    if !super::memory::ramdisk_range_is_reserved(physical_start, physical_end - physical_start) {
+        return Err("ramdisk backing is not fully reserved in the boot memory map");
+    }
+    Ok(physical_start)
 }
 
 pub fn physical_address(virtual_address: u64) -> Result<u64, &'static str> {
@@ -217,10 +349,76 @@ pub fn physical_address(virtual_address: u64) -> Result<u64, &'static str> {
     translate(virtual_address, cr3, physical_offset)
 }
 
+/// Return effective writable, user-accessible and NX permissions for a mapping.
+pub fn mapping_permissions(virtual_address: u64) -> Result<(bool, bool, bool), &'static str> {
+    let physical_offset = unsafe { core::ptr::addr_of!(PHYSICAL_OFFSET).read_volatile() };
+    if physical_offset == 0 {
+        return Err("physical-memory offset is not initialized");
+    }
+    let cr3: u64;
+    unsafe {
+        asm!("mov {}, cr3", out(reg) cr3, options(nomem, nostack, preserves_flags));
+    }
+    let pml4 = phys_ptr::<u64>(physical_offset, cr3 & PHYS_MASK);
+    let pml4e = unsafe {
+        pml4.add(((virtual_address >> 39) & 0x1ff) as usize)
+            .read_volatile()
+    };
+    let pdpt = next_table(pml4e, physical_offset)?;
+    let pdpte = unsafe {
+        pdpt.add(((virtual_address >> 30) & 0x1ff) as usize)
+            .read_volatile()
+    };
+    if pdpte & HUGE != 0 {
+        return Ok((
+            pml4e & WRITABLE != 0 && pdpte & WRITABLE != 0,
+            pml4e & USER != 0 && pdpte & USER != 0,
+            pml4e & NX != 0 || pdpte & NX != 0,
+        ));
+    }
+    let directory = next_table(pdpte, physical_offset)?;
+    let pde = unsafe {
+        directory
+            .add(((virtual_address >> 21) & 0x1ff) as usize)
+            .read_volatile()
+    };
+    if pde & HUGE != 0 {
+        return Ok((
+            pml4e & WRITABLE != 0 && pdpte & WRITABLE != 0 && pde & WRITABLE != 0,
+            pml4e & USER != 0 && pdpte & USER != 0 && pde & USER != 0,
+            pml4e & NX != 0 || pdpte & NX != 0 || pde & NX != 0,
+        ));
+    }
+    let table = next_table(pde, physical_offset)?;
+    let pte = unsafe {
+        table
+            .add(((virtual_address >> 12) & 0x1ff) as usize)
+            .read_volatile()
+    };
+    if pte & PRESENT == 0 {
+        return Err("virtual address is absent in active page tables");
+    }
+    Ok((
+        pml4e & WRITABLE != 0
+            && pdpte & WRITABLE != 0
+            && pde & WRITABLE != 0
+            && pte & WRITABLE != 0,
+        pml4e & USER != 0 && pdpte & USER != 0 && pde & USER != 0 && pte & USER != 0,
+        pml4e & NX != 0 || pdpte & NX != 0 || pde & NX != 0 || pte & NX != 0,
+    ))
+}
+
+fn next_table(entry: u64, physical_offset: u64) -> Result<*const u64, &'static str> {
+    if entry & PRESENT == 0 {
+        return Err("virtual address is absent in active page tables");
+    }
+    Ok(phys_ptr::<u64>(physical_offset, entry & PHYS_MASK))
+}
+
 pub fn seed_supervisor_entries(root: *mut u64) {
     let active = core::ptr::addr_of!(ROOT).cast::<u64>();
     unsafe {
-        for index in [0usize, 2, 3, 128] {
+        for index in [0usize, 2, 4, 6, 128] {
             root.add(index)
                 .write_volatile(active.add(index).read_volatile() & !USER);
         }
