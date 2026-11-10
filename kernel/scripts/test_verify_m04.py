@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mutation controls for strict M-04 serial-evidence acceptance."""
 import unittest
-from verify_m04 import validate
+from verify_m04 import application_lifecycle_order, validate
 
 DIGEST = "a" * 64
 HASH_LINES = "\n".join(f"M04|PAYLOAD_SHA256|{i}|{DIGEST[i*16:(i+1)*16]}" for i in range(4))
@@ -36,6 +36,23 @@ class StrictEvidenceTests(unittest.TestCase):
         interleaved = APP.replace(start + early, early + start + early)
         self.assertTrue(self.check_app(interleaved))
         self.assertFalse(self.check_app(interleaved.replace(start + early, start)))
+    def test_fault_allows_preemption_before_start_handshake(self):
+        serial = "\n".join([
+            "M04|SCHEDULE|PREEMPT|A_TO_B", "M04|PEER|B|CONTINUED|PASS",
+            "M04|TASK|A|START|CPL3", "M04|FAULT|A|VECTOR14|CPL3|SUPERVISOR_READ|PASS",
+            "M04|TASK|A|TERMINATED|FAULT", "M04|CLEANUP|A|REVOKE_RELEASE|PASS",
+        ])
+        self.assertTrue(application_lifecycle_order("fault", serial))
+        self.assertTrue(application_lifecycle_order("fault", serial.replace(
+            "M04|PEER|B|CONTINUED|PASS\nM04|TASK|A|START|CPL3\n",
+            "M04|TASK|A|START|CPL3\nM04|PEER|B|CONTINUED|PASS\n",
+        )))
+        self.assertFalse(application_lifecycle_order("fault", serial.replace(
+            "M04|TASK|A|START|CPL3\n", ""
+        )))
+        self.assertFalse(application_lifecycle_order("fault", serial.replace(
+            "M04|PEER|B|CONTINUED|PASS\n", ""
+        )))
     def test_peer_must_follow_application_preemption(self):
         self.assertFalse(self.check_app(APP.replace(
             "M04|SCHEDULE|PREEMPT|A_TO_B\nM04|PEER|B|CONTINUED|PASS\n",

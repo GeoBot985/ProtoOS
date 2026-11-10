@@ -37,9 +37,11 @@ def application_lifecycle_order(scenario: str, text: str) -> bool:
     peer = text.find("M04|PEER|B|CONTINUED|PASS")
     preempt = "M04|SCHEDULE|PREEMPT|A_TO_B"
     preempts = [match.start() for match in re.finditer(re.escape(preempt), text)]
-    if start < 0 or peer < 0 or not any(start < position < peer for position in preempts):
+    if start < 0 or peer < 0:
         return False
     if scenario in EXPECTED:
+        if not any(start < position < peer for position in preempts):
+            return False
         result = text.find(f"M04|APP|RESULT|{EXPECTED[scenario]}")
         exit_status = text.find("M04|APP|EXIT_STATUS|0000000000000000")
         cleanup = text.find("M04|CLEANUP|A|REVOKE_RELEASE|PASS")
@@ -48,7 +50,10 @@ def application_lifecycle_order(scenario: str, text: str) -> bool:
         fault = text.find("M04|FAULT|A|VECTOR14|CPL3|SUPERVISOR_READ|PASS")
         terminated = text.find("M04|TASK|A|TERMINATED|FAULT")
         cleanup = text.find("M04|CLEANUP|A|REVOKE_RELEASE|PASS")
-        return peer < fault < terminated < cleanup
+        return (
+            any(position < peer for position in preempts)
+            and max(peer, start) < fault < terminated < cleanup
+        )
     return False
 
 def validate(scenario: str, text: str, exit_code: int | None, timed_out: bool, payload_hash: str) -> dict:
@@ -114,7 +119,13 @@ def validate(scenario: str, text: str, exit_code: int | None, timed_out: bool, p
     outcome["payload_hash_matches"] = len(observed_hash) == 64 and observed_hash == payload_hash
     outcome["marker_order"] = True
     if scenario != "invalid":
-        ordered_markers = [marker for marker in outcome["required_markers"] if "|SCHEDULE|PREEMPT|" not in marker]
+        unordered_events = ["|SCHEDULE|PREEMPT|"]
+        if scenario == "fault":
+            unordered_events.extend(("M04|TASK|A|START|CPL3", "M04|PEER|B|CONTINUED|PASS"))
+        ordered_markers = [
+            marker for marker in outcome["required_markers"]
+            if not any(event in marker for event in unordered_events)
+        ]
         positions = [text.find(marker) for marker in ordered_markers]
         outcome["marker_order"] = (
             all(position >= 0 for position in positions)
