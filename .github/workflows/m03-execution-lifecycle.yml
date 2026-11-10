@@ -7,7 +7,7 @@ on:
       - "docs/milestones/M-03-EXECUTION-LIFECYCLE.md"
       - ".github/workflows/m03-execution-lifecycle.yml"
   push:
-    branches: [main, milestone/m03-execution-lifecycle]
+    branches: [main]
     paths:
       - "kernel/**"
       - "docs/milestones/M-03-EXECUTION-LIFECYCLE.md"
