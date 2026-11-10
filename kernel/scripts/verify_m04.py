@@ -32,6 +32,25 @@ def sha256(path: Path) -> str:
 def exact_once(text: str, marker: str) -> bool:
     return text.count(marker) == 1
 
+def application_lifecycle_order(scenario: str, text: str) -> bool:
+    start = text.find("M04|TASK|A|START|CPL3")
+    peer = text.find("M04|PEER|B|CONTINUED|PASS")
+    preempt = "M04|SCHEDULE|PREEMPT|A_TO_B"
+    preempts = [match.start() for match in re.finditer(re.escape(preempt), text)]
+    if start < 0 or peer < 0 or not any(start < position < peer for position in preempts):
+        return False
+    if scenario in EXPECTED:
+        result = text.find(f"M04|APP|RESULT|{EXPECTED[scenario]}")
+        exit_status = text.find("M04|APP|EXIT_STATUS|0000000000000000")
+        cleanup = text.find("M04|CLEANUP|A|REVOKE_RELEASE|PASS")
+        return peer < result < exit_status < cleanup
+    if scenario == "fault":
+        fault = text.find("M04|FAULT|A|VECTOR14|CPL3|SUPERVISOR_READ|PASS")
+        terminated = text.find("M04|TASK|A|TERMINATED|FAULT")
+        cleanup = text.find("M04|CLEANUP|A|REVOKE_RELEASE|PASS")
+        return peer < fault < terminated < cleanup
+    return False
+
 def validate(scenario: str, text: str, exit_code: int | None, timed_out: bool, payload_hash: str) -> dict:
     common = ["M04|START", "M04|ELF|VALIDATED|BEFORE_ENTRY"]
     outcome: dict = {"scenario": scenario, "exit_code": exit_code, "timed_out": timed_out}
@@ -95,8 +114,13 @@ def validate(scenario: str, text: str, exit_code: int | None, timed_out: bool, p
     outcome["payload_hash_matches"] = len(observed_hash) == 64 and observed_hash == payload_hash
     outcome["marker_order"] = True
     if scenario != "invalid":
-        positions = [text.find(marker) for marker in outcome["required_markers"]]
-        outcome["marker_order"] = all(p >= 0 for p in positions) and positions == sorted(positions)
+        ordered_markers = [marker for marker in outcome["required_markers"] if "|SCHEDULE|PREEMPT|" not in marker]
+        positions = [text.find(marker) for marker in ordered_markers]
+        outcome["marker_order"] = (
+            all(position >= 0 for position in positions)
+            and positions == sorted(positions)
+            and application_lifecycle_order(scenario, text)
+        )
     outcome["pass"] = bool(ok and outcome["no_failure_marker"] and outcome["marker_order"] and outcome["payload_hash_matches"] and not timed_out and exit_code == SUCCESS_EXIT)
     return outcome
 

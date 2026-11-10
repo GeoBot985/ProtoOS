@@ -30,6 +30,17 @@ class StrictEvidenceTests(unittest.TestCase):
         return validate("a1", text, code, timeout, DIGEST)["pass"]
 
     def test_valid_application(self): self.assertTrue(self.check_app())
+    def test_preemption_before_start_needs_later_application_preemption(self):
+        early = "M04|SCHEDULE|PREEMPT|A_TO_B\n"
+        start = "M04|TASK|A|START|CPL3\n"
+        interleaved = APP.replace(start + early, early + start + early)
+        self.assertTrue(self.check_app(interleaved))
+        self.assertFalse(self.check_app(interleaved.replace(start + early, start)))
+    def test_peer_must_follow_application_preemption(self):
+        self.assertFalse(self.check_app(APP.replace(
+            "M04|SCHEDULE|PREEMPT|A_TO_B\nM04|PEER|B|CONTINUED|PASS\n",
+            "M04|PEER|B|CONTINUED|PASS\nM04|SCHEDULE|PREEMPT|A_TO_B\n",
+        )))
     def test_missing_result_rejected(self): self.assertFalse(self.check_app(APP.replace("M04|APP|RESULT|000000000007a314\n", "")))
     def test_duplicate_success_rejected(self): self.assertFalse(self.check_app(APP + "\nM04|BOOT|PASS"))
     def test_wrong_result_rejected(self): self.assertFalse(self.check_app(APP.replace("000000000007a314", "0000000000000001")))
