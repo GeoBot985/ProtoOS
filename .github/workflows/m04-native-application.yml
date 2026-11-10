@@ -34,12 +34,17 @@ jobs:
     env:
       PROTOOS_M01_SOURCE_SHA: ${{ github.sha }}
       RUSTUP_TOOLCHAIN: nightly-2026-11-08
-      M04_CACHE_DIR: ${{ runner.temp }}/protoos-m04
-      M01_CACHE_DIR: ${{ runner.temp }}/protoos-m04/kernel-build
-      CARGO_TARGET_DIR: ${{ runner.temp }}/protoos-m04/host-target
     steps:
       - name: Check out the exact source revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Configure isolated evidence paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "M04_CACHE_DIR=$RUNNER_TEMP/protoos-m04" >> "$GITHUB_ENV"
+          echo "M01_CACHE_DIR=$RUNNER_TEMP/protoos-m04/kernel-build" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_DIR=$RUNNER_TEMP/protoos-m04/host-target" >> "$GITHUB_ENV"
 
       - name: Install pinned QEMU and Clang toolchains
         shell: bash
