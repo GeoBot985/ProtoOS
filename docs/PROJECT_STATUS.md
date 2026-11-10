@@ -1,7 +1,7 @@
 # ProtoOS — Project Status Index
 
 **Updated:** 2026-11-10
-**Status:** AD-018 is registered on main at `008d70d9135e42c1e63f02433e5ef013f7cd7972`. The owner separately issued M-03. Bounded M-03 implementation and local G0–G10 validation are complete on `milestone/m03-execution-lifecycle` at tested source `22b6ea6caa6954bfab1815a0a1c8f7ad73349a36`; hosted CI, review and main integration remain pending.
+**Status:** AD-018 is registered on main at `008d70d9135e42c1e63f02433e5ef013f7cd7972`. The owner separately issued M-03. Bounded M-03 implementation and local G0–G10 validation are complete on `milestone/m03-execution-lifecycle` at tested source `2a97de1f69665b3b2037b8c2b4e6813bc1572a89`; hosted CI, review and main integration remain pending.
 
 ## Current development stage
 
@@ -26,8 +26,8 @@
 | M-00 x86-64 QEMU isolation | milestone/m00-native-bootstrap-isolation; docs/milestones/M-00-NATIVE-ISOLATION.md | PASS; isolated experiment |
 | M-01 bootable kernel | main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`; docs/milestones/M-01-KERNEL-FOUNDATION.md | G0–G6 PASS; final main regression run 42637280996 passed |
 | M-02 memory ownership/lifecycle | main at implementation commit `f3578451ba85e86c9cd41a8bec2543048c86a718`; docs/milestones/M-02-MEMORY-LIFECYCLE.md | G0–G7 PASS; integrated-main M-02 run 42685967794 and M-01 regression run 42685967462 passed |
-| M-03 execution/event lifecycle | milestone/m03-execution-lifecycle at locally tested source `22b6ea6caa6954bfab1815a0a1c8f7ad73349a36`; docs/milestones/M-03-EXECUTION-LIFECYCLE.md | G0–G10 local PASS; three boots per mode and M-01/M-02 regressions passed; hosted CI and main integration pending |
-| Production QEMU boot on main | Same source SHA; hosted M-01 QEMU regression | PASS for the bounded M-01 x86-64 QEMU test path; not bare-metal evidence |
+| M-03 execution/event lifecycle | milestone/m03-execution-lifecycle at locally tested source `2a97de1f69665b3b2037b8c2b4e6813bc1572a89`; docs/milestones/M-03-EXECUTION-LIFECYCLE.md | G0–G10 local PASS; three boots per mode and M-01/M-02 regressions passed; hosted CI and main integration pending |
+| Production QEMU boot on main | Same tested source SHA; hosted M-01 QEMU regression | PASS for the bounded M-01 x86-64 QEMU test path; not bare-metal evidence |
 
 ## M-01 scope boundary
 

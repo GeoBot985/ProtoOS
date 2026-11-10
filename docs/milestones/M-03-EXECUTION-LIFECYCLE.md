@@ -3,7 +3,7 @@
 **Status:** Implementation and local acceptance complete on the milestone branch; hosted CI and controlled `main` integration pending.  
 **Branch:** `milestone/m03-execution-lifecycle`  
 **Starting source:** `008d70d9135e42c1e63f02433e5ef013f7cd7972`  
-**Locally tested implementation source:** `22b6ea6caa6954bfab1815a0a1c8f7ad73349a36`  
+**Locally tested implementation source:** `2a97de1f69665b3b2037b8c2b4e6813bc1572a89`
 **Target:** x86-64 QEMU 8.2.2, `pc-i440fx-8.2`, `qemu64`, one TCG vCPU, 256 MiB.
 
 ## Authority and boundary
@@ -42,7 +42,7 @@ Normal completion and a deliberate B CPL3 write to a supervisor-only page both t
 
 ## Verification results
 
-All local results below are source-attributed to `22b6ea6caa6954bfab1815a0a1c8f7ad73349a36`. Build outputs, raw transcripts and caches stayed outside the tracked source tree under `/home/geo/.cache`.
+All local results below are source-attributed to `2a97de1f69665b3b2037b8c2b4e6813bc1572a89`. Build outputs, raw transcripts and caches stayed outside the tracked source tree under `/home/geo/.cache`.
 
 | Gate | Result | Evidence |
 |---|---|---|
@@ -65,9 +65,9 @@ Each required mode completed three independent cold boots, each within the 20-se
 
 | Mode | QEMU boots | BIOS image SHA-256 | Representative guest results |
 |---|---:|---|---|
-| Standard | 3/3 PASS | `9c4433d063b51c5583628f15750aa5da67b5cb43225466b1c32f5f17fdb01045` | 12 timer IRQs/EOIs, 7 A and 5 B preemptions, one block/wake, max ready wait 1 tick |
-| Idle | 3/3 PASS | `c3e99e3b12b8458a683ab2448c86162ccbb0af86ef62ca3024e6a5a22cb76ff2` | one idle entry/exit, IRQ-driven deadline wake, one block/wake |
-| Fault | 3/3 PASS | `16e348a6eb730704fb74679ff32a8a1821c90a0479537d636e68b636ff655bb7` | 3 timer IRQs/EOIs; B fault vector 14/CPL3/error 7; A completed |
+| Standard | 3/3 PASS | `9554edb3b6613800b95c79c4b47ea569a7e4da29ee13b890527286e0cbd69d9c` | 12 timer IRQs/EOIs, 7 A and 5 B preemptions, one block/wake, max ready wait 1 tick, zero spurious IRQs |
+| Idle | 3/3 PASS | `fadefecd2b99473132d7aa9d978d78ea8e5c230c76a34493b47e7515c38946f2` | one idle entry/exit, IRQ-driven deadline wake, one block/wake, zero spurious IRQs |
+| Fault | 3/3 PASS | `7b63c8bf72b0d00aad6d30d7db7926be0902955e64cf58980e15e32b95963f19` | 3 timer IRQs/EOIs; B fault vector 14/CPL3/error 7; A completed; zero spurious IRQs |
 
 The standard representative run observed TSC deltas from `0x2730c44` to `0x180fd443` between timer observations. This is a QEMU/TCG counter observation that includes variable emulation and serial instrumentation; it is not a calibrated elapsed-time interval or real-time guarantee. PIT's nominal rate is derived from the 1,193,182 Hz input and divisor 11,931.
 
