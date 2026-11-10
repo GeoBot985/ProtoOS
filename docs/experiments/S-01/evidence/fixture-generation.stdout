@@ -1,0 +1,51 @@
+{
+  "positive": {
+    "fat16_raw": {
+      "fat_bits": 16,
+      "image": "fat16-raw.img",
+      "image_bytes": 8388608,
+      "image_sha256": "70984868e4aba50fba023ec078c076d50a2ddfa7090ce60e5dbabf7f3aed4ad7",
+      "big_payload_bytes": 3500000,
+      "big_payload_sha256": "fa95aa69c82666743685f9ff06ecfa3d2c70320c0a37a1b66d89d3a6be8680e3",
+      "nested_payload_sha256": "c091ef3d1667c1efd9d240f9509eb762de88e7b59bd16b08ff082c31c890ed97",
+      "empty_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fragmentation": {
+        "first_cluster": 261,
+        "visited_clusters": 6836,
+        "noncontiguous_transitions": 23
+      }
+    },
+    "fat32_raw": {
+      "fat_bits": 32,
+      "image": "fat32-raw.img",
+      "image_bytes": 67108864,
+      "image_sha256": "e59825139ef820d517793c5219de054f05c0cff0a0fb8535f47b7fe79e5532e0",
+      "big_payload_bytes": 31457280,
+      "big_payload_sha256": "2ac4a9125b422b5c8e8ac45e917184b8ba7609fceab69f949e91db1a9172beaf",
+      "nested_payload_sha256": "c091ef3d1667c1efd9d240f9509eb762de88e7b59bd16b08ff082c31c890ed97",
+      "empty_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fragmentation": {
+        "first_cluster": 102409,
+        "visited_clusters": 61440,
+        "noncontiguous_transitions": 18
+      }
+    },
+    "fat16_mbr_primary_0": {
+      "fat_bits": 16,
+      "image": "mbr-fat16.img",
+      "image_bytes": 9437184,
+      "image_sha256": "00bd3b509457217777f1fc071d1ecff8b6c25eaf8f398f5e17122c976118a3c1",
+      "big_payload_bytes": 3500000,
+      "big_payload_sha256": "fa95aa69c82666743685f9ff06ecfa3d2c70320c0a37a1b66d89d3a6be8680e3",
+      "nested_payload_sha256": "c091ef3d1667c1efd9d240f9509eb762de88e7b59bd16b08ff082c31c890ed97",
+      "empty_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fragmentation": {
+        "first_cluster": 261,
+        "visited_clusters": 6836,
+        "noncontiguous_transitions": 23
+      }
+    }
+  },
+  "negative_count": 14,
+  "manifest": "/home/geo/.cache/protoos-s01/fixtures/manifest.json"
+}

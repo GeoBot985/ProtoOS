@@ -107,16 +107,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export M01_CACHE_DIR="$S01_CACHE_DIR/regressions"
+          export M04_CACHE_DIR="$S01_CACHE_DIR/m04-regressions"
+          export M01_CACHE_DIR="$M04_CACHE_DIR/kernel-build"
           mkdir -p "$S01_CACHE_DIR/evidence"
           cargo test --manifest-path elf64/Cargo.toml --locked 2>&1 | tee "$S01_CACHE_DIR/evidence/elf64-host-tests.log"
           cargo test --manifest-path fwcfg/Cargo.toml --locked 2>&1 | tee "$S01_CACHE_DIR/evidence/fwcfg-host-tests.log"
           python3 kernel/scripts/test_verify_m04.py 2>&1 | tee "$S01_CACHE_DIR/evidence/m04-validator-controls.log"
-          export M04_ARTIFACT_DIR="$S01_CACHE_DIR/regressions/artifacts/apps"
+          export M04_ARTIFACT_DIR="$M04_CACHE_DIR/artifacts/apps"
           bash scripts/m04/build_apps.sh 2>&1 | tee "$S01_CACHE_DIR/evidence/m04-application-build.log"
           python3 kernel/scripts/build.py --mode m04 2>&1 | tee "$S01_CACHE_DIR/evidence/m04-build.log"
           python3 kernel/scripts/verify_m04.py --runs 3 --timeout 20 2>&1 | tee "$S01_CACHE_DIR/evidence/m04-native.log"
           python3 kernel/scripts/measure_m04_resources.py 2>&1 | tee "$S01_CACHE_DIR/evidence/m04-resource-measurements.log"
+          export M01_CACHE_DIR="$M04_CACHE_DIR/rollback-build"
           python3 kernel/scripts/verify_m04_rollback.py 2>&1 | tee "$S01_CACHE_DIR/evidence/m04-rollback.log"
 
       - name: Upload source-attributed build, fixture, and raw QEMU evidence
@@ -132,5 +134,9 @@ jobs:
             ${{ runner.temp }}/protoos-s01/fixture-generation.log
             ${{ runner.temp }}/protoos-s01/kernel-build/artifacts/*
             ${{ runner.temp }}/protoos-s01/kernel-build/evidence/**
-            ${{ runner.temp }}/protoos-s01/regressions/artifacts/**
-            ${{ runner.temp }}/protoos-s01/regressions/evidence/**
+            ${{ runner.temp }}/protoos-s01/m04-regressions/artifacts/**
+            ${{ runner.temp }}/protoos-s01/m04-regressions/evidence/**
+            ${{ runner.temp }}/protoos-s01/m04-regressions/kernel-build/artifacts/**
+            ${{ runner.temp }}/protoos-s01/m04-regressions/kernel-build/evidence/**
+            ${{ runner.temp }}/protoos-s01/m04-regressions/rollback-build/artifacts/**
+            ${{ runner.temp }}/protoos-s01/m04-regressions/rollback-build/evidence/**
