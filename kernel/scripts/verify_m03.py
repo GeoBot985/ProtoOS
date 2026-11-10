@@ -133,7 +133,9 @@ def validate(serial: str, mode: str, exit_code: int | None, timed_out: bool,
             reasons.append("timer-arm-count")
         if metric(serial, "M03|TIMER|DIVISOR|") != 11931 or metric(serial, "M03|TIMER|NOMINAL_HZ|") != 100:
             reasons.append("timer-programming-mismatch")
-        if metric(serial, "M03|SCHED|TICKS|") != irq_count:
+        schedule_ticks = metric(serial, "M03|SCHED|TICKS|")
+        idle_exits = metric(serial, "M03|IDLE|EXITS|")
+        if (schedule_ticks + idle_exits if mode == "idle" else schedule_ticks) != irq_count:
             reasons.append("tick-irq-mismatch")
         if metric(serial, "M03|MEMORY|PEAK_LEASES|") != 2:
             reasons.append("unexpected-peak-test-leases")
@@ -185,7 +187,7 @@ def validate(serial: str, mode: str, exit_code: int | None, timed_out: bool,
             reasons.append(str(error))
     elif mode == "idle":
         required = ("M03|IDLE|DEADLINE|PENDING", "M03|IDLE|ENTRY|NO_READY_TASK",
-                    "M03|IDLE|EXIT|IRQ0|PASS", "M03|EVENT|B|READY|IDLE_WAKE",
+                    "M03|TIMER|IRQ0|IDLE_WAKE", "M03|IDLE|EXIT|IRQ0|PASS", "M03|EVENT|B|READY|IDLE_WAKE",
                     "M03|EVENT|BLOCKED_ZERO_SERVICE|PASS", "M03|TASK|B|FINISH|PASS",
                     "M03|IDLE|SEPARATE_SCENARIO|PASS")
         for value in required:
@@ -193,7 +195,7 @@ def validate(serial: str, mode: str, exit_code: int | None, timed_out: bool,
                 reasons.append(f"missing-or-duplicate:{value}")
         try:
             order = [marker(serial, value) for value in (
-                "M03|IDLE|ENTRY|NO_READY_TASK", "M03|TIMER|IRQ0|FIRST",
+                "M03|IDLE|ENTRY|NO_READY_TASK", "M03|TIMER|IRQ0|IDLE_WAKE",
                 "M03|IDLE|EXIT|IRQ0|PASS", "M03|EVENT|B|READY|IDLE_WAKE",
                 "M03|TASK|B|FINISH|PASS")]
             if order != sorted(order):

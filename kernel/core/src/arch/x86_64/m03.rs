@@ -973,6 +973,7 @@ fn idle_timer_wakeup() {
     unsafe {
         core::ptr::addr_of_mut!(IDLE_EXITS).write_volatile(1);
     }
+    crate::serial::line("M03|TIMER|IRQ0|IDLE_WAKE");
     crate::serial::hex("M03|IDLE|TIMER|GENERATION|", generation);
     crate::serial::line("M03|IDLE|EXIT|IRQ0|PASS");
     crate::serial::line("M03|EVENT|B|READY|IDLE_WAKE");
