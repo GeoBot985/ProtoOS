@@ -1,0 +1,17 @@
+[package]
+name = "protoos-fat-ro"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = []
+
+[dependencies]
+
+[profile.test]
+opt-level = 1
+

@@ -8,6 +8,7 @@ static mut MAP_COPY: [Region; frames::MAP_CAPACITY] = [Region {
     end: 0,
     kind: RegionKind::Unknown,
 }; frames::MAP_CAPACITY];
+static mut MAP_COUNT: usize = 0;
 static mut ALLOCATOR: FrameAllocator = FrameAllocator::new();
 
 #[derive(Clone, Copy)]
@@ -17,6 +18,9 @@ pub struct BootSnapshot {
     pub kernel_len: u64,
     pub stack_bottom: u64,
     pub stack_len: u64,
+    pub ramdisk_virtual: u64,
+    pub ramdisk_physical: u64,
+    pub ramdisk_len: u64,
 }
 
 pub fn capture_boot_map(info: &BootInfo) -> Result<BootSnapshot, &'static str> {
@@ -39,13 +43,53 @@ pub fn capture_boot_map(info: &BootInfo) -> Result<BootSnapshot, &'static str> {
             });
         }
     }
+    unsafe {
+        core::ptr::addr_of_mut!(MAP_COUNT).write_volatile(info.memory_regions.len());
+    }
     Ok(BootSnapshot {
         map_count: info.memory_regions.len(),
         kernel_addr: info.kernel_addr,
         kernel_len: info.kernel_len,
         stack_bottom: info.kernel_stack_bottom,
         stack_len: info.kernel_stack_len,
+        ramdisk_virtual: info.ramdisk_addr.into_option().unwrap_or(0),
+        ramdisk_physical: 0,
+        ramdisk_len: info.ramdisk_len,
     })
+}
+
+pub fn ramdisk_range_is_reserved(start: u64, length: u64) -> bool {
+    let Some(end) = start.checked_add(length) else {
+        return false;
+    };
+    if length == 0 || end <= start {
+        return false;
+    }
+    let maps = core::ptr::addr_of!(MAP_COPY).cast::<Region>();
+    let map_count = unsafe { core::ptr::addr_of!(MAP_COUNT).read_volatile() };
+    let mut cursor = start;
+    while cursor < end {
+        let mut found = false;
+        // The memory map is sorted by the pinned bootloader. Require complete
+        // coverage by non-usable regions; holes and usable overlaps fail closed.
+        let mut index = 0usize;
+        while index < map_count {
+            let region = unsafe { maps.add(index).read_volatile() };
+            if region.start <= cursor && cursor < region.end {
+                if region.kind == RegionKind::Usable {
+                    return false;
+                }
+                cursor = region.end.min(end);
+                found = true;
+                break;
+            }
+            index += 1;
+        }
+        if !found {
+            return false;
+        }
+    }
+    true
 }
 
 pub fn report_boot_map(count: usize) {
@@ -91,6 +135,7 @@ pub unsafe fn initialize(
     };
 
     push(snapshot.kernel_addr, snapshot.kernel_len)?;
+    push(snapshot.ramdisk_physical, snapshot.ramdisk_len)?;
     // The BIOS reports low conventional memory as usable even though the
     // interrupt vectors and BIOS data occupy its first pages. Keep the full
     // legacy low-memory window out of the allocator.
@@ -168,6 +213,10 @@ pub fn validate_map(lease: Lease) -> Result<(), Error> {
 
 pub fn validate_live(lease: Lease) -> Result<(), Error> {
     unsafe { (&*core::ptr::addr_of!(ALLOCATOR)).validate_live(lease) }
+}
+
+pub fn frame_is_free(frame: u32) -> Result<bool, Error> {
+    unsafe { (&*core::ptr::addr_of!(ALLOCATOR)).frame_is_free(frame) }
 }
 
 pub fn mark_mapped(lease: Lease, mapped: bool) -> Result<(), Error> {

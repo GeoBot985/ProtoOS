@@ -121,6 +121,11 @@ static mut RING0_STACK: Stack = Stack([0; 16 * 1024]);
 static mut DOUBLE_FAULT_STACK: Stack = Stack([0; 16 * 1024]);
 static mut NMI_STACK: Stack = Stack([0; 16 * 1024]);
 static mut EXPECTING_PAGE_FAULT: bool = false;
+static mut S01_EXPECTING_PAGE_FAULT: bool = false;
+static mut S01_EXPECTED_ADDRESS: u64 = 0;
+static mut S01_EXPECTED_ERROR: u64 = 0;
+static mut S01_FAULT_RECOVERY: u8 = 0;
+static mut S01_FAULT_OBSERVED: bool = false;
 
 unsafe extern "C" {
     fn m01_load_gdt(pointer: *const DescriptorPointer);
@@ -163,6 +168,10 @@ unsafe extern "C" {
     fn m01_isr131();
     fn m01_privileged_pf_probe();
     fn m01_privileged_pf_recover();
+    fn s01_privileged_write_probe(address: u64);
+    fn s01_privileged_write_recover();
+    fn s01_privileged_fetch_probe(address: u64);
+    fn s01_privileged_fetch_recover();
     fn m01_enter_user(entry: u64, stack: u64);
     fn m03_enter_tasks(
         frame: *mut crate::arch::x86_64::m03::TrapFrame,
@@ -481,6 +490,20 @@ extern "C" fn m01_exception_dispatch(
             return m01_privileged_pf_recover as *const () as u64;
         }
     }
+    if vector == 14 && cpl == 0 {
+        let expected = unsafe { core::ptr::addr_of!(S01_EXPECTING_PAGE_FAULT).read_volatile() };
+        let expected_address = unsafe { core::ptr::addr_of!(S01_EXPECTED_ADDRESS).read_volatile() };
+        let expected_error = unsafe { core::ptr::addr_of!(S01_EXPECTED_ERROR).read_volatile() };
+        if expected && cr2 == expected_address && error == expected_error {
+            let recovery = unsafe { core::ptr::addr_of!(S01_FAULT_RECOVERY).read_volatile() };
+            unsafe { core::ptr::addr_of_mut!(S01_FAULT_OBSERVED).write_volatile(true) };
+            return if recovery == 1 {
+                s01_privileged_fetch_recover as *const () as u64
+            } else {
+                s01_privileged_write_recover as *const () as u64
+            };
+        }
+    }
     crate::serial::line("M01|EXCEPTION|FAIL|UNEXPECTED");
     crate::serial::hex("M01|EXCEPTION|VECTOR|", vector);
     crate::serial::hex("M01|EXCEPTION|CPL|", cpl);
@@ -656,6 +679,34 @@ pub unsafe fn test_privileged_page_fault() {
     }
 }
 
+pub unsafe fn s01_expect_write_fault(address: u64) -> bool {
+    unsafe {
+        core::ptr::addr_of_mut!(S01_EXPECTING_PAGE_FAULT).write_volatile(true);
+        core::ptr::addr_of_mut!(S01_EXPECTED_ADDRESS).write_volatile(address);
+        core::ptr::addr_of_mut!(S01_EXPECTED_ERROR).write_volatile(3);
+        core::ptr::addr_of_mut!(S01_FAULT_RECOVERY).write_volatile(0);
+        core::ptr::addr_of_mut!(S01_FAULT_OBSERVED).write_volatile(false);
+        s01_privileged_write_probe(address);
+        let observed = core::ptr::addr_of!(S01_FAULT_OBSERVED).read_volatile();
+        core::ptr::addr_of_mut!(S01_EXPECTING_PAGE_FAULT).write_volatile(false);
+        observed
+    }
+}
+
+pub unsafe fn s01_expect_fetch_fault(address: u64) -> bool {
+    unsafe {
+        core::ptr::addr_of_mut!(S01_EXPECTING_PAGE_FAULT).write_volatile(true);
+        core::ptr::addr_of_mut!(S01_EXPECTED_ADDRESS).write_volatile(address);
+        core::ptr::addr_of_mut!(S01_EXPECTED_ERROR).write_volatile(0x11);
+        core::ptr::addr_of_mut!(S01_FAULT_RECOVERY).write_volatile(1);
+        core::ptr::addr_of_mut!(S01_FAULT_OBSERVED).write_volatile(false);
+        s01_privileged_fetch_probe(address);
+        let observed = core::ptr::addr_of!(S01_FAULT_OBSERVED).read_volatile();
+        core::ptr::addr_of_mut!(S01_EXPECTING_PAGE_FAULT).write_volatile(false);
+        observed
+    }
+}
+
 pub unsafe fn enter_user(
     context: u8,
     test_id: u8,
@@ -764,6 +815,20 @@ m01_privileged_pf_probe:
     mov rax, qword ptr [0x10000000]
 .global m01_privileged_pf_recover
 m01_privileged_pf_recover:
+    ret
+
+.global s01_privileged_write_probe
+s01_privileged_write_probe:
+    mov byte ptr [rdi], 0x5a
+.global s01_privileged_write_recover
+s01_privileged_write_recover:
+    ret
+
+.global s01_privileged_fetch_probe
+s01_privileged_fetch_probe:
+    call rdi
+.global s01_privileged_fetch_recover
+s01_privileged_fetch_recover:
     ret
 
 .global m01_enter_user

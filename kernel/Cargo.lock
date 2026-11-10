@@ -139,6 +139,7 @@ version = "0.1.0"
 dependencies = [
  "bootloader_api",
  "protoos-elf64",
+ "protoos-fat-ro",
  "protoos-fwcfg",
 ]
 
@@ -210,6 +211,10 @@ dependencies = [
 
 [[package]]
 name = "protoos-elf64"
+version = "0.1.0"
+
+[[package]]
+name = "protoos-fat-ro"
 version = "0.1.0"
 
 [[package]]
