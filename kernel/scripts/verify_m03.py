@@ -29,7 +29,7 @@ HEX_METRICS = (
     "M03|SCHED|SERVICE_A|", "M03|SCHED|SERVICE_B|", "M03|SCHED|WAIT_A|", "M03|SCHED|WAIT_B|",
     "M03|SCHED|MAX_WAIT_A|", "M03|SCHED|MAX_WAIT_B|", "M03|SCHED|YIELDS|",
     "M03|SCHED|CONTEXT_SWITCHES|", "M03|EVENT|BLOCKS|", "M03|EVENT|WAKES|",
-    "M03|TIMER|IRQ_COUNT|", "M03|TIMER|EOI_COUNT|", "M03|TIMER|ARM_COUNT|",
+    "M03|TIMER|IRQ_COUNT|", "M03|TIMER|EOI_COUNT|", "M03|TIMER|SPURIOUS_COUNT|", "M03|TIMER|ARM_COUNT|",
     "M03|TIMER|DIVISOR|", "M03|TIMER|NOMINAL_HZ|", "M03|TIMER|TSC_DELTA_MIN|",
     "M03|TIMER|TSC_DELTA_MAX|", "M03|IDLE|ENTRIES|", "M03|IDLE|EXITS|",
     "M03|MEMORY|PEAK_LEASES|", "M03|RESOURCE|TASK_RECORD_BYTES|",
@@ -130,6 +130,8 @@ def validate(serial: str, mode: str, exit_code: int | None, timed_out: bool,
         eoi_count = metric(serial, "M03|TIMER|EOI_COUNT|")
         if irq_count < 1 or irq_count != eoi_count:
             reasons.append("timer-eoi-accounting")
+        if metric(serial, "M03|TIMER|SPURIOUS_COUNT|") != 0:
+            reasons.append("unexpected-spurious-timer")
         if serial.count("M03|TIMER|EOI|MASTER_PIC|PASS") != irq_count:
             reasons.append("timer-eoi-marker-count")
         if metric(serial, "M03|TIMER|ARM_COUNT|") < irq_count:

@@ -68,6 +68,16 @@ jobs:
           "$RUNNER_TEMP/m03-lifecycle-host-tests" 2>&1 | \
             tee "$M03_EVIDENCE_DIR/host-lifecycle-tests.log"
 
+      - name: Run shared M-02 resource ownership tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$M03_EVIDENCE_DIR"
+          rustc --edition 2024 --test kernel/tests/m02_frames_host.rs \
+            -o "$RUNNER_TEMP/m02-frame-host-tests"
+          "$RUNNER_TEMP/m02-frame-host-tests" 2>&1 | \
+            tee "$M03_EVIDENCE_DIR/host-resource-tests.log"
+
       - name: Run existing M-01 and M-02 validator tests
         shell: bash
         run: |

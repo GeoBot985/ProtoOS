@@ -1264,6 +1264,9 @@ fn emit_metrics(mode: Mode) {
     crate::serial::hex("M03|TIMER|EOI_COUNT|", unsafe {
         core::ptr::addr_of!(TIMER_EOIS).read_volatile()
     });
+    crate::serial::hex("M03|TIMER|SPURIOUS_COUNT|", unsafe {
+        core::ptr::addr_of!(SPURIOUS_TIMER_COUNT).read_volatile()
+    });
     crate::serial::hex("M03|TIMER|ARM_COUNT|", unsafe {
         core::ptr::addr_of!(TIMER_ARM_COUNT).read_volatile()
     });
