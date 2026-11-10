@@ -15,8 +15,14 @@ from datetime import datetime, timezone
 
 OUT = Path(os.environ.get("S01_FIXTURE_DIR", Path.home() / ".cache/protoos-s01/fixtures"))
 TOOLS = Path(os.environ.get("S01_FAT_TOOLS", Path.home() / ".cache/protoos-fat-tools/root"))
-MKFS = TOOLS / "usr/sbin/mkfs.fat"
-MTOOLS = TOOLS / "usr/bin"
+if (TOOLS / "usr/sbin/mkfs.fat").is_file():
+    # Package-extracted root, for unprivileged/local tool installs.
+    MKFS = TOOLS / "usr/sbin/mkfs.fat"
+    MTOOLS = TOOLS / "usr/bin"
+else:
+    # Installed system prefix, e.g. /usr on a disposable CI runner.
+    MKFS = TOOLS / "sbin/mkfs.fat"
+    MTOOLS = TOOLS / "bin"
 MTOOLSRC = OUT / "mtools.conf"
 COMMANDS: list[dict] = []
 
