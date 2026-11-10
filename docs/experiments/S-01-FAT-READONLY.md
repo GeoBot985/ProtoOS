@@ -54,8 +54,8 @@ The QEMU validator runs three independent cold boots per case. Each run requires
 | Guest FAT/corruption matrix | **PASS** — 17 cases × 3 independent cold boots = 51; expected errors, G0/M-01/M-02 markers and exit 33 in every run | `evidence/s01-qemu-results.json` and referenced raw serial/build logs |
 | M-01 regression | **PASS** — 3 cold boots, existing isolation probes and debug-exit 33 | `evidence/m01-qemu.log` |
 | M-02 regression | **PASS** — 3 source-attributed QEMU runs plus 8 host ownership tests | `evidence/m02-results.json`, `m02-host-tests.log` |
-| M-03 regression | **PASS** — 3 standard, 3 idle and 3 fault-mode boots | `evidence/m03-qemu-evidence.json`, `m03-validation.log` |
-| M-04 application and rollback regression | **PASS** — ELF/fw_cfg host tests and validator controls passed; 12/12 native application boots and 6/6 real QEMU rollback injections passed; M-04 resource measurement passed. | `evidence/m04-m04-native-runs.json`, `m04-rollback-rollback-results.json`, `m04-m04-resource-measurements.log` and `m04-*.log` |
+| M-03 regression | **PASS** — 3 standard, 3 idle and 3 fault-mode boots | `evidence/m03-qemu-evidence.json`, `m03-validation.log`, and raw `*-run-*.serial.log` files |
+| M-04 application and rollback regression | **PASS** at clean follow-up source `7b6f8ef460c3226a9750f5d8322e459890ef708f` — ELF/fw_cfg host tests and validator controls passed; 12/12 native application boots and 6/6 real QEMU rollback injections passed; M-04 resource measurement passed. | `evidence/m04-m04-native-runs.json`, `m04-rollback-rollback-results.json`, `m04-m04-resource-measurements.log` and `m04-*.log` |
 
 Reproduction on the pinned Ubuntu/WSL toolchain:
 

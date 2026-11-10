@@ -134,6 +134,9 @@ jobs:
             ${{ runner.temp }}/protoos-s01/fixture-generation.log
             ${{ runner.temp }}/protoos-s01/kernel-build/artifacts/*
             ${{ runner.temp }}/protoos-s01/kernel-build/evidence/**
+            ${{ runner.temp }}/protoos-s01/regressions/artifacts/**
+            ${{ runner.temp }}/protoos-s01/regressions/evidence/**
+            ${{ runner.temp }}/protoos-s01/regressions/m03-evidence/**
             ${{ runner.temp }}/protoos-s01/m04-regressions/artifacts/**
             ${{ runner.temp }}/protoos-s01/m04-regressions/evidence/**
             ${{ runner.temp }}/protoos-s01/m04-regressions/kernel-build/artifacts/**
