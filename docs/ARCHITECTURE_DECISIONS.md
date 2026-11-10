@@ -1157,6 +1157,108 @@ AD-018 is a bounded continuation under AD-003, AD-004, AD-005, AD-009, AD-010, A
 
 **AD-018 approves the scope only. It does not issue or initiate M-03 implementation.** Implementation requires (1) registration of this decision on authoritative `main`, (2) a passing documentation check, and (3) the owner's **separate explicit issuance** of the standalone M-03 implementation goal. No subsequent milestone is automatically authorised.
 
+## AD-019 — Bounded M-04 Native Application Loading and Execution Foundation
+
+**Status:** APPROVED — SCOPE ONLY; IMPLEMENTATION REQUIRES SEPARATE OWNER-ISSUED GOAL
+**Date:** 2026-11-10
+
+### Problem
+
+M-01 established protected x86-64 user execution. M-02 established bounded physical-memory ownership, mapping, revocation and safe reuse. M-03 established timer-preemptive execution of two fixed isolated user tasks, event-driven blocking/wakeup, contained termination and bounded cleanup.
+
+The kernel still executes test programs incorporated into its own image. It cannot independently discover, validate, map and execute a separately compiled native application. R-04 reviewed the actual source and recommended a narrow loading experiment that reuses the current execution and memory foundations without prematurely implementing dynamic process creation, a general executable loader, filesystem infrastructure or a permanent application ABI.
+
+### Owner decision
+
+Approve the bounded scope of **M-04 — Native Application Loading and Execution Foundation** on the existing x86-64 QEMU test platform only. Permit:
+
+1. Independently built freestanding native application binaries.
+2. A restricted static ELF64 ET_EXEC executable format for x86-64.
+3. External delivery of the application through QEMU fw_cfg.
+4. Guest-side validation of the supplied executable.
+5. Bounded executable, data, BSS and stack mappings.
+6. Reuse of fixed task A's existing protected execution context and identity.
+7. Continued operation of fixed task B as the scheduling/isolation peer.
+8. Temporary private result and exit traps.
+9. Normal application completion and fault containment.
+10. Rollback of partial loading and safe resource cleanup.
+11. Independent evidence that changing only the application payload changes the program executed.
+12. Preservation of all existing M-01/M-02/M-03 regressions.
+
+M-04 may not add a third task, dynamically allocate task identities, or introduce a general process manager.
+
+### Platform and executable limits
+
+Continue the tested platform configuration: QEMU 8.2.2; x86-64; pc-i440fx-8.2; qemu64; one TCG virtual CPU; 256 MiB guest RAM; and the existing pinned Rust-first no_std kernel toolchain.
+
+The temporary executable format is restricted to ELF64, little-endian, EM_X86_64, ET_EXEC, static fixed-address execution, a maximum input file size of 64 KiB, at most four PT_LOAD segments, at most sixteen distinct mapped load pages, one 4 KiB user stack page, one unmapped user-stack guard page, and task A's fixed user address window within its existing 2 MiB mapping capacity.
+
+These are experimental bounds, not permanent native application requirements. Dynamic linking, shared libraries, runtime relocation processing, TLS, an interpreter, general stack growth, a heap manager and demand paging are not authorised.
+
+### Safeguard 1 — fw_cfg input validation
+
+Permit a temporary x86 guest-side fw_cfg reader using QEMU's documented selector/data interface. The implementation must verify the device signature and locate exactly one explicitly named application input: opt/org.protoos/application.
+
+On the tested x86 configuration, the interface uses selector I/O port 0x510, data I/O port 0x511, signature selector 0x0000 returning QEMU, and file-directory selector 0x0019. The directory starts with a big-endian 32-bit entry count and contains fixed 64-byte entries with big-endian size, big-endian selector, reserved field and a 56-byte name. Directory traversal must use a documented finite entry cap and checked arithmetic.
+
+Validate interface presence and identity; target name; exactly one matching entry; supported selector; declared length and maximum file-size bound; complete consumption of the declared payload; and executable contents. Missing, ambiguous, oversized, truncated or invalid input must not enter user execution.
+
+Do not rely on fw_cfg to signal an error beyond an item's declared end; QEMU may return zero-valued data beyond that length. Validate payload contents separately. Do not introduce a general firmware-configuration, storage or driver subsystem. fw_cfg is only a temporary QEMU test transport, not a native application delivery standard.
+
+### Safeguard 2 — Precise restricted ELF64 semantics
+
+Accept only the explicitly bounded ELF64 subset. Validate ELF identification bytes, class, endianness, version, machine and executable type; exact supported header sizes; bounded program-header table; checked file offsets, lengths and virtual-address ranges; p_filesz <= p_memsz; segment/page count; supported page-alignment rules; page-rounded overlap; entry-point location and executability; permissions; non-executable stack; and absence of required unsupported dynamic-loading facilities.
+
+Use a narrow program-header allowlist. Permit PT_LOAD, PT_NULL, and a non-executable PT_GNU_STACK only where justified by the selected test toolchain. Reject unsupported program-header types and unsupported loading requirements. Reject any page requiring writable and executable user permissions simultaneously. The entry point must lie in file-backed bytes of an executable, non-writable loaded segment. Require a fully linked fixed-address executable; do not apply runtime relocations.
+
+If section headers and relocation sections are not parsed, do not claim to detect every relocation section. State instead which runtime relocation requirements and program-header types are rejected. Non-loaded section metadata must not affect the mapping plan. Produce the complete bounded load plan before frame allocation or task registration. Reject malformed input without executing it.
+
+### Address-space and ownership boundaries
+
+Reuse task A's existing static root, intermediate page tables and protected user window, and reuse owner identity A. Permit a fixed lease list of at most seventeen dynamically owned frames: up to sixteen executable/data/BSS pages and one user stack page. Do not add a general page-table allocator.
+
+Zero-initialize every acquired frame. Map executable text user-readable/executable and not user-writable; writable data and stack user-readable/writable and non-executable; optional read-only data non-writable and non-executable. The application must not access kernel mappings, task B's private memory, page tables or unauthorized physical frames. Copy under supervisor control without leaving a writable executable alias accessible to the application. Preserve existing generation-checked ownership and mapping guarantees.
+
+### Temporary application execution contract
+
+Use task A as the application identity and task B as the existing protected peer. Build the application independently with a private M-04 entry convention. Explicitly validate the initial instruction pointer, stack pointer, segment state, flags and supported initial registers.
+
+Permit a separate private DPL3 trap, proposed as vector 0x83, with only REPORT_RESULT (report one bounded integer from task A) and EXIT (terminate task A with a bounded exit status). Validate caller identity, command and state. Do not reinterpret M-03 vector 0x82 or create a permanent system-call interface. A success report is not valid merely because a host-provided payload contains an expected marker; prove actual protected user execution.
+
+### Safeguard 3 — Native rejection, fault and cleanup evidence
+
+Actual QEMU scenarios must prove:
+
+1. A valid external native application executes in CPL3.
+2. A second independently compiled application produces a different verified result.
+3. Kernel and boot-disk image hashes remain unchanged between application variants.
+4. A malformed application is rejected before user execution.
+5. A loaded application performing an illegal user-memory access is contained.
+6. Task B and kernel protection remain intact.
+7. Normal completion and contained faults remove task A from scheduling.
+8. Owned mappings are revoked and TLB entries invalidated before physical-frame release.
+9. Stale and wrong-owner operations remain rejected.
+10. Cleanup returns tracked frame accounting to the expected baseline.
+11. Uncertain revocation fails closed without releasing a potentially accessible frame.
+
+Host parser tests alone do not prove executable rejection or cleanup inside ProtoOS. Use at least three independent cold QEMU boots for each required native scenario and strict evidence validation with negative controls.
+
+### Existing regressions and verification
+
+M-01, M-02 and all three M-03 execution modes must remain independently executable. Do not weaken or replace previous validators, fault checks, ownership invariants, scheduler proofs or success markers. Isolate M-04 in a separate test mode where needed. Retain source-attributed evidence for M-01 boot/isolation, M-02 memory ownership/lifecycle, M-03 preemption/event waiting/idle wake/fault containment, and M-04 independent application loading/execution. A passing M-04 test does not excuse an earlier regression.
+
+Apply AD-011 Level 1 and Level 3 verification: shared parser/load-plan host tests; bounds, overflow and malformed-input tests; guest loader/mapping verification; genuine CPL3 execution; external-payload identity checks; normal exit and protection-fault cases; rollback/cleanup; prior regressions; at least three independent QEMU boots per required native mode; strict positive/negative transcript controls; exact source/application/kernel/boot-image hashes; raw logs, exit codes and retained CI artifacts. Report actual code size, memory allocation, static storage, peak application frames and cleanup accounting. Do not infer physical performance, calibrated latency, power savings, ARM64 compatibility or general loader security from QEMU.
+
+### Explicit exclusions
+
+AD-019 does not authorise a third or dynamically created task; task-ID reuse; a general process manager; a permanent executable format or native ABI; dynamic linking or a runtime loader; general relocation processing; a public syscall table; general user/kernel pointer interfaces; general application memory APIs; dynamic page-table allocation; a filesystem or block driver; general firmware/fw_cfg management; general IPC or resource-handle systems; permanent scheduler design; Linux/POSIX application compatibility; Win32, Wine or Windows application loading; driver, graphics or GPU work; multicore or ARM64 support; Raspberry Pi 5 or physical hardware; or M-05 and later implementation.
+
+### Relationship to architecture and execution authority
+
+AD-019 extends the bounded implementation path established by AD-016, AD-017 and AD-018 and respects AD-003, AD-005, AD-006, AD-007, AD-008, AD-009, AD-010, AD-011, AD-012, AD-014 and AD-015. It supersedes none of them. Permanent native ABI, resource model, scheduler, virtual-memory architecture, service boundaries, platform sequence and contract evolution remain open under the relevant OQs.
+
+**AD-019 approves M-04 scope only.** Implementation requires (1) AD-019 registered on authoritative main, (2) passing documentation-integrity validation, and (3) the owner's separate explicit issuance of the standalone M-04 implementation goal. Registration does not issue that goal. No later milestone is authorised.
+
 ## Directional choices that are not yet architectural approvals
 
 | Topic | Current direction | Status |
@@ -1172,6 +1274,7 @@ AD-018 is a bounded continuation under AD-003, AD-004, AD-005, AD-009, AD-010, A
 
 ## Change record
 
+- **2026-11-10:** AD-019 approved by the project owner as scope only for bounded M-04 native application loading/execution on x86-64 QEMU: external fw_cfg discovery/validation, restricted static ELF64 ET_EXEC semantics, fixed task-A context with task-B peer, bounded mappings/ownership, temporary result/exit traps, and required QEMU rejection/fault/cleanup evidence. It preserves M-01/M-02/M-03 regressions and does not approve a permanent ABI, general process manager, third task or later milestone. M-04 requires a separate owner-issued implementation goal.
 - **2026-11-10:** AD-018 approved by the project owner as scope only: two fixed CPL3 tasks, timer preemption and temporary FIFO round robin, one internal event, independent no-ready idle wake, complete interrupted state preservation, normal/fault termination and M-02 frame cleanup. All prior M-01/M-02 regression paths must remain independently executable. Permanent scheduling, process, timer and IPC contracts remain open; M-03 needs separate implementation issuance.
 
 - **2026-11-09:** AD-017 approved by the project owner: authorizes only the bounded M-02 memory ownership and lifecycle scope on the existing x86-64 QEMU configuration. Records conservative boot-memory ownership, revocation/TLB invalidation before frame reuse, and source-attributed verification safeguards. M-02 implementation requires a separate owner-issued goal; no later milestone is authorized.
