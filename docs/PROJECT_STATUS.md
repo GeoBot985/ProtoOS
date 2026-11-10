@@ -1,7 +1,7 @@
 # ProtoOS — Project Status Index
 
 **Updated:** 2026-11-10
-**Status:** AD-018 is registered on main at `008d70d9135e42c1e63f02433e5ef013f7cd7972`. The owner separately issued M-03. Bounded M-03 implementation and local G0–G10 validation are complete on `milestone/m03-execution-lifecycle` at tested source `2a97de1f69665b3b2037b8c2b4e6813bc1572a89`; hosted CI, review and main integration remain pending.
+**Status:** AD-018 is registered on main at `008d70d9135e42c1e63f02433e5ef013f7cd7972`. The owner separately issued M-03. Bounded M-03 is integrated on `main` at `5ff90d29838008b060821b124c1e8cb9691a2f0c` via PR #4. Local, PR and post-merge M-01/M-02/M-03 regressions passed; see the milestone report for exact source SHAs and artifacts. No M-04 work is included.
 
 ## Current development stage
 
@@ -11,7 +11,7 @@
 - **P-09:** Completed hosted native service-boundary experiment on prototype/p09-native-service-boundary. Not a production service/IPC implementation.
 - **M-01:** Completed on main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`. Local and hosted build, validator and three QEMU runs pass; final main regression run [42637280996](https://github.com/GeoBot985/ProtoOS/actions/runs/42637280996) and documentation-integrity run [42637281007](https://github.com/GeoBot985/ProtoOS/actions/runs/42637281007) passed.
 - **M-02:** Completed under AD-017 at implementation commit `f3578451ba85e86c9cd41a8bec2543048c86a718` on `main`. Local and hosted G0–G7 evidence, including three integrated-main QEMU boots, is recorded in `docs/milestones/M-02-MEMORY-LIFECYCLE.md`. It adds no public memory API; M-03 has its separate AD-018 authority and owner-issued goal.
-- **M-03:** AD-018 bounded implementation is locally verified on `milestone/m03-execution-lifecycle`; three cold QEMU boots each passed in standard, idle and fault modes, with independent M-01/M-02 local regressions passing. See `docs/milestones/M-03-EXECUTION-LIFECYCLE.md`. Hosted CI/review/integration are pending; no M-04 work is included.
+- **M-03:** AD-018 bounded implementation is integrated on `main` by PR #4. Local and hosted checks passed: three cold QEMU boots each in standard, idle and fault modes, plus independent M-01/M-02 regressions. See `docs/milestones/M-03-EXECUTION-LIFECYCLE.md` for run/artifact links and limitations. No M-04 work is included.
 - **Independent review:** Private GitHub repository GeoBot985/ProtoOS; inspect pushed commits and workflow artifacts directly.
 
 ## Evidence index
@@ -26,7 +26,7 @@
 | M-00 x86-64 QEMU isolation | milestone/m00-native-bootstrap-isolation; docs/milestones/M-00-NATIVE-ISOLATION.md | PASS; isolated experiment |
 | M-01 bootable kernel | main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`; docs/milestones/M-01-KERNEL-FOUNDATION.md | G0–G6 PASS; final main regression run 42637280996 passed |
 | M-02 memory ownership/lifecycle | main at implementation commit `f3578451ba85e86c9cd41a8bec2543048c86a718`; docs/milestones/M-02-MEMORY-LIFECYCLE.md | G0–G7 PASS; integrated-main M-02 run 42685967794 and M-01 regression run 42685967462 passed |
-| M-03 execution/event lifecycle | milestone/m03-execution-lifecycle at locally tested source `2a97de1f69665b3b2037b8c2b4e6813bc1572a89`; docs/milestones/M-03-EXECUTION-LIFECYCLE.md | G0–G10 local PASS; three boots per mode and M-01/M-02 regressions passed; hosted CI and main integration pending |
+| M-03 execution/event lifecycle | main `5ff90d29838008b060821b124c1e8cb9691a2f0c`; docs/milestones/M-03-EXECUTION-LIFECYCLE.md | G0–G11 PASS; local, PR and main M-01/M-02/M-03 checks passed; artifacts retained |
 | Production QEMU boot on main | Same tested source SHA; hosted M-01 QEMU regression | PASS for the bounded M-01 x86-64 QEMU test path; not bare-metal evidence |
 
 ## M-01 scope boundary

@@ -1,9 +1,11 @@
 # M-03 — Preemptive Execution and Event Lifecycle Foundation
 
-**Status:** Implementation and local acceptance complete on the milestone branch; hosted CI and controlled `main` integration pending.  
+**Status:** Bounded implementation, hosted validation, and controlled `main` integration complete.
 **Branch:** `milestone/m03-execution-lifecycle`  
 **Starting source:** `008d70d9135e42c1e63f02433e5ef013f7cd7972`  
 **Locally tested implementation source:** `2a97de1f69665b3b2037b8c2b4e6813bc1572a89`
+**Hosted PR source:** `58271480a2e430f6c2c6f2f523674cdcacbf654e`
+**Integrated `main` source:** `5ff90d29838008b060821b124c1e8cb9691a2f0c` (PR #4)
 **Target:** x86-64 QEMU 8.2.2, `pc-i440fx-8.2`, `qemu64`, one TCG vCPU, 256 MiB.
 
 ## Authority and boundary
@@ -54,10 +56,23 @@ All local results below are source-attributed to `2a97de1f69665b3b2037b8c2b4e681
 | G5 event block/wakeup | PASS | Three standard boots and 12 shared lifecycle tests; one block and one wake; zero blocked service; race/termination cases covered |
 | G6 no-runnable idle | PASS | Three independent idle-mode boots; fresh timer deadline, `hlt`, IRQ0 wake, B ready and resumed |
 | G7 completion/fault/cleanup | PASS | Three standard and three fault-mode boots; fault provenance, peer continuation, stale-lease rejection, zeroed reuse and accounting |
-| G8 M-01/M-02 preservation | PASS locally | Same implementation SHA: 25 existing validator tests, three M-01 boots and three M-02 verification runs passed |
-| G9 host/QEMU/evidence/CI | PARTIAL | 12 M-03 lifecycle tests, 8 shared M-02 resource-state tests and the strict nine-boot validator passed locally; negative controls rejected missing completion, wrong exit/image/source, missing EOI and missing preemption. Hosted CI is pending PR. |
+| G8 M-01/M-02 preservation | PASS | 25 existing validator tests, 12 M-03 lifecycle tests, 8 M-02 frame tests, three M-01 boots and three M-02 verification runs passed locally; M-01 and M-02 hosted regressions also passed on PR and integrated `main`. |
+| G9 host/QEMU/evidence/CI | PASS | Strict nine-boot validator passed locally, on PR and integrated `main`; host suites and negative controls passed; raw logs and structured evidence were uploaded as workflow artifacts. |
 | G10 resource/TCG measurements | PASS | Bounded counts and section comparison below; no physical power or latency claim |
-| G11 controlled integration | PARTIAL | Branch is local/pending push and review; `main` integration and post-merge checks remain outstanding |
+| G11 controlled integration | PASS | PR #4 merged; integrated `main` revision and post-merge M-01/M-02/M-03/documentation workflows all passed. |
+
+### Hosted workflow evidence
+
+All four workflows below completed successfully on integrated `main` `5ff90d29838008b060821b124c1e8cb9691a2f0c`:
+
+| Workflow | Result | Run and retained artifact |
+|---|---|---|
+| M-01 QEMU regression | PASS | [Run 42776128292](https://github.com/GeoBot985/ProtoOS/actions/runs/42776128292); [artifact](https://github.com/GeoBot985/ProtoOS/actions/runs/42776128292/artifacts/13744197394) `m01-qemu-5ff90d29838008b060821b124c1e8cb9691a2f0c` |
+| M-02 memory lifecycle regression | PASS | [Run 42776128076](https://github.com/GeoBot985/ProtoOS/actions/runs/42776128076); [artifact](https://github.com/GeoBot985/ProtoOS/actions/runs/42776128076/artifacts/13743897653) `m02-memory-lifecycle-5ff90d29838008b060821b124c1e8cb9691a2f0c` |
+| M-03 execution lifecycle | PASS | [Run 42776128182](https://github.com/GeoBot985/ProtoOS/actions/runs/42776128182); [artifact](https://github.com/GeoBot985/ProtoOS/actions/runs/42776128182/artifacts/13743359099) `m03-execution-lifecycle-5ff90d29838008b060821b124c1e8cb9691a2f0c` |
+| Documentation integrity | PASS | [Run 42776128255](https://github.com/GeoBot985/ProtoOS/actions/runs/42776128255); documentation-only check, not functional test evidence |
+
+The PR checks also passed at `58271480a2e430f6c2c6f2f523674cdcacbf654e`: [M-01 42775326679](https://github.com/GeoBot985/ProtoOS/actions/runs/42775326679), [M-02 42775326656](https://github.com/GeoBot985/ProtoOS/actions/runs/42775326656), [M-03 42775326821](https://github.com/GeoBot985/ProtoOS/actions/runs/42775326821), and [documentation integrity 42775326832](https://github.com/GeoBot985/ProtoOS/actions/runs/42775326832). The M-03 artifact contains raw serial/QEMU streams, build logs, hashes, and structured evidence for all nine boots.
 
 ### Native image identities and observed run metrics
 
@@ -102,10 +117,10 @@ python3 kernel/scripts/verify_m03.py --runs-per-mode 3 --timeout 20
 
 The runner builds all three modes, rejects a source SHA that differs from Git HEAD or build metadata, and writes the image, build logs, raw serial/QEMU stdout/stderr, hashes and structured result to the cache. It requires QEMU 8.2.2 and validates each guest transcript, mode, image identity, expected exit status, IRQ/EOI accounting, task terminal states and scenario-specific ordering. Its mutation controls reject incomplete or fabricated evidence.
 
-The original regressions can be rerun against the same source revision with `python3 kernel/scripts/build.py`, `python3 kernel/scripts/run_qemu.py --runs 3 --timeout 20`, and `python3 kernel/scripts/verify_m02.py`. In the local source-attributed run, the M-01 validator passed all three boots and the M-02 verifier passed all three lifecycle runs. The M-03 GitHub Actions workflow is configured to rerun formatting, host tests, validator controls and all nine mode boots on pull request/push/dispatch, then upload raw artifacts. Hosted run and artifact links will be recorded after the workflow finishes.
+The original regressions can be rerun against the same source revision with `python3 kernel/scripts/build.py`, `python3 kernel/scripts/run_qemu.py --runs 3 --timeout 20`, and `python3 kernel/scripts/verify_m02.py`. In the local source-attributed run, the M-01 validator passed all three boots and the M-02 verifier passed all three lifecycle runs. The M-03 GitHub Actions workflow runs formatting, host tests, validator controls and all nine mode boots for kernel/workflow changes on pull requests, for kernel/workflow changes on `main`, and by manual dispatch. Documentation-only edits use the separate documentation-integrity workflow, avoiding redundant QEMU runs. Successful PR and integrated-main artifacts are linked above.
 
-## Review and remaining work
+## Completion and boundary
 
-G0–G10 are locally evidenced; G9 hosted CI and G11 integration are not yet complete. Before merge, review the complete diff for scope, run the M-01, M-02, M-03 and docs-integrity hosted workflows on the exact branch SHA, and preserve their uploaded artifacts. Merge only after required checks pass, then verify the integrated `main` SHA and rerun the required workflows on `main`.
+G0–G11 are complete within AD-018's bounded experiment scope. PR #4 merged after the exact-head M-01, M-02, M-03 and documentation-integrity checks passed. The same four checks then passed on integrated `main`; source and artifact references are recorded above.
 
 No M-04 work is included or authorized by this record.
