@@ -131,4 +131,12 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           path: |
-            ${{ runner.temp }}/protoos-m04/**
+            ${{ runner.temp }}/protoos-m04/evidence/**
+            ${{ runner.temp }}/protoos-m04/artifacts/apps/*.elf
+            ${{ runner.temp }}/protoos-m04/kernel-build/artifacts/*
+            ${{ runner.temp }}/protoos-m04/size-m03/artifacts/*
+            ${{ runner.temp }}/protoos-m04/rollback-build/artifacts/*
+            ${{ runner.temp }}/protoos-m04/rollback-build/evidence/**
+            ${{ runner.temp }}/protoos-m04/regressions/artifacts/*
+            ${{ runner.temp }}/protoos-m04/regressions/evidence/**
+            ${{ runner.temp }}/protoos-m04/regressions/m03-evidence/**
