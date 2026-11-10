@@ -1,0 +1,64 @@
+{
+  "schema": "protoos-s01-final-source-resource-measurements-v1",
+  "baseline_source_sha": "d1bbc9b6b9cf7b9a2f3c207413fccd8b8fad78f8",
+  "s01_source_sha": "dfa7aaed80cace94e842f853f600bc46a0a74b55",
+  "toolchain": {
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)",
+    "llvm": "23.1.5",
+    "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
+    "section_tool": "GNU size -A"
+  },
+  "commands": [
+    "PROTOOS_M01_SOURCE_SHA=d1bbc9b6b9cf7b9a2f3c207413fccd8b8fad78f8 M01_CACHE_DIR=<cache>/measure-baseline-exact CARGO_TARGET_DIR=<cache>/measure-target-exact python3 <baseline-source>/kernel/scripts/build.py --mode baseline",
+    "PROTOOS_M01_SOURCE_SHA=dfa7aaed80cace94e842f853f600bc46a0a74b55 M01_CACHE_DIR=<cache>/measure-final CARGO_TARGET_DIR=<cache>/measure-target S01_RAMDISK_PATH=<fixtures>/fat32-raw.img python3 kernel/scripts/build.py --mode s01",
+    "size -A <kernel.elf>",
+    "sha256sum <kernel.elf>"
+  ],
+  "kernel_elf_sha256": {
+    "starting_main_d1bbc9b6": "1b9c6615c174a22b374cb64a12c3f68370acc39490d5bfd6a368a9a588fa6705",
+    "s01_dfa7aaed": "628f500a1d009d8de68d51050ca70f1c74f5175690b793f980b3c46d15e2774b"
+  },
+  "sections_bytes": {
+    "starting_main": {
+      "text": 87439,
+      "bss": 524464,
+      "total": 638530
+    },
+    "s01_final_source": {
+      "text": 174991,
+      "bss": 667696,
+      "total": 888264
+    }
+  },
+  "s01_minus_starting_main": {
+    "text": 87552,
+    "bss": 143232,
+    "total": 249734
+  },
+  "static_ramdisk_page_tables_bytes": 139264,
+  "qemu_guest": {
+    "ram": 268435456,
+    "raw_fat32_ramdisk": 67108864,
+    "ramdisk_physical_start": "0x0104e000",
+    "ramdisk_physical_end": "0x0504e000",
+    "reserved_pages": 16384,
+    "reserved_map_entry": {
+      "kind": "RESERVED",
+      "start": "0x0104e000",
+      "end": "0x0504e000"
+    }
+  },
+  "source_declared_guest_scratch_bytes": {
+    "fat_sector": 512,
+    "file_payload": 4096,
+    "lfn_utf16_name_buffer": 520,
+    "nested_file_text": 64,
+    "negative_read": 1024
+  },
+  "limits": [
+    "Both optimized BIOS kernel ELFs were rebuilt from their exact source revisions using the pinned nightly-2026-11-08 compiler and GNU size -A.",
+    "Scratch values are source-declared buffers, not a measured maximum call-stack depth.",
+    "Ramdisk reservation and frame ownership are guest observations, not physical-device or power measurements.",
+    "The resource values in resource-measurements.json are retained as historical measurements of the earlier implementation source 96ac64a01bb787462b790a877921d2681207daeb; they are not final-source measurements."
+  ]
+}
