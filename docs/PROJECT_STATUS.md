@@ -1,7 +1,7 @@
 # ProtoOS — Project Status Index
 
 **Updated:** 2026-11-10
-**Status:** AD-018 and AD-019 are registered on `main`; M-03 is integrated at `5ff90d29838008b060821b124c1e8cb9691a2f0c`. The owner separately issued M-04 implementation. Its isolated branch `milestone/m04-native-application` has locally passed the M-04 native matrix, six QEMU rollback injections and M-01/M-02/M-03 regressions. Hosted CI and controlled integration are pending; see the M-04 milestone report. M-05 is not authorised.
+**Status:** AD-018 and AD-019 are registered on `main`; M-03 is integrated at `5ff90d29838008b060821b124c1e8cb9691a2f0c`. M-04 is integrated on `main` at `e4ad6db2a8742e481247f33f56f45a82e6cc0838`; its owner-authorised G0–G12 scope is complete with local and hosted evidence. M-05 is not authorised. See the M-04 milestone report for exact source revisions, workflow runs, artifact, and the retried M-03 validator-order failure.
 
 ## Current development stage
 
@@ -12,7 +12,7 @@
 - **M-01:** Completed on main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`. Local and hosted build, validator and three QEMU runs pass; final main regression run [42637280996](https://github.com/GeoBot985/ProtoOS/actions/runs/42637280996) and documentation-integrity run [42637281007](https://github.com/GeoBot985/ProtoOS/actions/runs/42637281007) passed.
 - **M-02:** Completed under AD-017 at implementation commit `f3578451ba85e86c9cd41a8bec2543048c86a718` on `main`. Local and hosted G0–G7 evidence, including three integrated-main QEMU boots, is recorded in `docs/milestones/M-02-MEMORY-LIFECYCLE.md`. It adds no public memory API; M-03 has its separate AD-018 authority and owner-issued goal.
 - **M-03:** AD-018 bounded implementation is integrated on `main` by PR #4. Local and hosted checks passed: three cold QEMU boots each in standard, idle and fault modes, plus independent M-01/M-02 regressions. See `docs/milestones/M-03-EXECUTION-LIFECYCLE.md` for run/artifact links and limitations.
-- **M-04:** AD-019 is registered as APPROVED — SCOPE ONLY; the owner separately issued implementation. On `milestone/m04-native-application`, local evidence currently passes G0–G9 and G11: 12 required native boots, six injected rollback boots, and prior M-01/M-02/M-03 regression suites. Focused hosted CI, artifact retention and integration remain pending. See `docs/milestones/M-04-NATIVE-APPLICATION.md`.
+- **M-04:** AD-019 is registered as APPROVED — SCOPE ONLY; the owner separately issued implementation. M-04 is integrated on `main` (PR #7 implementation, PR #8 workflow correction). The hosted run on main SHA `e4ad6db2a8742e481247f33f56f45a82e6cc0838` passed 12/12 native boots, 6/6 rollback injections, M-01/M-02 regressions and 9/9 M-03 runs on retry; the artifact contains raw logs and structured evidence. G0–G12 are complete. See `docs/milestones/M-04-NATIVE-APPLICATION.md`.
 - **Independent review:** Private GitHub repository GeoBot985/ProtoOS; inspect pushed commits and workflow artifacts directly.
 
 ## Evidence index
@@ -28,7 +28,7 @@
 | M-01 bootable kernel | main at `2bf463556d68ef157042bf03d58352e4ae04c3b1`; docs/milestones/M-01-KERNEL-FOUNDATION.md | G0–G6 PASS; final main regression run 42637280996 passed |
 | M-02 memory ownership/lifecycle | main at implementation commit `f3578451ba85e86c9cd41a8bec2543048c86a718`; docs/milestones/M-02-MEMORY-LIFECYCLE.md | G0–G7 PASS; integrated-main M-02 run 42685967794 and M-01 regression run 42685967462 passed |
 | M-03 execution/event lifecycle | main `5ff90d29838008b060821b124c1e8cb9691a2f0c`; docs/milestones/M-03-EXECUTION-LIFECYCLE.md | G0–G11 PASS; local, PR and main M-01/M-02/M-03 checks passed; artifacts retained |
-| M-04 native application loading/execution | `milestone/m04-native-application`; docs/milestones/M-04-NATIVE-APPLICATION.md | Local M-04 native/rollback and M-01/M-02/M-03 checks pass; hosted CI and integration pending |
+| M-04 native application loading/execution | `main` at `e4ad6db2a8742e481247f33f56f45a82e6cc0838`; docs/milestones/M-04-NATIVE-APPLICATION.md | G0–G12 PASS; hosted M-04 12/12, rollback 6/6 and M-01/M-02/M-03 regression pass; artifact retained |
 | Production QEMU boot on main | Same tested source SHA; hosted M-01 QEMU regression | PASS for the bounded M-01 x86-64 QEMU test path; not bare-metal evidence |
 
 ## M-01 scope boundary

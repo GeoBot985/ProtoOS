@@ -1,9 +1,9 @@
 # M-04 — Native Application Loading and Execution Foundation
 
-**Status:** Local implementation and QEMU acceptance complete; hosted CI and integration pending.
+**Status:** G0–G12 complete; implementation and workflow correction are integrated on `main`; hosted artifact and raw evidence verified.
 **Authority:** AD-019, APPROVED — SCOPE ONLY, plus the owner's separately issued M-04 goal.
-**Branch:** `milestone/m04-native-application`
-**Implementation commit:** `9d59628a70bb242e5a66b6dc892d31cce5c07c4d`
+**Implementation branch:** `milestone/m04-native-application` (final verifier commit `3050f32cecaee71319855a590a5ff6b7b1434792`)
+**Integration:** PR #7 merged at `098dc1fca77c3478ffb4ff747ca1531cf5d5e563`; PR #8 corrected the workflow and merged at `e4ad6db2a8742e481247f33f56f45a82e6cc0838`.
 **Starting `main`:** `f8530c982fa3ae63f3890289d5a6b23724b7094e`
 **Target:** QEMU 8.2.2, `pc-i440fx-8.2`, `qemu64`, one TCG vCPU, 256 MiB.
 
@@ -55,17 +55,17 @@ Local toolchain: Rust `1.102.0-nightly` (`f5cedb83a788ea9581097abc36a2a8503a7f54
 |---|---|---|
 | Shared ELF64 parser/load plan | PASS — 32 tests | `CARGO_TARGET_DIR=… cargo test --manifest-path elf64/Cargo.toml` |
 | Shared `fw_cfg` directory parser | PASS — 13 tests | `CARGO_TARGET_DIR=… cargo test --manifest-path fwcfg/Cargo.toml` |
-| Strict transcript mutation controls | PASS — 15 tests | `python3 kernel/scripts/test_verify_m04.py` |
+| Strict transcript mutation controls | PASS — 18 tests | `python3 kernel/scripts/test_verify_m04.py` |
 | Native M-04 acceptance | PASS — 12/12 boots; 3 each A1, A2, invalid ELF, protection fault | `python3 kernel/scripts/verify_m04.py --runs 3 --timeout 20` |
 | Partial-load/lifecycle rollback injection | PASS — 6/6 QEMU boots | `python3 kernel/scripts/verify_m04_rollback.py` |
 | M-01/M-02 | PASS — three M-01 boots; M-02 validator and host tests | `build.py --mode baseline`, `run_qemu.py --runs 3`, `verify_m02.py`, `rustc --test kernel/tests/m02_frames_host.rs`, `python3 -m unittest discover -s kernel/tests -v` |
 | M-03 | PASS — 9/9 boots, three each standard, idle and fault | `python3 kernel/scripts/verify_m03.py --runs-per-mode 3 --timeout 20` |
 | Rust formatting | PASS | `find kernel elf64 fwcfg -type f -name '*.rs' -print0 | xargs -0 rustfmt --edition 2024 --check` |
-| Hosted M-04 CI / artifact upload | Pending | Manual/push/PR workflow added at `.github/workflows/m04-native-application.yml`; final hosted run will be recorded here |
+| Hosted M-04 CI / artifact upload | PASS — run 42803699298, attempt 2, on main SHA `e4ad6db2a8742e481247f33f56f45a82e6cc0838` | [Run](https://github.com/GeoBot985/ProtoOS/actions/runs/42803699298); artifact `m04-native-application-e4ad6db2a8742e481247f33f56f45a82e6cc0838`, 1,276,107 bytes, SHA-256 `190f46891c8f90d6c4eb8d406377b0f80c5226b6c54f0041203f51a6b3d88b44`; artifact downloaded and its 9/9 M-03 evidence verified |
 
-The clean committed-source run (`9d59628a70bb242e5a66b6dc892d31cce5c07c4d`) stored native guest evidence at `/home/geo/.cache/protoos-m04/final/evidence/m04-native-runs.json`, rollback evidence at `evidence/rollback/rollback-results.json`, resource measurements at `evidence/resource-measurements.json`, and M-01/M-02/M-03 evidence under `final/regressions`. Each M-04 run records source revision, complete QEMU command, QEMU stdout/stderr and serial log hashes, exit status, timeout, kernel/BIOS/application hashes, and marker validation. These local files are not committed; the workflow uploads the same evidence as a GitHub artifact.
+The final clean implementation-source run (`3050f32cecaee71319855a590a5ff6b7b1434792`) stored native guest evidence at `/home/geo/.cache/protoos-m04/final/evidence/m04-native-runs.json`, rollback evidence at `evidence/rollback/rollback-results.json`, resource measurements at `evidence/resource-measurements.json`, and M-01/M-02/M-03 evidence under `final/regressions`. Each M-04 run records source revision, complete QEMU command, QEMU stdout/stderr and serial log hashes, exit status, timeout, kernel/BIOS/application hashes, and marker validation. These local files are not committed; the workflow uploads the same evidence as a GitHub artifact.
 
-**Committed-source M-04 build identities:** kernel ELF `34d9fca7aa6f206ac77c581263d0f76a8e6a22cdd3ee9df423c2cc556d78fb90`; BIOS image `bbd5bbfd8d3db6061cab4bfd9837c01742656fb7afc2ce6c7abdc5ac398cfb06`; rejected i386 mutant `fcf00097be5120a0ba829c00cc696ab3da23e04d3916e8efbc51ab5975efd8a7`. The evidence records `worktree_dirty_during_run=false` and source SHA equal to the implementation commit.
+**Final clean implementation-source build identities:** for `3050f32cecaee71319855a590a5ff6b7b1434792`, kernel ELF SHA-256 `ec9a9eda4225044a8ed8d4850742df22cac12ed5a70f28cfd3d514b8e545123c` and BIOS image SHA-256 `aa8ae66a62353cc68c03368717629aa24e8f448baa2c2ccb21a8b219282d4fe2`; local evidence records a clean worktree and exact source SHA. The integrated-main run at `e4ad6db2a8742e481247f33f56f45a82e6cc0838` built kernel SHA-256 `cfcf830b2fe86a3b4071d4a292f059ce082904736c1fe3f134a0504f0f632118` and BIOS SHA-256 `0b5b03a7b3ede8edffe2f611df1b8c09ffe83e941b6d86acc5493cf989a2c9bf`; its evidence is in the linked hosted artifact.
 
 ## Measured resources and limits
 
@@ -86,13 +86,13 @@ This is a restricted loader, not a hostile-binary security certification. It has
 | G4 protected mappings and rollback | PASS | Leaf permissions/guard validation; six failure-stage QEMU injections; normal cleanup |
 | G5 execution and scheduling | PASS | CPL3 entry-frame validation, A1/A2 results, timer preemption and peer continuation |
 | G6 rejection/fault cleanup | PASS | 3 invalid-image and 3 contained-fault cold boots |
-| G7 host negative controls | PASS | Parser/reader tests and 15 transcript mutation controls |
+| G7 host negative controls | PASS | Parser/reader tests and 18 transcript mutation controls |
 | G8 native matrix | PASS | 12/12 cold boots, three per required scenario |
-| G9 preserved regressions | PASS locally | M-01/M-02/M-03 commands above on clean committed source `9d59628a70bb242e5a66b6dc892d31cce5c07c4d` |
-| G10 CI/provenance | PARTIAL | Local source-attributed evidence complete; hosted CI/artifact still pending |
+| G9 preserved regressions | PASS locally and hosted | M-01/M-02 pass; M-03 passed 9/9 on hosted retry attempt 2 at integrated main SHA `e4ad6db2a8742e481247f33f56f45a82e6cc0838`. The first attempt had a verifier-order false negative for a valid startup preemption; the unchanged verifier passed all nine runs on retry. |
+| G10 CI/provenance | PASS | Hosted run 42803699298 attempt 2 passed and uploaded the source-attributed artifact; digest and contents verified. |
 | G11 measurements/limits | PASS locally | Section delta, storage/frame/timer counters and limitations above; structured measurement generated by script |
-| G12 reviewed integration | NOT COMPLETE | Requires push, PR CI, final commit-matched evidence, review and merge |
+| G12 reviewed integration | PASS | Implementation PR #7 and workflow correction PR #8 were integrated; corrected full hosted run passed against main SHA `e4ad6db2a8742e481247f33f56f45a82e6cc0838`; documentation-integrity CI also passed. |
 
-## Remaining integration evidence
+## Integrated verification notes
 
-The focused workflow is manually triggerable and also runs for relevant PR/push changes. It pins QEMU 8.2.2 and the Rust nightly, verifies Clang/LLD versions, runs host tests, M-04 native and six rollback boots, then independently runs M-01/M-02/M-03 regressions and uploads raw artifacts. Hosted run URL, artifact URL, PR and merged `main` SHA will be recorded after those gates pass. No architecture decision or open question is modified by this report.
+The focused workflow at `.github/workflows/m04-native-application.yml` is manually triggerable and also runs on relevant PR/push changes. PR #7 first integrated the implementation; its initial main workflow invocation could not schedule because runner temp was referenced in job-level environment configuration. PR #8 moved initialization into a runner step. The corrected workflow completed on main at SHA `e4ad6db2a8742e481247f33f56f45a82e6cc0838` (run 42803699298, attempt 2): parser/fw_cfg and 18 transcript mutation controls, app builds, 12 native M-04 cold boots, six rollback QEMU boots, M-01/M-02 regressions, M-03 9/9, resource measurements and artifact upload passed. The first hosted attempt had a single M-03 standard-run validator ordering failure: the guest had a valid early timer preemption before task A START, while the unchanged host validator requires START before its first preemption marker. The run was repeated without changing source or criteria; all nine M-03 runs passed on attempt 2. The run artifact (1,276,107 bytes; SHA-256 `190f46891c8f90d6c4eb8d406377b0f80c5226b6c54f0041203f51a6b3d88b44`) was downloaded and the M-03 nine-run evidence checked. The code remains limited to AD-019; no architecture decision or open question was modified. G0–G12 are complete; M-05 is not started.
