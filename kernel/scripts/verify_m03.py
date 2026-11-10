@@ -53,7 +53,8 @@ def sha256(path: Path) -> str:
 
 def repository_head() -> str:
     try:
-        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT.parent, text=True).strip()
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT.parent, text=True,
+                                       stderr=subprocess.DEVNULL).strip()
     except (OSError, subprocess.CalledProcessError):
         # A Windows-linked worktree stores an absolute Windows .git pointer;
         # Linux Git cannot follow it, but git.exe can resolve it by Windows path.
@@ -92,6 +93,8 @@ def validate(serial: str, mode: str, exit_code: int | None, timed_out: bool,
         reasons.append("invalid-mode")
     if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
         reasons.append("invalid-source-sha")
+    elif source_sha != SOURCE_SHA:
+        reasons.append("source-sha-mismatch")
     if expected_sha != actual_sha:
         reasons.append("image-sha-mismatch")
     if timed_out:
@@ -249,6 +252,10 @@ def negative_controls(serial: str, mode: str, image_sha: str) -> list[dict]:
         if result["pass"]:
             raise RuntimeError(f"negative control was accepted: {name}")
         controls.append({"case": name, "rejected": True, "reasons": result["reasons"]})
+    result = validate(serial, mode, SUCCESS_EXIT, False, "0" * 40, image_sha, image_sha)
+    if result["pass"]:
+        raise RuntimeError("incorrect source revision was accepted")
+    controls.append({"case": "wrong-source-revision", "rejected": True, "reasons": result["reasons"]})
     if mode == "standard":
         candidate = serial.replace("M03|TIMER|EOI|MASTER_PIC|PASS", "M03|TIMER|EOI|MASTER_PIC|MISSING", 1)
         result = validate(candidate, mode, SUCCESS_EXIT, False, SOURCE_SHA, image_sha, image_sha)

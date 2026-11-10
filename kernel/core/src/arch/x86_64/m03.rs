@@ -27,6 +27,8 @@ const USER_RFLAGS: u64 = 0x202;
 const USER_DATA_SELECTOR: u64 = 0x1b;
 const USER_CODE_SELECTOR: u64 = 0x23;
 const EXPECTED_X87: u64 = 0x4009_21fb_5444_2d18; // pi, exactly representable as the chosen f64 payload.
+const MXCSR_A: u32 = 0x1f80;
+const MXCSR_B: u32 = 0x3f80;
 const STACK_GUARD_BYTES: usize = 64;
 const STACK_GUARD: u8 = 0xa5;
 
@@ -544,6 +546,9 @@ unsafe fn initialize_user_data(lease: Lease, id: usize) {
         data.write_volatile(xmm[0]);
         data.add(1).write_volatile(xmm[1]);
         data.add(2).write_volatile(EXPECTED_X87);
+        data.add(3)
+            .cast::<u32>()
+            .write_volatile(if id == 0 { MXCSR_A } else { MXCSR_B });
     }
 }
 
@@ -799,7 +804,14 @@ fn validate_task_output(id: usize) {
         let expected_a = [0x1122_3344_5566_7788, 0x99aa_bbcc_ddee_ff00];
         let expected_b = [0xbbaa_9988_7766_5544, 0x3322_1100_ffee_ddcc];
         let expected = if id == 0 { expected_a } else { expected_b };
-        if words[4] != expected[0] || words[5] != expected[1] || words[6] != EXPECTED_X87 {
+        let expected_mxcsr = if id == 0 { MXCSR_A } else { MXCSR_B };
+        let saved_mxcsr =
+            unsafe { core::ptr::read_unaligned(task.xstate.cast::<u8>().add(24).cast::<u32>()) };
+        if words[4] != expected[0]
+            || words[5] != expected[1]
+            || words[6] != EXPECTED_X87
+            || saved_mxcsr != expected_mxcsr
+        {
             fail("x87-xmm-state-not-preserved");
         }
         unsafe {
@@ -1349,6 +1361,7 @@ m03_user_a_start:
     movabs rbx, 0xa03aa03aa03aa03a
     movdqu xmm0, [rdi]
     fld qword ptr [rdi + 16]
+    ldmxcsr [rdi + 24]
     mov eax, 5
     int 0x82
     mov ecx, 64000000
@@ -1396,6 +1409,7 @@ m03_user_b_start:
     movabs rbx, 0xb03bb03bb03bb03b
     movdqu xmm0, [rdi]
     fld qword ptr [rdi + 16]
+    ldmxcsr [rdi + 24]
     mov eax, 5
     int 0x82
     mov ecx, 24000000
@@ -1432,6 +1446,7 @@ m03_user_a_idle_start:
     movabs r12, 0xa11ca11ca11ca11c
     movdqu xmm0, [rdi]
     fld qword ptr [rdi + 16]
+    ldmxcsr [rdi + 24]
     mov eax, 1
     int 0x82
     movdqu [rdi + 32], xmm0
@@ -1453,6 +1468,7 @@ m03_user_b_idle_start:
     movabs r12, 0xb22db22db22db22d
     movdqu xmm0, [rdi]
     fld qword ptr [rdi + 16]
+    ldmxcsr [rdi + 24]
     mov ebx, 0
     mov eax, 4
     int 0x82
@@ -1475,6 +1491,7 @@ m03_user_a_fault_start:
     movabs r12, 0xa11ca11ca11ca11c
     movdqu xmm0, [rdi]
     fld qword ptr [rdi + 16]
+    ldmxcsr [rdi + 24]
     mov ecx, 96000000
 10:
     dec ecx
@@ -1492,6 +1509,7 @@ m03_user_b_fault_start:
     movabs r12, 0xb22db22db22db22d
     movdqu xmm0, [rdi]
     fld qword ptr [rdi + 16]
+    ldmxcsr [rdi + 24]
     mov ecx, 8000000
 11:
     dec ecx
