@@ -1076,6 +1076,87 @@ M-02 may begin only after:
 
 No subsequent milestone receives automatic implementation authority.
 
+## AD-018 — Bounded M-03 Preemptive Execution and Event Lifecycle Foundation
+
+**Status:** APPROVED — SCOPE ONLY; IMPLEMENTATION REQUIRES SEPARATE OWNER-ISSUED GOAL
+**Date:** 2026-11-10
+
+### Problem
+
+M-01 demonstrated protected CPL3 execution and hardware-enforced memory isolation. M-02 added bounded frame ownership, mapping, unmapping, revocation and safe reuse. Both still execute fixed user contexts through a supervisor-directed test sequence rather than independently resumable tasks. The integrated kernel has not demonstrated real timer preemption, fairness, event-driven blocking, interrupt-driven idle wakeup or termination with owned-resource cleanup.
+
+AD-012 approves responsive, fair, preemptive and event-driven scheduling principles but deliberately leaves the mechanisms open. R-03 reviewed M-01/M-02 source, P-08 host simulation and wait evidence, and P-09 native QEMU service-boundary evidence. R-03 recommended a bounded two-task, single-CPU execution-lifecycle increment, subject to three implementation safeguards and separate owner execution authority.
+
+### Owner decision
+
+Approve the **scope only** of **M-03 — Preemptive Execution and Event Lifecycle Foundation** on the existing M-01/M-02 kernel baseline. A separately issued implementation goal may establish:
+
+1. Two statically defined, independently resumable, isolated CPL3 tasks A and B.
+2. READY, RUNNING, BLOCKED and TERMINATED states with checked transitions.
+3. Preservation and restoration of all architectural state required by the tested CPU configuration.
+4. Separate task-owned privileged stacks and correctly selected TSS `rsp0`.
+5. Genuine hardware-timer preemption of noncooperative CPU-bound user execution.
+6. A temporary FIFO round-robin scheduling mechanism for two equal test tasks.
+7. One private sequence event and at most one waiter, with non-polling block/wake semantics.
+8. An independent no-runnable CPU idle and timer-driven wakeup path.
+9. Normal task completion, contained user-fault termination and peer continuation.
+10. Safe M-02 lease unmapping, TLB invalidation, release and zero-before-reuse following termination.
+11. Strict native verification, negative controls, and independently preserved M-01/M-02 regressions.
+
+M-03 is a bounded production-oriented implementation milestone, not authorisation to implement a general-purpose scheduler or process manager.
+
+### Platform and temporary mechanisms
+
+For M-03 only, continue QEMU 8.2.2, `pc-i440fx-8.2`, `qemu64`, TCG, one virtual CPU, 256 MiB guest RAM, pinned Rust-first `no_std` toolchain, and serial/source-attributed QEMU evidence.
+
+Permit the PIT channel 0 timer and legacy 8259 PIC, including a remapped IRQ0 vector `0x20`, correctly programmed one-shot ticks and EOI, as a temporary mechanism for this virtual PC. Begin with a nominal approximately 10 ms test quantum, validate actual interrupt behaviour, and do not claim precise real-time timing from the nominal divisor.
+
+Permit temporary two-task FIFO round robin, a fixed runnable set, and test-only yield/block/signal/finish traps. These are private M-03 implementation choices and do not select any permanent timer, interrupt-controller, scheduler, syscall, task, event, or IPC contract.
+
+Protect scheduler, run-queue, event and memory mutation against maskable interrupt re-entry on this single CPU. Validate interrupt entry/return and avoid unsafe nested scheduling. Preserve double-fault protection and provide a defensible, non-scheduling NMI handling path with an appropriate exceptional stack or equivalently demonstrated safety.
+
+### Safeguard 1 — Independent idle-wakeup verification
+
+The ordinary internal task-to-task event signal test and the no-runnable idle/wakeup test must be **separate independently verified scenarios**.
+
+In the idle scenario there must be no READY task, and the kernel must arm a real pending internal wake deadline before entering a properly guarded `sti; hlt` path. The timer interrupt must wake the CPU, make the intended task READY and allow that task to resume from its saved state. Do not disable or mask the only outstanding wake source. When there is no ready task and no pending wake deadline, the timer may be masked/disarmed appropriately. Do not substitute a polling idle loop. QEMU idle behaviour does not establish physical energy savings or deep idle residency.
+
+Use separate fixed-task test modes or deterministic fixtures if required, without reusing a TERMINATED task identity in one boot.
+
+### Safeguard 2 — Complete interrupted execution state
+
+Preemption must suspend and later resume actual user execution; restarting a task entry point is insufficient. Preserve and verify GPRs, RIP, RSP, CS/SS where required, RFLAGS, CR3, per-task kernel stack and TSS `rsp0`. Confirm the relevant CPU features and enabled architectural-state policy before using aligned, initialized `FXSAVE64`/`FXRSTOR`, and verify x87, XMM and MXCSR sentinels across repeated timer preemptions. Do not silently enable state which the selected save format cannot preserve. Unsupported required state, wrong stack, incorrect exception frame or unsafe return must fail acceptance.
+
+### Safeguard 3 — Independent M-01/M-02 regression preservation
+
+Maintain the original boot, isolation, fault-containment, physical-memory ownership, map/unmap, revocation, stale-lease and zero-before-reuse tests in **independently executable regression modes**. Do not weaken validators, expected fault provenance, evidence markers or protected-state checks to make M-03 pass. Where the new scheduler needs a different test mode, isolate it. Require source- and image-attributed results for every required mode.
+
+### Task lifecycle and internal event requirements
+
+Only A and B may exist. Each must occupy one valid lifecycle state; BLOCKED and TERMINATED tasks must not be runnable. A terminated task must never be dispatched again, and no task-ID reuse or dynamic task creation is allowed. A task blocked awaiting an internal event must receive no CPU service solely to poll.
+
+Use one private monotonic event generation and at most one blocked waiter. Under appropriate single-CPU interrupt exclusion, prevent a lost notification across check-and-block, duplicate runnable enqueue, wake of a terminated waiter, and invalid cancellation/termination transitions. Test both signal-before-block and block-before-signal orderings.
+
+For normal and contained-fault termination, revoke the task's M-02 scratch mapping, invalidate the correct target translation, and only then release the generation-checked lease. Reject stale, wrong-owner and still-mapped releases, verify zero-before-reuse, and preserve peer state. The existing fixed code/pages, page-table trees, task records and kernel stacks may remain reserved for this milestone; do not claim general process cleanup.
+
+### Verification and evidence
+
+Apply AD-011 Level 3 verification. Require host-side task/lifecycle/event tests and real QEMU evidence of repeated IRQ0 delivery and EOI, noncooperative preemption, correct user/kernel stacks and FPU/SIMD state, bounded test-scope fair service, event block/wake races, independent `hlt` idle wake, contained task fault with peer continuation, M-02 cleanup, and preservation of independently runnable M-01/M-02 regressions.
+
+Run at least three independent cold QEMU correctness boots for each required native test mode. Retain exact source SHA, build and image hashes, pinned tool/QEMU versions, commands, serial and QEMU stdout/stderr, exit statuses, strict validation and negative controls, and CI artifacts. Report task memory footprint, timer/switch/wait/idle counters and relevant noisy QEMU observations. Do not infer physical latency, power, energy, battery or general scheduling guarantees from QEMU TCG.
+
+### Explicit exclusions
+
+M-03 does **not** authorise a third or dynamic task, task-ID reuse, dynamic executable loading, a permanent syscall/native ABI, public process/thread handles, permanent scheduling algorithm, priority/weight/deadline/affinity/Eco policy, public IPC/event/wait interface, general synchronization framework, general process manager, universal resource/capability manager, shared-memory service, multicore scheduling, NUMA/SMP, dynamic page-table reclamation, generalized device or driver support, filesystem, networking, GPU/graphics, Wine/Windows compatibility, Linux/POSIX userspace ABI, ARM64/Raspberry Pi, physical hardware work, or M-04 and subsequent milestones.
+
+### Relationship to existing decisions and open questions
+
+AD-018 is a bounded continuation under AD-003, AD-004, AD-005, AD-009, AD-010, AD-011, AD-012, AD-014, AD-015, AD-016 and AD-017. None of these decisions is superseded. AD-012's preemptive, fair, responsive and event-driven scheduling principles remain binding, but exact permanent mechanisms are not selected. OQ-3, OQ-4, OQ-5, OQ-6, OQ-7, OQ-23, OQ-25, OQ-26, OQ-27 and OQ-30 remain open beyond M-03's limited implementation mechanisms.
+
+### Execution authority
+
+**AD-018 approves the scope only. It does not issue or initiate M-03 implementation.** Implementation requires (1) registration of this decision on authoritative `main`, (2) a passing documentation check, and (3) the owner's **separate explicit issuance** of the standalone M-03 implementation goal. No subsequent milestone is automatically authorised.
+
 ## Directional choices that are not yet architectural approvals
 
 | Topic | Current direction | Status |
@@ -1090,6 +1171,8 @@ No subsequent milestone receives automatic implementation authority.
 | Native filesystem | No custom on-disk filesystem expected initially | DIRECTION, not a prohibition if later justified |
 
 ## Change record
+
+- **2026-11-10:** AD-018 approved by the project owner as scope only: two fixed CPL3 tasks, timer preemption and temporary FIFO round robin, one internal event, independent no-ready idle wake, complete interrupted state preservation, normal/fault termination and M-02 frame cleanup. All prior M-01/M-02 regression paths must remain independently executable. Permanent scheduling, process, timer and IPC contracts remain open; M-03 needs separate implementation issuance.
 
 - **2026-11-09:** AD-017 approved by the project owner: authorizes only the bounded M-02 memory ownership and lifecycle scope on the existing x86-64 QEMU configuration. Records conservative boot-memory ownership, revocation/TLB invalidation before frame reuse, and source-attributed verification safeguards. M-02 implementation requires a separate owner-issued goal; no later milestone is authorized.
 - **2026-11-09:** AD-015 approved by the project owner: capability-oriented resource authority through lightweight process-local handles or references, explicit rights-limited delegation, validated message-based service control, authorised shared memory for bulk data and event-driven completion. OQ-4 and OQ-30 are resolved only at the policy level; detailed representations, IPC, memory, ABI and scheduler mechanisms remain open. M-01 remains unauthorised.
