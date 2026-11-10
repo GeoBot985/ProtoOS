@@ -3,6 +3,7 @@
 **Status:** Local implementation and QEMU acceptance complete; hosted CI and integration pending.
 **Authority:** AD-019, APPROVED — SCOPE ONLY, plus the owner's separately issued M-04 goal.
 **Branch:** `milestone/m04-native-application`
+**Implementation commit:** `9d59628a70bb242e5a66b6dc892d31cce5c07c4d`
 **Starting `main`:** `f8530c982fa3ae63f3890289d5a6b23724b7094e`
 **Target:** QEMU 8.2.2, `pc-i440fx-8.2`, `qemu64`, one TCG vCPU, 256 MiB.
 
@@ -62,15 +63,15 @@ Local toolchain: Rust `1.102.0-nightly` (`f5cedb83a788ea9581097abc36a2a8503a7f54
 | Rust formatting | PASS | `find kernel elf64 fwcfg -type f -name '*.rs' -print0 | xargs -0 rustfmt --edition 2024 --check` |
 | Hosted M-04 CI / artifact upload | Pending | Manual/push/PR workflow added at `.github/workflows/m04-native-application.yml`; final hosted run will be recorded here |
 
-Native guest evidence is stored by the runner as `/home/geo/.cache/protoos-m04/evidence/m04-native-runs.json`; rollback evidence is in `evidence/rollback/rollback-results.json`; M-01/M-02/M-03 evidence is in the separate regression cache. Each run records source revision, complete QEMU command, QEMU stdout/stderr and serial log hashes, exit status, timeout, kernel/BIOS/application hashes, and marker validation. These local files are not committed; the workflow uploads the same evidence as a GitHub artifact.
+The clean committed-source run (`9d59628a70bb242e5a66b6dc892d31cce5c07c4d`) stored native guest evidence at `/home/geo/.cache/protoos-m04/final/evidence/m04-native-runs.json`, rollback evidence at `evidence/rollback/rollback-results.json`, resource measurements at `evidence/resource-measurements.json`, and M-01/M-02/M-03 evidence under `final/regressions`. Each M-04 run records source revision, complete QEMU command, QEMU stdout/stderr and serial log hashes, exit status, timeout, kernel/BIOS/application hashes, and marker validation. These local files are not committed; the workflow uploads the same evidence as a GitHub artifact.
 
-**Current local M-04 build identities (pre-commit run):** kernel ELF `0e2e0b084baeb0f6b45fbb81832505688b8a17749892ddcd3b3ebb4ac3b8b232`; BIOS image `971d88f49847d95e32f5885d3d859cf89b3bff2d9169bf83bb95ecae46d8ac90`; rejected i386 mutant `fcf00097be5120a0ba829c00cc696ab3da23e04d3916e8efbc51ab5975efd8a7`. A clean, committed-source matrix is required before merge and will supersede these pre-commit identities if code changes.
+**Committed-source M-04 build identities:** kernel ELF `34d9fca7aa6f206ac77c581263d0f76a8e6a22cdd3ee9df423c2cc556d78fb90`; BIOS image `bbd5bbfd8d3db6061cab4bfd9837c01742656fb7afc2ce6c7abdc5ac398cfb06`; rejected i386 mutant `fcf00097be5120a0ba829c00cc696ab3da23e04d3916e8efbc51ab5975efd8a7`. The evidence records `worktree_dirty_during_run=false` and source SHA equal to the implementation commit.
 
 ## Measured resources and limits
 
-Using GNU `size -A` on same-source M-03 standard and M-04 kernel ELF outputs, M-04 adds 51,088 bytes of `.text` and 131,108 bytes of total ELF sections (including 69,672 bytes `.bss`, 3,400 `.data.rel.ro`, 808 `.got`, 5,856 `.rela.dyn`, 2,908 `.rodata`, and a 2,624-byte decrease in `.relro_padding`). The M-04 BIOS image is 2,589,696 bytes.
+Using GNU `size -A` on same-source M-03 standard and M-04 kernel ELF outputs, M-04 adds 51,136 bytes of `.text` and 131,108 bytes of total ELF sections (including 69,672 bytes `.bss`, 3,400 `.data.rel.ro`, 808 `.got`, 5,856 `.rela.dyn`, 2,908 `.rodata`, and a 2,672-byte decrease in `.relro_padding`). The M-04 BIOS image is 2,589,696 bytes.
 
-Guest-observed static staging is 65,536 bytes for payload and 4,100 bytes for directory. `LoadedImage` is 728 bytes, its 17-entry `Option<Lease>` array is 272 bytes, the maximum application lease count is 17 frames (16 image plus stack), and stack/guard reservations are each 4,096 bytes. The observed A1 allocator high-water count is four leases (three application pages including stack plus task B's peer scratch); A2 is three. Normal cleanup returns counts to baseline. The guest counted 1–3 timer IRQs and 3–5 context switches over the six valid application runs. A1 reported TSC intervals of 41,437,560–42,092,200 cycles in the observed runs; A2 completed its required preemption with no second TSC interval, so those values are not a comparable latency measure. They are QEMU TCG observations only.
+Guest-observed static staging is 65,536 bytes for payload and 4,100 bytes for directory. `LoadedImage` is 728 bytes, its 17-entry `Option<Lease>` array is 272 bytes, the maximum application lease count is 17 frames (16 image plus stack), and stack/guard reservations are each 4,096 bytes. The observed A1 allocator high-water count is four leases (three application pages including stack plus task B's peer scratch); A2 is three. Normal cleanup returns counts to baseline. Each of the six valid application boots observed one timer IRQ and three context switches. No second TSC sample interval was available in these committed-source runs; no latency value is claimed. All counters are QEMU TCG observations.
 
 This is a restricted loader, not a hostile-binary security certification. It has no general process creation, dynamic linking, relocation processing, TLS, heap, demand paging, or stack growth. The private traps are temporary and not a permanent syscall ABI. `fw_cfg` is a QEMU test transport, not a filesystem or native application-delivery contract. The fixed bounded memory model, static page-table hierarchy and task-A identity remain. Existing kernel stack sentinels are not general hardware guard pages. QEMU does not demonstrate physical-device operation, real power/battery behavior, calibrated timing, or ARM64 compatibility.
 
@@ -87,7 +88,7 @@ This is a restricted loader, not a hostile-binary security certification. It has
 | G6 rejection/fault cleanup | PASS | 3 invalid-image and 3 contained-fault cold boots |
 | G7 host negative controls | PASS | Parser/reader tests and 15 transcript mutation controls |
 | G8 native matrix | PASS | 12/12 cold boots, three per required scenario |
-| G9 preserved regressions | PASS locally | M-01/M-02/M-03 commands above; repeat on final committed revision before merge |
+| G9 preserved regressions | PASS locally | M-01/M-02/M-03 commands above on clean committed source `9d59628a70bb242e5a66b6dc892d31cce5c07c4d` |
 | G10 CI/provenance | PARTIAL | Local source-attributed evidence complete; hosted CI/artifact still pending |
 | G11 measurements/limits | PASS locally | Section delta, storage/frame/timer counters and limitations above; structured measurement generated by script |
 | G12 reviewed integration | NOT COMPLETE | Requires push, PR CI, final commit-matched evidence, review and merge |
