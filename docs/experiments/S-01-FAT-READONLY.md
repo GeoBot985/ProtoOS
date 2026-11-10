@@ -6,7 +6,9 @@
 **Initial implementation commit:** `96ac64a01bb787462b790a877921d2681207daeb`.
 **Review-correction source commit:** `dfa7aaed80cace94e842f853f600bc46a0a74b55`.
 **Review/evidence commit:** `abececb3c13202822c8102b8a9590525137b7a23`.
-**State:** review corrections are pushed on the isolated branch; final hosted matrix and M-01–M-04 regressions passed. PR #11 remains open pending independent acceptance and owner decision; do not integrate.
+**Integrated source head:** `904cdfb853ea1af5bad339362180fa28e9224f47`.
+**Integration:** PR #11 merged on 2026-11-10 as `1746d7fa79ae117ff502722aa94ad9c61f06aacc`.
+**State:** integrated into `main`; the existing integrated-main M-01–M-04 regression suite passed on the merge commit. S-02 remains unauthorized.
 
 ## Scope and architecture
 
@@ -93,4 +95,18 @@ Focused local verification on review-correction source `dfa7aaed80cace94e842f853
 | Corrected source G0, QEMU matrix, M-01–M-04 regressions | **PASS** — hosted S-01 workflow on PR head `abececb3c13202822c8102b8a9590525137b7a23`; G0 3 boots, 21 cases × 3 = 63 cold boots, and unchanged M-01–M-04 regressions all passed | [Actions run and artifact](https://github.com/GeoBot985/ProtoOS/actions/runs/42872043948); artifact `s01-fat-readonly-ad6e32c720e5379ca5f68a53d4eb56bfe2328a00` |
 | Independent M-01/M-02/M-03/M-04 PR regressions | **PASS** after retry — dedicated M-01, M-02, and M-03 workflows passed; M-04 workflow retry passed 12 app boots, six rollback injections, M-01/M-02 and M-03 modes | [M-01](https://github.com/GeoBot985/ProtoOS/actions/runs/42872043925), [M-02](https://github.com/GeoBot985/ProtoOS/actions/runs/42872043975), [M-03](https://github.com/GeoBot985/ProtoOS/actions/runs/42872043979), [M-04 retry](https://github.com/GeoBot985/ProtoOS/actions/runs/42872044013) |
 
-The GitHub Actions artifact records its workflow source as synthetic PR merge SHA `ad6e32c720e5379ca5f68a53d4eb56bfe2328a00`, built from PR head `abececb3c13202822c8102b8a9590525137b7a23` and the then-current base. It contains 21 case records, 63 successful cold-boot records, fixture hashes, build logs, raw serial/stdout/stderr logs, host-test output, the G0 evidence and the validator-control output. The separate M-04 workflow's first attempt reported one M-03 `standard-run-2` event-order validator failure; its raw artifact was retained, the dedicated M-03 run and S-01 integrated M-03 regression passed, and attempt 2 of that M-04 workflow passed. The earlier workflow on `a2a7fa10b369149408e9e43dda25a751f546c946` validates only the pre-review implementation. S-01 remains unmerged pending independent acceptance. The source does not claim a physically writable storage device, physical hardware test, production mount service, or S-02/write support.
+The GitHub Actions artifact records its workflow source as synthetic PR merge SHA `ad6e32c720e5379ca5f68a53d4eb56bfe2328a00`, built from PR head `abececb3c13202822c8102b8a9590525137b7a23` and the then-current base. It contains 21 case records, 63 successful cold-boot records, fixture hashes, build logs, raw serial/stdout/stderr logs, host-test output, the G0 evidence and the validator-control output. The separate M-04 PR workflow's first attempt reported one M-03 `standard-run-2` event-order validator failure; the dedicated M-03 run and S-01 integrated M-03 regression passed, and attempt 2 of that M-04 workflow passed. The earlier workflow on `a2a7fa10b369149408e9e43dda25a751f546c946` validates only the pre-review implementation.
+
+## Integrated-main regression verification
+
+PR #11 merged the final reviewed source head `904cdfb853ea1af5bad339362180fa28e9224f47` into `main` at `1746d7fa79ae117ff502722aa94ad9c61f06aacc`. The existing regression workflows then ran on that exact merge SHA:
+
+| Activity | Result | Evidence |
+|---|---|---|
+| M-01 QEMU kernel regression | **PASS** | [Run 42888520650](https://github.com/GeoBot985/ProtoOS/actions/runs/42888520650) |
+| M-02 memory lifecycle regression | **PASS** | [Run 42888520605](https://github.com/GeoBot985/ProtoOS/actions/runs/42888520605) |
+| M-03 execution lifecycle | **PASS on attempt 2** — initial attempt failed with a noncooperative/event-order validation result; rerun passed all nine cold QEMU boots | [Run 42888520824](https://github.com/GeoBot985/ProtoOS/actions/runs/42888520824) |
+| M-04 native application foundation, rollback injections and M-01–M-03 regressions | **PASS** — 12 cold M-04 boots, six rollback injections, and included M-01/M-02/M-03 regressions | [Run 42888520656](https://github.com/GeoBot985/ProtoOS/actions/runs/42888520656) |
+| Documentation integrity | **PASS** | [Run 42888520401](https://github.com/GeoBot985/ProtoOS/actions/runs/42888520401) |
+
+These post-merge results verify regression compatibility of the integrated source revision. They do not expand AD-020, establish a production storage service or writable filesystem, or authorize S-02. The source does not claim a physically writable storage device or physical hardware test.
