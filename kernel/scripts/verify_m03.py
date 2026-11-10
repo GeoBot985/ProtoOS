@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -48,6 +49,19 @@ def sha256(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def repository_head() -> str:
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT.parent, text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        # A Windows-linked worktree stores an absolute Windows .git pointer;
+        # Linux Git cannot follow it, but git.exe can resolve it by Windows path.
+        git_exe = shutil.which("git.exe")
+        if not git_exe or sys.platform == "win32":
+            raise
+        windows_root = subprocess.check_output(["wslpath", "-w", str(ROOT.parent)], text=True).strip()
+        return subprocess.check_output([git_exe, "-C", windows_root, "rev-parse", "HEAD"], text=True).strip()
 
 
 def metric(text: str, prefix: str) -> int:
@@ -248,7 +262,7 @@ def main() -> None:
         raise SystemExit("QEMU timeout must be greater than 0 and no more than 60 seconds")
     if not re.fullmatch(r"[0-9a-f]{40}", SOURCE_SHA):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the exact 40-character source commit SHA")
-    actual_head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT.parent, text=True).strip()
+    actual_head = repository_head()
     if actual_head != SOURCE_SHA:
         raise SystemExit(f"source SHA mismatch: git HEAD={actual_head}, configured={SOURCE_SHA}")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
