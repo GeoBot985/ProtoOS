@@ -1,0 +1,30 @@
+test_different_pfn_reuse_fails (test_m02_evidence.M02EvidenceTests.test_different_pfn_reuse_fails) ... ok
+test_duplicate_success_marker_fails (test_m02_evidence.M02EvidenceTests.test_duplicate_success_marker_fails) ... ok
+test_fabricated_success_only_fails (test_m02_evidence.M02EvidenceTests.test_fabricated_success_only_fails) ... ok
+test_missing_acceptance_marker_fails (test_m02_evidence.M02EvidenceTests.test_missing_acceptance_marker_fails) ... ok
+test_missing_performance_sample_fails (test_m02_evidence.M02EvidenceTests.test_missing_performance_sample_fails) ... ok
+test_positive_control_transcript_passes (test_m02_evidence.M02EvidenceTests.test_positive_control_transcript_passes) ... ok
+test_wrong_exit_or_timeout_fails (test_m02_evidence.M02EvidenceTests.test_wrong_exit_or_timeout_fails) ... ok
+test_wrong_fault_provenance_fails (test_m02_evidence.M02EvidenceTests.test_wrong_fault_provenance_fails) ... ok
+test_duplicate_private_frame_fails (test_runner.EvidenceValidatorTests.test_duplicate_private_frame_fails) ... ok
+test_duplicate_success_marker_fails (test_runner.EvidenceValidatorTests.test_duplicate_success_marker_fails) ... ok
+test_fabricated_pass_text_fails (test_runner.EvidenceValidatorTests.test_fabricated_pass_text_fails) ... ok
+test_missing_boot_marker_fails (test_runner.EvidenceValidatorTests.test_missing_boot_marker_fails) ... ok
+test_missing_isolation_probe_fails (test_runner.EvidenceValidatorTests.test_missing_isolation_probe_fails) ... ok
+test_missing_peer_continuation_after_fault_fails (test_runner.EvidenceValidatorTests.test_missing_peer_continuation_after_fault_fails) ... ok
+test_missing_reverse_peer_continuation_fails (test_runner.EvidenceValidatorTests.test_missing_reverse_peer_continuation_fails) ... ok
+test_premature_completion_fails (test_runner.EvidenceValidatorTests.test_premature_completion_fails) ... ok
+test_real_qemu_capture_passes (test_runner.EvidenceValidatorTests.test_real_qemu_capture_passes) ... ok
+test_reordered_isolation_results_fail (test_runner.EvidenceValidatorTests.test_reordered_isolation_results_fail) ... ok
+test_timeout_fails (test_runner.EvidenceValidatorTests.test_timeout_fails) ... ok
+test_unexpected_exception_fails (test_runner.EvidenceValidatorTests.test_unexpected_exception_fails) ... ok
+test_unexpected_panic_fails (test_runner.EvidenceValidatorTests.test_unexpected_panic_fails) ... ok
+test_wrong_debug_exit_fails (test_runner.EvidenceValidatorTests.test_wrong_debug_exit_fails) ... ok
+test_wrong_fault_address_fails (test_runner.EvidenceValidatorTests.test_wrong_fault_address_fails) ... ok
+test_wrong_fault_error_code_fails (test_runner.EvidenceValidatorTests.test_wrong_fault_error_code_fails) ... ok
+test_wrong_faulting_cpl_fails (test_runner.EvidenceValidatorTests.test_wrong_faulting_cpl_fails) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 0.036s
+
+OK
