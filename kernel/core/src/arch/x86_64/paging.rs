@@ -262,6 +262,32 @@ pub unsafe fn zero_physical_frame(physical: u64) -> Result<(), &'static str> {
     Ok(())
 }
 
+pub unsafe fn copy_to_physical(physical: u64, source: &[u8]) -> Result<(), &'static str> {
+    if physical & (PAGE_SIZE - 1) != 0 || physical >= GUEST_RAM || source.len() > PAGE_SIZE as usize
+    {
+        return Err("physical copy outside one guest RAM frame");
+    }
+    let offset = unsafe { core::ptr::addr_of!(PHYSICAL_OFFSET).read_volatile() };
+    let end = offset
+        .checked_add(physical)
+        .and_then(|p| p.checked_add(source.len() as u64))
+        .ok_or("physical copy address overflow")?;
+    let limit = offset
+        .checked_add(GUEST_RAM)
+        .ok_or("physical-memory view overflow")?;
+    if offset == 0 || end > limit {
+        return Err("physical-memory view unavailable");
+    }
+    unsafe {
+        core::ptr::copy_nonoverlapping(
+            source.as_ptr(),
+            (offset + physical) as *mut u8,
+            source.len(),
+        );
+    }
+    Ok(())
+}
+
 fn page_phys_addr(virtual_address: u64) -> Result<u64, &'static str> {
     Ok(physical_address(virtual_address)? & PHYS_MASK)
 }

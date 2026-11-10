@@ -1,0 +1,142 @@
+name: M-04 native application foundation
+
+on:
+  pull_request:
+    paths:
+      - "apps/**"
+      - "elf64/**"
+      - "fwcfg/**"
+      - "kernel/**"
+      - "scripts/m04/**"
+      - "docs/milestones/M-04-NATIVE-APPLICATION.md"
+      - ".github/workflows/m04-native-application.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - "elf64/**"
+      - "fwcfg/**"
+      - "kernel/**"
+      - "scripts/m04/**"
+      - "docs/milestones/M-04-NATIVE-APPLICATION.md"
+      - ".github/workflows/m04-native-application.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  m04-native:
+    name: Host controls, 18 M-04 boots, and M-01/M-02/M-03 regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      PROTOOS_M01_SOURCE_SHA: ${{ github.sha }}
+      RUSTUP_TOOLCHAIN: nightly-2026-11-08
+      M04_CACHE_DIR: ${{ runner.temp }}/protoos-m04
+      M01_CACHE_DIR: ${{ runner.temp }}/protoos-m04/kernel-build
+      CARGO_TARGET_DIR: ${{ runner.temp }}/protoos-m04/host-target
+    steps:
+      - name: Check out the exact source revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Install pinned QEMU and Clang toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes qemu-system-x86=1:8.2.2+ds-0ubuntu1.18 clang-18
+          echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
+          qemu-system-x86_64 --version
+          clang --version
+          dpkg-query --show --showformat='${Package} ${Version}\n' qemu-system-x86 clang-18
+
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install nightly-2026-11-08 --profile minimal \
+            --component llvm-tools-preview --component rust-src --component rustfmt \
+            --target x86_64-unknown-none
+          rustc --version --verbose
+          cargo --version
+          rustup target list --installed
+
+      - name: Check Rust formatting
+        shell: bash
+        run: |
+          set -euo pipefail
+          find kernel elf64 fwcfg -type f -name '*.rs' -print0 | \
+            xargs -0 rustfmt --edition 2024 --check
+
+      - name: Test shared ELF64 and fw_cfg implementations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$M04_CACHE_DIR/evidence"
+          cargo test --manifest-path elf64/Cargo.toml 2>&1 | tee "$M04_CACHE_DIR/evidence/elf64-host-tests.log"
+          cargo test --manifest-path fwcfg/Cargo.toml 2>&1 | tee "$M04_CACHE_DIR/evidence/fwcfg-host-tests.log"
+          python3 kernel/scripts/test_verify_m04.py 2>&1 | tee "$M04_CACHE_DIR/evidence/strict-validator-controls.log"
+
+      - name: Build independent native applications
+        shell: bash
+        run: |
+          set -euo pipefail
+          export M04_ARTIFACT_DIR="$M04_CACHE_DIR/artifacts/apps"
+          bash scripts/m04/build_apps.sh 2>&1 | tee "$M04_CACHE_DIR/evidence/application-build.log"
+
+      - name: Build M-04 kernel and run twelve cold boots
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$M04_CACHE_DIR/evidence"
+          python3 kernel/scripts/build.py --mode m04 2>&1 | tee "$M04_CACHE_DIR/evidence/m04-build.log"
+          python3 kernel/scripts/verify_m04.py --runs 3 --timeout 20 2>&1 | tee "$M04_CACHE_DIR/evidence/m04-native.log"
+          python3 kernel/scripts/measure_m04_resources.py 2>&1 | tee "$M04_CACHE_DIR/evidence/m04-resource-measurements.log"
+
+      - name: Inject and verify six real QEMU rollback failures
+        shell: bash
+        run: |
+          set -euo pipefail
+          export M01_CACHE_DIR="$M04_CACHE_DIR/rollback-build"
+          python3 kernel/scripts/verify_m04_rollback.py 2>&1 | tee "$M04_CACHE_DIR/evidence/m04-rollback.log"
+
+      - name: Run M-01 and M-02 regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          export M01_CACHE_DIR="$M04_CACHE_DIR/regressions"
+          mkdir -p "$M01_CACHE_DIR/evidence"
+          python3 kernel/scripts/build.py --mode baseline 2>&1 | tee "$M01_CACHE_DIR/evidence/m01-build.log"
+          python3 kernel/scripts/run_qemu.py --runs 3 --timeout 20 2>&1 | tee "$M01_CACHE_DIR/evidence/m01-qemu.log"
+          python3 kernel/scripts/verify_m02.py 2>&1 | tee "$M01_CACHE_DIR/evidence/m02-validation.log"
+          rustc --edition 2024 --test kernel/tests/m02_frames_host.rs -o "$RUNNER_TEMP/m02-frame-host-tests"
+          "$RUNNER_TEMP/m02-frame-host-tests" 2>&1 | tee "$M01_CACHE_DIR/evidence/m02-host-tests.log"
+          python3 -m unittest discover -s kernel/tests -v 2>&1 | tee "$M01_CACHE_DIR/evidence/validator-tests.log"
+
+      - name: Run all M-03 regression modes
+        shell: bash
+        run: |
+          set -euo pipefail
+          export M01_CACHE_DIR="$M04_CACHE_DIR/regressions"
+          python3 kernel/scripts/verify_m03.py --runs-per-mode 3 --timeout 20 2>&1 | \
+            tee "$M01_CACHE_DIR/evidence/m03-validation.log"
+
+      - name: Upload source-attributed builds, raw QEMU logs and structured evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: m04-native-application-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            ${{ runner.temp }}/protoos-m04/evidence/**
+            ${{ runner.temp }}/protoos-m04/artifacts/apps/*.elf
+            ${{ runner.temp }}/protoos-m04/kernel-build/artifacts/*
+            ${{ runner.temp }}/protoos-m04/size-m03/artifacts/*
+            ${{ runner.temp }}/protoos-m04/rollback-build/artifacts/*
+            ${{ runner.temp }}/protoos-m04/rollback-build/evidence/**
+            ${{ runner.temp }}/protoos-m04/regressions/artifacts/*
+            ${{ runner.temp }}/protoos-m04/regressions/evidence/**
+            ${{ runner.temp }}/protoos-m04/regressions/m03-evidence/**

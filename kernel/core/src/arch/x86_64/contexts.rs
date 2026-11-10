@@ -261,6 +261,292 @@ pub fn scratch_virtual(context: Context) -> u64 {
     context.scratch_virtual
 }
 
+pub fn clear_task_a_static_mappings(
+    context: Context,
+    kernel_root: u64,
+) -> Result<(), &'static str> {
+    if context.id != 1 {
+        return Err("application mapping requires fixed task A");
+    }
+    let entries = unsafe { core::slice::from_raw_parts_mut(context.page_table, 512) };
+    for (va, physical) in [
+        (context.entry, context.code_physical),
+        (context.data_virtual, context.data_physical),
+        (context.stack_top - PAGE_SIZE, context.stack_physical),
+    ] {
+        let index = ((va >> 12) & 0x1ff) as usize;
+        let pte = entries[index];
+        if pte & PRESENT == 0 || pte & 0x000f_ffff_ffff_f000 != physical {
+            return Err("task A static PTE changed unexpectedly");
+        }
+    }
+    for va in [
+        context.entry,
+        context.data_virtual,
+        context.stack_top - PAGE_SIZE,
+    ] {
+        let index = ((va >> 12) & 0x1ff) as usize;
+        entries[index] = 0;
+    }
+    paging::activate(context.root_physical);
+    unsafe {
+        for va in [
+            context.entry,
+            context.data_virtual,
+            context.stack_top - PAGE_SIZE,
+        ] {
+            core::arch::asm!("invlpg [{}]", in(reg) va, options(nostack, preserves_flags));
+        }
+    }
+    paging::activate(kernel_root);
+    Ok(())
+}
+
+pub fn task_a_static_mappings_restored(context: Context) -> bool {
+    if context.id != 1 {
+        return false;
+    }
+    [
+        (context.entry, context.code_physical, PRESENT | USER),
+        (
+            context.data_virtual,
+            context.data_physical,
+            PRESENT | USER | WRITABLE | NX,
+        ),
+        (
+            context.stack_top - PAGE_SIZE,
+            context.stack_physical,
+            PRESENT | USER | WRITABLE | NX,
+        ),
+    ]
+    .iter()
+    .all(|(va, physical, expected)| {
+        let pte = unsafe {
+            context
+                .page_table
+                .add(((va >> 12) & 0x1ff) as usize)
+                .read_volatile()
+        };
+        pte & (PRESENT | USER | WRITABLE | NX) == *expected
+            && pte & 0x000f_ffff_ffff_f000 == *physical
+    })
+}
+
+pub fn validate_application_slots(
+    context: Context,
+    plan: &protoos_elf64::Plan,
+    stack_va: u64,
+    guard_va: u64,
+) -> Result<(), &'static str> {
+    if context.id != 1 {
+        return Err("M-04 page-table context is not task A");
+    }
+    let code_va = context.entry;
+    let data_va = context.data_virtual;
+    let static_stack_va = context.stack_top - PAGE_SIZE;
+    let check = |va: u64| -> Result<(), &'static str> {
+        let pte = unsafe {
+            context
+                .page_table
+                .add(((va >> 12) & 0x1ff) as usize)
+                .read_volatile()
+        };
+        let expected = if va == code_va {
+            Some(context.code_physical)
+        } else if va == data_va {
+            Some(context.data_physical)
+        } else if va == static_stack_va {
+            Some(context.stack_physical)
+        } else {
+            None
+        };
+        match expected {
+            Some(frame) if pte & PRESENT != 0 && pte & 0x000f_ffff_ffff_f000 == frame => Ok(()),
+            Some(_) => Err("task A static mapping changed before application load"),
+            None if pte & PRESENT == 0 => Ok(()),
+            None => Err("application target page table slot already occupied"),
+        }
+    };
+    for segment in &plan.segments[..plan.segment_count] {
+        let start = segment.vaddr & !(PAGE_SIZE - 1);
+        let end = segment
+            .vaddr
+            .checked_add(segment.memsz)
+            .and_then(|v| v.checked_add(PAGE_SIZE - 1))
+            .ok_or("application range overflow")?
+            & !(PAGE_SIZE - 1);
+        let mut va = start;
+        while va < end {
+            if va == guard_va || va == stack_va {
+                return Err("application segment overlaps stack or guard");
+            }
+            check(va)?;
+            va = va
+                .checked_add(PAGE_SIZE)
+                .ok_or("application page iteration overflow")?;
+        }
+    }
+    check(stack_va)?;
+    let guard = unsafe {
+        context
+            .page_table
+            .add(((guard_va >> 12) & 0x1ff) as usize)
+            .read_volatile()
+    };
+    if guard & PRESENT != 0 {
+        return Err("application guard page is mapped");
+    }
+    Ok(())
+}
+
+pub fn restore_task_a_static_mappings(
+    context: Context,
+    kernel_root: u64,
+) -> Result<(), &'static str> {
+    if context.id != 1 {
+        return Err("application rollback context is not task A");
+    }
+    for (va, physical, flags) in [
+        (context.entry, context.code_physical, PRESENT | USER),
+        (
+            context.data_virtual,
+            context.data_physical,
+            PRESENT | WRITABLE | USER | NX,
+        ),
+        (
+            context.stack_top - PAGE_SIZE,
+            context.stack_physical,
+            PRESENT | WRITABLE | USER | NX,
+        ),
+    ] {
+        let pte = unsafe { context.page_table.add(((va >> 12) & 0x1ff) as usize) };
+        if unsafe { pte.read_volatile() } & PRESENT != 0 {
+            return Err("rollback static mapping slot occupied");
+        }
+        unsafe {
+            pte.write_volatile(physical | flags);
+        }
+    }
+    paging::activate(context.root_physical);
+    unsafe {
+        for va in [
+            context.entry,
+            context.data_virtual,
+            context.stack_top - PAGE_SIZE,
+        ] {
+            core::arch::asm!("invlpg [{}]", in(reg) va, options(nostack, preserves_flags));
+        }
+    }
+    paging::activate(kernel_root);
+    Ok(())
+}
+
+pub fn map_application_page(
+    context: Context,
+    va: u64,
+    lease: Lease,
+    flags: u32,
+) -> Result<(), &'static str> {
+    if context.id != 1
+        || va & (PAGE_SIZE - 1) != 0
+        || va < protoos_elf64::TASK_A_BASE
+        || va >= protoos_elf64::TASK_A_END
+    {
+        return Err("application page outside task A fixed window");
+    }
+    if crate::arch::x86_64::memory::validate_map(lease).is_err() || lease.owner != context.id {
+        return Err("application frame lease invalid");
+    }
+    if flags & !7 != 0 || flags & 3 == 3 {
+        return Err("application leaf permissions invalid");
+    }
+    let index = ((va >> 12) & 0x1ff) as usize;
+    let pte = unsafe { context.page_table.add(index) };
+    if unsafe { pte.read_volatile() } & PRESENT != 0 {
+        return Err("application PTE slot already occupied");
+    }
+    let mut value = lease.frame as u64 * PAGE_SIZE | PRESENT | USER;
+    if flags & 2 != 0 {
+        value |= WRITABLE;
+    }
+    if flags & 1 == 0 {
+        value |= NX;
+    }
+    unsafe {
+        pte.write_volatile(value);
+    }
+    Ok(())
+}
+
+/// Verify the final leaf mapping against the validated ELF permissions and frame lease.
+pub fn validate_application_page(
+    context: Context,
+    va: u64,
+    lease: Lease,
+    flags: u32,
+) -> Result<(), &'static str> {
+    if context.id != 1
+        || va & (PAGE_SIZE - 1) != 0
+        || crate::arch::x86_64::memory::validate_live(lease).is_err()
+        || lease.owner != context.id
+        || flags & !7 != 0
+        || flags & 3 == 3
+    {
+        return Err("application mapping validation input invalid");
+    }
+    let index = ((va >> 12) & 0x1ff) as usize;
+    let value = unsafe { context.page_table.add(index).read_volatile() };
+    let expected_frame = lease.frame as u64 * PAGE_SIZE;
+    let expected_write = flags & 2 != 0;
+    let expected_execute = flags & 1 != 0;
+    if value & PRESENT == 0
+        || value & 0x000f_ffff_ffff_f000 != expected_frame
+        || value & USER == 0
+        || (value & WRITABLE != 0) != expected_write
+        || (value & NX == 0) != expected_execute
+    {
+        return Err("application leaf does not match validated permissions");
+    }
+    Ok(())
+}
+
+pub fn application_page_absent(context: Context, va: u64) -> Result<bool, &'static str> {
+    if context.id != 1 || va & (PAGE_SIZE - 1) != 0 {
+        return Err("application absence check input invalid");
+    }
+    let index = ((va >> 12) & 0x1ff) as usize;
+    Ok(unsafe { context.page_table.add(index).read_volatile() } & PRESENT == 0)
+}
+
+pub fn unmap_application_page(
+    context: Context,
+    va: u64,
+    lease: Lease,
+    kernel_root: u64,
+) -> Result<(), &'static str> {
+    if context.id != 1
+        || crate::arch::x86_64::memory::validate_live(lease).is_err()
+        || lease.owner != context.id
+    {
+        return Err("application unmap lease invalid");
+    }
+    let index = ((va >> 12) & 0x1ff) as usize;
+    let pte = unsafe { context.page_table.add(index) };
+    let value = unsafe { pte.read_volatile() };
+    if value & PRESENT == 0 || value & 0x000f_ffff_ffff_f000 != lease.frame as u64 * PAGE_SIZE {
+        return Err("application PTE does not match lease");
+    }
+    unsafe {
+        pte.write_volatile(0);
+    }
+    paging::activate(context.root_physical);
+    unsafe {
+        core::arch::asm!("invlpg [{}]", in(reg) va, options(nostack, preserves_flags));
+    }
+    paging::activate(kernel_root);
+    Ok(())
+}
+
 pub fn map_scratch(
     context: Context,
     lease: Lease,

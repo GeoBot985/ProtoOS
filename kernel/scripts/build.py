@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import shutil
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +31,7 @@ def sha256(path: Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("baseline", "m03-standard", "m03-idle", "m03-fault"), default="baseline")
+    parser.add_argument("--mode", choices=("baseline", "m03-standard", "m03-idle", "m03-fault", "m04", "m04-fail-acquisition", "m04-fail-copy", "m04-fail-mapping", "m04-fail-permission", "m04-fail-entry-frame", "m04-fail-registration"), default="baseline")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", SOURCE_SHA):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the 40-character Git commit SHA being built")
@@ -47,14 +48,32 @@ def main() -> None:
         raise SystemExit("pinned Rust toolchain lacks x86_64-unknown-none target")
     cmd = ["cargo", "-Z", "bindeps", "build", "--manifest-path", str(ROOT / "Cargo.toml"), "--locked", "--release", "-p", "m01-image"]
     if args.mode != "baseline":
-        cmd += ["--features", f"kernel/{args.mode}"]
+        feature = "m04" if args.mode.startswith("m04") else args.mode
+        cmd += ["--features", f"kernel/{feature}"]
+    fail_at = {
+        "m04-fail-acquisition": "frame-acquisition",
+        "m04-fail-copy": "image-copy",
+        "m04-fail-mapping": "page-mapping",
+        "m04-fail-permission": "permission-check",
+        "m04-fail-entry-frame": "entry-frame",
+        "m04-fail-registration": "task-registration",
+    }.get(args.mode)
+    if fail_at:
+        env["PROTOOS_M04_FAIL_AT"] = fail_at
+    else:
+        env.pop("PROTOOS_M04_FAIL_AT", None)
     print("COMMAND:", " ".join(cmd), flush=True)
     subprocess.run(cmd, cwd=ROOT, env=env, check=True)
     image = ARTIFACTS / "m01-bios.img"
     if not image.is_file() or image.stat().st_size == 0:
         raise SystemExit(f"boot artifact missing or empty: {image}")
+    kernel_artifacts = list((TARGET / "x86_64-unknown-none/release/build/kernel").glob("*/artifact/bin/kernel"))
+    if not kernel_artifacts:
+        raise SystemExit("kernel ELF artifact missing from Cargo build output")
+    kernel_elf = max(kernel_artifacts, key=lambda path: path.stat().st_mtime_ns)
+    shutil.copy2(kernel_elf, ARTIFACTS / "kernel.elf")
     result = {
-        "schema": "protoos-m03-build-v1" if args.mode != "baseline" else "protoos-m01-build-v1",
+        "schema": "protoos-m04-build-v1" if args.mode.startswith("m04") else ("protoos-m03-build-v1" if args.mode != "baseline" else "protoos-m01-build-v1"),
         "mode": args.mode,
         "source_sha": SOURCE_SHA,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -64,6 +83,8 @@ def main() -> None:
         "artifact": str(image),
         "artifact_bytes": image.stat().st_size,
         "artifact_sha256": sha256(image),
+        "kernel_elf": str(ARTIFACTS / "kernel.elf"),
+        "kernel_elf_sha256": sha256(ARTIFACTS / "kernel.elf"),
         "exit_code": 0,
     }
     print(json.dumps(result, sort_keys=True, indent=2))
