@@ -7,7 +7,8 @@
 pub const SECTOR_SIZE: usize = 512;
 const ENTRY_SIZE: usize = 32;
 const MAX_PATH_DEPTH: usize = 32;
-const MAX_LFN_UNITS: usize = 260;
+pub const NAME_BUFFER_UNITS: usize = 260;
+const MAX_LFN_UNITS: usize = NAME_BUFFER_UNITS;
 
 pub trait BlockRead {
     fn sector_size(&self) -> u32;
@@ -44,6 +45,7 @@ pub enum Error {
     NotFound,
     IsDirectory,
     NotDirectory,
+    UnsupportedNameEncoding,
     FileTooLarge,
     BufferTooSmall,
 }
@@ -77,6 +79,7 @@ impl Error {
             Self::NotFound => "NOT_FOUND",
             Self::IsDirectory => "IS_DIRECTORY",
             Self::NotDirectory => "NOT_DIRECTORY",
+            Self::UnsupportedNameEncoding => "UNSUPPORTED_NAME_ENCODING",
             Self::FileTooLarge => "FILE_TOO_LARGE",
             Self::BufferTooSmall => "BUFFER_TOO_SMALL",
         }
@@ -124,6 +127,12 @@ pub struct Entry {
 }
 
 #[derive(Clone, Copy)]
+struct ParsedEntry {
+    entry: Entry,
+    name_len: Option<usize>,
+}
+
+#[derive(Clone, Copy)]
 enum DirectoryStart {
     FixedRoot,
     Cluster(u32),
@@ -165,7 +174,7 @@ impl<'a, D: BlockRead> Volume<'a, D> {
     pub fn open_file<'v>(
         &'v mut self,
         path: &str,
-        name_scratch: &mut [u16; MAX_LFN_UNITS],
+        name_scratch: &mut [u16; NAME_BUFFER_UNITS],
     ) -> Result<ReadFile<'v, 'a, D>, Error> {
         if path.is_empty() || !path.is_ascii() || path.len() > 4096 {
             return Err(Error::InvalidPath);
@@ -224,13 +233,90 @@ impl<'a, D: BlockRead> Volume<'a, D> {
         })
     }
 
+    /// Enumerate visible entries in a root or nested directory without allocating.
+    /// `name_buffer` is reused for each callback and is valid only for that call.
+    /// Entries are reported in on-disk order; deleted entries, volume labels, and
+    /// the `.`/`..` navigation entries are omitted. Names are ASCII in UTF-16
+    /// form. If a short name requires an unsupported OEM code page, enumeration
+    /// returns `UnsupportedNameEncoding` rather than silently omitting it.
+    /// Return `true` from `visit` to continue or `false` to stop after this entry.
+    /// The result is the number of entries delivered, including the stopping entry.
+    pub fn enumerate_directory<F>(
+        &mut self,
+        path: &str,
+        name_buffer: &mut [u16; NAME_BUFFER_UNITS],
+        mut visit: F,
+    ) -> Result<usize, Error>
+    where
+        F: FnMut(&[u16], Entry) -> bool,
+    {
+        let directory = self.directory_for_path(path, name_buffer)?;
+        self.walk_directory(directory, name_buffer, |name, entry| {
+            let name = name.ok_or(Error::UnsupportedNameEncoding)?;
+            Ok(visit(name, entry))
+        })
+    }
+
+    fn directory_for_path(
+        &mut self,
+        path: &str,
+        name_scratch: &mut [u16; MAX_LFN_UNITS],
+    ) -> Result<DirectoryStart, Error> {
+        if !path.is_ascii() || path.len() > 4096 {
+            return Err(Error::InvalidPath);
+        }
+        let mut directory = if self.geometry.kind == FatKind::Fat16 {
+            DirectoryStart::FixedRoot
+        } else {
+            DirectoryStart::Cluster(self.geometry.root_cluster)
+        };
+        let mut count = 0usize;
+        for component in path.split('/').filter(|part| !part.is_empty()) {
+            count += 1;
+            if count > MAX_PATH_DEPTH || !valid_component(component) {
+                return Err(Error::InvalidPath);
+            }
+            let entry = self.find_entry(directory, component, name_scratch)?;
+            if !entry.is_directory {
+                return Err(Error::NotDirectory);
+            }
+            if entry.first_cluster < 2 || !self.valid_cluster(entry.first_cluster) {
+                return Err(Error::DirectoryMalformed);
+            }
+            directory = DirectoryStart::Cluster(entry.first_cluster);
+        }
+        Ok(directory)
+    }
+
     fn find_entry(
         &mut self,
         directory: DirectoryStart,
         wanted: &str,
         name_scratch: &mut [u16; MAX_LFN_UNITS],
     ) -> Result<Entry, Error> {
+        let mut found = None;
+        self.walk_directory(directory, name_scratch, |name, entry| {
+            if name.is_some_and(|name| ascii_eq_utf16(wanted, name)) {
+                found = Some(entry);
+                Ok(false)
+            } else {
+                Ok(true)
+            }
+        })?;
+        found.ok_or(Error::NotFound)
+    }
+
+    fn walk_directory<F>(
+        &mut self,
+        directory: DirectoryStart,
+        name_scratch: &mut [u16; MAX_LFN_UNITS],
+        mut visit: F,
+    ) -> Result<usize, Error>
+    where
+        F: FnMut(Option<&[u16]>, Entry) -> Result<bool, Error>,
+    {
         let mut lfn = LfnState::new();
+        let mut count = 0usize;
         match directory {
             DirectoryStart::FixedRoot => {
                 for sector_index in 0..self.geometry.root_dir_sectors {
@@ -239,17 +325,23 @@ impl<'a, D: BlockRead> Volume<'a, D> {
                     self.read_volume_sector(sector, &mut bytes)?;
                     for raw in bytes.chunks_exact(ENTRY_SIZE) {
                         if raw[0] == 0x00 {
-                            return Err(Error::NotFound);
+                            return Ok(count);
                         }
-                        if let Some(entry) = parse_directory_entry(
+                        if let Some(parsed) = parse_directory_entry(
                             raw,
                             &mut lfn,
-                            wanted,
                             name_scratch,
                             self.geometry.kind,
                             self.geometry.cluster_count,
                         )? {
-                            return Ok(entry);
+                            let name = parsed.name_len.map(|len| &name_scratch[..len]);
+                            if name.is_some_and(is_dot_entry) {
+                                continue;
+                            }
+                            count = count.checked_add(1).ok_or(Error::Overflow)?;
+                            if !visit(name, parsed.entry)? {
+                                return Ok(count);
+                            }
                         }
                     }
                 }
@@ -269,17 +361,23 @@ impl<'a, D: BlockRead> Volume<'a, D> {
                         self.read_volume_sector(first_sector + sector_offset, &mut bytes)?;
                         for raw in bytes.chunks_exact(ENTRY_SIZE) {
                             if raw[0] == 0x00 {
-                                return Err(Error::NotFound);
+                                return Ok(count);
                             }
-                            if let Some(entry) = parse_directory_entry(
+                            if let Some(parsed) = parse_directory_entry(
                                 raw,
                                 &mut lfn,
-                                wanted,
                                 name_scratch,
                                 self.geometry.kind,
                                 self.geometry.cluster_count,
                             )? {
-                                return Ok(entry);
+                                let name = parsed.name_len.map(|len| &name_scratch[..len]);
+                                if name.is_some_and(is_dot_entry) {
+                                    continue;
+                                }
+                                count = count.checked_add(1).ok_or(Error::Overflow)?;
+                                if !visit(name, parsed.entry)? {
+                                    return Ok(count);
+                                }
                             }
                         }
                     }
@@ -289,7 +387,7 @@ impl<'a, D: BlockRead> Volume<'a, D> {
                 }
             }
         }
-        Err(Error::NotFound)
+        Ok(count)
     }
 
     fn read_volume_sector(
@@ -463,7 +561,13 @@ impl<D: BlockRead> ReadFile<'_, '_, D> {
         Ok(())
     }
 
+    /// Read from the current position. On `Err`, the file position and chain
+    /// cursor are unchanged and may be retried. The output buffer is unspecified
+    /// on `Err`, because sectors read before the failure may already be copied.
     pub fn read(&mut self, output: &mut [u8]) -> Result<usize, Error> {
+        // Cursor and chain state are committed only on success. A failed block
+        // read may already have populated part of `output`, which is unspecified
+        // on Err; the file position remains retryable at its original offset.
         if output.is_empty() || self.position >= self.size as u64 {
             return Ok(0);
         }
@@ -474,16 +578,19 @@ impl<D: BlockRead> ReadFile<'_, '_, D> {
         if target_cluster_index >= self.volume.geometry.cluster_count as u64 {
             return Err(Error::FileTooLarge);
         }
-        while self.cluster_index < target_cluster_index {
-            if !self.volume.advance_chain(
-                &mut self.current_cluster,
-                &mut self.slow,
-                &mut self.fast,
-                &mut self.steps,
-            )? {
+        let mut current_cluster = self.current_cluster;
+        let mut cluster_index = self.cluster_index;
+        let mut slow = self.slow;
+        let mut fast = self.fast;
+        let mut steps = self.steps;
+        while cluster_index < target_cluster_index {
+            if !self
+                .volume
+                .advance_chain(&mut current_cluster, &mut slow, &mut fast, &mut steps)?
+            {
                 return Err(Error::UnexpectedEndOfChain);
             }
-            self.cluster_index += 1;
+            cluster_index += 1;
         }
         let mut copied = 0usize;
         let mut absolute = self.position;
@@ -491,7 +598,7 @@ impl<D: BlockRead> ReadFile<'_, '_, D> {
             let within_cluster = absolute % cluster_bytes;
             let sector_index = (within_cluster / SECTOR_SIZE as u64) as u32;
             let sector_offset = (within_cluster % SECTOR_SIZE as u64) as usize;
-            let first_sector = self.volume.cluster_first_sector(self.current_cluster)?;
+            let first_sector = self.volume.cluster_first_sector(current_cluster)?;
             let mut bytes = [0u8; SECTOR_SIZE];
             self.volume
                 .read_volume_sector(first_sector + sector_index, &mut bytes)?;
@@ -502,17 +609,22 @@ impl<D: BlockRead> ReadFile<'_, '_, D> {
             absolute += amount as u64;
             if absolute < self.size as u64 && absolute % cluster_bytes == 0 {
                 if !self.volume.advance_chain(
-                    &mut self.current_cluster,
-                    &mut self.slow,
-                    &mut self.fast,
-                    &mut self.steps,
+                    &mut current_cluster,
+                    &mut slow,
+                    &mut fast,
+                    &mut steps,
                 )? {
                     return Err(Error::UnexpectedEndOfChain);
                 }
-                self.cluster_index += 1;
+                cluster_index += 1;
             }
         }
         self.position += copied as u64;
+        self.current_cluster = current_cluster;
+        self.cluster_index = cluster_index;
+        self.slow = slow;
+        self.fast = fast;
+        self.steps = steps;
         Ok(copied)
     }
 }
@@ -761,11 +873,10 @@ fn validate_backup<D: BlockRead>(
     let lba = start.checked_add(sector as u64).ok_or(Error::Overflow)?;
     let mut backup = [0u8; SECTOR_SIZE];
     device.read_blocks(lba, 1, &mut backup)?;
-    if backup[510..512] != primary[510..512]
-        || [11, 13, 14, 16, 17, 19, 22, 32, 36, 40, 42, 44]
-            .iter()
-            .any(|&i| primary[i] != backup[i])
-    {
+    // BPB bytes 11..52 contain the complete geometry and FAT32 extension
+    // fields, including high bytes of multi-byte values. OEM/reserved boot
+    // code and the extended volume label/signature are intentionally excluded.
+    if backup[11..52] != primary[11..52] || backup[510..512] != primary[510..512] {
         return Err(Error::InvalidBackupBootSector);
     }
     Ok(())
@@ -822,11 +933,10 @@ impl LfnState {
 fn parse_directory_entry(
     raw: &[u8],
     lfn: &mut LfnState,
-    wanted: &str,
     scratch: &mut [u16; MAX_LFN_UNITS],
     kind: FatKind,
     cluster_count: u32,
-) -> Result<Option<Entry>, Error> {
+) -> Result<Option<ParsedEntry>, Error> {
     if raw.len() != ENTRY_SIZE {
         return Err(Error::DirectoryMalformed);
     }
@@ -866,15 +976,14 @@ fn parse_directory_entry(
     }
     let candidate_lfn =
         lfn.valid && lfn.next_sequence == 0 && lfn.checksum == short_checksum(&raw[..11]);
-    let matches_lfn = if candidate_lfn {
-        decode_lfn(&lfn.units, scratch).is_some_and(|n| ascii_eq_utf16(wanted, &scratch[..n]))
+    let name_len = if candidate_lfn {
+        decode_lfn(&lfn.units, scratch)
     } else {
-        false
-    };
-    let matches_short = short_name_matches(&raw[..11], raw[12], wanted);
-    let matched = matches_lfn || matches_short;
+        None
+    }
+    .or_else(|| short_name_to_utf16(&raw[..11], raw[12], scratch));
     lfn.reset();
-    if !matched || raw[11] & 0x08 != 0 || raw[11] & 0x02 != 0 {
+    if raw[11] & 0x08 != 0 || raw[11] & 0x02 != 0 {
         return Ok(None);
     }
     let low_cluster = le16(raw, 26)? as u32;
@@ -890,11 +999,14 @@ fn parse_directory_entry(
     if first_cluster != 0 && (first_cluster < 2 || first_cluster > cluster_count + 1) {
         return Err(Error::InvalidCluster);
     }
-    Ok(Some(Entry {
-        first_cluster,
-        size: le32(raw, 28)?,
-        is_directory: raw[11] & 0x10 != 0,
-        attributes: raw[11],
+    Ok(Some(ParsedEntry {
+        entry: Entry {
+            first_cluster,
+            size: le32(raw, 28)?,
+            is_directory: raw[11] & 0x10 != 0,
+            attributes: raw[11],
+        },
+        name_len,
     }))
 }
 
@@ -928,8 +1040,11 @@ fn ascii_eq_utf16(ascii: &str, utf16: &[u16]) -> bool {
             .zip(utf16)
             .all(|(a, b)| a.eq_ignore_ascii_case(&(*b as u8)))
 }
-fn short_name_matches(raw: &[u8], nt_case: u8, wanted: &str) -> bool {
-    let mut name = [0u8; 12];
+fn short_name_to_utf16(
+    raw: &[u8],
+    nt_case: u8,
+    output: &mut [u16; MAX_LFN_UNITS],
+) -> Option<usize> {
     let mut length = 0usize;
     let base_end = raw[..8]
         .iter()
@@ -942,29 +1057,36 @@ fn short_name_matches(raw: &[u8], nt_case: u8, wanted: &str) -> bool {
         .map(|i| i + 1)
         .unwrap_or(0);
     for (i, &b) in raw[..base_end].iter().enumerate() {
-        name[length] = if i == 0 && b == 0x05 { 0xe5 } else { b };
-        if nt_case & 0x08 != 0 {
-            name[length] = name[length].to_ascii_lowercase();
+        let byte = if i == 0 && b == 0x05 { 0xe5 } else { b };
+        if !(0x20..=0x7e).contains(&byte) {
+            return None;
         }
+        output[length] = if nt_case & 0x08 != 0 {
+            byte.to_ascii_lowercase() as u16
+        } else {
+            byte as u16
+        };
         length += 1;
     }
     if ext_end != 0 {
-        name[length] = b'.';
+        output[length] = b'.' as u16;
         length += 1;
         for &b in &raw[8..8 + ext_end] {
-            name[length] = if nt_case & 0x10 != 0 {
-                b.to_ascii_lowercase()
+            if !(0x20..=0x7e).contains(&b) {
+                return None;
+            }
+            output[length] = if nt_case & 0x10 != 0 {
+                b.to_ascii_lowercase() as u16
             } else {
-                b
+                b as u16
             };
             length += 1;
         }
     }
-    wanted.len() == length
-        && wanted
-            .bytes()
-            .zip(&name[..length])
-            .all(|(a, b)| a.eq_ignore_ascii_case(b))
+    (length > 0).then_some(length)
+}
+fn is_dot_entry(name: &[u16]) -> bool {
+    name == [b'.' as u16] || name == [b'.' as u16, b'.' as u16]
 }
 fn short_checksum(name: &[u8]) -> u8 {
     name.iter()

@@ -68,17 +68,50 @@ def validate(text: str, exit_code: int | None, expected: str | None) -> dict:
               "S01|G0|CPL3_WRITE|DENIED|PASS", "S01|G0|ALLOCATOR|NO_ALLOCATE_OR_RELEASE|PASS",
               "S01|G0|PASS", "M02|BOOT|PASS", "M01|BOOT|PASS"]
     if expected is None:
-        specific = ["S01|FS|GEOMETRY|", "S01|FS|NESTED_LFN|PASS", "S01|FS|EMPTY_FILE|PASS",
-                    "S01|FS|FRAGMENTED_READ|PASS", "S01|FS|READ_ONLY|PASS", "S01|FS|PASS"]
-        detail = all(line in text for line in specific)
+        specific = ["S01|FS|ROOT_ENUM|PASS", "S01|FS|NESTED_ENUM|PASS",
+                    "S01|FS|MISSING_PATH|PASS", "S01|FS|NESTED_LFN|PASS",
+                    "S01|FS|EMPTY_FILE|PASS", "S01|FS|FRAGMENTED_READ|PASS",
+                    "S01|FS|READ_ONLY|PASS", "S01|FS|PASS"]
     else:
         specific = ["S01|FS|REJECT|IDENTIFIED|PASS", expected, "S01|FS|NEGATIVE|PASS"]
-        detail = all(line in text for line in specific)
+    lines = text.splitlines()
     pass_markers = common + specific
-    counts = {marker: text.count(marker) for marker in pass_markers}
-    passed = exit_code == 33 and detail and all(count >= 1 for count in counts.values()) and "|FAIL|" not in text and "|PANIC|" not in text
+    counts = {marker: lines.count(marker) for marker in pass_markers}
+    substring_counts = {marker: text.count(marker) for marker in pass_markers}
+    geometry = [line for line in lines if line.startswith("S01|FS|GEOMETRY|")]
+    valid_geometry = len(geometry) == 1 and geometry[0] in (
+        "S01|FS|GEOMETRY|FAT16|PASS", "S01|FS|GEOMETRY|FAT32|PASS")
+    known_errors = {
+        "FAT12_UNSUPPORTED", "UNSUPPORTED_PARTITION_SCHEME", "OVERLAPPING_PARTITIONS",
+        "INVALID_PARTITION", "INVALID_BOOT_SECTOR", "INVALID_GEOMETRY", "INVALID_FSINFO",
+        "INVALID_BACKUP_BOOT", "MIRROR_CONFLICT", "FREE_CLUSTER", "RESERVED_CLUSTER",
+        "BAD_CLUSTER", "INVALID_CLUSTER", "CLUSTER_CYCLE",
+    }
+    error_lines = [line for line in lines if line in known_errors]
+    errors_match = (error_lines == []) if expected is None else (error_lines == [expected])
+    error_substrings = {code: text.count(code) for code in known_errors}
+    error_substrings_match = all(
+        count == (1 if code == expected else 0)
+        for code, count in error_substrings.items()
+    )
+    positive_only = ("S01|FS|PASS", "S01|FS|ROOT_ENUM|PASS", "S01|FS|NESTED_ENUM|PASS",
+                     "S01|FS|MISSING_PATH|PASS", "S01|FS|NESTED_LFN|PASS",
+                     "S01|FS|EMPTY_FILE|PASS", "S01|FS|FRAGMENTED_READ|PASS",
+                     "S01|FS|READ_ONLY|PASS", "S01|FS|GEOMETRY|FAT16|PASS",
+                     "S01|FS|GEOMETRY|FAT32|PASS")
+    negative_only = ("S01|FS|REJECT|IDENTIFIED|PASS", "S01|FS|NEGATIVE|PASS")
+    mode_markers_match = (not any(marker in lines for marker in negative_only)) if expected is None else (
+        not any(marker in lines for marker in positive_only) and not geometry)
+    unexpected_failure = any("|FAIL|" in line or "|PANIC|" in line for line in lines)
+    passed = (exit_code == 33 and all(count == 1 for count in counts.values())
+              and all(count == 1 for count in substring_counts.values())
+              and valid_geometry == (expected is None) and errors_match
+              and error_substrings_match and mode_markers_match and not unexpected_failure)
     return {"pass": passed, "exit_code": exit_code, "expected_debug_exit": 33,
-            "marker_counts": counts, "expected_error_code": expected, "unexpected_failure_marker": "|FAIL|" in text}
+            "marker_counts": counts, "marker_substring_counts": substring_counts,
+            "geometry_markers": geometry, "error_markers": error_lines,
+            "error_substring_counts": error_substrings,
+            "expected_error_code": expected, "unexpected_failure_marker": unexpected_failure}
 
 
 def run_case(name: str, mode: str, image_path: Path, expected_error: str | None, build_no: int, runs_per_case: int) -> dict:

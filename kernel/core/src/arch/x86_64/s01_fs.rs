@@ -95,6 +95,43 @@ pub fn run(length: u64) -> ! {
         fail("unsupported-mounted-geometry");
     }
     let mut scratch = [0u16; 260];
+    let mut root_has_big = false;
+    let mut root_has_dir = false;
+    let mut root_has_empty = false;
+    let root_count = volume
+        .enumerate_directory("", &mut scratch, |name, entry| {
+            root_has_big |= name_is(name, "BIG.BIN") && !entry.is_directory;
+            root_has_dir |= name_is(name, "DIR") && entry.is_directory;
+            root_has_empty |= name_is(name, "EMPTY.BIN") && entry.size == 0;
+            true
+        })
+        .unwrap_or_else(|error| fail_error("root-enumeration", error));
+    if root_count < 4 || !root_has_big || !root_has_dir || !root_has_empty {
+        fail("root-enumeration-contents");
+    }
+    crate::serial::line("S01|FS|ROOT_ENUM|PASS");
+
+    let mut nested_has_lfn = false;
+    let nested_count = volume
+        .enumerate_directory("DIR/SUB", &mut scratch, |name, entry| {
+            nested_has_lfn |= name_is(name, "Long Name.txt") && !entry.is_directory;
+            true
+        })
+        .unwrap_or_else(|error| fail_error("nested-enumeration", error));
+    if nested_count != 1 || !nested_has_lfn {
+        fail("nested-enumeration-contents");
+    }
+    crate::serial::line("S01|FS|NESTED_ENUM|PASS");
+
+    if volume.enumerate_directory("MISSING", &mut scratch, |_, _| true) != Err(Error::NotFound)
+        || volume.open_file("MISSING.BIN", &mut scratch).err() != Some(Error::NotFound)
+        || volume.enumerate_directory("BIG.BIN", &mut scratch, |_, _| true)
+            != Err(Error::NotDirectory)
+    {
+        fail("missing-path-or-not-directory-semantics");
+    }
+    crate::serial::line("S01|FS|MISSING_PATH|PASS");
+
     let mut nested = volume
         .open_file("DIR/SUB/Long Name.txt", &mut scratch)
         .unwrap_or_else(|error| fail_error("nested-lfn-open", error));
@@ -164,6 +201,14 @@ pub fn run(length: u64) -> ! {
 fn emit_rejection(error: Error) {
     crate::serial::line("S01|FS|REJECT|IDENTIFIED|PASS");
     crate::serial::line(error.code());
+}
+
+fn name_is(name: &[u16], expected: &str) -> bool {
+    name.len() == expected.len()
+        && name
+            .iter()
+            .zip(expected.bytes())
+            .all(|(actual, expected)| *actual == expected as u16)
 }
 
 fn fail_error(context: &'static str, error: Error) -> ! {

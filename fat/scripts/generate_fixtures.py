@@ -59,6 +59,7 @@ def populate(path: Path, offset_bytes: int, fat_bits: int, big_bytes: int, prefi
     payloads = OUT / "payloads"
     payloads.mkdir(exist_ok=True)
     (payloads / "nested.txt").write_bytes(b"ProtoOS S-01 nested LFN fixture\r\n")
+    (payloads / "fallback.txt").write_bytes(b"Malformed LFN fallback fixture\r\n")
     (payloads / "empty.bin").write_bytes(b"")
     filler_size = 128 * 1024 if fat_bits == 16 else 1024 * 1024
     filler_count = 48 if fat_bits == 16 else 50
@@ -79,6 +80,7 @@ def populate(path: Path, offset_bytes: int, fat_bits: int, big_bytes: int, prefi
     run([mmd, "-i", image_arg, "::DIR"])
     run([mmd, "-i", image_arg, "::DIR/SUB"])
     run([mcopy, "-i", image_arg, str(payloads / "nested.txt"), "::DIR/SUB/Long Name.txt"])
+    run([mcopy, "-i", image_arg, str(payloads / "fallback.txt"), "::Fallback Name.txt"])
     run([mcopy, "-i", image_arg, str(payloads / "empty.bin"), "::EMPTY.BIN"])
     run([mcopy, "-i", image_arg, *map(str, filler_paths), "::"])
     run([mdel, "-i", image_arg, *[f"::F{i:02}.DAT" for i in range(1, filler_count, 2)]])
@@ -162,6 +164,76 @@ def mutate_byte(path: Path, offset: int, value: int) -> None:
         stream.seek(offset); stream.write(bytes([value]))
 
 
+def xor_byte(path: Path, offset: int, mask: int = 1) -> None:
+    with path.open("r+b") as stream:
+        stream.seek(offset)
+        current = stream.read(1)
+        if len(current) != 1:
+            raise RuntimeError(f"cannot mutate missing byte at {offset}")
+        stream.seek(offset)
+        stream.write(bytes([current[0] ^ mask]))
+
+
+def root_lfn_entry(path: Path, target_name: str) -> tuple[bytes, list[int]]:
+    """Find an ASCII root LFN and its short alias in a FAT16 image."""
+    with path.open("rb") as stream:
+        boot = stream.read(512)
+        bps = struct.unpack_from("<H", boot, 11)[0]
+        reserved = struct.unpack_from("<H", boot, 14)[0]
+        fats = boot[16]
+        fat_sectors = struct.unpack_from("<H", boot, 22)[0]
+        root_entries = struct.unpack_from("<H", boot, 17)[0]
+        if bps != 512 or root_entries == 0 or fat_sectors == 0:
+            raise RuntimeError("root_lfn_entry expects a FAT16 fixture")
+        root_start = (reserved + fats * fat_sectors) * bps
+        stream.seek(root_start)
+        root = stream.read(root_entries * 32)
+    entries = [root[i:i + 32] for i in range(0, len(root), 32)]
+    positions = [root_start + i * 32 for i in range(len(entries))]
+    for short_index, short in enumerate(entries):
+        if not short or short[0] == 0:
+            break
+        if short[11] == 0x0f or short[0] == 0xe5:
+            continue
+        lfn_indices: list[int] = []
+        index = short_index - 1
+        while index >= 0 and entries[index][11] == 0x0f:
+            lfn_indices.append(index)
+            index -= 1
+        if not lfn_indices:
+            continue
+        pieces: dict[int, list[int]] = {}
+        for index in lfn_indices:
+            raw = entries[index]
+            sequence = raw[0] & 0x1f
+            pieces[sequence] = [struct.unpack_from("<H", raw, field)[0]
+                                for field in (1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30)]
+        units = [unit for seq in sorted(pieces) for unit in pieces[seq]]
+        units = units[:next((i for i, unit in enumerate(units) if unit in (0, 0xffff)), len(units))]
+        try:
+            decoded = "".join(chr(unit) for unit in units)
+        except ValueError:
+            continue
+        if decoded == target_name:
+            return short[:11], [positions[i] for i in lfn_indices]
+    raise RuntimeError(f"could not find root LFN {target_name!r}")
+
+
+def corrupt_lfn_checksum(path: Path, target_name: str) -> str:
+    short_name, lfn_positions = root_lfn_entry(path, target_name)
+    # The last LFN slot immediately before the SFN is enough to invalidate the
+    # whole LFN sequence while leaving the valid short entry untouched.
+    checksum_at = lfn_positions[0] + 13
+    with path.open("r+b") as stream:
+        stream.seek(checksum_at)
+        current = stream.read(1)[0]
+        stream.seek(checksum_at)
+        stream.write(bytes([current ^ 0x01]))
+    base = short_name[:8].decode("ascii").rstrip()
+    ext = short_name[8:11].decode("ascii").rstrip()
+    return base + ("." + ext if ext else "")
+
+
 def get_big_cluster(path: Path) -> tuple[int, int, int, int]:
     with path.open("rb") as stream:
         boot = stream.read(512)
@@ -208,6 +280,19 @@ def main() -> None:
     fat16 = OUT / "fat16-raw.img"
     create_image(fat16, 8 * 1024 * 1024, 16)
     pos16 = populate(fat16, 0, 16, 3_500_000, "f16")
+    fallback_lfn = OUT / "fat16-lfn-fallback.img"
+    shutil.copyfile(fat16, fallback_lfn)
+    fallback_short_name = corrupt_lfn_checksum(fallback_lfn, "Fallback Name.txt")
+    (OUT / "fat16-lfn-fallback.shortname").write_text(fallback_short_name + "\n", encoding="ascii")
+    review_fixtures = {
+        "malformed_lfn_fallback": {
+            "image": fallback_lfn.name,
+            "image_sha256": digest(fallback_lfn),
+            "long_name": "Fallback Name.txt",
+            "short_name": fallback_short_name,
+            "payload_sha256": digest(OUT / "payloads/fallback.txt"),
+        }
+    }
 
     fat32 = OUT / "fat32-raw.img"
     create_image(fat32, 64 * 1024 * 1024, 32)
@@ -234,6 +319,23 @@ def main() -> None:
     negatives["bad_fsinfo"] = {"image": fsinfo.name, "image_sha256": digest(fsinfo), "expected_error": "InvalidFsInfo"}
     backup = copy_corrupt(fat32, "bad-backup-boot.img", lambda p: mutate_byte(p, 6 * 512 + 510, 0))
     negatives["bad_backup_boot"] = {"image": backup.name, "image_sha256": digest(backup), "expected_error": "InvalidBackupBootSector"}
+    backup_high_bytes = {
+        "backup_bytes_per_sector_high": 12,
+        "backup_reserved_sectors_high": 15,
+        "backup_total_sectors_high": 35,
+        "backup_fat_size_high": 39,
+    }
+    for name, field_offset in backup_high_bytes.items():
+        target = copy_corrupt(
+            fat32,
+            f"{name.replace('_', '-')}.img",
+            lambda p, o=field_offset: xor_byte(p, 6 * 512 + o),
+        )
+        negatives[name] = {
+            "image": target.name,
+            "image_sha256": digest(target),
+            "expected_error": "InvalidBackupBootSector",
+        }
 
     first, reserved, fat_sectors, clusters = get_big_cluster(fat16)
     corruption_values = {
@@ -266,6 +368,7 @@ def main() -> None:
             "mcopy": subprocess.check_output([str(MTOOLS / "mcopy"), "-V"], text=True, stderr=subprocess.STDOUT).splitlines()[0],
         },
         "positive": {"fat16_raw": pos16, "fat32_raw": pos32, "fat16_mbr_primary_0": pos_mbr},
+        "review_fixtures": review_fixtures,
         "negative": negatives, "commands": COMMANDS,
     }
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")

@@ -1,9 +1,10 @@
 use protoos_fat_ro::{BlockRead, Error, FatKind, SECTOR_SIZE, Selection, Volume};
-use std::{env, fs, path::PathBuf};
+use std::{cell::Cell, env, fs, path::PathBuf, rc::Rc};
 
 struct Image {
     bytes: Vec<u8>,
     out_of_range_reads: usize,
+    fail_lba_once: Rc<Cell<Option<u64>>>,
 }
 impl Image {
     fn load(name: &str) -> Self {
@@ -11,6 +12,7 @@ impl Image {
         Self {
             bytes: fs::read(path).expect("read external-tool fixture"),
             out_of_range_reads: 0,
+            fail_lba_once: Rc::new(Cell::new(None)),
         }
     }
 }
@@ -30,6 +32,10 @@ impl BlockRead for Image {
             self.out_of_range_reads += 1;
             return Err(Error::OutOfRange);
         }
+        if self.fail_lba_once.get() == Some(lba) && count == 1 {
+            self.fail_lba_once.set(None);
+            return Err(Error::Io);
+        }
         let start = lba as usize * SECTOR_SIZE;
         output.copy_from_slice(&self.bytes[start..start + expected]);
         Ok(())
@@ -43,6 +49,21 @@ fn fixture_dir() -> PathBuf {
 }
 fn pattern(index: u64) -> u8 {
     ((index * 29 + 7) & 0xff) as u8
+}
+
+fn name_is(name: &[u16], expected: &str) -> bool {
+    name.len() == expected.len()
+        && name
+            .iter()
+            .zip(expected.bytes())
+            .all(|(actual, expected)| *actual == expected as u16)
+}
+
+fn fallback_short_name() -> String {
+    fs::read_to_string(fixture_dir().join("fat16-lfn-fallback.shortname"))
+        .expect("generator records the independently assigned short alias")
+        .trim()
+        .to_owned()
 }
 fn expected_error(name: &str) -> Error {
     match name {
@@ -72,6 +93,44 @@ fn verify_positive(name: &str, selection: Selection, kind: FatKind, big_size: u6
     assert_eq!(geometry.kind, kind);
     assert_eq!(geometry.bytes_per_sector, 512);
     assert!(geometry.cluster_count >= 4085);
+
+    let mut root_big = false;
+    let mut root_dir = false;
+    let mut root_empty = false;
+    let root_count = volume
+        .enumerate_directory("", &mut scratch, |name, entry| {
+            root_big |= name_is(name, "BIG.BIN") && !entry.is_directory;
+            root_dir |= name_is(name, "DIR") && entry.is_directory;
+            root_empty |= name_is(name, "EMPTY.BIN") && entry.size == 0;
+            true
+        })
+        .expect("enumerate root directory");
+    assert!(root_count >= 4);
+    assert!(root_big && root_dir && root_empty);
+    let mut nested_found = false;
+    assert_eq!(
+        volume
+            .enumerate_directory("DIR/SUB", &mut scratch, |name, entry| {
+                nested_found |= name_is(name, "Long Name.txt") && !entry.is_directory;
+                true
+            })
+            .expect("enumerate nested directory"),
+        1
+    );
+    assert!(nested_found);
+    assert_eq!(
+        volume.enumerate_directory("MISSING", &mut scratch, |_, _| true),
+        Err(Error::NotFound)
+    );
+    assert_eq!(
+        volume.enumerate_directory("BIG.BIN", &mut scratch, |_, _| true),
+        Err(Error::NotDirectory)
+    );
+    assert_eq!(
+        volume.open_file("MISSING.BIN", &mut scratch).err(),
+        Some(Error::NotFound)
+    );
+
     let mut nested = volume
         .open_file("DIR/SUB/Long Name.txt", &mut scratch)
         .expect("checked LFN nested path");
@@ -147,6 +206,84 @@ fn mbr_primary_zero_reads_volume_relative_to_partition() {
 }
 
 #[test]
+fn failed_second_cluster_read_keeps_file_cursor_retryable() {
+    let mut image = Image::load("fat16-raw.img");
+    let failure = image.fail_lba_once.clone();
+    let mut scratch = [0u16; 260];
+    let (geometry, entry) = {
+        let mut volume = Volume::mount(&mut image, Selection::Raw).unwrap();
+        let mut big = None;
+        volume
+            .enumerate_directory("/", &mut scratch, |name, entry| {
+                if name_is(name, "BIG.BIN") {
+                    big = Some(entry);
+                }
+                true
+            })
+            .unwrap();
+        (volume.geometry(), big.expect("BIG.BIN directory entry"))
+    };
+    assert!(!entry.is_directory);
+    assert!(entry.first_cluster >= 2);
+    let fat_byte = entry.first_cluster as usize * 2;
+    let fat_offset = geometry.reserved_sectors as usize * SECTOR_SIZE + fat_byte;
+    let second_cluster =
+        u16::from_le_bytes([image.bytes[fat_offset], image.bytes[fat_offset + 1]]) as u32;
+    assert!(second_cluster >= 2);
+    let second_lba = geometry.first_data_sector as u64
+        + (second_cluster - 2) as u64 * geometry.sectors_per_cluster as u64;
+
+    let mut volume = Volume::mount(&mut image, Selection::Raw).unwrap();
+    let mut file = volume.open_file("BIG.BIN", &mut scratch).unwrap();
+    failure.set(Some(second_lba));
+    let mut bytes = [0u8; 1024];
+    assert_eq!(file.read(&mut bytes), Err(Error::Io));
+    assert_eq!(
+        failure.get(),
+        None,
+        "the injected second-cluster fault fired"
+    );
+    assert_eq!(
+        file.position(),
+        0,
+        "failed read does not advance the cursor"
+    );
+    assert_eq!(file.read(&mut bytes), Ok(bytes.len()));
+    assert_eq!(file.position(), bytes.len() as u64);
+    for (index, byte) in bytes.iter().enumerate() {
+        assert_eq!(*byte, pattern(index as u64), "retry byte {index}");
+    }
+}
+
+#[test]
+fn malformed_lfn_falls_back_to_valid_short_name() {
+    let mut image = Image::load("fat16-lfn-fallback.img");
+    let alias = fallback_short_name();
+    let mut scratch = [0u16; 260];
+    let mut volume = Volume::mount(&mut image, Selection::Raw).unwrap();
+    let mut saw_alias = false;
+    let mut saw_bad_long_name = false;
+    volume
+        .enumerate_directory("", &mut scratch, |name, _| {
+            saw_alias |= name_is(name, &alias);
+            saw_bad_long_name |= name_is(name, "Fallback Name.txt");
+            true
+        })
+        .expect("malformed LFN does not make the directory unreadable");
+    assert!(
+        saw_alias,
+        "valid SFN remains available after LFN corruption"
+    );
+    assert!(!saw_bad_long_name, "invalid LFN is not exposed");
+    let mut file = volume
+        .open_file(&alias, &mut scratch)
+        .expect("short alias remains openable after malformed LFN");
+    let mut bytes = [0u8; 64];
+    let count = file.read(&mut bytes).unwrap();
+    assert_eq!(&bytes[..count], b"Malformed LFN fallback fixture\r\n");
+}
+
+#[test]
 fn corruption_matrix_is_rejected_at_mount_or_read() {
     let cases = [
         (
@@ -170,6 +307,30 @@ fn corruption_matrix_is_rejected_at_mount_or_read() {
         ("bad-fsinfo.img", "InvalidFsInfo", Selection::Raw, false),
         (
             "bad-backup-boot.img",
+            "InvalidBackupBootSector",
+            Selection::Raw,
+            false,
+        ),
+        (
+            "backup-bytes-per-sector-high.img",
+            "InvalidBackupBootSector",
+            Selection::Raw,
+            false,
+        ),
+        (
+            "backup-reserved-sectors-high.img",
+            "InvalidBackupBootSector",
+            Selection::Raw,
+            false,
+        ),
+        (
+            "backup-total-sectors-high.img",
+            "InvalidBackupBootSector",
+            Selection::Raw,
+            false,
+        ),
+        (
+            "backup-fat-size-high.img",
             "InvalidBackupBootSector",
             Selection::Raw,
             false,

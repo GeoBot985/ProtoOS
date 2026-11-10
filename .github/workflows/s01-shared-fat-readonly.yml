@@ -76,6 +76,13 @@ jobs:
           cargo check --manifest-path fat/Cargo.toml --locked --target x86_64-unknown-none \
             2>&1 | tee "$M01_EVIDENCE_DIR/fat-no-std-check.log"
 
+      - name: Run S-01 QEMU validator mutation controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 kernel/scripts/test_verify_s01_qemu.py 2>&1 | \
+            tee "$M01_EVIDENCE_DIR/s01-validator-controls.log"
+
       - name: Run all FAT16/FAT32, MBR, and corruption cases in QEMU
         shell: bash
         run: |
