@@ -1,0 +1,96 @@
+name: M-03 execution lifecycle
+
+on:
+  pull_request:
+    paths:
+      - "kernel/**"
+      - "docs/milestones/M-03-EXECUTION-LIFECYCLE.md"
+      - ".github/workflows/m03-execution-lifecycle.yml"
+  push:
+    branches: [main, milestone/m03-execution-lifecycle]
+    paths:
+      - "kernel/**"
+      - "docs/milestones/M-03-EXECUTION-LIFECYCLE.md"
+      - ".github/workflows/m03-execution-lifecycle.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  execution-lifecycle:
+    name: Host validation and nine cold QEMU boots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      PROTOOS_M01_SOURCE_SHA: ${{ github.sha }}
+      RUSTUP_TOOLCHAIN: nightly-2026-11-08
+      M01_CACHE_DIR: ${{ runner.temp }}/protoos-m03
+      M03_EVIDENCE_DIR: ${{ runner.temp }}/protoos-m03/evidence
+    steps:
+      - name: Check out the exact source revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Install pinned QEMU 8.2.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes qemu-system-x86=1:8.2.2+ds-0ubuntu1.18
+          qemu-system-x86_64 --version
+          dpkg-query --show --showformat='${Package} ${Version}\n' qemu-system-x86
+
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install nightly-2026-11-08 --profile minimal \
+            --component llvm-tools-preview --component rust-src --component rustfmt \
+            --target x86_64-unknown-none
+          rustc --version --verbose
+          cargo --version
+
+      - name: Check formatting
+        shell: bash
+        run: |
+          set -euo pipefail
+          find kernel -type f -name '*.rs' -print0 | \
+            xargs -0 rustfmt --edition 2024 --check
+
+      - name: Run shared lifecycle state tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$M03_EVIDENCE_DIR"
+          rustc --edition 2024 --test kernel/tests/m03_lifecycle_host.rs \
+            -o "$RUNNER_TEMP/m03-lifecycle-host-tests"
+          "$RUNNER_TEMP/m03-lifecycle-host-tests" 2>&1 | \
+            tee "$M03_EVIDENCE_DIR/host-lifecycle-tests.log"
+
+      - name: Run existing M-01 and M-02 validator tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$M03_EVIDENCE_DIR"
+          python3 -m unittest discover -s kernel/tests -v 2>&1 | \
+            tee "$M03_EVIDENCE_DIR/host-validator-tests.log"
+
+      - name: Build all modes and validate nine QEMU boots
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$M03_EVIDENCE_DIR"
+          python3 kernel/scripts/verify_m03.py --runs-per-mode 3 --timeout 20 2>&1 | \
+            tee "$M03_EVIDENCE_DIR/ci-m03-verification.log"
+
+      - name: Upload build, raw serial logs and structured evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: m03-execution-lifecycle-${{ github.sha }}
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            ${{ runner.temp }}/protoos-m03/artifacts/*
+            ${{ runner.temp }}/protoos-m03/evidence/**

@@ -22,6 +22,13 @@ static mut LAST_FAULT_CPL: u64 = 0;
 static mut LAST_FAULT_ADDRESS: u64 = 0;
 static mut LAST_FAULT_ERROR: u64 = 0;
 
+#[unsafe(no_mangle)]
+pub static mut M03_ACTIVE: u8 = 0;
+#[unsafe(no_mangle)]
+pub static mut M03_ACTIVE_KERNEL_RSP: u64 = 0;
+#[unsafe(no_mangle)]
+pub static mut M03_IDLE_RSP: u64 = 0;
+
 #[derive(Clone, Copy)]
 pub struct UserOutcome {
     pub completed: bool,
@@ -112,6 +119,7 @@ static mut TSS: Tss = Tss::new();
 static mut IDT: [Gate; 256] = [Gate::missing(); 256];
 static mut RING0_STACK: Stack = Stack([0; 16 * 1024]);
 static mut DOUBLE_FAULT_STACK: Stack = Stack([0; 16 * 1024]);
+static mut NMI_STACK: Stack = Stack([0; 16 * 1024]);
 static mut EXPECTING_PAGE_FAULT: bool = false;
 
 unsafe extern "C" {
@@ -148,11 +156,18 @@ unsafe extern "C" {
     fn m01_isr29();
     fn m01_isr30();
     fn m01_isr31();
+    fn m01_isr32();
     fn m01_isr128();
     fn m01_isr129();
+    fn m01_isr130();
     fn m01_privileged_pf_probe();
     fn m01_privileged_pf_recover();
     fn m01_enter_user(entry: u64, stack: u64);
+    fn m03_enter_tasks(
+        frame: *mut crate::arch::x86_64::m03::TrapFrame,
+        xstate: *const u8,
+        idle_rsp: u64,
+    );
 }
 
 global_asm!(
@@ -202,8 +217,10 @@ ISR_NOERR 28
 ISR_ERR 29
 ISR_ERR 30
 ISR_NOERR 31
+ISR_NOERR 32
 ISR_NOERR 128
 ISR_NOERR 129
+ISR_NOERR 130
 
 .global m01_exception_common
 m01_exception_common:
@@ -224,6 +241,68 @@ m01_exception_common:
     push r14
     push r15
     mov r12, rsp
+    mov rax, [r12 + 120]
+    cmp rax, 32
+    je .Lm03_dispatch
+    cmp rax, 130
+    je .Lm03_dispatch
+    cmp byte ptr [rip + M03_ACTIVE], 0
+    je .Lm01_dispatch
+    cmp rax, 2
+    je .Lm01_dispatch
+    cmp rax, 32
+    jae .Lm01_dispatch
+    test qword ptr [r12 + 144], 3
+    jz .Lm01_dispatch
+.Lm03_dispatch:
+    mov rdi, r12
+    mov rsi, [r12 + 120]
+    fxsave64 [rip + M03_TRAP_XSTATE]
+    and rsp, -16
+    call m03_exception_dispatch
+    movabs rdx, 0x4d303345584954
+    cmp rax, rdx
+    je .Lm03_exit
+    movabs rdx, 0x4d303349444c45
+    cmp rax, rdx
+    je .Lm03_idle
+    mov r10, qword ptr [rip + M03_RETURN_XSTATE_PTR]
+    fxrstor64 [r10]
+    mov rsp, rax
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 16
+    iretq
+.Lm03_idle:
+    mov rsp, qword ptr [rip + M03_IDLE_RSP]
+.Lm03_idle_wait:
+    sti
+    hlt
+    cli
+    jmp .Lm03_idle_wait
+.Lm03_exit:
+    mov rsp, qword ptr [rip + M03_ACTIVE_KERNEL_RSP]
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    pop rbp
+    ret
+.Lm01_dispatch:
     mov rdi, [r12 + 120]
     mov rsi, [r12 + 128]
     mov rdx, [r12 + 136]
@@ -424,9 +503,15 @@ pub unsafe fn install() -> Result<(), &'static str> {
             .cast::<u8>()
             .add(core::mem::size_of::<Stack>()) as u64
     };
+    let nmi_top = unsafe {
+        core::ptr::addr_of_mut!(NMI_STACK)
+            .cast::<u8>()
+            .add(core::mem::size_of::<Stack>()) as u64
+    };
     unsafe {
         core::ptr::addr_of_mut!((*tss).rsp0).write_unaligned(ring0_top);
         core::ptr::addr_of_mut!((*tss).ist[0]).write_unaligned(df_top);
+        core::ptr::addr_of_mut!((*tss).ist[1]).write_unaligned(nmi_top);
         gdt.add(0).write_volatile(0);
         gdt.add(1).write_volatile(KERNEL_CODE);
         gdt.add(2).write_volatile(KERNEL_DATA);
@@ -487,6 +572,11 @@ pub unsafe fn install() -> Result<(), &'static str> {
     let idt = core::ptr::addr_of_mut!(IDT).cast::<Gate>();
     for vector in 0..32 {
         let gate = Gate::interrupt(handlers[vector] as u64, if vector == 8 { 1 } else { 0 });
+        let gate = if vector == 2 {
+            Gate::interrupt(handlers[vector] as u64, 2)
+        } else {
+            gate
+        };
         unsafe {
             idt.add(vector).write_unaligned(gate);
         }
@@ -507,6 +597,44 @@ pub unsafe fn install() -> Result<(), &'static str> {
         asm!("lidt [{}]", in(reg) &idt_pointer, options(readonly, nostack, preserves_flags));
     }
     Ok(())
+}
+
+pub unsafe fn install_m03_vectors() {
+    unsafe {
+        core::ptr::addr_of_mut!(M03_ACTIVE).write_volatile(0);
+        let idt = core::ptr::addr_of_mut!(IDT).cast::<Gate>();
+        idt.add(32)
+            .write_unaligned(Gate::interrupt(m01_isr32 as *const () as u64, 0));
+        let mut task_gate = Gate::interrupt(m01_isr130 as *const () as u64, 0);
+        task_gate.attributes = 0xee;
+        idt.add(130).write_unaligned(task_gate);
+    }
+}
+
+pub fn kernel_stack_top() -> u64 {
+    unsafe {
+        core::ptr::addr_of!(RING0_STACK)
+            .cast::<u8>()
+            .add(core::mem::size_of::<Stack>()) as u64
+    }
+}
+
+pub unsafe fn set_task_rsp0(stack_top: u64) {
+    unsafe {
+        core::ptr::addr_of_mut!(TSS.rsp0).write_unaligned(stack_top);
+    }
+}
+
+pub fn task_rsp0() -> u64 {
+    unsafe { core::ptr::addr_of!(TSS.rsp0).read_unaligned() }
+}
+
+pub unsafe fn enter_m03(
+    frame: *mut crate::arch::x86_64::m03::TrapFrame,
+    xstate: *const u8,
+    idle_rsp: u64,
+) {
+    unsafe { m03_enter_tasks(frame, xstate, idle_rsp) }
 }
 
 pub unsafe fn test_privileged_page_fault() {
@@ -645,6 +773,37 @@ m01_enter_user:
     push 0x2
     push 0x23
     push rdi
+    iretq
+
+.global m03_enter_tasks
+m03_enter_tasks:
+    push rbp
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov qword ptr [rip + M03_ACTIVE_KERNEL_RSP], rsp
+    mov qword ptr [rip + M03_IDLE_RSP], rdx
+    mov qword ptr [rip + M03_RETURN_XSTATE_PTR], rsi
+    fxrstor64 [rsi]
+    mov rsp, rdi
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 16
     iretq
 "#
 );

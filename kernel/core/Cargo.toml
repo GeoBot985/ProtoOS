@@ -3,5 +3,11 @@ name = "kernel"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+default = []
+m03-standard = []
+m03-idle = []
+m03-fault = []
+
 [dependencies]
 bootloader_api = "=0.11.17"

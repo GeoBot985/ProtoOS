@@ -57,6 +57,12 @@ pub struct Context {
     pub reserved_frames: [u64; 8],
 }
 
+impl Context {
+    pub fn scratch_virtual(&self) -> u64 {
+        self.scratch_virtual
+    }
+}
+
 #[derive(Clone, Copy)]
 pub enum ScratchProtection {
     ReadWriteNx,

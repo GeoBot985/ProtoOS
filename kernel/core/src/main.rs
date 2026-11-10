@@ -1,6 +1,13 @@
 #![no_std]
 #![no_main]
 
+#[cfg(any(
+    all(feature = "m03-standard", feature = "m03-idle"),
+    all(feature = "m03-standard", feature = "m03-fault"),
+    all(feature = "m03-idle", feature = "m03-fault"),
+))]
+compile_error!("select exactly one M-03 execution mode");
+
 use bootloader_api::{BootInfo, BootloaderConfig, config::Mapping, entry_point};
 
 const BOOTLOADER_CONFIG: BootloaderConfig = {
@@ -15,6 +22,7 @@ entry_point!(kernel_main, config = &BOOTLOADER_CONFIG);
 
 mod arch;
 mod frames;
+mod m03_state;
 pub use arch::x86_64::boot::{exit_qemu, serial};
 use arch::x86_64::{boot, contexts, exceptions, m02, memory, paging};
 
@@ -249,6 +257,18 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     }
     serial::line("M01|TEST|SENTINELS|INTACT|PASS");
     m02::run(user_contexts, kernel_root, boot_snapshot);
+
+    #[cfg(feature = "m03-standard")]
+    arch::x86_64::m03::run(
+        user_contexts,
+        kernel_root,
+        arch::x86_64::m03::Mode::Standard,
+    );
+    #[cfg(feature = "m03-idle")]
+    arch::x86_64::m03::run(user_contexts, kernel_root, arch::x86_64::m03::Mode::Idle);
+    #[cfg(feature = "m03-fault")]
+    arch::x86_64::m03::run(user_contexts, kernel_root, arch::x86_64::m03::Mode::Fault);
+
     serial::line("M01|BOOT|SERIAL_OK");
     serial::line("M01|BOOT|PASS");
     exit_qemu(0x10)
