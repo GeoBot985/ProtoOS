@@ -6,4 +6,4 @@ build = "build.rs"
 
 [build-dependencies]
 bootloader = { version = "=0.11.17", default-features = false, features = ["bios"] }
-kernel = { path = "../core", artifact = "bin", target = "x86_64-unknown-none" }
+kernel = { path = "../core", artifact = "bin", target = "x86_64-unknown-none", default-features = false }

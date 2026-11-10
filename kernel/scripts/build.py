@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import argparse
 from datetime import datetime, timezone
 import json
 import os
@@ -28,6 +29,9 @@ def sha256(path: Path) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("baseline", "m03-standard", "m03-idle", "m03-fault"), default="baseline")
+    args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", SOURCE_SHA):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the 40-character Git commit SHA being built")
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -42,13 +46,16 @@ def main() -> None:
     if "x86_64-unknown-none" not in targets.splitlines():
         raise SystemExit("pinned Rust toolchain lacks x86_64-unknown-none target")
     cmd = ["cargo", "-Z", "bindeps", "build", "--manifest-path", str(ROOT / "Cargo.toml"), "--locked", "--release", "-p", "m01-image"]
+    if args.mode != "baseline":
+        cmd += ["--features", f"kernel/{args.mode}"]
     print("COMMAND:", " ".join(cmd), flush=True)
     subprocess.run(cmd, cwd=ROOT, env=env, check=True)
     image = ARTIFACTS / "m01-bios.img"
     if not image.is_file() or image.stat().st_size == 0:
         raise SystemExit(f"boot artifact missing or empty: {image}")
     result = {
-        "schema": "protoos-m01-build-v1",
+        "schema": "protoos-m03-build-v1" if args.mode != "baseline" else "protoos-m01-build-v1",
+        "mode": args.mode,
         "source_sha": SOURCE_SHA,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "rustc": rustc,
