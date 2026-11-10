@@ -26,11 +26,16 @@ jobs:
     env:
       PROTOOS_M01_SOURCE_SHA: ${{ github.sha }}
       RUSTUP_TOOLCHAIN: nightly-2026-11-08
-      M01_CACHE_DIR: ${{ runner.temp }}/protoos-m03
-      M03_EVIDENCE_DIR: ${{ runner.temp }}/protoos-m03/evidence
     steps:
       - name: Check out the exact source revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Configure isolated evidence paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "M01_CACHE_DIR=$RUNNER_TEMP/protoos-m03" >> "$GITHUB_ENV"
+          echo "M03_EVIDENCE_DIR=$RUNNER_TEMP/protoos-m03/evidence" >> "$GITHUB_ENV"
 
       - name: Install pinned QEMU 8.2.2
         shell: bash
