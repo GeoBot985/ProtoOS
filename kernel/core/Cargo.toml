@@ -14,6 +14,13 @@ s01 = []
 s01-mbr = []
 s01-negative = []
 s01-mbr-negative = []
+r2 = []
+r2-positive = ["r2"]
+r2-fault-read = ["r2"]
+r2-fault-write = ["r2"]
+r2-invalid-selector = ["r2"]
+r2-invalid-entry = ["r2"]
+r2-wrong-result = ["r2"]
 
 [dependencies]
 bootloader_api = "=0.11.17"

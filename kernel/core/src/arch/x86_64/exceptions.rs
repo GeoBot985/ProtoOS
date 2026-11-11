@@ -5,6 +5,8 @@ const KERNEL_CODE: u64 = 0x00af_9a00_0000_ffff;
 const KERNEL_DATA: u64 = 0x00cf_9200_0000_ffff;
 const USER_DATA: u64 = 0x00cf_f200_0000_ffff;
 const USER_CODE: u64 = 0x00af_fa00_0000_ffff;
+#[cfg(feature = "r2")]
+const R2_COMPAT_CODE: u64 = 0x00cf_fa00_0000_ffff;
 const TSS_TYPE_PRESENT: u64 = 0x89 << 40;
 const USER_RETURN_MAGIC: u64 = 0x4d30_3055_5345_52;
 const USER_FAULT_MAGIC: u64 = 0x4d30_3046_4155_4c54;
@@ -28,6 +30,21 @@ pub static mut M03_ACTIVE: u8 = 0;
 pub static mut M03_ACTIVE_KERNEL_RSP: u64 = 0;
 #[unsafe(no_mangle)]
 pub static mut M03_IDLE_RSP: u64 = 0;
+#[cfg(feature = "r2")]
+#[unsafe(no_mangle)]
+pub static mut R2_SAVED_DS: u16 = 0;
+#[cfg(feature = "r2")]
+#[unsafe(no_mangle)]
+pub static mut R2_SAVED_ES: u16 = 0;
+#[cfg(feature = "r2")]
+#[unsafe(no_mangle)]
+pub static mut R2_SAVED_SS: u16 = 0;
+#[cfg(feature = "r2")]
+#[unsafe(no_mangle)]
+pub static mut R2_SAVED_RFLAGS: u64 = 0;
+#[cfg(feature = "r2")]
+#[unsafe(no_mangle)]
+pub static mut R2_RESTORED_RFLAGS: u64 = 0;
 
 #[derive(Clone, Copy)]
 pub struct UserOutcome {
@@ -114,7 +131,7 @@ struct DescriptorPointer {
 #[repr(C, align(16))]
 struct Stack([u8; 16 * 1024]);
 
-static mut GDT: [u64; 7] = [0; 7];
+static mut GDT: [u64; 8] = [0; 8];
 static mut TSS: Tss = Tss::new();
 static mut IDT: [Gate; 256] = [Gate::missing(); 256];
 static mut RING0_STACK: Stack = Stack([0; 16 * 1024]);
@@ -173,6 +190,12 @@ unsafe extern "C" {
     fn s01_privileged_fetch_probe(address: u64);
     fn s01_privileged_fetch_recover();
     fn m01_enter_user(entry: u64, stack: u64);
+    #[cfg(feature = "r2")]
+    fn r2_enter_compat32(entry: u32, stack: u32, selector: u16);
+    #[cfg(feature = "r2")]
+    fn r2_isr14();
+    #[cfg(feature = "r2")]
+    fn r2_isr132();
     fn m03_enter_tasks(
         frame: *mut crate::arch::x86_64::m03::TrapFrame,
         xstate: *const u8,
@@ -194,6 +217,21 @@ m01_isr\n:
 m01_isr\n:
     push \n
     jmp m01_exception_common
+.endm
+
+.macro R2_ISR_ERR n
+.global r2_isr\n
+r2_isr\n:
+    push \n
+    jmp r2_exception_common
+.endm
+
+.macro R2_ISR_NOERR n
+.global r2_isr\n
+r2_isr\n:
+    push 0
+    push \n
+    jmp r2_exception_common
 .endm
 ISR_NOERR 0
 ISR_NOERR 1
@@ -232,6 +270,78 @@ ISR_NOERR 128
 ISR_NOERR 129
 ISR_NOERR 130
 ISR_NOERR 131
+R2_ISR_ERR 14
+R2_ISR_NOERR 132
+
+.global r2_exception_common
+r2_exception_common:
+    cld
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rbp
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+    mov rdi, rsp
+    and rsp, -16
+    call r2_exception_dispatch
+    mov rsp, qword ptr [rip + R2_ACTIVE_KERNEL_RSP]
+    push qword ptr [rip + R2_SAVED_RFLAGS]
+    popfq
+    pushfq
+    pop rax
+    mov qword ptr [rip + R2_RESTORED_RFLAGS], rax
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    pop rbp
+    mov ax, word ptr [rip + R2_SAVED_DS]
+    mov ds, ax
+    mov ax, word ptr [rip + R2_SAVED_ES]
+    mov es, ax
+    ret
+
+.global r2_enter_compat32
+r2_enter_compat32:
+    push rbp
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov ax, ds
+    mov word ptr [rip + R2_SAVED_DS], ax
+    mov ax, es
+    mov word ptr [rip + R2_SAVED_ES], ax
+    mov ax, ss
+    mov word ptr [rip + R2_SAVED_SS], ax
+    pushfq
+    pop rax
+    mov qword ptr [rip + R2_SAVED_RFLAGS], rax
+    mov ax, 0x1b
+    mov ds, ax
+    mov es, ax
+    mov qword ptr [rip + R2_ACTIVE_KERNEL_RSP], rsp
+    push 0x1b
+    mov eax, esi
+    push rax
+    push 0x2
+    movzx eax, dx
+    push rax
+    mov eax, edi
+    push rax
+    iretq
 
 .global m01_exception_common
 m01_exception_common:
@@ -553,9 +663,11 @@ pub unsafe fn install() -> Result<(), &'static str> {
             | (((base >> 24) & 0xff) << 56);
         gdt.add(5).write_volatile(low);
         gdt.add(6).write_volatile(base >> 32);
+        #[cfg(feature = "r2")]
+        gdt.add(7).write_volatile(R2_COMPAT_CODE);
     }
     let gdt_pointer = DescriptorPointer {
-        limit: (7 * 8 - 1) as u16,
+        limit: ((if cfg!(feature = "r2") { 8 } else { 7 }) * 8 - 1) as u16,
         base: gdt as u64,
     };
     unsafe {
@@ -624,6 +736,56 @@ pub unsafe fn install() -> Result<(), &'static str> {
         asm!("lidt [{}]", in(reg) &idt_pointer, options(readonly, nostack, preserves_flags));
     }
     Ok(())
+}
+
+#[cfg(feature = "r2")]
+#[derive(Clone, Copy)]
+pub struct R2IdtSnapshot([Gate; 2]);
+
+/// Install only the R2 completion and guest page-fault gates, preserving all
+/// existing exception and completion vectors for restoration after the probe.
+#[cfg(feature = "r2")]
+pub unsafe fn install_r2_vectors() -> R2IdtSnapshot {
+    let idt = core::ptr::addr_of_mut!(IDT).cast::<Gate>();
+    let saved = unsafe { [idt.add(14).read_unaligned(), idt.add(132).read_unaligned()] };
+    let mut fault_gate = Gate::interrupt(r2_isr14 as *const () as u64, 0);
+    fault_gate.attributes = 0x8e;
+    let mut completion_gate = Gate::interrupt(r2_isr132 as *const () as u64, 0);
+    completion_gate.attributes = 0xee;
+    unsafe {
+        idt.add(14).write_unaligned(fault_gate);
+        idt.add(132).write_unaligned(completion_gate);
+    }
+    R2IdtSnapshot(saved)
+}
+
+#[cfg(feature = "r2")]
+pub unsafe fn restore_r2_vectors(snapshot: R2IdtSnapshot) {
+    let idt = core::ptr::addr_of_mut!(IDT).cast::<Gate>();
+    unsafe {
+        idt.add(14).write_unaligned(snapshot.0[0]);
+        idt.add(132).write_unaligned(snapshot.0[1]);
+    }
+}
+
+#[cfg(feature = "r2")]
+pub unsafe fn enter_r2_compat32(entry: u32, stack: u32, selector: u16) {
+    unsafe { r2_enter_compat32(entry, stack, selector) }
+}
+
+#[cfg(feature = "r2")]
+pub fn r2_compat_descriptor_valid() -> bool {
+    let code = R2_COMPAT_CODE;
+    let data = USER_DATA;
+    code & (1 << 47) != 0
+        && (code >> 45) & 3 == 3
+        && code & (1 << 43) != 0
+        && code & (1 << 53) == 0
+        && code & (1 << 54) != 0
+        && (code >> 52) & 0xf == 0xc
+        && data & (1 << 47) != 0
+        && (data >> 45) & 3 == 3
+        && data & (1 << 54) != 0
 }
 
 pub unsafe fn install_m03_vectors() {

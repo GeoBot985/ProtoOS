@@ -7,10 +7,53 @@
     all(feature = "m03-idle", feature = "m03-fault"),
     all(
         any(feature = "m03-standard", feature = "m03-idle", feature = "m03-fault"),
-        feature = "m04",
+        any(feature = "m04", feature = "r2"),
     )
 ))]
-compile_error!("select at most one M-03/M-04 execution mode");
+compile_error!("select at most one M-03/M-04/R-02 execution mode");
+#[cfg(all(feature = "r2", feature = "m04"))]
+compile_error!("R2 and M-04 are independent test modes");
+#[cfg(any(
+    all(feature = "r2-positive", feature = "r2-fault-read"),
+    all(feature = "r2-positive", feature = "r2-fault-write"),
+    all(feature = "r2-positive", feature = "r2-invalid-selector"),
+    all(feature = "r2-positive", feature = "r2-invalid-entry"),
+    all(feature = "r2-positive", feature = "r2-wrong-result"),
+    all(feature = "r2-fault-read", feature = "r2-fault-write"),
+    all(feature = "r2-fault-read", feature = "r2-invalid-selector"),
+    all(feature = "r2-fault-read", feature = "r2-invalid-entry"),
+    all(feature = "r2-fault-read", feature = "r2-wrong-result"),
+    all(feature = "r2-fault-write", feature = "r2-invalid-selector"),
+    all(feature = "r2-fault-write", feature = "r2-invalid-entry"),
+    all(feature = "r2-fault-write", feature = "r2-wrong-result"),
+    all(feature = "r2-invalid-selector", feature = "r2-invalid-entry"),
+    all(feature = "r2-invalid-selector", feature = "r2-wrong-result"),
+    all(feature = "r2-invalid-entry", feature = "r2-wrong-result"),
+    all(feature = "r2-invalid-entry", feature = "r2-invalid-selector"),
+    all(
+        feature = "r2",
+        not(any(
+            feature = "r2-positive",
+            feature = "r2-fault-read",
+            feature = "r2-fault-write",
+            feature = "r2-invalid-selector",
+            feature = "r2-invalid-entry",
+            feature = "r2-wrong-result"
+        ))
+    )
+))]
+compile_error!("select exactly one R2 test mode");
+#[cfg(all(
+    feature = "r2",
+    any(
+        feature = "s01-g0",
+        feature = "s01",
+        feature = "s01-mbr",
+        feature = "s01-negative",
+        feature = "s01-mbr-negative"
+    )
+))]
+compile_error!("R2 modes run independently of S-01 modes");
 #[cfg(all(
     feature = "s01-g0",
     any(
@@ -334,12 +377,22 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     #[cfg(feature = "m04")]
     arch::x86_64::m04::run(user_contexts, kernel_root);
 
+    #[cfg(feature = "r2")]
+    {
+        serial::line("M01|BOOT|SERIAL_OK");
+        serial::line("M01|BOOT|PASS");
+    }
+
+    #[cfg(feature = "r2")]
+    arch::x86_64::r2::run(user_contexts, kernel_root);
+
     #[cfg(not(any(
         feature = "s01-g0",
         feature = "s01",
         feature = "s01-mbr",
         feature = "s01-negative",
-        feature = "s01-mbr-negative"
+        feature = "s01-mbr-negative",
+        feature = "r2"
     )))]
     {
         serial::line("M01|BOOT|SERIAL_OK");

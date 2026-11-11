@@ -653,6 +653,11 @@ pub unsafe fn supervisor_sentinel() -> u64 {
 pub fn supervisor_sentinel_value() -> u64 {
     SUPERVISOR_SENTINEL
 }
+
+#[cfg(feature = "r2")]
+pub fn supervisor_sentinel_physical() -> Result<u64, &'static str> {
+    page_phys(core::ptr::addr_of!(SUPERVISOR_PAGE) as u64)
+}
 pub fn initial_data_value() -> u64 {
     DATA_SENTINEL
 }

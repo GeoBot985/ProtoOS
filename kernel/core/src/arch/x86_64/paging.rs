@@ -425,6 +425,22 @@ pub fn seed_supervisor_entries(root: *mut u64) {
     }
 }
 
+/// Copy the existing supervisor identity subtree's first PDPT entry for the
+/// R2 private root. The lower-level U/S bit remains clear even though that
+/// experiment root temporarily needs a user-enabled PML4[0].
+#[cfg(feature = "r2")]
+pub fn supervisor_identity_pdpt_entry_zero() -> Result<u64, &'static str> {
+    let entry = unsafe {
+        core::ptr::addr_of!(IDENTITY_PDPT)
+            .cast::<u64>()
+            .read_volatile()
+    };
+    if entry & PRESENT == 0 || entry & USER != 0 {
+        return Err("identity subtree is absent or not supervisor-only");
+    }
+    Ok(entry)
+}
+
 pub fn activate(root_physical: u64) {
     unsafe {
         asm!("mov cr3, {}", in(reg) root_physical, options(nostack, preserves_flags));
