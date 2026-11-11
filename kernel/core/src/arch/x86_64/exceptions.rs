@@ -203,29 +203,15 @@ unsafe extern "C" {
     );
 }
 
+#[cfg(feature = "r2")]
 global_asm!(
     r#"
-.macro ISR_NOERR n
-.global m01_isr\n
-m01_isr\n:
-    push 0
-    push \n
-    jmp m01_exception_common
-.endm
-.macro ISR_ERR n
-.global m01_isr\n
-m01_isr\n:
-    push \n
-    jmp m01_exception_common
-.endm
-
 .macro R2_ISR_ERR n
 .global r2_isr\n
 r2_isr\n:
     push \n
     jmp r2_exception_common
 .endm
-
 .macro R2_ISR_NOERR n
 .global r2_isr\n
 r2_isr\n:
@@ -233,43 +219,6 @@ r2_isr\n:
     push \n
     jmp r2_exception_common
 .endm
-ISR_NOERR 0
-ISR_NOERR 1
-ISR_NOERR 2
-ISR_NOERR 3
-ISR_NOERR 4
-ISR_NOERR 5
-ISR_NOERR 6
-ISR_NOERR 7
-ISR_ERR 8
-ISR_NOERR 9
-ISR_ERR 10
-ISR_ERR 11
-ISR_ERR 12
-ISR_ERR 13
-ISR_ERR 14
-ISR_NOERR 15
-ISR_NOERR 16
-ISR_ERR 17
-ISR_NOERR 18
-ISR_NOERR 19
-ISR_NOERR 20
-ISR_ERR 21
-ISR_NOERR 22
-ISR_NOERR 23
-ISR_NOERR 24
-ISR_NOERR 25
-ISR_NOERR 26
-ISR_NOERR 27
-ISR_NOERR 28
-ISR_ERR 29
-ISR_ERR 30
-ISR_NOERR 31
-ISR_NOERR 32
-ISR_NOERR 128
-ISR_NOERR 129
-ISR_NOERR 130
-ISR_NOERR 131
 R2_ISR_ERR 14
 R2_ISR_NOERR 132
 
@@ -342,6 +291,62 @@ r2_enter_compat32:
     mov eax, edi
     push rax
     iretq
+"#
+);
+
+global_asm!(
+    r#"
+.macro ISR_NOERR n
+.global m01_isr\n
+m01_isr\n:
+    push 0
+    push \n
+    jmp m01_exception_common
+.endm
+.macro ISR_ERR n
+.global m01_isr\n
+m01_isr\n:
+    push \n
+    jmp m01_exception_common
+.endm
+
+ISR_NOERR 0
+ISR_NOERR 1
+ISR_NOERR 2
+ISR_NOERR 3
+ISR_NOERR 4
+ISR_NOERR 5
+ISR_NOERR 6
+ISR_NOERR 7
+ISR_ERR 8
+ISR_NOERR 9
+ISR_ERR 10
+ISR_ERR 11
+ISR_ERR 12
+ISR_ERR 13
+ISR_ERR 14
+ISR_NOERR 15
+ISR_NOERR 16
+ISR_ERR 17
+ISR_NOERR 18
+ISR_NOERR 19
+ISR_NOERR 20
+ISR_ERR 21
+ISR_NOERR 22
+ISR_NOERR 23
+ISR_NOERR 24
+ISR_NOERR 25
+ISR_NOERR 26
+ISR_NOERR 27
+ISR_NOERR 28
+ISR_ERR 29
+ISR_ERR 30
+ISR_NOERR 31
+ISR_NOERR 32
+ISR_NOERR 128
+ISR_NOERR 129
+ISR_NOERR 130
+ISR_NOERR 131
 
 .global m01_exception_common
 m01_exception_common:
