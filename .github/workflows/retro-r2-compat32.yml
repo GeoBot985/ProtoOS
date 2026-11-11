@@ -8,7 +8,7 @@ on:
       - "docs/retro/R2-COMPAT32-*.md"
       - ".github/workflows/retro-r2-compat32.yml"
   push:
-    branches: [work/retro-r2-compat32]
+    branches: [codex/retro-r2-compat32]
   workflow_dispatch:
 
 permissions: {}
