@@ -95,6 +95,7 @@ pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64) -> ! {
             }
             crate::serial::line("R2|G0|DESCRIPTOR-MAP|PASS");
             if matches!(mode, Mode::InvalidSelector | Mode::InvalidEntry) {
+                let state_before = capture_kernel_state();
                 let (selector, entry) = match mode {
                     Mode::InvalidSelector => (0x23, CODE_VA as u32),
                     _ => (COMPAT_CODE, 0x4000_0000),
@@ -107,7 +108,7 @@ pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64) -> ! {
                 } else {
                     "R2|G2|INVALID-ENTRY|REJECTED|PASS"
                 });
-                verify_kernel_continuation(user_contexts, kernel_root);
+                verify_rejected_entry_state(state_before, user_contexts, kernel_root);
                 crate::serial::line("R2|INTEGRITY|KERNEL-SIBLING|PASS");
                 crate::serial::line("R2|MODE|PASS");
                 crate::exit_qemu(0x10);
@@ -389,6 +390,86 @@ fn verify_kernel_continuation(user_contexts: [contexts::Context; 2], kernel_root
     crate::serial::hex("R2|CPU|POST-CR0|", cr0);
     crate::serial::hex("R2|CPU|POST-EFER|", efer);
     crate::serial::line("R2|CPU|RESTORED|PASS");
+    verify_64bit_cpl3_continuation(user_contexts, kernel_root);
+}
+
+#[derive(Clone, Copy)]
+struct KernelState {
+    cs: u16,
+    ds: u16,
+    es: u16,
+    ss: u16,
+    rflags: u64,
+    cr0: u64,
+    efer: u64,
+    cr3: u64,
+}
+
+fn capture_kernel_state() -> KernelState {
+    let cs: u16;
+    let ds: u16;
+    let es: u16;
+    let ss: u16;
+    let rflags: u64;
+    let cr3: u64;
+    unsafe {
+        asm!(
+            "mov {cs:x}, cs", "mov {ds:x}, ds", "mov {es:x}, es", "mov {ss:x}, ss",
+            cs = out(reg) cs, ds = out(reg) ds, es = out(reg) es, ss = out(reg) ss,
+            options(nomem, nostack, preserves_flags)
+        );
+        asm!("pushfq", "pop {}", out(reg) rflags, options(nomem, preserves_flags));
+        asm!("mov {}, cr3", out(reg) cr3, options(nomem, nostack, preserves_flags));
+    }
+    let (cr0, _, efer) = super::boot::cpu_state();
+    KernelState {
+        cs,
+        ds,
+        es,
+        ss,
+        rflags,
+        cr0,
+        efer,
+        cr3,
+    }
+}
+
+fn verify_rejected_entry_state(
+    before: KernelState,
+    user_contexts: [contexts::Context; 2],
+    kernel_root: u64,
+) {
+    let after = capture_kernel_state();
+    if before.cs != 0x08
+        || before.cs & 3 != 0
+        || before.cr3 != kernel_root
+        || before.cr0 & (1 << 31) == 0
+        || before.efer & (1 << 10) == 0
+        || after.cs != before.cs
+        || after.ds != before.ds
+        || after.es != before.es
+        || after.ss != before.ss
+        || after.cr0 != before.cr0
+        || after.efer != before.efer
+        || after.cr3 != before.cr3
+        || after.rflags & 2 == 0
+        || after.rflags & (3 << 12) != 0
+    {
+        fail("rejected compatibility entry changed or invalidated kernel CPU state");
+    }
+    crate::serial::hex("R2|CPU|POST-CS|", after.cs as u64);
+    crate::serial::hex("R2|CPU|POST-DS|", after.ds as u64);
+    crate::serial::hex("R2|CPU|POST-ES|", after.es as u64);
+    crate::serial::hex("R2|CPU|POST-SS|", after.ss as u64);
+    crate::serial::hex("R2|CPU|POST-RFLAGS|", after.rflags);
+    crate::serial::hex("R2|CPU|POST-CR0|", after.cr0);
+    crate::serial::hex("R2|CPU|POST-EFER|", after.efer);
+    crate::serial::hex("R2|CPU|POST-CR3|", after.cr3);
+    crate::serial::line("R2|CPU|REJECTED-STATE|PASS");
+    verify_64bit_cpl3_continuation(user_contexts, kernel_root);
+}
+
+fn verify_64bit_cpl3_continuation(user_contexts: [contexts::Context; 2], kernel_root: u64) {
     let a_value = unsafe { contexts::read_data(user_contexts[0]) };
     let b_value = unsafe { contexts::read_data(user_contexts[1]) };
     unsafe {

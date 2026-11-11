@@ -31,7 +31,12 @@ MODE_MARKERS = {
     "r2-invalid-entry": ["R2|MODE|invalid-entry|START", "R2|G0|DESCRIPTOR-MAP|PASS", "R2|G2|INVALID-ENTRY|REJECTED|PASS"],
     "r2-wrong-result": ["R2|MODE|wrong-result|START", "R2|G0|DESCRIPTOR-MAP|PASS", "R2|G2|WRONG-RESULT|OBSERVED|00000000deadbeef", "R2|G2|WRONG-RESULT|REJECTED|PASS"],
 }
-TAIL_MARKERS = ["R2|CPU|RESTORED|PASS", "R2|REGRESSION|64BIT-CPL3|PASS", "R2|INTEGRITY|KERNEL-SIBLING|PASS", "R2|MODE|PASS"]
+TAIL_MARKERS = ["R2|REGRESSION|64BIT-CPL3|PASS", "R2|INTEGRITY|KERNEL-SIBLING|PASS", "R2|MODE|PASS"]
+REJECTION_STATE_MARKERS = [
+    "R2|CPU|POST-CS|", "R2|CPU|POST-DS|", "R2|CPU|POST-ES|", "R2|CPU|POST-SS|",
+    "R2|CPU|POST-RFLAGS|", "R2|CPU|POST-CR0|", "R2|CPU|POST-EFER|", "R2|CPU|POST-CR3|",
+    "R2|CPU|REJECTED-STATE|PASS",
+]
 
 
 def sha256(path: Path) -> str:
@@ -43,7 +48,48 @@ def sha256(path: Path) -> str:
 
 
 def expected_markers(mode: str) -> list[str]:
-    return BASE_MARKERS + MODE_MARKERS[mode] + TAIL_MARKERS
+    if mode in ("r2-invalid-selector", "r2-invalid-entry"):
+        mode_tail = REJECTION_STATE_MARKERS
+    else:
+        mode_tail = ["R2|CPU|RESTORED|PASS"]
+    return BASE_MARKERS + MODE_MARKERS[mode] + mode_tail + TAIL_MARKERS
+
+
+def rejected_kernel_state_valid(mode: str, serial: str) -> bool:
+    if mode not in ("r2-invalid-selector", "r2-invalid-entry"):
+        return True
+    fields = {
+        "cs": r"R2\|CPU\|POST-CS\|([0-9a-f]{16})",
+        "ds": r"R2\|CPU\|POST-DS\|([0-9a-f]{16})",
+        "es": r"R2\|CPU\|POST-ES\|([0-9a-f]{16})",
+        "ss": r"R2\|CPU\|POST-SS\|([0-9a-f]{16})",
+        "rflags": r"R2\|CPU\|POST-RFLAGS\|([0-9a-f]{16})",
+        "cr0": r"R2\|CPU\|POST-CR0\|([0-9a-f]{16})",
+        "efer": r"R2\|CPU\|POST-EFER\|([0-9a-f]{16})",
+        "cr3": r"R2\|CPU\|POST-CR3\|([0-9a-f]{16})",
+    }
+    values = {}
+    for field, pattern in fields.items():
+        matches = re.findall(rf"^{pattern}$", serial, re.M)
+        if len(matches) != 1:
+            return False
+        values[field] = int(matches[0], 16)
+    return (
+        values["cs"] == 0x08
+        and values["cs"] & 3 == 0
+        and values["rflags"] & 2 != 0
+        and values["rflags"] & (3 << 12) == 0
+        and values["cr0"] & (1 << 31) != 0
+        and values["efer"] & (1 << 10) != 0
+        and values["cr3"] != 0
+    )
+
+
+def transition_marker_valid(mode: str, serial: str) -> bool:
+    rejected = mode in ("r2-invalid-selector", "r2-invalid-entry")
+    expected = "R2|CPU|REJECTED-STATE|PASS" if rejected else "R2|CPU|RESTORED|PASS"
+    forbidden = "R2|CPU|RESTORED|PASS" if rejected else "R2|CPU|REJECTED-STATE|PASS"
+    return serial.count(expected) == 1 and serial.count(forbidden) == 0
 
 
 def validate_output(mode: str, serial: str, exit_code: int | None, timed_out: bool) -> dict:
@@ -62,6 +108,8 @@ def validate_output(mode: str, serial: str, exit_code: int | None, timed_out: bo
         and all(value == 1 for value in counts.values())
         and all(a >= 0 and a < b for a, b in zip(positions, positions[1:]))
         and fault_target_valid
+        and rejected_kernel_state_valid(mode, serial)
+        and transition_marker_valid(mode, serial)
         and "R2|FAIL|" not in serial and "|PANIC|" not in serial
         and serial.count("M01|BOOT|PASS") == 1
         and serial.count("M02|BOOT|PASS") == 1
@@ -78,6 +126,8 @@ def validate_output(mode: str, serial: str, exit_code: int | None, timed_out: bo
         "compatibility_eip_and_rflags_valid": mode != "r2-positive" or (
             eip_match is not None and flags_match is not None
         ),
+        "rejected_kernel_state_valid": rejected_kernel_state_valid(mode, serial),
+        "transition_marker_valid": transition_marker_valid(mode, serial),
     }
 
 
