@@ -1,6 +1,6 @@
 # ProtoOS Retro — Experimental Track
 
-**Status:** EXPERIMENTAL PLANNING / ENVIRONMENT BOOTSTRAP. No Retro execution architecture approved, no compatibility implementation or milestone accepted.  
+**Status:** R0 QEMU environment and three-boot baseline complete; optional Hyper-V qualification is blocked by current Windows management permissions. R1 CPU execution feasibility review complete. No Retro execution architecture is selected, no compatibility implementation is authorized by this work, and no Retro milestone is accepted. See [R0 report](R0-ENVIRONMENT-REPORT.md), [R1 report](R1-CPU-EXECUTION-FEASIBILITY.md), and [owner decision dossier](OWNER-DECISION-DOSSIER.md).
 **Start:** 2026-11-11  
 **Base:** ProtoOS integrated `main` at `eee34b766e0f0015785f7e4ef7221185b6cafc5a` (including M-01–M-04 and S-01).  
 **Git branch:** `experiment/retro-native-execution`.  
