@@ -1,0 +1,15 @@
+{
+  "artifact": "/home/runner/work/_temp/protoos-m04/regressions/artifacts/m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "6e9762c8afa98c1fc6957dcf0e0569d64c9e0d9c8db0344efc502ec332d7d035",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "/home/runner/work/_temp/protoos-m04/regressions/artifacts/kernel.elf",
+  "kernel_elf_sha256": "db052070ca22ecf56c0a399eff4d63b3e157e46cbef8a5c78a2624a264168716",
+  "mode": "m03-standard",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-unknown-linux-gnu\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-m03-build-v1",
+  "source_sha": "1364521709d14bc65d8854146bd2f3862d59df7e",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-11-11T13:55:09.182467+00:00"
+}

@@ -1,0 +1,15 @@
+{
+  "artifact": "/home/geo/.cache/protoos-retro/r2/s01-final/kernel-build/artifacts/m01-bios.img",
+  "artifact_bytes": 4686848,
+  "artifact_sha256": "483d972761868dc40c42afe11eff2ab5304bf711051659c6bbf10c41789311d3",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "/home/geo/.cache/protoos-retro/r2/s01-final/kernel-build/artifacts/kernel.elf",
+  "kernel_elf_sha256": "fcf314d05289e2c4e49d898db8e2aecc746fcbd8894aed9f9ed46ddbdd5d8697",
+  "mode": "s01-negative",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-unknown-linux-gnu\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-s01-build-v1",
+  "source_sha": "def077725242f37141cbbfadfc116fcc93f80c7e",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-11-11T12:23:06.255280+00:00"
+}

@@ -1,0 +1,694 @@
+{
+  "commands": [
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/sbin/mkfs.fat",
+        "-F",
+        "16",
+        "-S",
+        "512",
+        "-s",
+        "1",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat16-raw.img"
+      ],
+      "exit_code": 0,
+      "output": "mkfs.fat 4.2 (2021-01-31)\n"
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mmd",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat16-raw.img",
+        "::DIR"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mmd",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat16-raw.img",
+        "::DIR/SUB"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat16-raw.img",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/nested.txt",
+        "::DIR/SUB/Long Name.txt"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat16-raw.img",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/fallback.txt",
+        "::Fallback Name.txt"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat16-raw.img",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/empty.bin",
+        "::EMPTY.BIN"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat16-raw.img",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F00.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F01.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F02.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F03.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F04.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F05.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F06.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F07.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F08.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F09.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F10.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F11.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F12.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F13.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F14.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F15.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F16.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F17.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F18.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F19.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F20.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F21.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F22.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F23.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F24.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F25.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F26.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F27.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F28.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F29.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F30.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F31.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F32.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F33.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F34.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F35.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F36.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F37.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F38.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F39.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F40.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F41.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F42.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F43.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F44.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F45.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F46.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F47.DAT",
+        "::"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mdel",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat16-raw.img",
+        "::F01.DAT",
+        "::F03.DAT",
+        "::F05.DAT",
+        "::F07.DAT",
+        "::F09.DAT",
+        "::F11.DAT",
+        "::F13.DAT",
+        "::F15.DAT",
+        "::F17.DAT",
+        "::F19.DAT",
+        "::F21.DAT",
+        "::F23.DAT",
+        "::F25.DAT",
+        "::F27.DAT",
+        "::F29.DAT",
+        "::F31.DAT",
+        "::F33.DAT",
+        "::F35.DAT",
+        "::F37.DAT",
+        "::F39.DAT",
+        "::F41.DAT",
+        "::F43.DAT",
+        "::F45.DAT",
+        "::F47.DAT"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat16-raw.img",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/big.bin",
+        "::BIG.BIN"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/sbin/mkfs.fat",
+        "-F",
+        "32",
+        "-S",
+        "512",
+        "-s",
+        "1",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat32-raw.img"
+      ],
+      "exit_code": 0,
+      "output": "mkfs.fat 4.2 (2021-01-31)\n"
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mmd",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat32-raw.img",
+        "::DIR"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mmd",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat32-raw.img",
+        "::DIR/SUB"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat32-raw.img",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/nested.txt",
+        "::DIR/SUB/Long Name.txt"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat32-raw.img",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/fallback.txt",
+        "::Fallback Name.txt"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat32-raw.img",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/empty.bin",
+        "::EMPTY.BIN"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat32-raw.img",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F00.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F01.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F02.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F03.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F04.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F05.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F06.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F07.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F08.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F09.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F10.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F11.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F12.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F13.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F14.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F15.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F16.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F17.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F18.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F19.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F20.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F21.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F22.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F23.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F24.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F25.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F26.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F27.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F28.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F29.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F30.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F31.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F32.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F33.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F34.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F35.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F36.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F37.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F38.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F39.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F40.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F41.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F42.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F43.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F44.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F45.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F46.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F47.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F48.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F49.DAT",
+        "::"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mdel",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat32-raw.img",
+        "::F01.DAT",
+        "::F03.DAT",
+        "::F05.DAT",
+        "::F07.DAT",
+        "::F09.DAT",
+        "::F11.DAT",
+        "::F13.DAT",
+        "::F15.DAT",
+        "::F17.DAT",
+        "::F19.DAT",
+        "::F21.DAT",
+        "::F23.DAT",
+        "::F25.DAT",
+        "::F27.DAT",
+        "::F29.DAT",
+        "::F31.DAT",
+        "::F33.DAT",
+        "::F35.DAT",
+        "::F37.DAT",
+        "::F39.DAT",
+        "::F41.DAT",
+        "::F43.DAT",
+        "::F45.DAT",
+        "::F47.DAT",
+        "::F49.DAT"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat32-raw.img",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/big.bin",
+        "::BIG.BIN"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/sbin/mkfs.fat",
+        "-F",
+        "16",
+        "-S",
+        "512",
+        "-s",
+        "1",
+        "--offset",
+        "2048",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/mbr-fat16.img",
+        "8192"
+      ],
+      "exit_code": 0,
+      "output": "mkfs.fat 4.2 (2021-01-31)\n"
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mmd",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/mbr-fat16.img@@1048576",
+        "::DIR"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mmd",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/mbr-fat16.img@@1048576",
+        "::DIR/SUB"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/mbr-fat16.img@@1048576",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/nested.txt",
+        "::DIR/SUB/Long Name.txt"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/mbr-fat16.img@@1048576",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/fallback.txt",
+        "::Fallback Name.txt"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/mbr-fat16.img@@1048576",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/empty.bin",
+        "::EMPTY.BIN"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/mbr-fat16.img@@1048576",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F00.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F01.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F02.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F03.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F04.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F05.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F06.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F07.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F08.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F09.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F10.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F11.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F12.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F13.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F14.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F15.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F16.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F17.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F18.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F19.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F20.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F21.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F22.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F23.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F24.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F25.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F26.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F27.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F28.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F29.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F30.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F31.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F32.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F33.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F34.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F35.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F36.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F37.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F38.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F39.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F40.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F41.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F42.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F43.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F44.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F45.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F46.DAT",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/F47.DAT",
+        "::"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mdel",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/mbr-fat16.img@@1048576",
+        "::F01.DAT",
+        "::F03.DAT",
+        "::F05.DAT",
+        "::F07.DAT",
+        "::F09.DAT",
+        "::F11.DAT",
+        "::F13.DAT",
+        "::F15.DAT",
+        "::F17.DAT",
+        "::F19.DAT",
+        "::F21.DAT",
+        "::F23.DAT",
+        "::F25.DAT",
+        "::F27.DAT",
+        "::F29.DAT",
+        "::F31.DAT",
+        "::F33.DAT",
+        "::F35.DAT",
+        "::F37.DAT",
+        "::F39.DAT",
+        "::F41.DAT",
+        "::F43.DAT",
+        "::F45.DAT",
+        "::F47.DAT"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/bin/mcopy",
+        "-i",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/mbr-fat16.img@@1048576",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/payloads/big.bin",
+        "::BIG.BIN"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/home/geo/.cache/protoos-retro/r2/s01-tools/root/usr/sbin/mkfs.fat",
+        "-F",
+        "12",
+        "-S",
+        "512",
+        "-s",
+        "1",
+        "/home/geo/.cache/protoos-retro/r2/s01-final/fixtures/fat12-unsupported.img"
+      ],
+      "exit_code": 0,
+      "output": "mkfs.fat 4.2 (2021-01-31)\n"
+    }
+  ],
+  "generated_utc": "2026-11-11T12:04:51.233375+00:00",
+  "negative": {
+    "backup_bytes_per_sector_high": {
+      "expected_error": "InvalidBackupBootSector",
+      "image": "backup-bytes-per-sector-high.img",
+      "image_sha256": "a5a62f4931aa10dcebc06c0d46ea4f8bbf1ae0b6b19bf813a820fa2e41bd1b9b"
+    },
+    "backup_fat_size_high": {
+      "expected_error": "InvalidBackupBootSector",
+      "image": "backup-fat-size-high.img",
+      "image_sha256": "4122ae17681f87800957ae011e42ce2d2b08f1c3d1e739baec0b7613bb2580d9"
+    },
+    "backup_reserved_sectors_high": {
+      "expected_error": "InvalidBackupBootSector",
+      "image": "backup-reserved-sectors-high.img",
+      "image_sha256": "09a0e80f6f6f30fc758b069d6e431a9fe55d3ab2c124a36cb5766ebb3f46f035"
+    },
+    "backup_total_sectors_high": {
+      "expected_error": "InvalidBackupBootSector",
+      "image": "backup-total-sectors-high.img",
+      "image_sha256": "c162a7619ba40cd368b5ad23b1bebf4d645071180611d544051e972b3f4c59c4"
+    },
+    "bad_backup_boot": {
+      "expected_error": "InvalidBackupBootSector",
+      "image": "bad-backup-boot.img",
+      "image_sha256": "0863d68212401ddcd71cf6b09e270d010cb7ad00406bc8dd45e8672f6fc02318"
+    },
+    "bad_boot_signature": {
+      "expected_error": "InvalidBootSector",
+      "image": "bad-boot-signature.img",
+      "image_sha256": "66db0945eb687a8e70e08e2a2b4f39129632fcecaccd07dd46d291acab88be70"
+    },
+    "bad_fsinfo": {
+      "expected_error": "InvalidFsInfo",
+      "image": "bad-fsinfo.img",
+      "image_sha256": "b18a9d0047387feed9720012ebdf227b4619d1c42844146509c328e7ae43f8d7"
+    },
+    "bad_geometry": {
+      "expected_error": "InvalidGeometry",
+      "image": "bad-total-sectors.img",
+      "image_sha256": "0d45827d67f680e4af021b27fe80b8d1e00a06ce9e7cd86022197a3be182863c"
+    },
+    "fat12": {
+      "expected_error": "Fat12Unsupported",
+      "image": "fat12-unsupported.img",
+      "image_sha256": "9c0cea3d95eb91754a91450d48dfea76488829afa601d2f563723ef1039b5388"
+    },
+    "fat16_bad_chain": {
+      "expected_error": "BadCluster",
+      "first_cluster": 262,
+      "image": "fat16-bad-chain.img",
+      "image_sha256": "958839248ccf23a416f0962fd787651f0f3dabe9d960731b3cb742c2603e438b"
+    },
+    "fat16_cycle_chain": {
+      "expected_error": "ClusterCycle",
+      "first_cluster": 262,
+      "image": "fat16-cycle-chain.img",
+      "image_sha256": "367dda7e7d5e720d0df7ba2bccf815e064f2ed0963948621e8092e681a0de86c"
+    },
+    "fat16_free_chain": {
+      "expected_error": "FreeCluster",
+      "first_cluster": 262,
+      "image": "fat16-free-chain.img",
+      "image_sha256": "419a8386b2f230751b5bf52d8c68ca0714d0684dfa9d71499544a8f33d4a040b"
+    },
+    "fat16_mirror_conflict": {
+      "expected_error": "MirrorConflict",
+      "first_cluster": 262,
+      "image": "fat16-mirror-conflict.img",
+      "image_sha256": "71036d556a13e709cfb47f6cce5ee43bc0cc4b3d88c5bdc4bb7898ce1dac9d0d"
+    },
+    "fat16_out_of_range_chain": {
+      "expected_error": "InvalidCluster",
+      "first_cluster": 262,
+      "image": "fat16-out-of-range-chain.img",
+      "image_sha256": "cd90ca5ccac1598e6e8df2b776b56f01079d2e10e2b41994140dc920467bf0bd"
+    },
+    "fat16_reserved_chain": {
+      "expected_error": "ReservedCluster",
+      "first_cluster": 262,
+      "image": "fat16-reserved-chain.img",
+      "image_sha256": "0d061b4c2a7bb49d3c2e2322a521b8023a461bd5ec1ee532dc0e883ca3c13068"
+    },
+    "mbr_extended": {
+      "expected_error": "UnsupportedPartitionScheme",
+      "image": "mbr-extended.img",
+      "image_sha256": "26eddb3a12f800518434ba1b8a75c5f15cedcb0a92a54879e244def641db791b",
+      "selection": "MbrPrimary(0)"
+    },
+    "mbr_out_of_range": {
+      "expected_error": "InvalidPartition",
+      "image": "mbr-out-of-range.img",
+      "image_sha256": "6735dabe7a5eef969a584e0a14dde613e6d97e790d928d157a7fccf6c66d5e47",
+      "selection": "MbrPrimary(0)"
+    },
+    "mbr_overlap": {
+      "expected_error": "OverlappingPartitions",
+      "image": "mbr-overlap.img",
+      "image_sha256": "4517f6e70a69ae0a2a1de1cedc9cfc900d4d62fea3c7815a0531b1227e704979",
+      "selection": "MbrPrimary(0)"
+    }
+  },
+  "positive": {
+    "fat16_mbr_primary_0": {
+      "big_payload_bytes": 3500000,
+      "big_payload_sha256": "fa95aa69c82666743685f9ff06ecfa3d2c70320c0a37a1b66d89d3a6be8680e3",
+      "empty_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fat_bits": 16,
+      "fragmentation": {
+        "first_cluster": 262,
+        "noncontiguous_transitions": 23,
+        "visited_clusters": 6836
+      },
+      "image": "mbr-fat16.img",
+      "image_bytes": 9437184,
+      "image_sha256": "590957ff37b13e103e5051054498e17d839e6fcf185b527367b98bd028534887",
+      "nested_payload_sha256": "c091ef3d1667c1efd9d240f9509eb762de88e7b59bd16b08ff082c31c890ed97"
+    },
+    "fat16_raw": {
+      "big_payload_bytes": 3500000,
+      "big_payload_sha256": "fa95aa69c82666743685f9ff06ecfa3d2c70320c0a37a1b66d89d3a6be8680e3",
+      "empty_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fat_bits": 16,
+      "fragmentation": {
+        "first_cluster": 262,
+        "noncontiguous_transitions": 23,
+        "visited_clusters": 6836
+      },
+      "image": "fat16-raw.img",
+      "image_bytes": 8388608,
+      "image_sha256": "7035497ba3dd53908807b465bc23d971f04c835b6c99a654ec3c0659e284367a",
+      "nested_payload_sha256": "c091ef3d1667c1efd9d240f9509eb762de88e7b59bd16b08ff082c31c890ed97"
+    },
+    "fat32_raw": {
+      "big_payload_bytes": 31457280,
+      "big_payload_sha256": "2ac4a9125b422b5c8e8ac45e917184b8ba7609fceab69f949e91db1a9172beaf",
+      "empty_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fat_bits": 32,
+      "fragmentation": {
+        "first_cluster": 102410,
+        "noncontiguous_transitions": 18,
+        "visited_clusters": 61440
+      },
+      "image": "fat32-raw.img",
+      "image_bytes": 67108864,
+      "image_sha256": "817d92db1421324a553c3e170f6befdc437efbe3b856b5af6da7bf8ddd27335f",
+      "nested_payload_sha256": "c091ef3d1667c1efd9d240f9509eb762de88e7b59bd16b08ff082c31c890ed97"
+    }
+  },
+  "review_fixtures": {
+    "malformed_lfn_fallback": {
+      "image": "fat16-lfn-fallback.img",
+      "image_sha256": "d679f2b07854893cbb15def434f7e5514d5f462db79bfbb27d39ae743e298022",
+      "long_name": "Fallback Name.txt",
+      "payload_sha256": "f45b8398a99d3c5a6cffb7668ebcdc876eca0e23296859a09b64e538c5195de9",
+      "short_name": "FALLBA~1.TXT"
+    }
+  },
+  "schema": "protoos-s01-fixtures-v1",
+  "tools": {
+    "mcopy": "mcopy (GNU mtools) 4.0.43",
+    "mkfs.fat": "dosfstools 4.2 (Ubuntu package dosfstools 4.2-1.1build1)"
+  }
+}
