@@ -1,0 +1,51 @@
+{
+  "artifact_id": "13861857216",
+  "corrected_validator_replay": {
+    "pass": true,
+    "reasons": []
+  },
+  "evidence_type": "reconstructed by replaying original and corrected validators against retained raw hosted serial; not the missing original run JSON",
+  "exit_code": 33,
+  "exit_code_provenance": "original logged validation had no wrong-qemu-exit reason and reports only noncooperative-or-event-order; expected debug-exit is 33",
+  "image_sha256": "6e9762c8afa98c1fc6957dcf0e0569d64c9e0d9c8db0344efc502ec332d7d035",
+  "mode": "standard",
+  "original_validator_replay": {
+    "pass": false,
+    "reasons": [
+      "noncooperative-or-event-order"
+    ]
+  },
+  "qemu_command_reconstructed_from_pinned_validator": [
+    "qemu-system-x86_64",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-monitor",
+    "none",
+    "-serial",
+    "file:\\home\\runner\\work\\_temp\\protoos-m04\\regressions\\m03-evidence\\standard-run-2.serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-device",
+    "isa-debug-exit,iobase=0xf4,iosize=0x04",
+    "-drive",
+    "format=raw,file=\\home\\runner\\work\\_temp\\protoos-m04\\regressions\\artifacts\\m01-bios.img,if=ide"
+  ],
+  "qemu_version": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
+  "run": "standard-run-2",
+  "schema": "protoos-m03-failure-analysis-v1",
+  "serial_file": "hosted-failed-standard-run-2.serial.log",
+  "serial_sha256": "14a0cdbf12c45d59975bee2f27d636dfc878843b47ac8e98d4eb2ad615648204",
+  "source_sha": "1364521709d14bc65d8854146bd2f3862d59df7e",
+  "workflow_run": "43032046630"
+}
