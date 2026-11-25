@@ -37,7 +37,6 @@ jobs:
     env:
       PROTOOS_M01_SOURCE_SHA: ${{ github.sha }}
       RUSTUP_TOOLCHAIN: nightly-2026-11-08
-      R3_RUN_FULL_SUITE: ${{ (github.event_name == 'pull_request' && hashFiles('pe32/Cargo.toml') != '') || inputs.suite == 'full' }}
     steps:
       - name: Check out exact source revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -46,11 +45,19 @@ jobs:
 
       - name: Configure isolated evidence paths
         shell: bash
+        env:
+          R3_REQUESTED_SUITE: ${{ inputs.suite }}
         run: |
           set -euo pipefail
           echo "M01_CACHE_DIR=$RUNNER_TEMP/protoos-r3" >> "$GITHUB_ENV"
           echo "R2_EVIDENCE_DIR=$RUNNER_TEMP/protoos-r3/r2-evidence" >> "$GITHUB_ENV"
           echo "R3_EVIDENCE_DIR=$RUNNER_TEMP/protoos-r3/r3-evidence" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" && -s pe32/Cargo.toml ]] || \
+             [[ "$R3_REQUESTED_SUITE" == "full" ]]; then
+            echo "R3_RUN_FULL_SUITE=true" >> "$GITHUB_ENV"
+          else
+            echo "R3_RUN_FULL_SUITE=false" >> "$GITHUB_ENV"
+          fi
 
       - name: Install pinned QEMU and NASM
         shell: bash
