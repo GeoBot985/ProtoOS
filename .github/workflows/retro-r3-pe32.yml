@@ -1,6 +1,10 @@
 name: ProtoOS Retro R3 PE32 verification
 
 on:
+  push:
+    branches: [codex/retro-r3-pe32]
+    paths:
+      - ".github/workflows/retro-r3-pe32.yml"
   pull_request:
     branches: [goal/retro-r2-compat32]
     paths:
