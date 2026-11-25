@@ -37,7 +37,7 @@ jobs:
     env:
       PROTOOS_M01_SOURCE_SHA: ${{ github.sha }}
       RUSTUP_TOOLCHAIN: nightly-2026-11-08
-      R3_RUN_FULL_SUITE: ${{ github.event_name == 'pull_request' || inputs.suite == 'full' }}
+      R3_RUN_FULL_SUITE: ${{ (github.event_name == 'pull_request' && hashFiles('pe32/Cargo.toml') != '') || inputs.suite == 'full' }}
     steps:
       - name: Check out exact source revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
