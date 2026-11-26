@@ -73,4 +73,4 @@ The implementation adds the standalone parser, specimen/build/inspection scripts
 
 Limits: PE32/I386 only; fixed base and bounded image/stack windows; at most four sections and 64 KiB input/image; no imports/DLLs, relocations, TLS, CLR, CRT, PEB/TEB, Windows startup state, system calls, handles, graphics, or Windows application compatibility. CPU behavior is for the existing QEMU x86 target; this is not a portability claim.
 
-**Review state:** implementation source and preliminary evidence are pushed; the implementation PR is to be opened against `goal/retro-r2-compat32`. Do not merge. `main` remains untouched. No permanent Win32 loader/service/ABI or R4 is authorized.
+**Review state:** implementation PR [#15](https://github.com/GeoBot985/ProtoOS/pull/15) is open against `goal/retro-r2-compat32` and requests independent technical review. PR-head checks must pass before integration. Do not merge automatically. `main` remains untouched. No permanent Win32 loader/service/ABI or R4 is authorized.
