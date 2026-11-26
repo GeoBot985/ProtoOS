@@ -58,7 +58,8 @@ $env:PATH = (Join-Path $Msys2Root 'ucrt64\bin') + ';' + (Join-Path $Msys2Root 'u
 $Sha = $env:PROTOOS_M01_SOURCE_SHA
 $Evidence = Join-Path $EvidenceRoot $Sha
 New-Item -ItemType Directory -Force -Path $Evidence | Out-Null
-if ((& git status --porcelain).Trim()) { throw 'Run from a clean source worktree so evidence is attributable to HEAD.' }
+$InitialStatus = (& git status --porcelain | Out-String).Trim()
+if ($InitialStatus) { throw 'Run from a clean source worktree so evidence is attributable to HEAD.' }
 $Os = Get-CimInstance -ClassName Win32_OperatingSystem
 
 $ToolRows = @(
@@ -157,6 +158,7 @@ foreach ($Path in @('AGENTS.md', 'docs/FOUNDING_CHARTER.md', 'docs/ARCHITECTURE_
 $ConflictMarkers = Select-String -Path @('AGENTS.md', 'docs/*.md') -Pattern '^<{7} |^={7}$|^>{7} ' -AllMatches
 if ($ConflictMarkers) { $ConflictMarkers | Format-Table Path,LineNumber,Line -AutoSize; throw 'Documentation conflict markers found.' }
 Invoke-Logged 'Diff whitespace check' $Git @('diff', '--check') (Join-Path $Evidence 'git-diff-check.log')
-if ((& git status --porcelain).Trim()) { throw 'Worktree changed during verification; final source evidence is not clean.' }
+$FinalStatus = (& git status --porcelain | Out-String).Trim()
+if ($FinalStatus) { throw 'Worktree changed during verification; final source evidence is not clean.' }
 
 Write-Host "PASS: native Windows/QEMU 11.1 matrix completed for $Sha. Evidence: $Evidence"
