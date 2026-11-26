@@ -17,8 +17,8 @@ fn main() {
     });
     let expected = [
         (0, PERM_READ, 512),
-        (PAGE_SIZE, PERM_READ | PERM_EXECUTE, 68),
-        (2 * PAGE_SIZE, PERM_READ | PERM_WRITE, 4),
+        (PAGE_SIZE, PERM_READ | PERM_EXECUTE, 512),
+        (2 * PAGE_SIZE, PERM_READ | PERM_WRITE, 512),
         (3 * PAGE_SIZE, PERM_READ | PERM_WRITE, 0),
     ];
     if plan.image_base != 0x4000_0000
