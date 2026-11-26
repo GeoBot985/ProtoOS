@@ -204,7 +204,7 @@ pub fn run(kernel_root: u64) -> ! {
         }
         for binding in r4_plan.imports.bindings {
             let slot_rva = binding.iat_rva;
-            if slot_rva >= page.rva && slot_rva < page.rva + PAGE_SIZE {
+            if slot_rva >= page.rva && slot_rva < page.rva + PAGE_SIZE as u32 {
                 let offset = (slot_rva - page.rva) as usize;
                 if offset
                     .checked_add(4)
