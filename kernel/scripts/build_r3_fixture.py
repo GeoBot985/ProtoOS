@@ -123,7 +123,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", type=Path, default=Path(os.environ.get(
         "R3_OUTPUT_DIR", Path.home() / ".cache/protoos-r3/specimen")))
-    parser.add_argument("--variant", choices=("positive", "fault-read", "fault-write", "wrong-result", "unsupported-import"), default="positive")
+    parser.add_argument("--variant", choices=("positive", "fault-read", "fault-write", "wrong-result", "unsupported-import", "malformed-wx"), default="positive")
     args = parser.parse_args()
     clang = shutil.which("clang-18")
     linker = shutil.which("lld-link-18")
@@ -143,7 +143,7 @@ def main() -> None:
         zero_obj = Path(temp) / "zero-fill.obj"
         image = args.output_dir / "minimal-pe32.exe"
         define = {"positive": None, "fault-read": "R3_MODE_FAULT_READ", "fault-write": "R3_MODE_FAULT_WRITE",
-                  "wrong-result": "R3_MODE_WRONG_RESULT", "unsupported-import": None}[args.variant]
+                  "wrong-result": "R3_MODE_WRONG_RESULT", "unsupported-import": None, "malformed-wx": None}[args.variant]
         compile_args = [clang, "--target=i686-pc-windows-msvc", "-c", "-O1", "-fdata-sections", "-ffreestanding",
              "-fno-stack-protector", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables",
              "-mno-sse", "-mno-mmx", "-msoft-float", "-Wall", "-Wextra", "-Werror"]
@@ -168,6 +168,16 @@ def main() -> None:
         optional = pe_offset + 24
         data[optional + 96 + 8:optional + 96 + 16] = struct.pack("<II", 0x2000, 20)
         image.write_bytes(data)
+    elif args.variant == "malformed-wx":
+        data = bytearray(image.read_bytes())
+        pe_offset = u32(data, 0x3C)
+        coff = pe_offset + 4
+        optional_size = u16(data, coff + 16)
+        section_table = coff + 20 + optional_size
+        flags_offset = section_table + 36
+        flags = u32(data, flags_offset) | 0x80000000
+        data[flags_offset:flags_offset + 4] = struct.pack("<I", flags)
+        image.write_bytes(data)
     report = inspect_pe(image, allow_import_directory=args.variant == "unsupported-import")
     expected_a = 0x13579BDF
     expected_b = 0x2468ACE0
@@ -176,12 +186,13 @@ def main() -> None:
     expected_result = ((zero_after + initialized_after) & 0xFFFF_FFFF) ^ 0x5A17C0DE
     inspect_cmd = ["cargo", "run", "--quiet", "--manifest-path", str(ROOT / "pe32/Cargo.toml"),
                    "--bin", "inspect-pe32", "--", str(image)]
-    if args.variant == "unsupported-import":
+    if args.variant in {"unsupported-import", "malformed-wx"}:
         rejected = subprocess.run(inspect_cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         print(rejected.stdout, end="", flush=True)
-        if rejected.returncode == 0 or "Unsupported" not in rejected.stdout:
-            raise SystemExit("Rust parser did not reject the injected import directory as unsupported")
-        rust_plan = "EXPECTED_REJECTION: Unsupported import directory\n" + rejected.stdout
+        expected_error = "Unsupported" if args.variant == "unsupported-import" else "Permissions"
+        if rejected.returncode == 0 or expected_error not in rejected.stdout:
+            raise SystemExit(f"Rust parser did not reject the injected {args.variant} mutation as {expected_error}")
+        rust_plan = f"EXPECTED_REJECTION: {args.variant}\n" + rejected.stdout
     else:
         rust_plan = run(inspect_cmd)
     readobj_report = run([readobj, "--file-headers", "--sections", "--coff-imports", str(image)])

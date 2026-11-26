@@ -11,9 +11,14 @@ from verify_r3_qemu import MODES, validate_output  # noqa: E402
 
 def sample(mode: str) -> str:
     expected = MODES[mode][2]
-    if mode in {"unsupported-import", "fail-acquisition", "fail-copy", "fail-mapping"}:
-        return "\n".join(("R3|START", "R3|REJECT|SAFE|PASS", "R3|REJECT|NO_USER_PTES|PASS",
-                          expected, "R3|MODE|PASS", ""))
+    if mode in {"unsupported-import", "malformed-pe", "fail-acquisition", "fail-copy", "fail-mapping"}:
+        rejection = ("R3|REJECT|PE_UNSUPPORTED" if mode == "unsupported-import" else
+                     "R3|REJECT|PE_MALFORMED" if mode == "malformed-pe" else None)
+        lines = ["R3|START", "R3|REJECT|SAFE|PASS", "R3|REJECT|NO_USER_PTES|PASS"]
+        if rejection:
+            lines.append(rejection)
+        lines.extend((expected, "R3|MODE|PASS", ""))
+        return "\n".join(lines)
     lines = ["R3|START", "R3|PE|ENTRY|0000000040001000",
              "R3|PE|COMPLETION_EIP|0000000040001010", "R3|MAP|SUPERVISOR|PASS",
              "R3|MAP|PERMISSIONS|PASS", "R3|MAP|ENTRY-BYTES|MATCH",

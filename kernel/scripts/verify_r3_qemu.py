@@ -21,6 +21,7 @@ MODES = {
     "fault-write": ("r3-fault-write", "fault-write", "R3|G4|SUPERVISOR-ACCESS|REJECTED|PASS"),
     "wrong-result": ("r3-wrong-result", "wrong-result", "R3|G4|WRONG-RESULT|REJECTED|PASS"),
     "unsupported-import": ("r3-unsupported-import", "unsupported-import", "R3|G4|UNSUPPORTED-IMPORT|REJECTED|PASS"),
+    "malformed-pe": ("r3-unsupported-import", "malformed-wx", "R3|G4|MALFORMED-PE|REJECTED|PASS"),
     "fail-acquisition": ("r3-fail-acquisition", "positive", "R3|G4|ROLLBACK|ACQUISITION|PASS"),
     "fail-copy": ("r3-fail-copy", "positive", "R3|G4|ROLLBACK|COPY|PASS"),
     "fail-mapping": ("r3-fail-mapping", "positive", "R3|G4|ROLLBACK|MAPPING|PASS"),
@@ -34,10 +35,12 @@ def sha256(path: Path) -> str:
 
 def validate_output(mode: str, text: str, code: int | None, timed_out: bool) -> dict:
     expected = MODES[mode][2]
-    reject_mode = mode in {"unsupported-import", "fail-acquisition", "fail-copy", "fail-mapping"}
+    reject_mode = mode in {"unsupported-import", "malformed-pe", "fail-acquisition", "fail-copy", "fail-mapping"}
     if reject_mode:
+        rejection_kind = ("R3|REJECT|PE_UNSUPPORTED" if mode == "unsupported-import" else
+                          "R3|REJECT|PE_MALFORMED" if mode == "malformed-pe" else None)
         markers = ["R3|START", "R3|REJECT|SAFE|PASS", "R3|REJECT|NO_USER_PTES|PASS",
-                   expected, "R3|MODE|PASS"]
+                   *([rejection_kind] if rejection_kind else []), expected, "R3|MODE|PASS"]
     else:
         detail = (["R3|RESULT|"] if mode == "positive" else
                   ["R3|RESULT|REJECTED_VALUE|"] if mode == "wrong-result" else

@@ -145,7 +145,12 @@ pub fn run(kernel_root: u64) -> ! {
         Ok(plan) => plan,
         Err(error) => {
             crate::serial::hex("R3|REJECT|PARSER_CODE|", error as u64);
-            reject("PE_VALIDATION", baseline, &mut pages, kernel_root)
+            let reason = if error == protoos_pe32::Error::Unsupported {
+                "PE_UNSUPPORTED"
+            } else {
+                "PE_MALFORMED"
+            };
+            reject(reason, baseline, &mut pages, kernel_root)
         }
     };
     if plan.image_base != IMAGE_BASE
@@ -565,14 +570,17 @@ fn reject(
     crate::serial::line("R3|REJECT|SAFE|PASS");
     crate::serial::line("R3|REJECT|NO_USER_PTES|PASS");
     crate::serial::line(match reason {
-        "PE_VALIDATION" => "R3|REJECT|PE_VALIDATION",
+        "PE_UNSUPPORTED" => "R3|REJECT|PE_UNSUPPORTED",
+        "PE_MALFORMED" => "R3|REJECT|PE_MALFORMED",
         "FRAME_ACQUIRE" => "R3|REJECT|FRAME_ACQUIRE",
         "IMAGE_COPY" => "R3|REJECT|IMAGE_COPY",
         "PAGE_MAPPING" => "R3|REJECT|PAGE_MAPPING",
         _ => "R3|REJECT|OTHER",
     });
-    if cfg!(feature = "r3-unsupported-import") {
+    if reason == "PE_UNSUPPORTED" {
         crate::serial::line("R3|G4|UNSUPPORTED-IMPORT|REJECTED|PASS");
+    } else if reason == "PE_MALFORMED" {
+        crate::serial::line("R3|G4|MALFORMED-PE|REJECTED|PASS");
     } else if cfg!(feature = "r3-fail-acquisition") {
         crate::serial::line("R3|G4|ROLLBACK|ACQUISITION|PASS");
     } else if cfg!(feature = "r3-fail-copy") {
