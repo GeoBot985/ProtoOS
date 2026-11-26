@@ -1,6 +1,6 @@
 # R4 Win32 Import and Call Design
 
-**Status at this revision:** G1 parser implemented; the G2 runner and specimen tooling are implemented but have not yet passed hosted target builds or QEMU. G3–G5 remain pending.
+**Status at this revision:** G0 and G1 passed. The pinned hosted build compiled and independently inspected the real specimen, and the first hosted execution run passed the three positive modes and selected rejection modes. G4 rollback validation and G5 at the current source head remain incomplete; see `R4-WIN32-IMPORT-EXECUTION-REPORT.md`. R4 is not accepted yet.
 
 ## Scope
 
