@@ -45,6 +45,56 @@ static mut R2_LAST_SS: u64 = 0;
 static mut R2_LAST_CR2: u64 = 0;
 static mut R2_LAST_EAX: u32 = 0;
 
+/// Reuse R2's established compatibility-mode transition for the R3 image.
+#[cfg(feature = "r3")]
+pub unsafe fn enter_r3(entry: u32, stack: u32) {
+    unsafe {
+        core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(1);
+    }
+    unsafe {
+        exceptions::enter_r2_compat32(entry, stack, COMPAT_CODE);
+    }
+    unsafe {
+        core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(0);
+    }
+}
+
+#[cfg(feature = "r3")]
+pub fn compat_return_valid(expected_cr3: u64) -> bool {
+    let cs: u16;
+    let ds: u16;
+    let es: u16;
+    let ss: u16;
+    let flags: u64;
+    let cr3: u64;
+    unsafe {
+        asm!(
+            "mov {cs:x}, cs", "mov {ds:x}, ds", "mov {es:x}, es", "mov {ss:x}, ss",
+            "pushfq", "pop {flags}", "mov {cr3}, cr3",
+            cs = out(reg) cs, ds = out(reg) ds, es = out(reg) es, ss = out(reg) ss,
+            flags = out(reg) flags, cr3 = out(reg) cr3
+        );
+    }
+    let saved_ds = unsafe { core::ptr::addr_of!(exceptions::R2_SAVED_DS).read_volatile() };
+    let saved_es = unsafe { core::ptr::addr_of!(exceptions::R2_SAVED_ES).read_volatile() };
+    let saved_ss = unsafe { core::ptr::addr_of!(exceptions::R2_SAVED_SS).read_volatile() };
+    let saved_flags = unsafe { core::ptr::addr_of!(exceptions::R2_SAVED_RFLAGS).read_volatile() };
+    let restored_flags =
+        unsafe { core::ptr::addr_of!(exceptions::R2_RESTORED_RFLAGS).read_volatile() };
+    let (cr0, _, efer) = super::boot::cpu_state();
+    cs == 0x08
+        && ds == saved_ds
+        && es == saved_es
+        && ss == saved_ss
+        && flags & (3 << 12) == 0
+        && flags & 2 != 0
+        && restored_flags == saved_flags
+        && cr3 & 0x000f_ffff_ffff_f000 == expected_cr3 & 0x000f_ffff_ffff_f000
+        && cr0 & (1 << 31) != 0
+        && efer & (1 << 10) != 0
+        && unsafe { core::ptr::addr_of!(R2_ACTIVE_KERNEL_RSP).read_volatile() } != 0
+}
+
 unsafe extern "C" {
     fn r2_isr14();
     fn r2_isr132();
@@ -512,6 +562,11 @@ fn fail(reason: &'static str) -> ! {
 
 #[unsafe(no_mangle)]
 extern "C" fn r2_exception_dispatch(frame: *const u64) {
+    #[cfg(feature = "r3")]
+    if super::r3::active() {
+        super::r3::dispatch(frame);
+        return;
+    }
     let vector = unsafe { frame.add(15).read_volatile() };
     let error = unsafe { frame.add(16).read_volatile() };
     let rip = unsafe { frame.add(17).read_volatile() };

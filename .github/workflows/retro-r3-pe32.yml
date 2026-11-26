@@ -50,6 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "M01_CACHE_DIR=$RUNNER_TEMP/protoos-r3" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_DIR=$RUNNER_TEMP/protoos-r3/cargo-target" >> "$GITHUB_ENV"
           echo "R2_EVIDENCE_DIR=$RUNNER_TEMP/protoos-r3/r2-evidence" >> "$GITHUB_ENV"
           echo "R3_EVIDENCE_DIR=$RUNNER_TEMP/protoos-r3/r3-evidence" >> "$GITHUB_ENV"
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" && -s pe32/Cargo.toml ]] || \
@@ -68,6 +69,20 @@ jobs:
           nasm -v
           dpkg-query --show --showformat='${Package} ${Version}\n' qemu-system-x86 nasm
 
+      - name: Install pinned PE32 compiler, linker, and inspection tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ci/install-pinned-ubuntu-packages.sh \
+            clang-18=1:18.1.3-1ubuntu1 \
+            lld-18=1:18.1.3-1ubuntu1 \
+            llvm-18=1:18.1.3-1ubuntu1
+          clang-18 --version
+          lld-link-18 --version
+          llvm-readobj-18 --version
+          llvm-objdump-18 --version
+          dpkg-query --show --showformat='${Package} ${Version}\n' clang-18 lld-18 llvm-18
+
       - name: Install pinned Rust toolchain
         shell: bash
         run: |
@@ -80,6 +95,24 @@ jobs:
           python3 --version
           git rev-parse HEAD
 
+      - name: Verify standalone PE32 parser
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$R3_EVIDENCE_DIR"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/protoos-r3/cargo-target"
+          cargo test --manifest-path pe32/Cargo.toml 2>&1 | tee "$R3_EVIDENCE_DIR/pe32-host-tests.log"
+          cargo check --manifest-path pe32/Cargo.toml --target x86_64-unknown-none \
+            --no-default-features 2>&1 | tee "$R3_EVIDENCE_DIR/pe32-no-std-check.log"
+
+      - name: Build and independently inspect PE32 specimen
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$R3_EVIDENCE_DIR/specimen"
+          export R3_OUTPUT_DIR="$R3_EVIDENCE_DIR/specimen"
+          python3 kernel/scripts/build_r3_fixture.py 2>&1 | tee "$R3_EVIDENCE_DIR/specimen-build.log"
+
       - name: Require R3 implementation sources for full verification
         if: env.R3_RUN_FULL_SUITE == 'true'
         shell: bash
@@ -89,15 +122,6 @@ jobs:
             test -s "$path" || { echo "Required R3 test source is absent: $path" >&2; exit 1; }
           done
           mkdir -p "$R3_EVIDENCE_DIR"
-
-      - name: Verify standalone PE32 parser
-        if: env.R3_RUN_FULL_SUITE == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cargo test --manifest-path pe32/Cargo.toml 2>&1 | tee "$R3_EVIDENCE_DIR/pe32-host-tests.log"
-          cargo check --manifest-path pe32/Cargo.toml --target x86_64-unknown-none \
-            --no-default-features 2>&1 | tee "$R3_EVIDENCE_DIR/pe32-no-std-check.log"
 
       - name: Verify R3 validator controls and specimen
         if: env.R3_RUN_FULL_SUITE == 'true'
@@ -126,6 +150,19 @@ jobs:
           python3 kernel/scripts/verify_r3_qemu.py --suite all --runs-per-mode 3 \
             --timeout 30 --evidence-dir "$R3_EVIDENCE_DIR" 2>&1 | tee "$R3_EVIDENCE_DIR/suite.log"
 
+      - name: Run entry-at-unmapped-page-boundary regression (three cold boots)
+        if: env.R3_RUN_FULL_SUITE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 kernel/scripts/test_build_r3_entry_boundary.py 2>&1 | \
+            tee "$R3_EVIDENCE_DIR/entry-boundary-fixture-controls.log"
+          python3 kernel/scripts/test_verify_r3_entry_boundary.py 2>&1 | \
+            tee "$R3_EVIDENCE_DIR/entry-boundary-validator-controls.log"
+          python3 kernel/scripts/verify_r3_entry_boundary.py --runs 3 --timeout 30 \
+            --evidence-dir "$R3_EVIDENCE_DIR/entry-boundary" 2>&1 | \
+            tee "$R3_EVIDENCE_DIR/entry-boundary-suite.log"
+
       - name: Upload raw verification evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -134,5 +171,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
           path: |
-            ${{ runner.temp }}/protoos-r3/**
+            ${{ runner.temp }}/protoos-r3/artifacts/**
+            ${{ runner.temp }}/protoos-r3/r2-evidence/**
+            ${{ runner.temp }}/protoos-r3/r3-evidence/**
             ${{ runner.temp }}/protoos-apt-package-setup.log

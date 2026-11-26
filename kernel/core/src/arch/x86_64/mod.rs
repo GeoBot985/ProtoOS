@@ -8,6 +8,8 @@ pub mod memory;
 pub mod paging;
 #[cfg(feature = "r2")]
 pub mod r2;
+#[cfg(feature = "r3")]
+pub mod r3;
 #[cfg(any(
     feature = "s01",
     feature = "s01-mbr",
