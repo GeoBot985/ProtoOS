@@ -15,6 +15,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "specimens/retro-r3/minimal.c"
+ZERO_SOURCE = ROOT / "specimens/retro-r3/zero-fill.S"
 EXPECTED_DEBIAN_VERSION = "1:18.1.3-1ubuntu1"
 IMAGE_BASE = 0x40000000
 
@@ -129,17 +130,23 @@ def main() -> None:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="protoos-r3-pe32-") as temp:
         obj = Path(temp) / "minimal.obj"
+        zero_obj = Path(temp) / "zero-fill.obj"
         image = args.output_dir / "minimal-pe32.exe"
         run([clang, "--target=i686-pc-windows-msvc", "-c", "-O1", "-fdata-sections", "-ffreestanding",
              "-fno-stack-protector", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables",
              "-mno-sse", "-mno-mmx", "-msoft-float", "-Wall", "-Wextra", "-Werror",
              str(SOURCE), "-o", str(obj)])
+        run([clang, "--target=i686-pc-windows-msvc", "-c", "-x", "assembler", str(ZERO_SOURCE), "-o", str(zero_obj)])
         object_copy = args.output_dir / "minimal.obj"
         shutil.copy2(obj, object_copy)
-        object_sections = run([readobj, "--sections", str(obj)])
+        zero_object_copy = args.output_dir / "zero-fill.obj"
+        shutil.copy2(zero_obj, zero_object_copy)
+        object_sections = run([readobj, "--sections", str(obj), str(zero_obj)])
+        (args.output_dir / "object-sections.txt").write_text(object_sections, encoding="utf-8")
+        print(object_sections, flush=True)
         run([linker, "/entry:entry", "/subsystem:console", "/nodefaultlib", "/machine:x86",
              f"/base:0x{IMAGE_BASE:08x}", "/fixed", "/align:4096", "/filealign:512",
-             "/nxcompat", f"/out:{image}", str(obj)])
+             "/nxcompat", f"/out:{image}", str(obj), str(zero_obj)])
     report = inspect_pe(image)
     readobj_report = run([readobj, "--file-headers", "--sections", "--coff-imports", str(image)])
     if re.search(r"(?m)^\s*Import\s*\{", readobj_report):
@@ -152,9 +159,10 @@ def main() -> None:
                 "linker": run([linker, "--version"]).splitlines()[0],
                 "llvm_readobj": run([readobj, "--version"]).splitlines()[0],
                 "llvm_objdump": run([objdump, "--version"]).splitlines()[0],
-                "object_sha256": sha256(object_copy),
+                "object_sha256": sha256(object_copy), "zero_object_sha256": sha256(zero_object_copy),
                 "llvm_object_sections": object_sections,
                 "source": str(SOURCE.relative_to(ROOT)), "source_sha256": sha256(SOURCE),
+                "zero_fill_source": str(ZERO_SOURCE.relative_to(ROOT)), "zero_fill_source_sha256": sha256(ZERO_SOURCE),
                 "pe": report, "pe_sha256": sha256(image), "llvm_objdump_disassembly": disassembly,
                 "llvm_readobj_report": readobj_report}
     metadata_path = args.output_dir / "specimen-inspection.json"

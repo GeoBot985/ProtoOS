@@ -1,7 +1,7 @@
 typedef unsigned int u32;
 
 volatile u32 initialized_value = 0x13579bdfu;
-volatile u32 zero_initialized_value;
+extern volatile u32 zero_initialized_value;
 
 __attribute__((used, noreturn)) void entry(void) {
     const u32 input_a = initialized_value;
