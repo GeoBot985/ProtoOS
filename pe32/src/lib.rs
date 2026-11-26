@@ -518,15 +518,21 @@ mod tests {
             executable_file_range(&boundary, boundary.entry_rva, 8),
             Some((0x11fe, 2))
         );
-        assert!(boundary.pages[..boundary.page_count]
-            .iter()
-            .any(|page| page.rva == 0x1000));
-        assert!(!boundary.pages[..boundary.page_count]
-            .iter()
-            .any(|page| page.rva == 0x2000));
-        assert!(boundary.pages[..boundary.page_count]
-            .iter()
-            .any(|page| page.rva == 0x3000));
+        assert!(
+            boundary.pages[..boundary.page_count]
+                .iter()
+                .any(|page| page.rva == 0x1000)
+        );
+        assert!(
+            !boundary.pages[..boundary.page_count]
+                .iter()
+                .any(|page| page.rva == 0x2000)
+        );
+        assert!(
+            boundary.pages[..boundary.page_count]
+                .iter()
+                .any(|page| page.rva == 0x3000)
+        );
     }
 
     #[test]

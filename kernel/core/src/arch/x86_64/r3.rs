@@ -2,7 +2,7 @@
 use super::{exceptions, m04, memory, paging, r2};
 use crate::frames::{Lease, PAGE_SIZE};
 use protoos_pe32::{
-    executable_file_range, IMAGE_BASE, MAX_PAGES, PERM_EXECUTE, PERM_READ, PERM_WRITE,
+    IMAGE_BASE, MAX_PAGES, PERM_EXECUTE, PERM_READ, PERM_WRITE, executable_file_range,
 };
 
 const PAGE: u64 = PAGE_SIZE;
