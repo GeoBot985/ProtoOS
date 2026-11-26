@@ -145,9 +145,11 @@ Invoke-Logged 'M02 host tests' (Join-Path $CacheRoot 'm02-frame-host-tests.exe')
 Invoke-Logged 'M03 QEMU' $Python @('kernel/scripts/verify_m03.py', '--runs-per-mode', '3', '--timeout', '20') (Join-Path $Evidence 'm03-validation.log')
 Invoke-Logged 'M04 app builds' $Python @('kernel/scripts/build_m04_apps_windows.py') (Join-Path $Evidence 'm04-application-build.log')
 Invoke-Logged 'M04 validator controls' $Python @('kernel/scripts/test_verify_m04.py') (Join-Path $Evidence 'm04-validator-controls.log')
+$env:M01_CACHE_DIR = Join-Path $env:M04_CACHE_DIR 'kernel-build'
 Invoke-Logged 'M04 build' $Python @('kernel/scripts/build.py', '--mode', 'm04') (Join-Path $Evidence 'm04-build.log')
 Invoke-Logged 'M04 QEMU' $Python @('kernel/scripts/verify_m04.py', '--runs', '3', '--timeout', '20') (Join-Path $Evidence 'm04-native.log')
 Invoke-Logged 'M04 rollback' $Python @('kernel/scripts/verify_m04_rollback.py') (Join-Path $Evidence 'm04-rollback.log')
+$env:M01_CACHE_DIR = Join-Path $CacheRoot 'kernel'
 Invoke-Logged 'Python validator tests' $Python @('-m', 'unittest', 'discover', '-s', 'kernel/tests', '-v') (Join-Path $Evidence 'python-validator-tests.log')
 
 Invoke-Logged 'S01 fixture generation' $Python @('fat/scripts/generate_fixtures.py') (Join-Path $Evidence 's01-fixture-generation.log')
