@@ -36,6 +36,7 @@ def main() -> None:
     text_entry_file = TEXT_FILE_OFFSET + ENTRY_RVA - 0x1000
     assert image[text_entry_file:text_entry_file + 2] == b"\xEB\xF0"
     assert text_entry_file + 8 > TEXT_FILE_OFFSET + 0x1000
+    assert text_entry_file + 8 <= len(image)  # contiguous source bytes reproduce the unsafe read
     assert ENTRY_RVA + 2 == 0x2000
 
     section_count = u16(image, coff + 2)

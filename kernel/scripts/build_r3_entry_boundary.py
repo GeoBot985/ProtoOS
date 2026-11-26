@@ -123,8 +123,10 @@ def main() -> None:
     entry_file = TEXT_FILE_OFFSET + ENTRY_RVA - 0x1000
     if data[entry_file:entry_file + 2] != b"\xEB\xF0":
         raise SystemExit("boundary entry bytes differ from the intended short jump")
-    if entry_file + 8 > TEXT_FILE_OFFSET + TEXT_RAW_SIZE:
-        raise SystemExit("fixture does not expose the original eight-byte overread condition")
+    if entry_file + 8 <= TEXT_FILE_OFFSET + TEXT_RAW_SIZE:
+        raise SystemExit("fixture does not cross the .text file-backed boundary")
+    if entry_file + 8 > len(data):
+        raise SystemExit("fixture lacks the eight contiguous source bytes needed to reproduce the unsafe read")
     if ENTRY_RVA + 2 != 0x2000 or RUN_RVA != 0x3000:
         raise SystemExit("fixture does not leave RVA 0x2000 unmapped after the entry page")
 
