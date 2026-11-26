@@ -149,7 +149,7 @@ def main() -> None:
         object_sections = run([readobj, "--sections", str(obj), str(zero_obj)])
         (args.output_dir / "object-sections.txt").write_text(object_sections, encoding="utf-8")
         print(object_sections, flush=True)
-        run([linker, "/entry:entry", "/subsystem:console", "/nodefaultlib", "/machine:x86",
+        run([linker, "/entry:entry", "/subsystem:console", "/nodefaultlib", "/machine:x86", "/safeseh:no",
              f"/base:0x{IMAGE_BASE:08x}", "/fixed", "/align:4096", "/filealign:512",
              "/nxcompat", f"/out:{image}", str(obj), str(zero_obj)])
     report = inspect_pe(image)
