@@ -1,6 +1,6 @@
 # R4 Win32 Import and Call Design
 
-**Status at this revision:** G0 and G1 passed. The pinned hosted build compiled and independently inspected the real specimen, and the first hosted execution run passed the three positive modes and selected rejection modes. G4 rollback validation and G5 at the current source head remain incomplete; see `R4-WIN32-IMPORT-EXECUTION-REPORT.md`. R4 is not accepted yet.
+**Status:** The bounded R4 technical gates G0–G5 passed as **Native Windows / QEMU 11.1 experimental acceptance evidence** at source `d1a5e1cb2b072ac4576e3d09aa83033c4e94017e`. See `R4-WIN32-IMPORT-EXECUTION-REPORT.md` for the full regression matrix, tool provenance, logs, failures corrected, and limitations. Hosted Ubuntu/QEMU 8.2.2 behavior was not rerun under ER-03; no equivalence is claimed. The change is ready for independent review, but remains local and unpushed under the no-Actions instruction.
 
 ## Scope
 
