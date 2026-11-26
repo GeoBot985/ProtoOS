@@ -76,13 +76,18 @@ def validate(mode: str, text: str, code: int | None, timed_out: bool,
             "R4|RESOURCE|MAPPED_AFTER|", "R4|CLEANUP|PASS", "R4|MODE|PASS",
         ]
     elif kind == "unsupported":
-        expected_markers = ["R4|START", "R4|REJECT|SAFE|PASS", "R4|REJECT|NO_USER_PTES|PASS",
+        expected_markers = ["R4|START", "R4|RESOURCE|OWNED_AFTER|", "R4|RESOURCE|MAPPED_AFTER|",
+                            "R4|REJECT|SAFE|PASS", "R4|REJECT|NO_USER_PTES|PASS",
                             "R4|REJECT|PE_UNSUPPORTED", marker, "R4|MODE|PASS"]
     else:
-        stage = kind.removeprefix("rollback-").upper()
-        expected_markers = ["R4|START", "R4|REJECT|SAFE|PASS", "R4|REJECT|NO_USER_PTES|PASS",
-                            "R4|RESOURCE|OWNED_AFTER|", "R4|RESOURCE|MAPPED_AFTER|", marker,
-                            "R4|MODE|PASS"]
+        rejection = {
+            "rollback-acquisition": "FRAME_ACQUIRE", "rollback-copy": "IMAGE_COPY",
+            "rollback-binding": "BINDING", "rollback-mapping": "PAGE_MAPPING",
+            "rollback-permissions": "PERMISSION_VALIDATION",
+        }[mode]
+        expected_markers = ["R4|START", "R4|RESOURCE|OWNED_AFTER|", "R4|RESOURCE|MAPPED_AFTER|",
+                            "R4|REJECT|SAFE|PASS", "R4|REJECT|NO_USER_PTES|PASS",
+                            f"R4|REJECT|{rejection}", marker, "R4|MODE|PASS"]
     counts = {m: text.count(m) for m in expected_markers}
     positions = [text.find(m) for m in expected_markers]
     ordered = all(0 <= a < b for a, b in zip(positions, positions[1:]))

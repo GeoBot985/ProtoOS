@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from verify_r4_qemu import EXPECTED_RESULT, EXIT_THUNK_EIP, STACK_BASE, SUCCESS_EXIT, validate
+from verify_r4_qemu import EXPECTED_RESULT, EXIT_THUNK_EIP, MODES, STACK_BASE, SUCCESS_EXIT, validate
 
 SPECIMEN = {"imports": [
     {"name": "GetTickCount", "iat_va": 0x40003050},
@@ -45,6 +45,17 @@ def positive(import_order: tuple[str, str] = ("GetTickCount", "ExitProcess")) ->
     lines[insert_at:insert_at] = tail
     return "\n".join(lines)+"\n"
 
+def rejected(mode: str) -> str:
+    reason = {
+        "unsupported-import": "PE_UNSUPPORTED", "rollback-acquisition": "FRAME_ACQUIRE",
+        "rollback-copy": "IMAGE_COPY", "rollback-binding": "BINDING",
+        "rollback-mapping": "PAGE_MAPPING", "rollback-permissions": "PERMISSION_VALIDATION",
+    }[mode]
+    lines = ["R4|START", hx("R4|RESOURCE|OWNED_AFTER|", 0), hx("R4|RESOURCE|MAPPED_AFTER|", 0),
+             "R4|REJECT|SAFE|PASS", "R4|REJECT|NO_USER_PTES|PASS", f"R4|REJECT|{reason}",
+             MODES[mode][3], "R4|MODE|PASS"]
+    return "\n".join(lines)+"\n"
+
 class R4ValidatorControls(unittest.TestCase):
     def test_positive_transcript_passes(self):
         self.assertTrue(validate("positive", positive(), SUCCESS_EXIT, False, SPECIMEN)["pass"])
@@ -63,6 +74,16 @@ class R4ValidatorControls(unittest.TestCase):
     def test_missing_function_identity_fails(self):
         text = positive().replace("R4|IMPORT|FUNCTION|ExitProcess\n", "")
         self.assertFalse(validate("positive", text, SUCCESS_EXIT, False, SPECIMEN)["pass"])
+    def test_unsupported_import_rejection_passes(self):
+        self.assertTrue(validate("unsupported-import", rejected("unsupported-import"),
+                                 SUCCESS_EXIT, False, {})["pass"])
+    def test_each_rollback_stage_requires_reason_and_clean_state(self):
+        for mode in ("rollback-acquisition", "rollback-copy", "rollback-binding",
+                     "rollback-mapping", "rollback-permissions"):
+            with self.subTest(mode=mode):
+                self.assertTrue(validate(mode, rejected(mode), SUCCESS_EXIT, False, {})["pass"])
+        wrong = rejected("rollback-acquisition").replace("R4|REJECT|FRAME_ACQUIRE", "R4|REJECT|IMAGE_COPY")
+        self.assertFalse(validate("rollback-acquisition", wrong, SUCCESS_EXIT, False, {})["pass"])
     def test_wrong_result_fails(self):
         text = positive().replace(f"R4|RESULT|{EXPECTED_RESULT:016x}", f"R4|RESULT|{EXPECTED_RESULT^1:016x}")
         self.assertFalse(validate("positive", text, SUCCESS_EXIT, False, SPECIMEN)["pass"])
