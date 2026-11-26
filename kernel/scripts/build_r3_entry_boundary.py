@@ -45,13 +45,18 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def run(command: list[str]) -> str:
+def run(command: list[str], output_path: Path | None = None) -> str:
     print("COMMAND:", " ".join(command), flush=True)
     result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, check=False)
-    print(result.stdout, end="" if result.stdout.endswith("\n") else "\n", flush=True)
     if result.returncode != 0:
+        print(result.stdout[-12000:], flush=True)
         raise SystemExit(f"command exited {result.returncode}: {' '.join(command)}")
+    if output_path is not None:
+        output_path.write_text(result.stdout, encoding="utf-8")
+        print(f"RAW OUTPUT: {output_path} ({output_path.stat().st_size} bytes)", flush=True)
+    else:
+        print(result.stdout, end="" if result.stdout.endswith("\n") else "\n", flush=True)
     return result.stdout
 
 
@@ -130,12 +135,14 @@ def main() -> None:
     if ENTRY_RVA + 2 != 0x2000 or RUN_RVA != 0x3000:
         raise SystemExit("fixture does not leave RVA 0x2000 unmapped after the entry page")
 
-    readobj_report = run([readobj, "--file-headers", "--sections", "--coff-imports", str(pe)])
+    readobj_path = args.output_dir / "llvm-readobj.txt"
+    objdump_path = args.output_dir / "llvm-objdump.txt"
+    readobj_report = run([readobj, "--file-headers", "--sections", "--coff-imports", str(pe)], readobj_path)
     if "IMAGE_FILE_MACHINE_I386" not in readobj_report or "AddressOfEntryPoint: 0x1FFE" not in readobj_report:
         raise SystemExit("LLVM did not independently identify the expected PE32/I386 entry")
     if "Import {" in readobj_report:
         raise SystemExit("boundary specimen unexpectedly contains imports")
-    disassembly = run([objdump, "--disassemble", "--section=.text", str(pe)])
+    disassembly = run([objdump, "--disassemble", "--section=.text", str(pe)], objdump_path)
     if "jmp" not in disassembly.lower():
         raise SystemExit("LLVM disassembly did not identify executable jump instructions")
 
@@ -155,8 +162,11 @@ def main() -> None:
         "trampoline_rva": "0x1ff0",
         "completion_trap_rva": f"0x{COMPLETION_RVA:04x}",
         "expected_result": f"0x{EXPECTED_RESULT:08x}",
-        "llvm_readobj": readobj_report,
-        "llvm_objdump": disassembly,
+        "llvm_readobj_file": readobj_path.name,
+        "llvm_readobj_sha256": sha256(readobj_path),
+        "llvm_objdump_file": objdump_path.name,
+        "llvm_objdump_sha256": sha256(objdump_path),
+        "disassembly_has_jump": "jmp" in disassembly.lower(),
         "compiler_packages": package_map,
     }
     metadata_path = args.output_dir / "entry-page-boundary.json"
