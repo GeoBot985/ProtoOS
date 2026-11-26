@@ -1,4 +1,4 @@
-.section .bss,"bw"
+.section .r3bss,"bw"
 .balign 4
 .globl _zero_initialized_value
 _zero_initialized_value:
