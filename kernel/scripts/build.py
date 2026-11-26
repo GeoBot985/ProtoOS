@@ -40,6 +40,9 @@ def main() -> None:
     env = os.environ.copy()
     env["CARGO_TARGET_DIR"] = str(TARGET)
     env["M01_ARTIFACT_DIR"] = str(ARTIFACTS)
+    if not args.mode.startswith("s01"):
+        # Do not inherit a previous S-01 fixture's image into an unrelated boot.
+        env.pop("S01_RAMDISK_PATH", None)
     rustc = subprocess.check_output(["rustc", "--version", "--verbose"], text=True, cwd=ROOT).strip()
     if not rustc.startswith("rustc 1.102.0-nightly ") or "commit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c" not in rustc:
         raise SystemExit(f"unexpected Rust compiler; expected pinned nightly-2026-11-08: {rustc.splitlines()[0]}")

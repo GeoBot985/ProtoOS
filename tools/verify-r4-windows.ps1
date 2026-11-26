@@ -21,6 +21,7 @@ function Invoke-Logged {
 $env:PROTOOS_NATIVE_WINDOWS = '1'
 $env:RUSTUP_TOOLCHAIN = 'nightly-2026-11-08'
 $env:PROTOOS_M01_SOURCE_SHA = (& git rev-parse HEAD).Trim()
+Remove-Item Env:S01_RAMDISK_PATH -ErrorAction SilentlyContinue
 $env:M01_CACHE_DIR = Join-Path $CacheRoot 'kernel'
 $env:CARGO_TARGET_DIR = Join-Path $CacheRoot 'cargo-target'
 $env:M04_CACHE_DIR = Join-Path $CacheRoot 'm04'
