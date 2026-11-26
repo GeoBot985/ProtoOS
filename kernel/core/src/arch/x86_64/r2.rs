@@ -59,7 +59,7 @@ pub unsafe fn enter_r3(entry: u32, stack: u32) {
     }
 }
 
-#[cfg(feature = "r3")]
+#[cfg(any(feature = "r3", feature = "r4"))]
 pub fn compat_return_valid(expected_cr3: u64) -> bool {
     let cs: u16;
     let ds: u16;
@@ -93,6 +93,14 @@ pub fn compat_return_valid(expected_cr3: u64) -> bool {
         && cr0 & (1 << 31) != 0
         && efer & (1 << 10) != 0
         && unsafe { core::ptr::addr_of!(R2_ACTIVE_KERNEL_RSP).read_volatile() } != 0
+}
+
+/// Reuse the existing bounded R2 compatibility transition for the isolated R4 image.
+#[cfg(feature = "r4")]
+pub unsafe fn enter_r4(entry: u32, stack: u32) {
+    unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(1) };
+    unsafe { exceptions::enter_r2_compat32(entry, stack, COMPAT_CODE) };
+    unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(0) };
 }
 
 unsafe extern "C" {
@@ -562,6 +570,11 @@ fn fail(reason: &'static str) -> ! {
 
 #[unsafe(no_mangle)]
 extern "C" fn r2_exception_dispatch(frame: *const u64) {
+    #[cfg(feature = "r4")]
+    if super::r4::active() {
+        super::r4::dispatch(frame);
+        return;
+    }
     #[cfg(feature = "r3")]
     if super::r3::active() {
         super::r3::dispatch(frame);

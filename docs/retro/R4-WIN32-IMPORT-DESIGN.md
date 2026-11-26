@@ -1,6 +1,6 @@
 # R4 Win32 Import and Call Design
 
-**Status at this revision:** G1 parser implemented; G2–G5 pending.
+**Status at this revision:** G1 parser implemented; the G2 runner and specimen tooling are implemented but have not yet passed hosted target builds or QEMU. G3–G5 remain pending.
 
 ## Scope
 
@@ -19,11 +19,11 @@ The distinction is deliberate: `parse()` remains the R3 parser and rejects nonem
 Commands run from the R4 worktree:
 
 - `cargo fmt --manifest-path pe32/Cargo.toml`
-- `cargo test --manifest-path pe32/Cargo.toml` — PASS, 16 tests (including R4 acceptance/rejection and strict R3 behavior).
+- `cargo test --manifest-path pe32/Cargo.toml` — PASS, 17 tests (including R4 acceptance/rejection and strict R3 behavior).
 - `cargo check --manifest-path pe32/Cargo.toml --no-default-features` — PASS on the Windows host.
 - `git diff --check` — PASS.
 
-The Windows host does not provide the pinned `x86_64-unknown-none` target. That check must pass in the pinned GitHub Actions environment before G1 is considered complete. The real compiled specimen, mapped IAT patching, CPL3 calls and all QEMU gates have not yet been tested.
+The pinned hosted check and no-std target check passed at parser-only commit `57f80a5f2dcd26ece00f1275237e700e3060b735`, in [run 45875497663](https://github.com/GeoBot985/ProtoOS/actions/runs/45875497663); that run also passed all unchanged R2/R3 modes and the R3 entry boundary test. The parser received additional checked-arithmetic, IAT-size compatibility and alignment tests after that run, so the final R4 workflow must repeat these checks at the final source SHA. The Windows host does not provide the pinned `x86_64-unknown-none` target. The real compiled specimen, mapped IAT patching, CPL3 calls and all R4 QEMU gates remain unverified.
 
 ## G0 baseline
 

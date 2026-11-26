@@ -225,7 +225,8 @@ fn directory_nonempty(
     index: u32,
 ) -> Result<bool, Error> {
     let available = optional_size.checked_sub(96).ok_or(Error::Malformed)? / 8;
-    let count = u32_at(bytes, optional + 92)? as usize;
+    let count_offset = optional.checked_add(92).ok_or(Error::Bounds)?;
+    let count = u32_at(bytes, count_offset)? as usize;
     if count > available || count > 16 {
         return Err(Error::Malformed);
     }
@@ -251,7 +252,8 @@ fn directory_entry(
     index: u32,
 ) -> Result<DataDirectory, Error> {
     let available = optional_size.checked_sub(96).ok_or(Error::Malformed)? / 8;
-    let count = u32_at(bytes, optional + 92)? as usize;
+    let count_offset = optional.checked_add(92).ok_or(Error::Bounds)?;
+    let count = u32_at(bytes, count_offset)? as usize;
     if count > available || count > 16 {
         return Err(Error::Malformed);
     }
@@ -684,7 +686,12 @@ fn parse_imports(
     {
         return Err(Error::Permissions);
     }
-    if iat_directory.is_empty() || iat_directory.rva != first_thunk || iat_directory.size != 12 {
+    // PE producers differ on whether the IAT directory size includes the
+    // terminating null thunk. Both forms cover the two four-byte slots.
+    if iat_directory.is_empty()
+        || iat_directory.rva != first_thunk
+        || !matches!(iat_directory.size, 8 | 12)
+    {
         return Err(Error::Malformed);
     }
 
@@ -701,10 +708,12 @@ fn parse_imports(
         RvaSpan::new(original_first_thunk, 12)?,
     )?;
     register_import_span(&mut spans, &mut span_count, RvaSpan::new(first_thunk, 12)?)?;
+    let dll_span_length = u32::try_from(dll_name_length.checked_add(1).ok_or(Error::Bounds)?)
+        .map_err(|_| Error::Bounds)?;
     register_import_span(
         &mut spans,
         &mut span_count,
-        RvaSpan::new(dll_name_rva, (dll_name_length + 1) as u32)?,
+        RvaSpan::new(dll_name_rva, dll_span_length)?,
     )?;
 
     let mut bindings = [ImportBinding::EMPTY; 2];
@@ -757,10 +766,11 @@ fn parse_imports(
             .checked_add(name_length)
             .and_then(|length| length.checked_add(1))
             .ok_or(Error::Bounds)?;
+        let hint_name_span = u32::try_from(hint_and_name_length).map_err(|_| Error::Bounds)?;
         register_import_span(
             &mut spans,
             &mut span_count,
-            RvaSpan::new(lookup, hint_and_name_length as u32)?,
+            RvaSpan::new(lookup, hint_name_span)?,
         )?;
         if hint_offset != name_offset.checked_sub(2).ok_or(Error::Bounds)? {
             return Err(Error::Malformed);
@@ -1176,6 +1186,17 @@ mod tests {
     }
 
     #[test]
+    fn r4_accepts_iat_directory_size_with_or_without_null_thunk() {
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x98 + 96 + 12 * 8 + 4, 8);
+        assert!(parse_r4(&bytes).is_ok());
+        put32(&mut bytes, 0x98 + 96 + 12 * 8 + 4, 12);
+        assert!(parse_r4(&bytes).is_ok());
+        put32(&mut bytes, 0x98 + 96 + 12 * 8 + 4, 7);
+        assert_eq!(parse_r4(&bytes), Err(Error::Malformed));
+    }
+
+    #[test]
     fn r4_rejects_unsupported_dll_function_ordinal_and_duplicate_imports() {
         let mut bytes = import_specimen();
         bytes[0x628] = b'X';
@@ -1236,6 +1257,11 @@ mod tests {
     #[test]
     fn r4_rejects_unsafe_iat_permissions_alignment_overlap_and_directories() {
         let mut bytes = import_specimen();
+        put32(&mut bytes, 0x640, 0x3061); // import-by-name records require WORD alignment
+        put32(&mut bytes, 0x650, 0x3061);
+        assert_eq!(parse_r4(&bytes), Err(Error::Malformed));
+
+        let mut bytes = import_specimen();
         put32(&mut bytes, 0x610, 0x1000);
         put32(&mut bytes, 0x98 + 96 + 12 * 8, 0x1000);
         put32(&mut bytes, 0x400, 0x3060);
@@ -1254,7 +1280,7 @@ mod tests {
         assert!(parse_r4(&bytes).is_err());
 
         let mut bytes = import_specimen();
-        put32(&mut bytes, 0x98 + 96 + 12 * 8 + 4, 8);
+        put32(&mut bytes, 0x98 + 96 + 12 * 8 + 4, 7);
         assert_eq!(parse_r4(&bytes), Err(Error::Malformed));
 
         let mut bytes = import_specimen();

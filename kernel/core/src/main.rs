@@ -31,7 +31,7 @@ compile_error!("R2 and M-04 are independent test modes");
     all(feature = "r2-invalid-entry", feature = "r2-wrong-result"),
     all(feature = "r2-invalid-entry", feature = "r2-invalid-selector"),
     all(
-        all(feature = "r2", not(feature = "r3")),
+        all(feature = "r2", not(any(feature = "r3", feature = "r4"))),
         not(any(
             feature = "r2-positive",
             feature = "r2-fault-read",
@@ -114,6 +114,140 @@ compile_error!("select exactly one R2 test mode");
     all(feature = "r3-fail-copy", feature = "r3-fail-mapping")
 ))]
 compile_error!("select exactly one R3 test mode");
+#[cfg(any(
+    all(
+        feature = "r4",
+        not(any(
+            feature = "r4-positive",
+            feature = "r4-order",
+            feature = "r4-iat-location",
+            feature = "r4-wrong-result",
+            feature = "r4-invalid-origin",
+            feature = "r4-fault-read",
+            feature = "r4-unsupported-import",
+            feature = "r4-fail-acquisition",
+            feature = "r4-fail-copy",
+            feature = "r4-fail-binding",
+            feature = "r4-fail-mapping",
+            feature = "r4-fail-permissions"
+        ))
+    ),
+    all(
+        feature = "r4-positive",
+        any(
+            feature = "r4-order",
+            feature = "r4-iat-location",
+            feature = "r4-wrong-result",
+            feature = "r4-invalid-origin",
+            feature = "r4-fault-read",
+            feature = "r4-unsupported-import",
+            feature = "r4-fail-acquisition",
+            feature = "r4-fail-copy",
+            feature = "r4-fail-binding",
+            feature = "r4-fail-mapping",
+            feature = "r4-fail-permissions"
+        )
+    ),
+    all(
+        feature = "r4-order",
+        any(
+            feature = "r4-iat-location",
+            feature = "r4-wrong-result",
+            feature = "r4-invalid-origin",
+            feature = "r4-fault-read",
+            feature = "r4-unsupported-import",
+            feature = "r4-fail-acquisition",
+            feature = "r4-fail-copy",
+            feature = "r4-fail-binding",
+            feature = "r4-fail-mapping",
+            feature = "r4-fail-permissions"
+        )
+    ),
+    all(
+        feature = "r4-iat-location",
+        any(
+            feature = "r4-wrong-result",
+            feature = "r4-invalid-origin",
+            feature = "r4-fault-read",
+            feature = "r4-unsupported-import",
+            feature = "r4-fail-acquisition",
+            feature = "r4-fail-copy",
+            feature = "r4-fail-binding",
+            feature = "r4-fail-mapping",
+            feature = "r4-fail-permissions"
+        )
+    ),
+    all(
+        feature = "r4-wrong-result",
+        any(
+            feature = "r4-invalid-origin",
+            feature = "r4-fault-read",
+            feature = "r4-unsupported-import",
+            feature = "r4-fail-acquisition",
+            feature = "r4-fail-copy",
+            feature = "r4-fail-binding",
+            feature = "r4-fail-mapping",
+            feature = "r4-fail-permissions"
+        )
+    ),
+    all(
+        feature = "r4-invalid-origin",
+        any(
+            feature = "r4-fault-read",
+            feature = "r4-unsupported-import",
+            feature = "r4-fail-acquisition",
+            feature = "r4-fail-copy",
+            feature = "r4-fail-binding",
+            feature = "r4-fail-mapping",
+            feature = "r4-fail-permissions"
+        )
+    ),
+    all(
+        feature = "r4-fault-read",
+        any(
+            feature = "r4-unsupported-import",
+            feature = "r4-fail-acquisition",
+            feature = "r4-fail-copy",
+            feature = "r4-fail-binding",
+            feature = "r4-fail-mapping",
+            feature = "r4-fail-permissions"
+        )
+    ),
+    all(
+        feature = "r4-unsupported-import",
+        any(
+            feature = "r4-fail-acquisition",
+            feature = "r4-fail-copy",
+            feature = "r4-fail-binding",
+            feature = "r4-fail-mapping",
+            feature = "r4-fail-permissions"
+        )
+    ),
+    all(
+        feature = "r4-fail-acquisition",
+        any(
+            feature = "r4-fail-copy",
+            feature = "r4-fail-binding",
+            feature = "r4-fail-mapping",
+            feature = "r4-fail-permissions"
+        )
+    ),
+    all(
+        feature = "r4-fail-copy",
+        any(
+            feature = "r4-fail-binding",
+            feature = "r4-fail-mapping",
+            feature = "r4-fail-permissions"
+        )
+    ),
+    all(
+        feature = "r4-fail-binding",
+        any(feature = "r4-fail-mapping", feature = "r4-fail-permissions")
+    ),
+    all(feature = "r4-fail-mapping", feature = "r4-fail-permissions"),
+    all(feature = "r4", feature = "r3")
+))]
+compile_error!("select exactly one R4 test mode independently from R3");
 #[cfg(all(
     any(feature = "r2", feature = "r3"),
     any(
@@ -459,17 +593,20 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     #[cfg(feature = "m04")]
     arch::x86_64::m04::run(user_contexts, kernel_root);
 
-    #[cfg(all(feature = "r2", not(feature = "r3")))]
+    #[cfg(all(feature = "r2", not(any(feature = "r3", feature = "r4"))))]
     {
         serial::line("M01|BOOT|SERIAL_OK");
         serial::line("M01|BOOT|PASS");
     }
 
-    #[cfg(all(feature = "r2", not(feature = "r3")))]
+    #[cfg(all(feature = "r2", not(any(feature = "r3", feature = "r4"))))]
     arch::x86_64::r2::run(user_contexts, kernel_root);
 
     #[cfg(feature = "r3")]
     arch::x86_64::r3::run(kernel_root);
+
+    #[cfg(feature = "r4")]
+    arch::x86_64::r4::run(kernel_root);
 
     #[cfg(not(any(
         feature = "s01-g0",
@@ -477,8 +614,9 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
         feature = "s01-mbr",
         feature = "s01-negative",
         feature = "s01-mbr-negative",
-        all(feature = "r2", not(feature = "r3")),
-        feature = "r3"
+        all(feature = "r2", not(any(feature = "r3", feature = "r4"))),
+        feature = "r3",
+        feature = "r4"
     )))]
     {
         serial::line("M01|BOOT|SERIAL_OK");

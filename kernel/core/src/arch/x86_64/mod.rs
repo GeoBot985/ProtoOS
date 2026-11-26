@@ -10,6 +10,8 @@ pub mod paging;
 pub mod r2;
 #[cfg(feature = "r3")]
 pub mod r3;
+#[cfg(feature = "r4")]
+pub mod r4;
 #[cfg(any(
     feature = "s01",
     feature = "s01-mbr",
