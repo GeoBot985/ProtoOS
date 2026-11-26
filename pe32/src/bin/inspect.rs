@@ -26,7 +26,7 @@ fn main() {
         );
     }
     let expected = [
-        (0, PERM_READ, 512),
+        (0, PERM_READ, 1024),
         (PAGE_SIZE, PERM_READ | PERM_EXECUTE, 512),
         (2 * PAGE_SIZE, PERM_READ | PERM_WRITE, 512),
         (3 * PAGE_SIZE, PERM_READ | PERM_WRITE, 0),
