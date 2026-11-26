@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import shutil
+from protoos_native_toolchain import WINDOWS_NATIVE
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,8 +38,13 @@ def main() -> None:
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the 40-character Git commit SHA being built")
     CACHE.mkdir(parents=True, exist_ok=True)
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    # Cargo's Windows artifact-dependency cache can reuse a kernel ELF built
+    # with a previous feature set. Isolate each native verification mode so
+    # the QEMU image always contains the requested test feature. Linux retains
+    # the existing shared cache behavior.
+    target = TARGET / args.mode if WINDOWS_NATIVE else TARGET
     env = os.environ.copy()
-    env["CARGO_TARGET_DIR"] = str(TARGET)
+    env["CARGO_TARGET_DIR"] = str(target)
     env["M01_ARTIFACT_DIR"] = str(ARTIFACTS)
     if not args.mode.startswith("s01"):
         # Do not inherit a previous S-01 fixture's image into an unrelated boot.
@@ -70,7 +76,7 @@ def main() -> None:
     image = ARTIFACTS / "m01-bios.img"
     if not image.is_file() or image.stat().st_size == 0:
         raise SystemExit(f"boot artifact missing or empty: {image}")
-    kernel_artifacts = list((TARGET / "x86_64-unknown-none/release/build/kernel").glob("*/artifact/bin/kernel"))
+    kernel_artifacts = list((target / "x86_64-unknown-none/release/build/kernel").glob("*/artifact/bin/kernel"))
     if not kernel_artifacts:
         raise SystemExit("kernel ELF artifact missing from Cargo build output")
     kernel_elf = max(kernel_artifacts, key=lambda path: path.stat().st_mtime_ns)
