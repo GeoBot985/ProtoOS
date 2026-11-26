@@ -68,10 +68,10 @@ def validate(mode: str, text: str, code: int | None, timed_out: bool,
     expected_markers = ["R4|START", marker, "R4|MODE|PASS"]
     if kind in POSITIVE or kind in {"wrong-result", "invalid-origin", "fault-read"}:
         expected_markers = [
-            "R4|START", "R4|IMPORT|DLL|KERNEL32.DLL", "R4|IMPORT|FUNCTION|GetTickCount",
-            "R4|IMPORT|FUNCTION|ExitProcess", "R4|IAT|PATCHED|PASS", "R4|THUNK|RX|PASS",
-            "R4|THUNK|BYTES|PASS", "R4|MAP|ENTRY-BYTES|MATCH", "R4|G2|LOAD-MAP|PASS",
-            "R4|KERNEL|CONTINUATION|PASS", "R4|SUPERVISOR|SENTINEL|INTACT|PASS", marker,
+            "R4|START", "R4|IMPORT|DLL|KERNEL32.DLL", "R4|MAP|ENTRY-BYTES|MATCH",
+            "R4|THUNK|RX|PASS", "R4|THUNK|BYTES|PASS", "R4|IAT|PATCHED|PASS",
+            "R4|G2|LOAD-MAP|PASS", "R4|KERNEL|CONTINUATION|PASS",
+            "R4|SUPERVISOR|SENTINEL|INTACT|PASS", marker,
             "R4|CPU|CS|", "R4|CPU|SS|", "R4|CPU|CPL|3", "R4|RESOURCE|OWNED_AFTER|",
             "R4|RESOURCE|MAPPED_AFTER|", "R4|CLEANUP|PASS", "R4|MODE|PASS",
         ]
@@ -87,10 +87,15 @@ def validate(mode: str, text: str, code: int | None, timed_out: bool,
     positions = [text.find(m) for m in expected_markers]
     ordered = all(0 <= a < b for a, b in zip(positions, positions[1:]))
     accepted = kind in POSITIVE or kind in {"wrong-result", "invalid-origin", "fault-read"}
+    function_markers = ["R4|IMPORT|FUNCTION|GetTickCount", "R4|IMPORT|FUNCTION|ExitProcess"]
+    function_positions = [text.find(item) for item in function_markers]
+    identity_ok = (not accepted or all(text.count(item) == 1 for item in function_markers)
+                   and all(positions[1] < pos < positions[2] for pos in function_positions))
     no_failure = "R4|FAIL|" not in text and "M01|BOOT|FAIL" not in text and "PANIC" not in text
     common = (not timed_out and code == SUCCESS_EXIT and all(n == 1 for n in counts.values())
-              and ordered and no_failure)
-    result: dict[str, object] = {"pass": False, "marker_counts": counts, "markers_in_order": ordered}
+              and ordered and identity_ok and no_failure)
+    result: dict[str, object] = {"pass": False, "marker_counts": counts, "markers_in_order": ordered,
+                                "function_identity_markers_valid": identity_ok}
     if accepted:
         image_pages = value(text, "R4|PE|IMAGE_PAGES|")
         owned_during = value(text, "R4|RESOURCE|OWNED_DURING|")

@@ -17,12 +17,15 @@ SPECIMEN = {"imports": [
 def hx(label: str, value: int) -> str:
     return f"{label}{value:016x}"
 
-def positive() -> str:
+def positive(import_order: tuple[str, str] = ("GetTickCount", "ExitProcess")) -> str:
+    function_events = []
+    slots = {"GetTickCount": 0x40003050, "ExitProcess": 0x40003054}
+    for name in import_order:
+        function_events += [f"R4|IMPORT|FUNCTION|{name}", hx(f"R4|IAT|{name}|", slots[name])]
     lines = [
-        "R4|START", "R4|IMPORT|DLL|KERNEL32.DLL", "R4|IMPORT|FUNCTION|GetTickCount",
-        hx("R4|IAT|GetTickCount|", 0x40003050), "R4|IMPORT|FUNCTION|ExitProcess",
-        hx("R4|IAT|ExitProcess|", 0x40003054), "R4|IAT|PATCHED|PASS", "R4|THUNK|RX|PASS",
-        "R4|THUNK|BYTES|PASS", "R4|MAP|ENTRY-BYTES|MATCH", "R4|G2|LOAD-MAP|PASS",
+        "R4|START", "R4|IMPORT|DLL|KERNEL32.DLL", *function_events,
+        "R4|MAP|ENTRY-BYTES|MATCH", "R4|THUNK|RX|PASS", "R4|THUNK|BYTES|PASS",
+        "R4|IAT|PATCHED|PASS", "R4|G2|LOAD-MAP|PASS",
         hx("R4|PE|IMAGE_PAGES|", 4), hx("R4|RESOURCE|OWNED_DURING|", 6),
         hx("R4|RESOURCE|MAPPED_DURING|", 6), "R4|KERNEL|CONTINUATION|PASS",
         "R4|SUPERVISOR|SENTINEL|INTACT|PASS", hx("R4|RESULT|", EXPECTED_RESULT),
@@ -45,11 +48,20 @@ def positive() -> str:
 class R4ValidatorControls(unittest.TestCase):
     def test_positive_transcript_passes(self):
         self.assertTrue(validate("positive", positive(), SUCCESS_EXIT, False, SPECIMEN)["pass"])
+    def test_reversed_import_order_passes(self):
+        transcript = positive(("ExitProcess", "GetTickCount"))
+        self.assertTrue(validate("order", transcript, SUCCESS_EXIT, False, SPECIMEN)["pass"])
     def test_duplicate_success_marker_fails(self):
         text = positive()+"R4|G3|PE32-IMPORT-CALLS|PASS\n"
         self.assertFalse(validate("positive", text, SUCCESS_EXIT, False, SPECIMEN)["pass"])
     def test_missing_iat_marker_fails(self):
         text = positive().replace("R4|IAT|GetTickCount|0000000040003050\n", "")
+        self.assertFalse(validate("positive", text, SUCCESS_EXIT, False, SPECIMEN)["pass"])
+    def test_duplicate_function_marker_fails(self):
+        text = positive()+"R4|IMPORT|FUNCTION|GetTickCount\n"
+        self.assertFalse(validate("positive", text, SUCCESS_EXIT, False, SPECIMEN)["pass"])
+    def test_missing_function_identity_fails(self):
+        text = positive().replace("R4|IMPORT|FUNCTION|ExitProcess\n", "")
         self.assertFalse(validate("positive", text, SUCCESS_EXIT, False, SPECIMEN)["pass"])
     def test_wrong_result_fails(self):
         text = positive().replace(f"R4|RESULT|{EXPECTED_RESULT:016x}", f"R4|RESULT|{EXPECTED_RESULT^1:016x}")
