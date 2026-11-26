@@ -15,20 +15,6 @@ on:
       - "scripts/m04/**"
       - "ci/install-pinned-ubuntu-packages.sh"
       - ".github/workflows/retro-r4-win32-imports.yml"
-  push:
-    branches: [codex/retro-r4-win32-imports]
-    paths:
-      - "kernel/**"
-      - "pe32/**"
-      - "specimens/retro-r4/**"
-      - "docs/retro/R4-*.md"
-      - "fat/**"
-      - "apps/**"
-      - "elf64/**"
-      - "fwcfg/**"
-      - "scripts/m04/**"
-      - "ci/install-pinned-ubuntu-packages.sh"
-      - ".github/workflows/retro-r4-win32-imports.yml"
   workflow_dispatch:
     inputs:
       suite:
@@ -64,6 +50,9 @@ jobs:
           echo "M01_CACHE_DIR=$RUNNER_TEMP/protoos-r4/kernel-build" >> "$GITHUB_ENV"
           echo "CARGO_TARGET_DIR=$RUNNER_TEMP/protoos-r4/cargo-target" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/protoos-r4/evidence"
+          printf 'source_sha=%s\nrun_id=%s\nrun_attempt=%s\n' \
+            "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            > "$RUNNER_TEMP/protoos-r4/evidence/host-run-metadata.txt"
 
       - name: Install pinned QEMU, NASM, Clang, LLD, and LLVM inspection tools
         shell: bash
@@ -82,7 +71,6 @@ jobs:
           nasm -v
           clang-18 --version
           lld-link-18 --version
-          llvm-dlltool-18 --version
           llvm-readobj-18 --version
           llvm-objdump-18 --version
           dpkg-query --show --showformat='${Package} ${Version}\n' \
