@@ -1,4 +1,4 @@
 LIBRARY KERNEL32.DLL
 EXPORTS
-    GetTickCount
-    ExitProcess
+    GetTickCount@0
+    ExitProcess@4

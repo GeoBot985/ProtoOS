@@ -162,7 +162,9 @@ def main() -> None:
     macro = {"wrong-result":"R4_MODE_WRONG_RESULT", "fault-read":"R4_MODE_FAULT_READ", "invalid-origin":"R4_MODE_INVALID_ORIGIN"}.get(args.mode)
     if macro: compile_cmd.append("-D"+macro)
     run(compile_cmd + [str(SOURCE), "-o", str(obj)], evidence)
-    run([tools["dlltool"], "-m", "i386", "-d", str(DEF), "-l", str(lib)], evidence)
+    # The import library must expose i386 stdcall-decorated linker symbols
+    # while retaining the undecorated Win32 names in the PE import table.
+    run([tools["dlltool"], "-k", "-m", "i386", "-d", str(DEF), "-l", str(lib)], evidence)
     run([tools["linker"], "/entry:entry", "/subsystem:console", "/nodefaultlib", "/machine:x86", "/safeseh:no", f"/base:0x{IMAGE_BASE:08x}", "/fixed", "/align:4096", "/filealign:512", "/nxcompat", f"/out:{exe}", str(obj), str(lib)], evidence)
     report = parse_imports(bytearray(exe.read_bytes()))
     if report["dll"].upper() != "KERNEL32.DLL" or {x["name"] for x in report["imports"]} != {"GetTickCount", "ExitProcess"}:
