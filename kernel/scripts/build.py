@@ -31,7 +31,7 @@ def sha256(path: Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("baseline", "m03-standard", "m03-idle", "m03-fault", "m04", "m04-fail-acquisition", "m04-fail-copy", "m04-fail-mapping", "m04-fail-permission", "m04-fail-entry-frame", "m04-fail-registration", "s01-g0", "s01", "s01-mbr", "s01-negative", "s01-mbr-negative", "r2-positive", "r2-fault-read", "r2-fault-write", "r2-invalid-selector", "r2-invalid-entry", "r2-wrong-result", "r3-positive", "r3-fault-read", "r3-fault-write", "r3-wrong-result"), default="baseline")
+    parser.add_argument("--mode", choices=("baseline", "m03-standard", "m03-idle", "m03-fault", "m04", "m04-fail-acquisition", "m04-fail-copy", "m04-fail-mapping", "m04-fail-permission", "m04-fail-entry-frame", "m04-fail-registration", "s01-g0", "s01", "s01-mbr", "s01-negative", "s01-mbr-negative", "r2-positive", "r2-fault-read", "r2-fault-write", "r2-invalid-selector", "r2-invalid-entry", "r2-wrong-result", "r3-positive", "r3-fault-read", "r3-fault-write", "r3-wrong-result", "r3-unsupported-import", "r3-fail-acquisition", "r3-fail-copy", "r3-fail-mapping"), default="baseline")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", SOURCE_SHA):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the 40-character Git commit SHA being built")

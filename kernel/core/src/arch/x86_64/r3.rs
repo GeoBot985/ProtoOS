@@ -131,6 +131,10 @@ pub fn run(kernel_root: u64) -> ! {
         "R3|RESOURCE|STAGING_LIMIT|",
         protoos_pe32::MAX_FILE_SIZE as u64,
     );
+    crate::serial::hex(
+        "R3|RESOURCE|STAGING_BUFFER_BYTES|",
+        protoos_fwcfg::MAX_PAYLOAD as u64,
+    );
     let baseline = memory::counts();
     let mut pages = RunPages::new();
     let payload = match unsafe { m04::read_r3_payload() } {
@@ -170,6 +174,12 @@ pub fn run(kernel_root: u64) -> ! {
         let Some(lease) = acquire_page(&mut pages, va) else {
             reject("FRAME_ACQUIRE", baseline, &mut pages, kernel_root);
         };
+        if cfg!(feature = "r3-fail-acquisition") {
+            reject("FRAME_ACQUIRE", baseline, &mut pages, kernel_root);
+        }
+        if cfg!(feature = "r3-fail-copy") {
+            reject("IMAGE_COPY", baseline, &mut pages, kernel_root);
+        }
         if page.file_bytes != 0 {
             let start = page.file_offset as usize;
             let end = start
@@ -186,6 +196,9 @@ pub fn run(kernel_root: u64) -> ! {
             reject("PAGE_MAPPING", baseline, &mut pages, kernel_root);
         }
         pages.mapped[pages.count - 1] = true;
+        if cfg!(feature = "r3-fail-mapping") {
+            reject("PAGE_MAPPING", baseline, &mut pages, kernel_root);
+        }
     }
     let Some(stack) = acquire_page(&mut pages, STACK_BASE as u32) else {
         reject("STACK_ACQUIRE", baseline, &mut pages, kernel_root);
@@ -197,13 +210,41 @@ pub fn run(kernel_root: u64) -> ! {
     if !validate_mappings(&plan, &pages) {
         reject("PERMISSION_VALIDATION", baseline, &mut pages, kernel_root);
     }
+    let private_root = table_physical(core::ptr::addr_of!(R3_ROOT) as u64)
+        .unwrap_or_else(|_| fail("R3 root translation failed"));
+    if !verify_mapped_code_bytes(payload, &plan, trap, private_root, kernel_root) {
+        reject("IMAGE_BYTE_VERIFICATION", baseline, &mut pages, kernel_root);
+    }
     crate::serial::hex("R3|PE|ENTRY|", plan.entry as u64);
+    crate::serial::hex("R3|PE|COMPLETION_EIP|", trap as u64);
     crate::serial::hex("R3|PE|IMAGE_PAGES|", plan.page_count as u64);
+    for index in 0..pages.count {
+        crate::serial::hex("R3|MAP|PAGE_VA|", pages.addresses[index] as u64);
+        crate::serial::hex(
+            "R3|MAP|PAGE_FRAME|",
+            pages.leases[index].map_or(0, |lease| lease.frame as u64),
+        );
+        let pte = unsafe {
+            core::ptr::addr_of!(R3_PT.0)
+                .cast::<u64>()
+                .add(((pages.addresses[index] as u64 >> 12) & 0x1ff) as usize)
+                .read_volatile()
+        };
+        crate::serial::hex("R3|MAP|PAGE_PTE|", pte);
+    }
+    let owned = memory::counts();
+    crate::serial::hex("R3|RESOURCE|OWNED_DURING|", owned.1 as u64);
+    crate::serial::hex("R3|RESOURCE|MAPPED_DURING|", owned.2 as u64);
     crate::serial::hex("R3|MAP|STACK|", STACK_BASE);
     crate::serial::line("R3|MAP|GUARD|UNMAPPED");
+    crate::serial::line("R3|MAP|SUPERVISOR|PASS");
+    crate::serial::line("R3|MAP|PERMISSIONS|PASS");
+    crate::serial::line("R3|MAP|ENTRY-BYTES|MATCH");
+    crate::serial::line("R3|MAP|TRAP-BYTES|CD84");
     crate::serial::line("R3|G2|LOAD-MAP|PASS");
 
     let before_execution = memory::counts();
+    let supervisor_sentinel_before = unsafe { core::ptr::read_volatile(0x2000 as *const u32) };
     unsafe {
         core::ptr::addr_of_mut!(R3_ACTIVE).write_volatile(1);
         let snapshot = exceptions::install_r2_vectors();
@@ -216,6 +257,14 @@ pub fn run(kernel_root: u64) -> ! {
         exceptions::restore_r2_vectors(snapshot);
         core::ptr::addr_of_mut!(R3_ACTIVE).write_volatile(0);
     }
+    if !r2::compat_return_valid(kernel_root) {
+        fail("R2 compatibility return did not restore kernel CPU state");
+    }
+    crate::serial::line("R3|KERNEL|CONTINUATION|PASS");
+    if unsafe { core::ptr::read_volatile(0x2000 as *const u32) } != supervisor_sentinel_before {
+        fail("compatibility guest modified the supervisor-only identity sentinel");
+    }
+    crate::serial::line("R3|SUPERVISOR|SENTINEL|INTACT|PASS");
     if memory::counts() != before_execution {
         fail("resource accounting changed during PE execution");
     }
@@ -265,9 +314,57 @@ pub fn run(kernel_root: u64) -> ! {
     if memory::counts() != baseline {
         fail("frame accounting differs after R3 cleanup");
     }
+    crate::serial::hex("R3|RESOURCE|OWNED_AFTER|", memory::counts().1 as u64);
+    crate::serial::hex("R3|RESOURCE|MAPPED_AFTER|", memory::counts().2 as u64);
     crate::serial::line("R3|CLEANUP|PASS");
     crate::serial::line("R3|MODE|PASS");
     crate::exit_qemu(0x10)
+}
+
+fn verify_mapped_code_bytes(
+    payload: &[u8],
+    plan: &protoos_pe32::Plan,
+    trap_eip: u32,
+    private_root: u64,
+    kernel_root: u64,
+) -> bool {
+    let Some(section) = plan.sections[..plan.section_count].iter().find(|section| {
+        plan.entry_rva >= section.virtual_address
+            && plan.entry_rva < section.virtual_address.saturating_add(section.raw_size)
+            && section.permissions & PERM_EXECUTE != 0
+    }) else {
+        return false;
+    };
+    let file_entry = match (section.raw_offset as usize)
+        .checked_add((plan.entry_rva - section.virtual_address) as usize)
+    {
+        Some(offset) => offset,
+        None => return false,
+    };
+    let Some(entry_end) = file_entry.checked_add(8) else {
+        return false;
+    };
+    let Some(trap_last) = trap_eip.checked_add(1) else {
+        return false;
+    };
+    let Some(expected_entry) = payload.get(file_entry..entry_end) else {
+        return false;
+    };
+    paging::activate(private_root);
+    let mapped_entry =
+        unsafe { core::slice::from_raw_parts(plan.entry as *const u8, expected_entry.len()) };
+    let entry_matches = expected_entry
+        .iter()
+        .zip(mapped_entry)
+        .all(|(expected, actual)| unsafe { core::ptr::read_volatile(actual) } == *expected);
+    let mapped_trap = unsafe {
+        [
+            core::ptr::read_volatile(trap_eip as *const u8),
+            core::ptr::read_volatile(trap_last as *const u8),
+        ]
+    };
+    paging::activate(kernel_root);
+    entry_matches && mapped_trap == [0xcd, 0x84]
 }
 
 fn prepare_tables() -> Result<(), &'static str> {
@@ -314,7 +411,9 @@ fn acquire_page(pages: &mut RunPages, va: u32) -> Option<Lease> {
     if pages.count >= MAX_RUN_PAGES {
         return None;
     }
-    let (lease, _, _) = memory::acquire(3).ok()?;
+    // The R3 probe is single-image and sequential, so reuse the existing
+    // owner-1 lease slot without adding a new M-02 owner identity.
+    let (lease, _, _) = memory::acquire(1).ok()?;
     pages.leases[pages.count] = Some(lease);
     pages.addresses[pages.count] = va;
     pages.count += 1;
@@ -357,11 +456,19 @@ fn validate_mappings(plan: &protoos_pe32::Plan, pages: &RunPages) -> bool {
     let pdpt0 = unsafe { pdpt.read_volatile() };
     let pdpt1 = unsafe { pdpt.add(1).read_volatile() };
     let pde = unsafe { pd.read_volatile() };
+    let stack_pte = unsafe {
+        pt.add(((STACK_BASE >> 12) & 0x1ff) as usize)
+            .read_volatile()
+    };
     if root_entry & (PRESENT | USER | WRITABLE) != PRESENT | USER | WRITABLE
         || pdpt0 & (PRESENT | USER) != PRESENT
         || pdpt1 & (PRESENT | USER | WRITABLE) != PRESENT | USER | WRITABLE
         || pde & (PRESENT | USER | WRITABLE) != PRESENT | USER | WRITABLE
+        || stack_pte & (PRESENT | USER | WRITABLE | NX) != PRESENT | USER | WRITABLE | NX
         || unsafe { pdpt.add(2).read_volatile() } & PRESENT != 0
+        || [2usize, 4, 6, 128]
+            .iter()
+            .any(|index| unsafe { root.add(*index).read_volatile() & USER != 0 })
         || unsafe {
             pt.add(((STACK_GUARD >> 12) & 0x1ff) as usize)
                 .read_volatile()
@@ -376,11 +483,12 @@ fn validate_mappings(plan: &protoos_pe32::Plan, pages: &RunPages) -> bool {
         let expected_permissions = (pte & WRITABLE != 0) == (page.permissions & PERM_WRITE != 0)
             && (pte & NX == 0) == (page.permissions & PERM_EXECUTE != 0)
             && pte & (PRESENT | USER) == PRESENT | USER;
+        let no_wx = pte & WRITABLE == 0 || pte & NX != 0;
         let owned = (0..pages.count).any(|i| {
             pages.addresses[i] == va as u32
                 && pages.leases[i].is_some_and(|l| pte & ADDRESS_MASK == l.frame as u64 * PAGE)
         });
-        if !expected_permissions || !owned {
+        if !expected_permissions || !owned || !no_wx {
             return false;
         }
     }
@@ -451,7 +559,11 @@ fn reject(
     if memory::counts() != baseline {
         fail("rejected PE leaked frames or mappings");
     }
+    if !all_user_ptes_absent() {
+        fail("rejected PE left a present user mapping");
+    }
     crate::serial::line("R3|REJECT|SAFE|PASS");
+    crate::serial::line("R3|REJECT|NO_USER_PTES|PASS");
     crate::serial::line(match reason {
         "PE_VALIDATION" => "R3|REJECT|PE_VALIDATION",
         "FRAME_ACQUIRE" => "R3|REJECT|FRAME_ACQUIRE",
@@ -459,8 +571,22 @@ fn reject(
         "PAGE_MAPPING" => "R3|REJECT|PAGE_MAPPING",
         _ => "R3|REJECT|OTHER",
     });
+    if cfg!(feature = "r3-unsupported-import") {
+        crate::serial::line("R3|G4|UNSUPPORTED-IMPORT|REJECTED|PASS");
+    } else if cfg!(feature = "r3-fail-acquisition") {
+        crate::serial::line("R3|G4|ROLLBACK|ACQUISITION|PASS");
+    } else if cfg!(feature = "r3-fail-copy") {
+        crate::serial::line("R3|G4|ROLLBACK|COPY|PASS");
+    } else if cfg!(feature = "r3-fail-mapping") {
+        crate::serial::line("R3|G4|ROLLBACK|MAPPING|PASS");
+    }
     crate::serial::line("R3|MODE|PASS");
     crate::exit_qemu(0x10)
+}
+
+fn all_user_ptes_absent() -> bool {
+    let pt = unsafe { core::ptr::addr_of!(R3_PT.0).cast::<u64>() };
+    (0..512).all(|index| unsafe { pt.add(index).read_volatile() & PRESENT == 0 })
 }
 
 fn fail(reason: &'static str) -> ! {

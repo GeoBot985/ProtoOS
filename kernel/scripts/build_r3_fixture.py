@@ -42,7 +42,7 @@ def u32(data: bytes, offset: int) -> int:
     return struct.unpack_from("<I", data, offset)[0]
 
 
-def inspect_pe(path: Path) -> dict[str, object]:
+def inspect_pe(path: Path, allow_import_directory: bool = False) -> dict[str, object]:
     data = path.read_bytes()
     if not data or len(data) > 65536:
         raise SystemExit(f"PE file size outside 1..65536: {len(data)}")
@@ -69,6 +69,8 @@ def inspect_pe(path: Path) -> dict[str, object]:
     for index in range(directory_count):
         dirs[index] = struct.unpack_from("<II", data, optional + 96 + index * 8)
     for index in (1, 5, 9, 11, 12, 13, 14):
+        if index == 1 and allow_import_directory:
+            continue
         if dirs.get(index, (0, 0)) != (0, 0):
             raise SystemExit(f"unsupported PE data directory {index}: {dirs[index]}")
     sections = []
@@ -121,7 +123,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", type=Path, default=Path(os.environ.get(
         "R3_OUTPUT_DIR", Path.home() / ".cache/protoos-r3/specimen")))
-    parser.add_argument("--variant", choices=("positive", "fault-read", "fault-write", "wrong-result"), default="positive")
+    parser.add_argument("--variant", choices=("positive", "fault-read", "fault-write", "wrong-result", "unsupported-import"), default="positive")
     args = parser.parse_args()
     clang = shutil.which("clang-18")
     linker = shutil.which("lld-link-18")
@@ -141,7 +143,7 @@ def main() -> None:
         zero_obj = Path(temp) / "zero-fill.obj"
         image = args.output_dir / "minimal-pe32.exe"
         define = {"positive": None, "fault-read": "R3_MODE_FAULT_READ", "fault-write": "R3_MODE_FAULT_WRITE",
-                  "wrong-result": "R3_MODE_WRONG_RESULT"}[args.variant]
+                  "wrong-result": "R3_MODE_WRONG_RESULT", "unsupported-import": None}[args.variant]
         compile_args = [clang, "--target=i686-pc-windows-msvc", "-c", "-O1", "-fdata-sections", "-ffreestanding",
              "-fno-stack-protector", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables",
              "-mno-sse", "-mno-mmx", "-msoft-float", "-Wall", "-Wextra", "-Werror"]
@@ -160,16 +162,30 @@ def main() -> None:
         run([linker, "/entry:entry", "/subsystem:console", "/nodefaultlib", "/machine:x86", "/safeseh:no",
              f"/base:0x{IMAGE_BASE:08x}", "/fixed", "/align:4096", "/filealign:512",
              "/nxcompat", f"/out:{image}", str(obj), str(zero_obj)])
-    report = inspect_pe(image)
+    if args.variant == "unsupported-import":
+        data = bytearray(image.read_bytes())
+        pe_offset = u32(data, 0x3C)
+        optional = pe_offset + 24
+        data[optional + 96 + 8:optional + 96 + 16] = struct.pack("<II", 0x2000, 20)
+        image.write_bytes(data)
+    report = inspect_pe(image, allow_import_directory=args.variant == "unsupported-import")
     expected_a = 0x13579BDF
     expected_b = 0x2468ACE0
     initialized_after = (expected_a + 7) & 0xFFFF_FFFF
     zero_after = ((expected_a ^ expected_b) + initialized_after) & 0xFFFF_FFFF
     expected_result = ((zero_after + initialized_after) & 0xFFFF_FFFF) ^ 0x5A17C0DE
-    rust_plan = run(["cargo", "run", "--quiet", "--manifest-path", str(ROOT / "pe32/Cargo.toml"),
-                     "--bin", "inspect-pe32", "--", str(image)])
+    inspect_cmd = ["cargo", "run", "--quiet", "--manifest-path", str(ROOT / "pe32/Cargo.toml"),
+                   "--bin", "inspect-pe32", "--", str(image)]
+    if args.variant == "unsupported-import":
+        rejected = subprocess.run(inspect_cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        print(rejected.stdout, end="", flush=True)
+        if rejected.returncode == 0 or "Unsupported" not in rejected.stdout:
+            raise SystemExit("Rust parser did not reject the injected import directory as unsupported")
+        rust_plan = "EXPECTED_REJECTION: Unsupported import directory\n" + rejected.stdout
+    else:
+        rust_plan = run(inspect_cmd)
     readobj_report = run([readobj, "--file-headers", "--sections", "--coff-imports", str(image)])
-    if re.search(r"(?m)^\s*Import\s*\{", readobj_report):
+    if args.variant != "unsupported-import" and re.search(r"(?m)^\s*Import\s*\{", readobj_report):
         raise SystemExit("LLVM reports imported symbols for the freestanding specimen")
     disassembly = run([objdump, "--disassemble", "--section=.text", str(image)])
     if not re.search(r"\bint\s+\$?(?:132|0x84)\b", disassembly, re.IGNORECASE):

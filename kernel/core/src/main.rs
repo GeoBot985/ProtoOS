@@ -50,15 +50,68 @@ compile_error!("select exactly one R2 test mode");
             feature = "r3-positive",
             feature = "r3-fault-read",
             feature = "r3-fault-write",
-            feature = "r3-wrong-result"
+            feature = "r3-wrong-result",
+            feature = "r3-unsupported-import",
+            feature = "r3-fail-acquisition",
+            feature = "r3-fail-copy",
+            feature = "r3-fail-mapping"
         ))
     ),
-    all(feature = "r3-positive", feature = "r3-fault-read"),
-    all(feature = "r3-positive", feature = "r3-fault-write"),
-    all(feature = "r3-positive", feature = "r3-wrong-result"),
-    all(feature = "r3-fault-read", feature = "r3-fault-write"),
-    all(feature = "r3-fault-read", feature = "r3-wrong-result"),
-    all(feature = "r3-fault-write", feature = "r3-wrong-result")
+    all(
+        feature = "r3-positive",
+        any(
+            feature = "r3-fault-read",
+            feature = "r3-fault-write",
+            feature = "r3-wrong-result",
+            feature = "r3-unsupported-import",
+            feature = "r3-fail-acquisition",
+            feature = "r3-fail-copy",
+            feature = "r3-fail-mapping"
+        )
+    ),
+    all(
+        feature = "r3-fault-read",
+        any(
+            feature = "r3-fault-write",
+            feature = "r3-wrong-result",
+            feature = "r3-unsupported-import",
+            feature = "r3-fail-acquisition",
+            feature = "r3-fail-copy",
+            feature = "r3-fail-mapping"
+        )
+    ),
+    all(
+        feature = "r3-fault-write",
+        any(
+            feature = "r3-wrong-result",
+            feature = "r3-unsupported-import",
+            feature = "r3-fail-acquisition",
+            feature = "r3-fail-copy",
+            feature = "r3-fail-mapping"
+        )
+    ),
+    all(
+        feature = "r3-wrong-result",
+        any(
+            feature = "r3-unsupported-import",
+            feature = "r3-fail-acquisition",
+            feature = "r3-fail-copy",
+            feature = "r3-fail-mapping"
+        )
+    ),
+    all(
+        feature = "r3-unsupported-import",
+        any(
+            feature = "r3-fail-acquisition",
+            feature = "r3-fail-copy",
+            feature = "r3-fail-mapping"
+        )
+    ),
+    all(
+        feature = "r3-fail-acquisition",
+        any(feature = "r3-fail-copy", feature = "r3-fail-mapping")
+    ),
+    all(feature = "r3-fail-copy", feature = "r3-fail-mapping")
 ))]
 compile_error!("select exactly one R3 test mode");
 #[cfg(all(

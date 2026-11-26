@@ -26,6 +26,10 @@ r3-positive = ["r3"]
 r3-fault-read = ["r3"]
 r3-fault-write = ["r3"]
 r3-wrong-result = ["r3"]
+r3-unsupported-import = ["r3"]
+r3-fail-acquisition = ["r3"]
+r3-fail-copy = ["r3"]
+r3-fail-mapping = ["r3"]
 
 [dependencies]
 bootloader_api = "=0.11.17"

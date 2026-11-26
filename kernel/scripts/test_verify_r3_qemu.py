@@ -11,7 +11,14 @@ from verify_r3_qemu import MODES, validate_output  # noqa: E402
 
 def sample(mode: str) -> str:
     expected = MODES[mode][2]
-    lines = ["R3|START", "R3|PE|ENTRY|0000000040001000", "R3|G2|LOAD-MAP|PASS", expected]
+    if mode in {"unsupported-import", "fail-acquisition", "fail-copy", "fail-mapping"}:
+        return "\n".join(("R3|START", "R3|REJECT|SAFE|PASS", "R3|REJECT|NO_USER_PTES|PASS",
+                          expected, "R3|MODE|PASS", ""))
+    lines = ["R3|START", "R3|PE|ENTRY|0000000040001000",
+             "R3|PE|COMPLETION_EIP|0000000040001010", "R3|MAP|SUPERVISOR|PASS",
+             "R3|MAP|PERMISSIONS|PASS", "R3|MAP|ENTRY-BYTES|MATCH",
+             "R3|MAP|TRAP-BYTES|CD84", "R3|G2|LOAD-MAP|PASS",
+             "R3|KERNEL|CONTINUATION|PASS", "R3|SUPERVISOR|SENTINEL|INTACT|PASS"]
     if mode == "positive":
         lines.append("R3|RESULT|0000000007f9afd5")
     elif mode == "wrong-result":
@@ -19,9 +26,14 @@ def sample(mode: str) -> str:
     elif mode.startswith("fault-"):
         lines.extend(("R3|FAULT|CR2|0000000000002000",
                       f"R3|FAULT|ERROR|{(7 if mode == 'fault-write' else 5):016x}"))
+    lines.append(expected)
     lines.extend(("R3|CPU|CS|000000000000003b", "R3|CPU|EIP|0000000040001010",
                   "R3|CPU|ESP|0000000040020ff0", "R3|CPU|SS|000000000000001b",
-                  "R3|CPU|CPL|3", "R3|CLEANUP|PASS", "R3|MODE|PASS", ""))
+                  "R3|CPU|CPL|3", "R3|RESOURCE|OWNED_DURING|0000000000000005",
+                  "R3|RESOURCE|MAPPED_DURING|0000000000000005",
+                  "R3|RESOURCE|OWNED_AFTER|0000000000000000",
+                  "R3|RESOURCE|MAPPED_AFTER|0000000000000000",
+                  "R3|CLEANUP|PASS", "R3|MODE|PASS", ""))
     return "\n".join(lines)
 
 
@@ -30,7 +42,7 @@ def main() -> None:
         output = sample(mode)
         assert validate_output(mode, output, 33, False)["pass"], mode
         assert not validate_output(mode, output + MODES[mode][2] + "\n", 33, False)["pass"], f"duplicate {mode}"
-        assert not validate_output(mode, output.replace("R3|G2|LOAD-MAP|PASS\n", ""), 33, False)["pass"], f"missing {mode}"
+        assert not validate_output(mode, output.replace(MODES[mode][2] + "\n", ""), 33, False)["pass"], f"missing {mode}"
         assert not validate_output(mode, output, 35, False)["pass"], f"exit {mode}"
         assert not validate_output(mode, output, 33, True)["pass"], f"timeout {mode}"
         assert not validate_output(mode, output + "R3|FAIL|injected\n", 33, False)["pass"], f"failure {mode}"
