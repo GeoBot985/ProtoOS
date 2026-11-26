@@ -45,6 +45,20 @@ static mut R2_LAST_SS: u64 = 0;
 static mut R2_LAST_CR2: u64 = 0;
 static mut R2_LAST_EAX: u32 = 0;
 
+/// Reuse R2's established compatibility-mode transition for the R3 image.
+#[cfg(feature = "r3")]
+pub unsafe fn enter_r3(entry: u32, stack: u32) {
+    unsafe {
+        core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(1);
+    }
+    unsafe {
+        exceptions::enter_r2_compat32(entry, stack, COMPAT_CODE);
+    }
+    unsafe {
+        core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(0);
+    }
+}
+
 unsafe extern "C" {
     fn r2_isr14();
     fn r2_isr132();
@@ -512,6 +526,11 @@ fn fail(reason: &'static str) -> ! {
 
 #[unsafe(no_mangle)]
 extern "C" fn r2_exception_dispatch(frame: *const u64) {
+    #[cfg(feature = "r3")]
+    if super::r3::active() {
+        super::r3::dispatch(frame);
+        return;
+    }
     let vector = unsafe { frame.add(15).read_volatile() };
     let error = unsafe { frame.add(16).read_volatile() };
     let rip = unsafe { frame.add(17).read_volatile() };

@@ -21,9 +21,15 @@ r2-fault-write = ["r2"]
 r2-invalid-selector = ["r2"]
 r2-invalid-entry = ["r2"]
 r2-wrong-result = ["r2"]
+r3 = ["r2", "dep:protoos-pe32"]
+r3-positive = ["r3"]
+r3-fault-read = ["r3"]
+r3-fault-write = ["r3"]
+r3-wrong-result = ["r3"]
 
 [dependencies]
 bootloader_api = "=0.11.17"
 protoos-elf64 = { path = "../../elf64" }
 protoos-fwcfg = { path = "../../fwcfg" }
 protoos-fat-ro = { path = "../../fat" }
+protoos-pe32 = { path = "../../pe32", default-features = false, optional = true }

@@ -121,6 +121,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", type=Path, default=Path(os.environ.get(
         "R3_OUTPUT_DIR", Path.home() / ".cache/protoos-r3/specimen")))
+    parser.add_argument("--variant", choices=("positive", "fault-read", "fault-write", "wrong-result"), default="positive")
     args = parser.parse_args()
     clang = shutil.which("clang-18")
     linker = shutil.which("lld-link-18")
@@ -139,10 +140,15 @@ def main() -> None:
         obj = Path(temp) / "minimal.obj"
         zero_obj = Path(temp) / "zero-fill.obj"
         image = args.output_dir / "minimal-pe32.exe"
-        run([clang, "--target=i686-pc-windows-msvc", "-c", "-O1", "-fdata-sections", "-ffreestanding",
+        define = {"positive": None, "fault-read": "R3_MODE_FAULT_READ", "fault-write": "R3_MODE_FAULT_WRITE",
+                  "wrong-result": "R3_MODE_WRONG_RESULT"}[args.variant]
+        compile_args = [clang, "--target=i686-pc-windows-msvc", "-c", "-O1", "-fdata-sections", "-ffreestanding",
              "-fno-stack-protector", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables",
-             "-mno-sse", "-mno-mmx", "-msoft-float", "-Wall", "-Wextra", "-Werror",
-             str(SOURCE), "-o", str(obj)])
+             "-mno-sse", "-mno-mmx", "-msoft-float", "-Wall", "-Wextra", "-Werror"]
+        if define:
+            compile_args.append(f"-D{define}")
+        compile_args += [str(SOURCE), "-o", str(obj)]
+        run(compile_args)
         run([clang, "--target=i686-pc-windows-msvc", "-c", "-x", "assembler", str(ZERO_SOURCE), "-o", str(zero_obj)])
         object_copy = args.output_dir / "minimal.obj"
         shutil.copy2(obj, object_copy)
@@ -177,7 +183,8 @@ def main() -> None:
                 "llvm_object_sections": object_sections,
                 "source": str(SOURCE.relative_to(ROOT)), "source_sha256": sha256(SOURCE),
                 "zero_fill_source": str(ZERO_SOURCE.relative_to(ROOT)), "zero_fill_source_sha256": sha256(ZERO_SOURCE),
-                "expected_result": f"0x{expected_result:08x}", "rust_parser_load_plan": rust_plan,
+                "variant": args.variant,
+                "expected_result": f"0x{(expected_result ^ (1 if args.variant == 'wrong-result' else 0)):08x}", "rust_parser_load_plan": rust_plan,
                 "pe": report, "pe_sha256": sha256(image), "llvm_objdump_disassembly": disassembly,
                 "llvm_readobj_report": readobj_report}
     metadata_path = args.output_dir / "specimen-inspection.json"

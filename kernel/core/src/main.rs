@@ -31,7 +31,7 @@ compile_error!("R2 and M-04 are independent test modes");
     all(feature = "r2-invalid-entry", feature = "r2-wrong-result"),
     all(feature = "r2-invalid-entry", feature = "r2-invalid-selector"),
     all(
-        feature = "r2",
+        all(feature = "r2", not(feature = "r3")),
         not(any(
             feature = "r2-positive",
             feature = "r2-fault-read",
@@ -43,8 +43,26 @@ compile_error!("R2 and M-04 are independent test modes");
     )
 ))]
 compile_error!("select exactly one R2 test mode");
+#[cfg(any(
+    all(
+        feature = "r3",
+        not(any(
+            feature = "r3-positive",
+            feature = "r3-fault-read",
+            feature = "r3-fault-write",
+            feature = "r3-wrong-result"
+        ))
+    ),
+    all(feature = "r3-positive", feature = "r3-fault-read"),
+    all(feature = "r3-positive", feature = "r3-fault-write"),
+    all(feature = "r3-positive", feature = "r3-wrong-result"),
+    all(feature = "r3-fault-read", feature = "r3-fault-write"),
+    all(feature = "r3-fault-read", feature = "r3-wrong-result"),
+    all(feature = "r3-fault-write", feature = "r3-wrong-result")
+))]
+compile_error!("select exactly one R3 test mode");
 #[cfg(all(
-    feature = "r2",
+    any(feature = "r2", feature = "r3"),
     any(
         feature = "s01-g0",
         feature = "s01",
@@ -54,6 +72,17 @@ compile_error!("select exactly one R2 test mode");
     )
 ))]
 compile_error!("R2 modes run independently of S-01 modes");
+#[cfg(all(
+    feature = "r3",
+    any(
+        feature = "s01-g0",
+        feature = "s01",
+        feature = "s01-mbr",
+        feature = "s01-negative",
+        feature = "s01-mbr-negative"
+    )
+))]
+compile_error!("R3 modes run independently of S-01 modes");
 #[cfg(all(
     feature = "s01-g0",
     any(
@@ -377,14 +406,17 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     #[cfg(feature = "m04")]
     arch::x86_64::m04::run(user_contexts, kernel_root);
 
-    #[cfg(feature = "r2")]
+    #[cfg(all(feature = "r2", not(feature = "r3")))]
     {
         serial::line("M01|BOOT|SERIAL_OK");
         serial::line("M01|BOOT|PASS");
     }
 
-    #[cfg(feature = "r2")]
+    #[cfg(all(feature = "r2", not(feature = "r3")))]
     arch::x86_64::r2::run(user_contexts, kernel_root);
+
+    #[cfg(feature = "r3")]
+    arch::x86_64::r3::run(kernel_root);
 
     #[cfg(not(any(
         feature = "s01-g0",
@@ -392,7 +424,8 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
         feature = "s01-mbr",
         feature = "s01-negative",
         feature = "s01-mbr-negative",
-        feature = "r2"
+        all(feature = "r2", not(feature = "r3")),
+        feature = "r3"
     )))]
     {
         serial::line("M01|BOOT|SERIAL_OK");
