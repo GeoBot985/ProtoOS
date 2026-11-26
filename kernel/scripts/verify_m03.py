@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
+from protoos_native_toolchain import WINDOWS_NATIVE, verify_qemu_version
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -332,6 +333,7 @@ def write_evidence(output: Path, result: str, records: list[dict], qemu_version:
         "rustc": subprocess.check_output(["rustc", "--version", "--verbose"], text=True),
         "cargo": subprocess.check_output(["cargo", "--version"], text=True).strip(),
         "qemu_version": qemu_version,
+        "execution_environment": "native Windows / QEMU 11.1 experimental acceptance evidence" if WINDOWS_NATIVE else "Ubuntu / pinned QEMU 8.2.2",
         "guest": {"machine": "pc-i440fx-8.2", "cpu": "qemu64", "acceleration": "tcg,thread=single",
                   "cpus": 1, "memory": "256M", "timeout_seconds": timeout_seconds},
         "runs_per_mode": runs_per_mode,
@@ -358,9 +360,7 @@ def main() -> None:
         raise SystemExit(f"source SHA mismatch: git HEAD={actual_head}, configured={SOURCE_SHA}")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    qemu_version = subprocess.check_output(["qemu-system-x86_64", "--version"], text=True).splitlines()[0]
-    if not qemu_version.startswith("QEMU emulator version 8.2.2"):
-        raise SystemExit(f"expected QEMU 8.2.2, found {qemu_version}")
+    qemu_version = verify_qemu_version()
     records = []
     output = EVIDENCE / "m03-qemu-evidence.json"
     for mode in MODES:

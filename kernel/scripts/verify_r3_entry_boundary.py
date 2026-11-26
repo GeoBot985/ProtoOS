@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from protoos_native_toolchain import WINDOWS_NATIVE, qemu_version, verify_qemu_version, python_command
 import time
 
 from verify_r3_qemu import CACHE, ROOT, SUCCESS_EXIT, sha256
@@ -104,9 +105,7 @@ def main() -> None:
     source_sha = os.environ.get("PROTOOS_M01_SOURCE_SHA", "")
     if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the exact source commit SHA")
-    qemu_version = subprocess.check_output(["qemu-system-x86_64", "--version"], text=True).splitlines()[0]
-    if not qemu_version.startswith("QEMU emulator version 8.2.2"):
-        raise SystemExit(f"pinned QEMU 8.2.2 is required, got {qemu_version}")
+    observed_qemu_version = verify_qemu_version()
 
     args.evidence_dir.mkdir(parents=True, exist_ok=True)
     fixture_dir = args.evidence_dir / "fixture"
@@ -116,11 +115,11 @@ def main() -> None:
     # The standard R3 suite ends on the injected r3-fail-mapping build. Use a
     # separate Cargo cache so this boundary case cannot reuse that kernel ELF.
     env["CARGO_TARGET_DIR"] = str(CACHE / "entry-boundary-cargo-target")
-    fixture_command = ["python3", str(ROOT / "scripts/build_r3_entry_boundary.py"), "--output-dir", str(fixture_dir)]
+    fixture_command = [python_command(), str(ROOT / "scripts/build_r3_entry_boundary.py"), "--output-dir", str(fixture_dir)]
     subprocess.run(fixture_command, cwd=ROOT.parent, env=env, check=True)
     pe = fixture_dir / "entry-page-boundary.exe"
 
-    build_command = ["python3", str(ROOT / "scripts/build.py"), "--mode", "r3-positive"]
+    build_command = [python_command(), str(ROOT / "scripts/build.py"), "--mode", "r3-positive"]
     subprocess.run(build_command, cwd=ROOT, env=env, check=True)
     image = CACHE / "artifacts/m01-bios.img"
     kernel_elf = CACHE / "artifacts/kernel.elf"
@@ -159,7 +158,8 @@ def main() -> None:
         record = {
             "source_sha": source_sha,
             "run": index,
-            "qemu_version": qemu_version,
+            "qemu_version": observed_qemu_version,
+            "execution_environment": "native Windows / QEMU 11.1 experimental acceptance evidence" if WINDOWS_NATIVE else "Ubuntu / pinned QEMU 8.2.2",
             "command": command + ["-serial", f"file:{serial}"],
             "exit_code": exit_code,
             "expected_exit_code": SUCCESS_EXIT,
@@ -185,7 +185,8 @@ def main() -> None:
     summary = {
         "schema": "protoos-r3-entry-boundary-qemu-v1",
         "source_sha": source_sha,
-        "qemu_version": qemu_version,
+        "qemu_version": observed_qemu_version,
+        "execution_environment": "native Windows / QEMU 11.1 experimental acceptance evidence" if WINDOWS_NATIVE else "Ubuntu / pinned QEMU 8.2.2",
         "runs": len(records),
         "result": "PASS",
         "entry_va": f"0x{ENTRY_VA:08x}",

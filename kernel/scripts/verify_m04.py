@@ -10,6 +10,7 @@ import platform
 import re
 import shutil
 import subprocess
+from protoos_native_toolchain import WINDOWS_NATIVE, verify_qemu_version
 import time
 from datetime import datetime, timezone
 
@@ -184,8 +185,7 @@ def main() -> None:
     if (build_result.get("mode") != "m04" or build_result.get("source_sha") != source_sha
         or build_result.get("artifact_sha256") != boot_hash or build_result.get("kernel_elf_sha256") != kernel_hash):
         raise SystemExit("M-04 kernel/boot identity or source revision disagrees with its build record")
-    qemu_version=subprocess.check_output(["qemu-system-x86_64","--version"],text=True).splitlines()[0]
-    if not qemu_version.startswith("QEMU emulator version 8.2.2"): raise SystemExit(f"unexpected QEMU version: {qemu_version}")
+    qemu_version=verify_qemu_version()
     records=[]
     for mode, app in (("a1",APPS/"a1.elf"),("a2",APPS/"a2.elf"),("invalid",invalid),("fault",APPS/"fault.elf")):
         for i in range(1,4): records.append(run_one(mode,app,i,args.timeout))
@@ -196,6 +196,7 @@ def main() -> None:
         raise SystemExit("one or more boot records used a different kernel or boot image")
     result={"schema":"protoos-m04-native-evidence-v1","source_sha":source_sha,"worktree_dirty_during_run":dirty,
         "timestamp_utc":datetime.now(timezone.utc).isoformat(),"host":platform.platform(),"qemu_version":qemu_version,
+        "execution_environment":"native Windows / QEMU 11.1 experimental acceptance evidence" if WINDOWS_NATIVE else "Ubuntu / pinned QEMU 8.2.2",
         "machine":"pc-i440fx-8.2","cpu":"qemu64","acceleration":"tcg,thread=single","cpus":1,"ram":"256M",
         "kernel_elf":str(kernel),"kernel_sha256":kernel_hash,"boot_image":str(IMAGE),"boot_image_sha256":boot_hash,
         "applications":{name:{"path":str(APPS/f"{name}.elf"),"sha256":sha256(APPS/f"{name}.elf")} for name in ("a1","a2","fault")},

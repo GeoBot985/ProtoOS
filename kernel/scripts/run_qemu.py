@@ -11,6 +11,7 @@ import platform
 import re
 import subprocess
 import time
+from protoos_native_toolchain import WINDOWS_NATIVE, qemu_version, verify_qemu_version
 from datetime import datetime, timezone
 
 
@@ -213,14 +214,13 @@ def main() -> None:
     if not IMAGE.is_file():
         raise SystemExit(f"missing image; run scripts/build.py first: {IMAGE}")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
-    qemu_version = subprocess.check_output(["qemu-system-x86_64", "--version"], text=True).splitlines()[0]
-    if not qemu_version.startswith("QEMU emulator version 8.2.2"):
-        raise SystemExit(f"expected QEMU 8.2.2, found: {qemu_version}")
+    observed_qemu_version = verify_qemu_version()
     records = [one_run(i, args.timeout) for i in range(1, args.runs + 1)]
     payload = {
         "schema": "protoos-m01-g4-v1", "source_sha": SOURCE_SHA,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "environment": platform.platform(), "qemu_version": qemu_version,
+        "environment": platform.platform(), "qemu_version": observed_qemu_version,
+        "execution_environment": "native Windows / QEMU 11.1 experimental acceptance evidence" if WINDOWS_NATIVE else "Ubuntu / pinned QEMU 8.2.2",
         "guest": {"machine": "pc-i440fx-8.2", "cpu": "qemu64", "acceleration": "tcg,thread=single", "cpus": 1, "ram": "256M"},
         "artifact": str(IMAGE), "artifact_bytes": IMAGE.stat().st_size,
         "artifact_sha256": sha256(IMAGE), "repetitions": args.runs,

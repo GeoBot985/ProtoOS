@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import time
+from protoos_native_toolchain import qemu_path, qemu_version, verify_qemu_version, python_command
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path(os.environ.get("M01_CACHE_DIR", Path.home() / ".cache/protoos-r4"))
@@ -153,7 +154,7 @@ def prepare(mode: str, evidence: Path, env: dict[str, str]) -> tuple[Path, Path,
     child = env.copy()
     child["R4_OUTPUT_DIR"] = str(fixture_dir)
     child["CARGO_TARGET_DIR"] = str(CACHE / "cargo-target")
-    command(["python3", str(ROOT / "scripts/build_r4_specimen.py"), "--mode", specimen_mode], ROOT.parent, child,
+    command([python_command(), str(ROOT / "scripts/build_r4_specimen.py"), "--mode", specimen_mode], ROOT.parent, child,
             fixture_dir / "build.log")
     exe = fixture_dir / "minimal-pe32.exe"
     report = json.loads((fixture_dir / "specimen-report.json").read_text(encoding="utf-8"))
@@ -167,7 +168,7 @@ def prepare(mode: str, evidence: Path, env: dict[str, str]) -> tuple[Path, Path,
         report["dll"] = "XERNEL32.DLL"
     kernel_log = evidence / "builds" / mode / "kernel-build.log"
     kernel_log.parent.mkdir(parents=True, exist_ok=True)
-    command(["python3", str(ROOT / "scripts/build.py"), "--mode", feature], ROOT, child, kernel_log)
+    command([python_command(), str(ROOT / "scripts/build.py"), "--mode", feature], ROOT, child, kernel_log)
     artifacts = CACHE / "artifacts"
     image = evidence / "builds" / mode / "m01-bios.img"
     elf = evidence / "builds" / mode / "kernel.elf"
@@ -200,9 +201,9 @@ def execute(mode: str, index: int, image: Path, pe: Path, meta: dict[str, object
     stderr.write_bytes(err)
     serial_text = serial.read_text(errors="replace") if serial.exists() else ""
     verdict = validate(mode, serial_text, code, timed_out, meta["report"])
-    qemu_version = subprocess.check_output(["qemu-system-x86_64", "--version"], text=True).splitlines()[0]
+    observed_qemu_version = qemu_version()
     result = {"schema":"protoos-r4-qemu-run-v1", "mode":mode, "run":index,
-        "source_sha":env["PROTOOS_M01_SOURCE_SHA"], "qemu_version":qemu_version, "command":command_line,
+        "source_sha":env["PROTOOS_M01_SOURCE_SHA"], "qemu_version":observed_qemu_version, "command":command_line,
         "exit_code":code, "expected_exit_code":SUCCESS_EXIT, "timed_out":timed_out,
         "specimen":str(pe), "specimen_sha256":sha(pe), "kernel_image_sha256":sha(image),
         "kernel_image_bytes":image.stat().st_size, "kernel_elf_sha256":sha(meta["kernel_elf"]),
@@ -226,7 +227,8 @@ def main() -> None:
     args = ap.parse_args()
     if args.runs_per_mode != 3 or not 0 < args.timeout <= 60: raise SystemExit("R4 requires exactly three cold boots and timeout <= 60s")
     if not re.fullmatch(r"[0-9a-f]{40}", os.environ.get("PROTOOS_M01_SOURCE_SHA", "")): raise SystemExit("missing exact source SHA")
-    if not shutil.which("qemu-system-x86_64") or not shutil.which("python3"): raise SystemExit("pinned Linux runner tools unavailable")
+    verify_qemu_version()
+    if not shutil.which(qemu_path()) or not python_command(): raise SystemExit("QEMU or Python unavailable")
     source_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT.parent, text=True).strip()
     if source_sha != os.environ["PROTOOS_M01_SOURCE_SHA"]: raise SystemExit("environment source SHA differs from checked-out source")
     modes = list(MODES) if args.suite == "all" else [args.suite]
@@ -238,7 +240,7 @@ def main() -> None:
             records.append(execute(mode, run_index, image, pe, meta, args.evidence_dir, env, args.timeout))
     aggregate = {"schema":"protoos-r4-qemu-suite-v1", "source_sha":source_sha, "modes":modes,
                  "runs_per_mode":args.runs_per_mode, "passes":len(records), "failures":0,
-                 "qemu_version":subprocess.check_output(["qemu-system-x86_64","--version"],text=True).splitlines()[0],
+                 "qemu_version":qemu_version(),
                  "results":records}
     args.evidence_dir.mkdir(parents=True, exist_ok=True)
     (args.evidence_dir/"suite-result.json").write_text(json.dumps(aggregate,indent=2,sort_keys=True)+"\n",encoding="utf-8")

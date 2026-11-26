@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+from protoos_native_toolchain import WINDOWS_NATIVE, llvm_tool, verify_windows_llvm
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_PACKAGES = "1:18.1.3-1ubuntu1"
@@ -110,16 +111,24 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=Path(os.environ.get(
         "R3_BOUNDARY_OUTPUT_DIR", Path.home() / ".cache/protoos-r3/entry-boundary")))
     args = parser.parse_args()
-    versions = subprocess.check_output(
-        ["dpkg-query", "--show", "--showformat=${Package} ${Version}\\n",
-         "clang-18", "lld-18", "llvm-18"], text=True).strip()
-    package_map = {line.split()[0]: line.split()[1] for line in versions.splitlines()}
-    if any(package_map.get(name) != EXPECTED_PACKAGES for name in ("clang-18", "lld-18", "llvm-18")):
-        raise SystemExit(f"pinned LLVM packages required: {package_map}")
-    readobj = shutil.which("llvm-readobj-18")
-    objdump = shutil.which("llvm-objdump-18")
-    if not readobj or not objdump:
-        raise SystemExit("pinned llvm-readobj-18 and llvm-objdump-18 are required")
+    if WINDOWS_NATIVE:
+        readobj = llvm_tool("readobj")
+        objdump = llvm_tool("objdump")
+        verify_windows_llvm(readobj)
+        verify_windows_llvm(objdump)
+        versions = {"environment": "native Windows LLVM 23.1.5", "readobj": readobj, "objdump": objdump}
+    else:
+        package_output = subprocess.check_output(
+            ["dpkg-query", "--show", "--showformat=${Package} ${Version}\\n",
+             "clang-18", "lld-18", "llvm-18"], text=True).strip()
+        package_map = {line.split()[0]: line.split()[1] for line in package_output.splitlines()}
+        if any(package_map.get(name) != EXPECTED_PACKAGES for name in ("clang-18", "lld-18", "llvm-18")):
+            raise SystemExit(f"pinned LLVM packages required: {package_map}")
+        readobj = shutil.which("llvm-readobj-18")
+        objdump = shutil.which("llvm-objdump-18")
+        if not readobj or not objdump:
+            raise SystemExit("pinned llvm-readobj-18 and llvm-objdump-18 are required")
+        versions = package_map
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     pe = args.output_dir / "entry-page-boundary.exe"
@@ -151,6 +160,7 @@ def main() -> None:
         "fixture": pe.name,
         "fixture_bytes": len(data),
         "fixture_sha256": sha256(pe),
+        "toolchain": versions,
         "machine": "PE32/I386",
         "entry_rva": f"0x{ENTRY_RVA:08x}",
         "entry_va": f"0x{IMAGE_BASE + ENTRY_RVA:08x}",
@@ -167,7 +177,8 @@ def main() -> None:
         "llvm_objdump_file": objdump_path.name,
         "llvm_objdump_sha256": sha256(objdump_path),
         "disassembly_has_jump": "jmp" in disassembly.lower(),
-        "compiler_packages": package_map,
+        "compiler_packages": versions,
+        "tool_paths": {"readobj": readobj, "objdump": objdump},
     }
     metadata_path = args.output_dir / "entry-page-boundary.json"
     metadata_path.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8")

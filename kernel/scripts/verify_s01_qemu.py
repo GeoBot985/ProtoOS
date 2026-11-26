@@ -12,6 +12,7 @@ import platform
 import re
 import subprocess
 import time
+from protoos_native_toolchain import WINDOWS_NATIVE, python_command, verify_qemu_version
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,7 +121,7 @@ def run_case(name: str, mode: str, image_path: Path, expected_error: str | None,
     build_result = EVIDENCE / f"s01-build-{build_no:02d}-{name}.json"
     build_env = os.environ.copy()
     build_env["S01_RAMDISK_PATH"] = str(image_path)
-    build_cmd = ["python3", "kernel/scripts/build.py", "--mode", mode]
+    build_cmd = [python_command(), "kernel/scripts/build.py", "--mode", mode]
     started = time.perf_counter_ns()
     result = subprocess.run(build_cmd, cwd=ROOT.parent, env=build_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     build_log.write_bytes(result.stdout)
@@ -176,9 +177,7 @@ def main() -> None:
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to a full 40-character source SHA")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     CACHE.joinpath("artifacts").mkdir(parents=True, exist_ok=True)
-    qemu_version = subprocess.check_output(["qemu-system-x86_64", "--version"], text=True).splitlines()[0]
-    if not qemu_version.startswith("QEMU emulator version 8.2.2"):
-        raise SystemExit(f"expected QEMU 8.2.2, got {qemu_version}")
+    qemu_version = verify_qemu_version()
     ap = argparse.ArgumentParser()
     ap.add_argument("--case", help="run only the named fixture case, still with all three cold boots")
     args = ap.parse_args()
@@ -206,6 +205,7 @@ def main() -> None:
         "rustc": subprocess.check_output(["rustc", "--version", "--verbose"], text=True).strip(),
         "cargo": subprocess.check_output(["cargo", "--version"], text=True).strip(),
         "qemu_version": qemu_version,
+        "execution_environment": "native Windows / QEMU 11.1 experimental acceptance evidence" if WINDOWS_NATIVE else "Ubuntu / pinned QEMU 8.2.2",
         "guest": {"machine": "pc-i440fx-8.2", "cpu": "qemu64", "acceleration": "tcg,thread=single", "cpus": 1, "ram": "256M"},
         "repetitions_per_case": 3, "cases": results, "result": "PASS",
     }

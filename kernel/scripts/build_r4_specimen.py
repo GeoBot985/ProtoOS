@@ -11,6 +11,7 @@ import re
 import shutil
 import struct
 import subprocess
+from protoos_native_toolchain import WINDOWS_NATIVE, llvm_tool, verify_windows_llvm
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "specimens/retro-r4/minimal.c"
@@ -147,13 +148,22 @@ def main() -> None:
     ap.add_argument("--output-dir", type=Path, default=Path(os.environ.get("R4_OUTPUT_DIR", Path.home()/".cache/protoos-r4/specimen")))
     ap.add_argument("--mode", choices=("positive", "order", "iat-location", "wrong-result", "fault-read", "invalid-origin"), default="positive")
     args = ap.parse_args()
-    tools = {name: shutil.which(cmd) for name, cmd in {
-        "clang":"clang-18", "linker":"lld-link-18", "dlltool":"llvm-dlltool-18",
-        "readobj":"llvm-readobj-18", "objdump":"llvm-objdump-18"}.items()}
+    tools = {name: llvm_tool(name) for name in ("clang", "linker", "dlltool", "readobj", "objdump")}
     if any(not x for x in tools.values()): raise SystemExit(f"missing pinned LLVM tools: {tools}")
-    versions = subprocess.check_output(["dpkg-query", "--show", "--showformat=${Package} ${Version}\\n", "clang-18", "lld-18", "llvm-18"], text=True).strip()
-    if any(not re.search(rf"^{pkg} {EXPECTED_PACKAGES}$", versions, re.M) for pkg in ("clang-18", "lld-18", "llvm-18")):
-        raise SystemExit(f"LLVM package versions differ from pin {EXPECTED_PACKAGES}:\n{versions}")
+    if WINDOWS_NATIVE:
+        versions = "native Windows LLVM 23.1.5"
+        tool_versions = {
+            "clang": verify_windows_llvm(tools["clang"]),
+            "linker": verify_windows_llvm(tools["linker"], linker=True),
+            "readobj": verify_windows_llvm(tools["readobj"]),
+            "objdump": verify_windows_llvm(tools["objdump"]),
+            "dlltool_sha256": sha(Path(tools["dlltool"])),
+        }
+    else:
+        versions = subprocess.check_output(["dpkg-query", "--show", "--showformat=${Package} ${Version}\\n", "clang-18", "lld-18", "llvm-18"], text=True).strip()
+        if any(not re.search(rf"^{pkg} {EXPECTED_PACKAGES}$", versions, re.M) for pkg in ("clang-18", "lld-18", "llvm-18")):
+            raise SystemExit(f"LLVM package versions differ from pin {EXPECTED_PACKAGES}:\n{versions}")
+        tool_versions = {}
     args.output_dir.mkdir(parents=True, exist_ok=True)
     evidence: list[dict[str, object]] = []
     obj, lib = args.output_dir / "minimal.obj", args.output_dir / "kernel32.lib"
@@ -188,6 +198,8 @@ def main() -> None:
             if not any(bytes((0xff, 0x15)) + struct.pack("<I", va) in raw[int(s["ro"]):int(s["ro"])+int(s["rs"])] for s in text_secs):
                 raise SystemExit(f"no genuine indirect call through IAT VA {va:#010x}")
     output = {"schema":"protoos-r4-specimen-v1", "mode":args.mode, "llvm_packages":versions,
+              "tool_paths":tools, "tool_sha256":{name:sha(Path(path)) for name,path in tools.items()},
+              "tool_versions":tool_versions,
               "sha256":sha(exe), "bytes":exe.stat().st_size, "entry_rva":f"0x{u32(data, u32(data,0x3c)+24+16):08x}",
               "dll":report["dll"], "import_rva":f"0x{int(report['import_rva']):08x}",
               "import_size":report["import_size"], "imports":report["imports"],

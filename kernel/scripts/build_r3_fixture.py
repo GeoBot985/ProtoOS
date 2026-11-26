@@ -12,6 +12,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+from protoos_native_toolchain import WINDOWS_NATIVE, llvm_tool, verify_windows_llvm
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "specimens/retro-r3/minimal.c"
@@ -125,18 +126,23 @@ def main() -> None:
         "R3_OUTPUT_DIR", Path.home() / ".cache/protoos-r3/specimen")))
     parser.add_argument("--variant", choices=("positive", "fault-read", "fault-write", "wrong-result", "unsupported-import", "malformed-wx"), default="positive")
     args = parser.parse_args()
-    clang = shutil.which("clang-18")
-    linker = shutil.which("lld-link-18")
-    readobj = shutil.which("llvm-readobj-18")
-    objdump = shutil.which("llvm-objdump-18")
+    clang = llvm_tool("clang")
+    linker = llvm_tool("linker")
+    readobj = llvm_tool("readobj")
+    objdump = llvm_tool("objdump")
     if not clang or not linker or not readobj or not objdump:
         raise SystemExit("pinned clang-18, lld-link-18, llvm-readobj-18, and llvm-objdump-18 are required")
-    package_versions = subprocess.check_output(
-        ["dpkg-query", "--show", "--showformat=${Package} ${Version}\\n", "clang-18", "lld-18", "llvm-18"],
-        text=True).strip()
-    versions = {line.split()[0]: line.split()[1] for line in package_versions.splitlines()}
-    if any(versions.get(package) != EXPECTED_DEBIAN_VERSION for package in ("clang-18", "lld-18", "llvm-18")):
-        raise SystemExit(f"compiler packages are not pinned to {EXPECTED_DEBIAN_VERSION}: {versions}")
+    if WINDOWS_NATIVE:
+        versions = {"environment": "native Windows LLVM 23.1.5",
+                    "clang": verify_windows_llvm(clang), "linker": verify_windows_llvm(linker, linker=True),
+                    "readobj": verify_windows_llvm(readobj), "objdump": verify_windows_llvm(objdump)}
+    else:
+        package_versions = subprocess.check_output(
+            ["dpkg-query", "--show", "--showformat=${Package} ${Version}\\n", "clang-18", "lld-18", "llvm-18"],
+            text=True).strip()
+        versions = {line.split()[0]: line.split()[1] for line in package_versions.splitlines()}
+        if any(versions.get(package) != EXPECTED_DEBIAN_VERSION for package in ("clang-18", "lld-18", "llvm-18")):
+            raise SystemExit(f"compiler packages are not pinned to {EXPECTED_DEBIAN_VERSION}: {versions}")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="protoos-r3-pe32-") as temp:
         obj = Path(temp) / "minimal.obj"
@@ -231,7 +237,8 @@ def main() -> None:
     disassembly = run([objdump, "--disassemble", "--section=.text", str(image)])
     if not re.search(r"\bint\s+\$?(?:132|0x84)\b", disassembly, re.IGNORECASE):
         raise SystemExit("LLVM disassembly did not find the expected private interrupt instruction")
-    metadata = {"compiler_packages": versions,
+    metadata = {"compiler_packages": versions, "tool_paths": {"clang": clang, "linker": linker,
+                "readobj": readobj, "objdump": objdump},
                 "clang": run([clang, "--version"]).splitlines()[0],
                 "linker": run([linker, "--version"]).splitlines()[0],
                 "llvm_readobj": run([readobj, "--version"]).splitlines()[0],
