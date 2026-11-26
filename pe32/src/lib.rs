@@ -74,6 +74,35 @@ pub struct Plan {
     pub page_count: usize,
 }
 
+/// Return the file offset and bounded length of an executable section range.
+///
+/// This helper is for the temporary R3 mapped-byte verification path. It only
+/// returns bytes that the validated PE plan identifies as file-backed in one
+/// executable section; callers must separately validate the mapped pages
+/// before dereferencing the corresponding guest virtual addresses.
+pub fn executable_file_range(plan: &Plan, rva: u32, maximum: usize) -> Option<(usize, usize)> {
+    let maximum = u32::try_from(maximum).ok()?;
+    if maximum == 0 {
+        return None;
+    }
+    let section = plan.sections[..plan.section_count].iter().find(|section| {
+        section.permissions & PERM_EXECUTE != 0
+            && rva >= section.virtual_address
+            && section
+                .virtual_address
+                .checked_add(section.raw_size)
+                .is_some_and(|end| rva < end)
+    })?;
+    let section_offset = rva.checked_sub(section.virtual_address)?;
+    let available = section.raw_size.checked_sub(section_offset)?;
+    let length = available.min(maximum);
+    if length == 0 {
+        return None;
+    }
+    let file_offset = section.raw_offset.checked_add(section_offset)?;
+    Some((usize::try_from(file_offset).ok()?, length as usize))
+}
+
 fn range_end(offset: usize, size: usize, limit: usize) -> Result<usize, Error> {
     let end = offset.checked_add(size).ok_or(Error::Bounds)?;
     if end > limit {
@@ -391,6 +420,66 @@ mod tests {
         assert_eq!(p.pages[3].file_bytes, 512);
     }
 
+    fn page_boundary_specimen(entry_rva: u32) -> Vec<u8> {
+        let mut b = vec![0u8; 0x1400];
+        b[0..2].copy_from_slice(b"MZ");
+        put32(&mut b, 0x3c, 0x80);
+        b[0x80..0x84].copy_from_slice(b"PE\0\0");
+        put16(&mut b, 0x84, 0x014c);
+        put16(&mut b, 0x86, 2);
+        put16(&mut b, 0x94, 224);
+        put16(&mut b, 0x96, 0x0102);
+        let o = 0x98;
+        put16(&mut b, o, 0x010b);
+        put32(&mut b, o + 16, entry_rva);
+        put32(&mut b, o + 28, IMAGE_BASE);
+        put32(&mut b, o + 32, PAGE_SIZE);
+        put32(&mut b, o + 36, 512);
+        put32(&mut b, o + 56, 0x4000);
+        put32(&mut b, o + 60, 512);
+        put32(&mut b, o + 92, 16);
+        let sh = o + 224;
+        section_at(
+            &mut b,
+            sh,
+            b".text",
+            0x1000,
+            0x1000,
+            0x1000,
+            0x200,
+            0x6000_0020,
+        );
+        section_at(
+            &mut b,
+            sh + 40,
+            b".run",
+            0x200,
+            0x3000,
+            0x200,
+            0x1200,
+            0x6000_0020,
+        );
+        b
+    }
+
+    fn section_at(
+        b: &mut [u8],
+        at: usize,
+        name: &[u8],
+        virtual_size: u32,
+        virtual_address: u32,
+        raw_size: u32,
+        raw_offset: u32,
+        flags: u32,
+    ) {
+        b[at..at + name.len()].copy_from_slice(name);
+        put32(b, at + 8, virtual_size);
+        put32(b, at + 12, virtual_address);
+        put32(b, at + 16, raw_size);
+        put32(b, at + 20, raw_offset);
+        put32(b, at + 36, flags);
+    }
+
     #[test]
     fn rejects_truncation_and_bad_signatures() {
         let good = specimen();
@@ -408,6 +497,43 @@ mod tests {
         let mut b = specimen();
         b[0x80] = 0;
         assert_eq!(parse(&b), Err(Error::Malformed));
+    }
+
+    #[test]
+    fn executable_byte_range_is_bounded_to_file_backed_section() {
+        let ordinary = parse(&specimen()).unwrap();
+        assert_eq!(
+            executable_file_range(&ordinary, ordinary.entry_rva, 8),
+            Some((0x400, 8))
+        );
+
+        let final_byte = parse(&page_boundary_specimen(0x1fff)).unwrap();
+        assert_eq!(
+            executable_file_range(&final_byte, final_byte.entry_rva, 8),
+            Some((0x11ff, 1))
+        );
+
+        let boundary = parse(&page_boundary_specimen(0x1ffe)).unwrap();
+        assert_eq!(
+            executable_file_range(&boundary, boundary.entry_rva, 8),
+            Some((0x11fe, 2))
+        );
+        assert!(boundary.pages[..boundary.page_count]
+            .iter()
+            .any(|page| page.rva == 0x1000));
+        assert!(!boundary.pages[..boundary.page_count]
+            .iter()
+            .any(|page| page.rva == 0x2000));
+        assert!(boundary.pages[..boundary.page_count]
+            .iter()
+            .any(|page| page.rva == 0x3000));
+    }
+
+    #[test]
+    fn truncated_file_backed_executable_bytes_are_rejected() {
+        let full = page_boundary_specimen(0x1ffe);
+        let truncated = &full[..0x11ff];
+        assert_eq!(parse(truncated), Err(Error::Bounds));
     }
 
     #[test]

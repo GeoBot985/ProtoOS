@@ -1,7 +1,9 @@
 //! Bounded, disposable PE32 execution proof. This is not a Windows ABI.
 use super::{exceptions, m04, memory, paging, r2};
 use crate::frames::{Lease, PAGE_SIZE};
-use protoos_pe32::{IMAGE_BASE, MAX_PAGES, PERM_EXECUTE, PERM_READ, PERM_WRITE};
+use protoos_pe32::{
+    executable_file_range, IMAGE_BASE, MAX_PAGES, PERM_EXECUTE, PERM_READ, PERM_WRITE,
+};
 
 const PAGE: u64 = PAGE_SIZE;
 const IMAGE_LIMIT: u64 = 0x4001_0000;
@@ -217,9 +219,11 @@ pub fn run(kernel_root: u64) -> ! {
     }
     let private_root = table_physical(core::ptr::addr_of!(R3_ROOT) as u64)
         .unwrap_or_else(|_| fail("R3 root translation failed"));
-    if !verify_mapped_code_bytes(payload, &plan, trap, private_root, kernel_root) {
-        reject("IMAGE_BYTE_VERIFICATION", baseline, &mut pages, kernel_root);
-    }
+    let entry_bytes_verified =
+        verify_mapped_code_bytes(payload, &plan, &pages, trap, private_root, kernel_root)
+            .unwrap_or_else(|| {
+                reject("IMAGE_BYTE_VERIFICATION", baseline, &mut pages, kernel_root)
+            });
     crate::serial::hex("R3|PE|ENTRY|", plan.entry as u64);
     crate::serial::hex("R3|PE|COMPLETION_EIP|", trap as u64);
     crate::serial::hex("R3|PE|IMAGE_PAGES|", plan.page_count as u64);
@@ -245,6 +249,7 @@ pub fn run(kernel_root: u64) -> ! {
     crate::serial::line("R3|MAP|SUPERVISOR|PASS");
     crate::serial::line("R3|MAP|PERMISSIONS|PASS");
     crate::serial::line("R3|MAP|ENTRY-BYTES|MATCH");
+    crate::serial::hex("R3|MAP|ENTRY-BYTES|COUNT|", entry_bytes_verified as u64);
     crate::serial::line("R3|MAP|TRAP-BYTES|CD84");
     crate::serial::line("R3|G2|LOAD-MAP|PASS");
 
@@ -329,39 +334,44 @@ pub fn run(kernel_root: u64) -> ! {
 fn verify_mapped_code_bytes(
     payload: &[u8],
     plan: &protoos_pe32::Plan,
+    pages: &RunPages,
     trap_eip: u32,
     private_root: u64,
     kernel_root: u64,
-) -> bool {
-    let Some(section) = plan.sections[..plan.section_count].iter().find(|section| {
-        plan.entry_rva >= section.virtual_address
-            && plan.entry_rva < section.virtual_address.saturating_add(section.raw_size)
-            && section.permissions & PERM_EXECUTE != 0
-    }) else {
-        return false;
-    };
-    let file_entry = match (section.raw_offset as usize)
-        .checked_add((plan.entry_rva - section.virtual_address) as usize)
+) -> Option<usize> {
+    let (entry_file_offset, entry_len) = executable_file_range(plan, plan.entry_rva, 8)?;
+    let entry_file_end = entry_file_offset.checked_add(entry_len)?;
+    let expected_entry = payload.get(entry_file_offset..entry_file_end)?;
+    let entry_va = plan.image_base.checked_add(plan.entry_rva)?;
+    if entry_va != plan.entry {
+        return None;
+    }
+    let trap_rva = trap_eip.checked_sub(plan.image_base)?;
+    let (trap_file_offset, trap_len) = executable_file_range(plan, trap_rva, 2)?;
+    if trap_len != 2 {
+        return None;
+    }
+    let trap_last = trap_eip.checked_add(1)?;
+    let trap_file_end = trap_file_offset.checked_add(trap_len)?;
+    let expected_trap = payload.get(trap_file_offset..trap_file_end)?;
+
+    // Validate each exact page and permission from the kernel mapping before
+    // switching roots or dereferencing any guest virtual code address.
+    if !mapped_executable_file_range(plan, pages, plan.entry_rva, entry_len)
+        || !mapped_executable_file_range(plan, pages, trap_rva, trap_len)
     {
-        Some(offset) => offset,
-        None => return false,
-    };
-    let Some(entry_end) = file_entry.checked_add(8) else {
-        return false;
-    };
-    let Some(trap_last) = trap_eip.checked_add(1) else {
-        return false;
-    };
-    let Some(expected_entry) = payload.get(file_entry..entry_end) else {
-        return false;
-    };
+        return None;
+    }
+
     paging::activate(private_root);
-    let mapped_entry =
-        unsafe { core::slice::from_raw_parts(plan.entry as *const u8, expected_entry.len()) };
-    let entry_matches = expected_entry
-        .iter()
-        .zip(mapped_entry)
-        .all(|(expected, actual)| unsafe { core::ptr::read_volatile(actual) } == *expected);
+    let mut entry_matches = true;
+    for (offset, expected) in expected_entry.iter().enumerate() {
+        let address = entry_va + offset as u32;
+        if unsafe { core::ptr::read_volatile(address as *const u8) } != *expected {
+            entry_matches = false;
+            break;
+        }
+    }
     let mapped_trap = unsafe {
         [
             core::ptr::read_volatile(trap_eip as *const u8),
@@ -369,7 +379,76 @@ fn verify_mapped_code_bytes(
         ]
     };
     paging::activate(kernel_root);
-    entry_matches && mapped_trap == [0xcd, 0x84]
+    (entry_matches && expected_trap == &[0xcd, 0x84] && mapped_trap == [0xcd, 0x84])
+        .then_some(entry_len)
+}
+
+fn mapped_executable_file_range(
+    plan: &protoos_pe32::Plan,
+    pages: &RunPages,
+    start_rva: u32,
+    length: usize,
+) -> bool {
+    let Ok(length) = u32::try_from(length) else {
+        return false;
+    };
+    let Some(end_rva) = start_rva.checked_add(length) else {
+        return false;
+    };
+    if length == 0 || end_rva > plan.image_size {
+        return false;
+    }
+
+    let mut cursor = start_rva;
+    while cursor < end_rva {
+        let page_rva = cursor & !((PAGE_SIZE as u32) - 1);
+        let Some(image_page) = plan
+            .pages
+            .iter()
+            .take(plan.page_count)
+            .find(|page| page.rva == page_rva)
+        else {
+            return false;
+        };
+        if image_page.permissions & PERM_EXECUTE == 0 {
+            return false;
+        }
+        let page_offset = cursor - page_rva;
+        let page_remaining = PAGE_SIZE as u32 - page_offset;
+        let chunk = (end_rva - cursor).min(page_remaining);
+        if page_offset
+            .checked_add(chunk)
+            .is_none_or(|last| last > image_page.file_bytes as u32)
+        {
+            return false;
+        }
+
+        let Some(address) = plan.image_base.checked_add(page_rva) else {
+            return false;
+        };
+        let Some(index) = (0..pages.count)
+            .find(|index| pages.addresses[*index] == address && pages.mapped[*index])
+        else {
+            return false;
+        };
+        let Some(lease) = pages.leases[index] else {
+            return false;
+        };
+        let pte = unsafe {
+            core::ptr::addr_of!(R3_PT.0)
+                .cast::<u64>()
+                .add(((address as u64 >> 12) & 0x1ff) as usize)
+                .read_volatile()
+        };
+        if pte & (PRESENT | USER) != PRESENT | USER
+            || pte & (WRITABLE | NX) != 0
+            || pte & ADDRESS_MASK != lease.frame as u64 * PAGE
+        {
+            return false;
+        }
+        cursor += chunk;
+    }
+    true
 }
 
 fn prepare_tables() -> Result<(), &'static str> {

@@ -47,6 +47,7 @@ def validate_output(mode: str, text: str, code: int | None, timed_out: bool) -> 
                   ["R3|FAULT|CR2|", "R3|FAULT|ERROR|"])
         markers = ["R3|START", "R3|PE|ENTRY|", "R3|MAP|SUPERVISOR|PASS",
                    "R3|MAP|PERMISSIONS|PASS", "R3|MAP|ENTRY-BYTES|MATCH",
+                   "R3|MAP|ENTRY-BYTES|COUNT|0000000000000008",
                    "R3|MAP|TRAP-BYTES|CD84", "R3|G2|LOAD-MAP|PASS",
                    "R3|KERNEL|CONTINUATION|PASS", "R3|SUPERVISOR|SENTINEL|INTACT|PASS", *detail,
                    expected, "R3|CPU|CS|", "R3|CPU|CPL|3", "R3|CLEANUP|PASS", "R3|MODE|PASS"]
