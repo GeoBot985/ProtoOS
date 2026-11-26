@@ -23,12 +23,12 @@ The implementation follows the Founding Charter and existing decisions, especial
 
 | Gate | Requirement | Evidence/status |
 |---|---|---|
-| G0 | Exact base, clean isolated worktree, R2 baseline and bounded design | Passed before kernel implementation; see [G0 design note](R3-PE32-G0-DESIGN.md). |
-| G1 | Parser, negative tests, independently compiled/inspected specimen | Hosted and local evidence to be recorded in the final execution report. |
-| G2 | PE-derived delivery, mapping, zero-fill and permissions | Hosted QEMU evidence to be recorded in the final execution report. |
-| G3 | Direct CPL3 compatibility-mode execution and controlled return | Three cold boots required; final status to be recorded after hosted run. |
-| G4 | Supervisor faults, wrong result, malformed/unsupported rejection, rollback | Three cold boots per selected mode; final status to be recorded after hosted run. |
-| G5 | R2 and affected M-01–M-04/S-01 regressions, artifacts and final CI | Final source SHA and hosted artifacts to be recorded after regressions. |
+| G0 | Exact base, clean isolated worktree, R2 baseline and bounded design | **PASS** before kernel implementation; see [G0 design note](R3-PE32-G0-DESIGN.md) and R2 baseline run 45765331491. |
+| G1 | Parser, negative tests, independently compiled/inspected specimen | **PASS** in run 45774875484: 8 host tests, no-std target check and independent LLVM PE32 inspection. |
+| G2 | PE-derived delivery, mapping, zero-fill and permissions | **PASS** in run 45774875484 across all nine modes; mapped entry/trap byte checks and permission/guard validators passed. |
+| G3 | Direct CPL3 compatibility-mode execution and controlled return | **PASS** in run 45774875484: positive specimen completed three cold boots with verified CS/CPL/EIP/ESP, result and cleanup. |
+| G4 | Supervisor faults, wrong result, malformed/unsupported rejection, rollback | **PASS** in run 45774875484: eight selected failure/recovery modes × three cold boots, including malformed W+X PE, valid unsupported import, both supervisor faults and all three rollback injections. |
+| G5 | R2 and affected M-01–M-04/S-01 regressions, artifacts and final CI | **PASS** across R3 run 45774875484 (six unchanged R2 modes, 18 boots) and regression run 45773626148 at ancestor SHA `8c1a699798328650437cb3d0e8674c10a8f6d17d` (S-01 G0/FAT plus M-01–M-04). Final PR-head hosted checks remain the merge gate; no merge is authorized here. |
 
 ## Owner review boundary
 
