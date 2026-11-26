@@ -166,7 +166,30 @@ def main() -> None:
         data = bytearray(image.read_bytes())
         pe_offset = u32(data, 0x3C)
         optional = pe_offset + 24
-        data[optional + 96 + 8:optional + 96 + 16] = struct.pack("<II", 0x2000, 20)
+        coff = pe_offset + 4
+        optional_size = u16(data, coff + 16)
+        section_table = coff + 20 + optional_size
+        data_section = None
+        for index in range(u16(data, coff + 2)):
+            at = section_table + index * 40
+            name = data[at:at + 8].split(b"\0", 1)[0]
+            if name == b".data":
+                data_section = (u32(data, at + 12), u32(data, at + 20), u32(data, at + 16))
+                break
+        if data_section is None:
+            raise SystemExit("PE specimen lacks a .data section for the import test mutation")
+        data_rva, raw_offset, raw_size = data_section
+        if raw_size < 0x70:
+            raise SystemExit("PE .data section is too small for a valid import descriptor")
+        offset = raw_offset
+        data[offset:offset + 40] = bytes(40)
+        data[offset:offset + 20] = struct.pack("<IIIII", data_rva + 0x40, 0, 0,
+                                               data_rva + 0x30, data_rva + 0x48)
+        data[offset + 0x30:offset + 0x40] = b"p.dll\0" + bytes(10)
+        data[offset + 0x40:offset + 0x48] = struct.pack("<II", data_rva + 0x50, 0)
+        data[offset + 0x48:offset + 0x50] = struct.pack("<II", data_rva + 0x50, 0)
+        data[offset + 0x50:offset + 0x70] = struct.pack("<H", 0) + b"UnsupportedProbe\0"
+        data[optional + 96 + 8:optional + 96 + 16] = struct.pack("<II", data_rva, 40)
         image.write_bytes(data)
     elif args.variant == "malformed-wx":
         data = bytearray(image.read_bytes())
