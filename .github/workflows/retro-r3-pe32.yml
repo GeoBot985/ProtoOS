@@ -68,6 +68,12 @@ jobs:
           nasm -v
           dpkg-query --show --showformat='${Package} ${Version}\n' qemu-system-x86 nasm
 
+      - name: Report Ubuntu PE32 compiler package candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-cache policy clang-18 lld-18 llvm-18-tools
+
       - name: Install pinned Rust toolchain
         shell: bash
         run: |
