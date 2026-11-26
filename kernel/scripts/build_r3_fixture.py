@@ -181,6 +181,12 @@ def main() -> None:
         data_rva, raw_offset, raw_size = data_section
         if raw_size < 0x70:
             raise SystemExit("PE .data section is too small for a valid import descriptor")
+        for index in range(u16(data, coff + 2)):
+            at = section_table + index * 40
+            if data[at:at + 8].split(b"\0", 1)[0] == b".data":
+                virtual_size = u32(data, at + 8)
+                data[at + 8:at + 12] = struct.pack("<I", max(virtual_size, 0x70))
+                break
         offset = raw_offset
         data[offset:offset + 40] = bytes(40)
         data[offset:offset + 20] = struct.pack("<IIIII", data_rva + 0x40, 0, 0,
