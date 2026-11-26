@@ -134,6 +134,9 @@ def main() -> None:
              "-fno-stack-protector", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables",
              "-mno-sse", "-mno-mmx", "-msoft-float", "-Wall", "-Wextra", "-Werror",
              str(SOURCE), "-o", str(obj)])
+        object_copy = args.output_dir / "minimal.obj"
+        shutil.copy2(obj, object_copy)
+        object_sections = run([readobj, "--sections", str(obj)])
         run([linker, "/entry:entry", "/subsystem:console", "/nodefaultlib", "/machine:x86",
              f"/base:0x{IMAGE_BASE:08x}", "/fixed", "/align:4096", "/filealign:512",
              "/nxcompat", f"/out:{image}", str(obj)])
@@ -149,6 +152,8 @@ def main() -> None:
                 "linker": run([linker, "--version"]).splitlines()[0],
                 "llvm_readobj": run([readobj, "--version"]).splitlines()[0],
                 "llvm_objdump": run([objdump, "--version"]).splitlines()[0],
+                "object_sha256": sha256(object_copy),
+                "llvm_object_sections": object_sections,
                 "source": str(SOURCE.relative_to(ROOT)), "source_sha256": sha256(SOURCE),
                 "pe": report, "pe_sha256": sha256(image), "llvm_objdump_disassembly": disassembly,
                 "llvm_readobj_report": readobj_report}
