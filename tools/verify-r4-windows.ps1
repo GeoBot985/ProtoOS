@@ -91,7 +91,11 @@ $InstalledTargets = & $Rustup target list --installed --toolchain nightly-2026-1
 if ($InstalledTargets -notcontains 'x86_64-unknown-none') { throw 'Pinned Rust target x86_64-unknown-none is not installed.' }
 $InstalledComponents = & $Rustup component list --installed --toolchain nightly-2026-11-08
 foreach ($Component in @('rust-src', 'llvm-tools-preview', 'rustfmt')) {
-    if (-not ($InstalledComponents -match "^$([regex]::Escape($Component))-")) { throw "Pinned Rust component missing: $Component" }
+    $ComponentPrefix = if ($Component -eq 'llvm-tools-preview') { 'llvm-tools' } else { $Component }
+    if (-not ($InstalledComponents -contains $Component -or
+              $InstalledComponents -match "^$([regex]::Escape($ComponentPrefix))-")) {
+        throw "Pinned Rust component missing: $Component"
+    }
 }
 $ToolRows += @{ Name = 'Rustup'; Path = $Rustup; Version = (& $Rustup --version | Select-Object -First 1); SHA256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $Rustup).Hash }
 $ToolRows | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $Evidence 'toolchain.json')
