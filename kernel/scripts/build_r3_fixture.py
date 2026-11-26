@@ -188,7 +188,8 @@ def main() -> None:
         data[offset + 0x30:offset + 0x40] = b"p.dll\0" + bytes(10)
         data[offset + 0x40:offset + 0x48] = struct.pack("<II", data_rva + 0x50, 0)
         data[offset + 0x48:offset + 0x50] = struct.pack("<II", data_rva + 0x50, 0)
-        data[offset + 0x50:offset + 0x70] = struct.pack("<H", 0) + b"UnsupportedProbe\0"
+        hint_name = struct.pack("<H", 0) + b"UnsupportedProbe\0"
+        data[offset + 0x50:offset + 0x70] = hint_name.ljust(0x20, b"\0")
         data[optional + 96 + 8:optional + 96 + 16] = struct.pack("<II", data_rva, 40)
         image.write_bytes(data)
     elif args.variant == "malformed-wx":
