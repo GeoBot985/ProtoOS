@@ -15,6 +15,16 @@ fn main() {
         eprintln!("Rust PE32 parser rejected specimen: {error:?}");
         process::exit(1);
     });
+    eprintln!(
+        "OBSERVED image_base={:#010x} image_size={:#x} entry={:#010x} sections={} pages={}",
+        plan.image_base, plan.image_size, plan.entry, plan.section_count, plan.page_count
+    );
+    for page in plan.pages.iter().take(plan.page_count) {
+        eprintln!(
+            "OBSERVED_PAGE rva={:#06x} perms={:#04x} file_offset={:#06x} file_bytes={}",
+            page.rva, page.permissions, page.file_offset, page.file_bytes
+        );
+    }
     let expected = [
         (0, PERM_READ, 512),
         (PAGE_SIZE, PERM_READ | PERM_EXECUTE, 512),
