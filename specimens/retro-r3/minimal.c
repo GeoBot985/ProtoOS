@@ -7,12 +7,10 @@ __attribute__((used, noreturn)) void entry(void) {
     const u32 input_a = initialized_value;
     const u32 input_b = 0x2468ace0u;
 #if defined(R3_MODE_FAULT_READ)
-    u32 trap_result = *(volatile u32 *)0x00002000u;
-    __asm__ volatile("int $0x84" : "+a"(trap_result) : : "memory");
+    const u32 attempted_read = *(volatile u32 *)0x00002000u;
+    (void)attempted_read;
 #elif defined(R3_MODE_FAULT_WRITE)
     *(volatile u32 *)0x00002000u = input_b;
-    u32 trap_result = input_b;
-    __asm__ volatile("int $0x84" : "+a"(trap_result) : : "memory");
 #endif
     const u32 zero_before = zero_initialized_value;
     initialized_value = input_a + 7u;
