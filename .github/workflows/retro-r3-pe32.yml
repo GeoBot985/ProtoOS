@@ -171,5 +171,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
           path: |
-            ${{ runner.temp }}/protoos-r3/**
+            ${{ runner.temp }}/protoos-r3/artifacts/**
+            ${{ runner.temp }}/protoos-r3/r2-evidence/**
+            ${{ runner.temp }}/protoos-r3/r3-evidence/**
             ${{ runner.temp }}/protoos-apt-package-setup.log
