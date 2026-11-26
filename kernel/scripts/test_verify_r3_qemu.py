@@ -48,6 +48,9 @@ def main() -> None:
         assert validate_output(mode, output, 33, False)["pass"], mode
         assert not validate_output(mode, output + MODES[mode][2] + "\n", 33, False)["pass"], f"duplicate {mode}"
         assert not validate_output(mode, output.replace(MODES[mode][2] + "\n", ""), 33, False)["pass"], f"missing {mode}"
+        out_of_order = output.replace(MODES[mode][2] + "\n", "", 1).replace(
+            "R3|START\n", "R3|START\n" + MODES[mode][2] + "\n", 1)
+        assert not validate_output(mode, out_of_order, 33, False)["pass"], f"out of order {mode}"
         assert not validate_output(mode, output, 35, False)["pass"], f"exit {mode}"
         assert not validate_output(mode, output, 33, True)["pass"], f"timeout {mode}"
         assert not validate_output(mode, output + "R3|FAIL|injected\n", 33, False)["pass"], f"failure {mode}"
