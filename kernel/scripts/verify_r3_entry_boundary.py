@@ -113,7 +113,9 @@ def main() -> None:
     fixture_dir.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env["R3_BOUNDARY_OUTPUT_DIR"] = str(fixture_dir)
-    env["CARGO_TARGET_DIR"] = str(CACHE / "cargo-target")
+    # The standard R3 suite ends on the injected r3-fail-mapping build. Use a
+    # separate Cargo cache so this boundary case cannot reuse that kernel ELF.
+    env["CARGO_TARGET_DIR"] = str(CACHE / "entry-boundary-cargo-target")
     fixture_command = ["python3", str(ROOT / "scripts/build_r3_entry_boundary.py"), "--output-dir", str(fixture_dir)]
     subprocess.run(fixture_command, cwd=ROOT.parent, env=env, check=True)
     pe = fixture_dir / "entry-page-boundary.exe"

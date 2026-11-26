@@ -16,7 +16,7 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path(os.environ.get("M01_CACHE_DIR", Path.home() / ".cache/protoos-m01"))
-TARGET = CACHE / "cargo-target"
+TARGET = Path(os.environ.get("CARGO_TARGET_DIR", CACHE / "cargo-target"))
 ARTIFACTS = CACHE / "artifacts"
 SOURCE_SHA = os.environ.get("PROTOOS_M01_SOURCE_SHA", "")
 
