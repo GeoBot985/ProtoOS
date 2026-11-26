@@ -54,7 +54,7 @@ def main() -> None:
         assert not validate_output(mode, output, 35, False)["pass"], f"exit {mode}"
         assert not validate_output(mode, output, 33, True)["pass"], f"timeout {mode}"
         assert not validate_output(mode, output + "R3|FAIL|injected\n", 33, False)["pass"], f"failure {mode}"
-    print(f"R3 validator controls PASS: {len(MODES) * 6} negative/positive assertions")
+    print(f"R3 validator controls PASS: {len(MODES) * 7} negative/positive assertions")
 
 
 if __name__ == "__main__":
