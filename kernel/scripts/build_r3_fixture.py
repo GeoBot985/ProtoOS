@@ -22,7 +22,12 @@ IMAGE_BASE = 0x40000000
 
 def run(args: list[str]) -> str:
     print("COMMAND:", " ".join(args), flush=True)
-    return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT)
+    result = subprocess.run(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if result.stdout:
+        print(result.stdout, end="" if result.stdout.endswith("\n") else "\n", flush=True)
+    if result.returncode:
+        raise SystemExit(f"command failed with exit {result.returncode}: {' '.join(args)}")
+    return result.stdout
 
 
 def sha256(path: Path) -> str:
