@@ -94,6 +94,8 @@ def inspect_pe(path: Path) -> dict[str, object]:
     if any(name in {".reloc", ".tls", ".idata", ".didat"} and size
            for name, size in ((str(s["name"]), int(s["raw_size"])) for s in sections)):
         raise SystemExit("specimen has a runtime-dependent section")
+    if not any(int(s["virtual_size"]) > int(s["raw_size"]) for s in sections):
+        raise SystemExit("specimen lacks PE virtual zero-fill beyond file-backed section bytes")
     return {"file_bytes": len(data), "machine": f"0x{machine:04x}",
             "optional_magic": f"0x{u16(data, optional):04x}", "entry_rva": f"0x{entry_rva:08x}",
             "entry_va": f"0x{image_base + entry_rva:08x}", "image_base": f"0x{image_base:08x}",
@@ -103,6 +105,7 @@ def inspect_pe(path: Path) -> dict[str, object]:
             "completion_trap_file_offset": int(entry["raw_offset"]) + completion_offset,
             "completion_trap_bytes": "cd84",
             "section_alignment": section_alignment, "file_alignment": file_alignment,
+            "zero_fill_bytes": sum(max(int(s["virtual_size"]) - int(s["raw_size"]), 0) for s in sections),
             "sections": sections, "directories": dirs, "sha256": hashlib.sha256(data).hexdigest()}
 
 
@@ -127,7 +130,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="protoos-r3-pe32-") as temp:
         obj = Path(temp) / "minimal.obj"
         image = args.output_dir / "minimal-pe32.exe"
-        run([clang, "--target=i686-pc-windows-msvc", "-c", "-O1", "-ffreestanding",
+        run([clang, "--target=i686-pc-windows-msvc", "-c", "-O1", "-fdata-sections", "-ffreestanding",
              "-fno-stack-protector", "-fno-builtin", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables",
              "-mno-sse", "-mno-mmx", "-msoft-float", "-Wall", "-Wextra", "-Werror",
              str(SOURCE), "-o", str(obj)])
