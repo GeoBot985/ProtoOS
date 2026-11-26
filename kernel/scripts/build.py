@@ -43,9 +43,15 @@ def main() -> None:
     # the QEMU image always contains the requested test feature. Linux retains
     # the existing shared cache behavior.
     target = TARGET / args.mode if WINDOWS_NATIVE else TARGET
+    # The bootloader build script writes its disk image to M01_ARTIFACT_DIR.
+    # A shared output path lets a previously cached Cargo mode leave a stale
+    # image behind when another mode runs. Keep native artifacts mode-local,
+    # then stage only the requested mode into the stable verifier paths below.
+    mode_artifacts = ARTIFACTS / args.mode if WINDOWS_NATIVE else ARTIFACTS
+    mode_artifacts.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env["CARGO_TARGET_DIR"] = str(target)
-    env["M01_ARTIFACT_DIR"] = str(ARTIFACTS)
+    env["M01_ARTIFACT_DIR"] = str(mode_artifacts)
     if not args.mode.startswith("s01"):
         # Do not inherit a previous S-01 fixture's image into an unrelated boot.
         env.pop("S01_RAMDISK_PATH", None)
@@ -73,14 +79,20 @@ def main() -> None:
         env.pop("PROTOOS_M04_FAIL_AT", None)
     print("COMMAND:", " ".join(cmd), flush=True)
     subprocess.run(cmd, cwd=ROOT, env=env, check=True)
-    image = ARTIFACTS / "m01-bios.img"
+    image = mode_artifacts / "m01-bios.img"
     if not image.is_file() or image.stat().st_size == 0:
         raise SystemExit(f"boot artifact missing or empty: {image}")
     kernel_artifacts = list((target / "x86_64-unknown-none/release/build/kernel").glob("*/artifact/bin/kernel"))
     if not kernel_artifacts:
         raise SystemExit("kernel ELF artifact missing from Cargo build output")
     kernel_elf = max(kernel_artifacts, key=lambda path: path.stat().st_mtime_ns)
-    shutil.copy2(kernel_elf, ARTIFACTS / "kernel.elf")
+    mode_kernel_elf = mode_artifacts / "kernel.elf"
+    shutil.copy2(kernel_elf, mode_kernel_elf)
+    if WINDOWS_NATIVE:
+        shutil.copy2(image, ARTIFACTS / "m01-bios.img")
+        shutil.copy2(mode_kernel_elf, ARTIFACTS / "kernel.elf")
+    image = ARTIFACTS / "m01-bios.img"
+    staged_kernel_elf = ARTIFACTS / "kernel.elf"
     result = {
         "schema": "protoos-r4-build-v1" if args.mode.startswith("r4") else ("protoos-r3-build-v1" if args.mode.startswith("r3") else ("protoos-r2-build-v1" if args.mode.startswith("r2") else ("protoos-s01-build-v1" if args.mode.startswith("s01") else ("protoos-m04-build-v1" if args.mode.startswith("m04") else ("protoos-m03-build-v1" if args.mode != "baseline" else "protoos-m01-build-v1"))))),
         "mode": args.mode,
@@ -92,8 +104,8 @@ def main() -> None:
         "artifact": str(image),
         "artifact_bytes": image.stat().st_size,
         "artifact_sha256": sha256(image),
-        "kernel_elf": str(ARTIFACTS / "kernel.elf"),
-        "kernel_elf_sha256": sha256(ARTIFACTS / "kernel.elf"),
+        "kernel_elf": str(staged_kernel_elf),
+        "kernel_elf_sha256": sha256(staged_kernel_elf),
         "exit_code": 0,
     }
     print(json.dumps(result, sort_keys=True, indent=2))
