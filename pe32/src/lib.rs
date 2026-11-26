@@ -104,7 +104,12 @@ fn align_up(value: u32, alignment: u32) -> Result<u32, Error> {
         .ok_or(Error::Bounds)
 }
 
-fn directory_nonempty(bytes: &[u8], optional: usize, optional_size: usize, index: u32) -> Result<bool, Error> {
+fn directory_nonempty(
+    bytes: &[u8],
+    optional: usize,
+    optional_size: usize,
+    index: u32,
+) -> Result<bool, Error> {
     let available = optional_size.checked_sub(96).ok_or(Error::Malformed)? / 8;
     let count = u32_at(bytes, optional + 92)? as usize;
     if count > available || count > 16 {
@@ -113,7 +118,10 @@ fn directory_nonempty(bytes: &[u8], optional: usize, optional_size: usize, index
     if index as usize >= count {
         return Ok(false);
     }
-    let entry = optional.checked_add(96).and_then(|v| v.checked_add(index as usize * 8)).ok_or(Error::Bounds)?;
+    let entry = optional
+        .checked_add(96)
+        .and_then(|v| v.checked_add(index as usize * 8))
+        .ok_or(Error::Bounds)?;
     Ok(u32_at(bytes, entry)? != 0 || u32_at(bytes, entry + 4)? != 0)
 }
 
@@ -125,7 +133,9 @@ pub fn parse(bytes: &[u8]) -> Result<Plan, Error> {
         return Err(Error::Malformed);
     }
     let pe_offset = usize::try_from(u32_at(bytes, 0x3c)?).map_err(|_| Error::Bounds)?;
-    if range_end(pe_offset, 24, bytes.len())? > bytes.len() || &bytes[pe_offset..pe_offset + 4] != b"PE\0\0" {
+    if range_end(pe_offset, 24, bytes.len())? > bytes.len()
+        || &bytes[pe_offset..pe_offset + 4] != b"PE\0\0"
+    {
         return Err(Error::Malformed);
     }
     let coff = pe_offset + 4;
@@ -156,7 +166,12 @@ pub fn parse(bytes: &[u8]) -> Result<Plan, Error> {
     if image_base != IMAGE_BASE || image_base.checked_add(MAX_IMAGE_SIZE) != Some(IMAGE_LIMIT) {
         return Err(Error::Unsupported);
     }
-    if section_alignment != PAGE_SIZE || file_alignment != 512 || image_size == 0 || image_size > MAX_IMAGE_SIZE || image_size % PAGE_SIZE != 0 {
+    if section_alignment != PAGE_SIZE
+        || file_alignment != 512
+        || image_size == 0
+        || image_size > MAX_IMAGE_SIZE
+        || image_size % PAGE_SIZE != 0
+    {
         return Err(Error::Malformed);
     }
     if headers_size == 0 || headers_size % file_alignment != 0 || headers_size > image_size {
@@ -209,7 +224,9 @@ pub fn parse(bytes: &[u8]) -> Result<Plan, Error> {
     }
     let mut entry_in_executable_file_bytes = false;
     for index in 0..section_count {
-        let sh = section_table.checked_add(index.checked_mul(40).ok_or(Error::Bounds)?).ok_or(Error::Bounds)?;
+        let sh = section_table
+            .checked_add(index.checked_mul(40).ok_or(Error::Bounds)?)
+            .ok_or(Error::Bounds)?;
         let virtual_size = u32_at(bytes, sh + 8)?;
         let virtual_address = u32_at(bytes, sh + 12)?;
         let raw_size = u32_at(bytes, sh + 16)?;
@@ -218,36 +235,55 @@ pub fn parse(bytes: &[u8]) -> Result<Plan, Error> {
         let permissions = ((flags & 0x4000_0000 != 0) as u8) * PERM_READ
             | ((flags & 0x8000_0000 != 0) as u8) * PERM_WRITE
             | ((flags & 0x2000_0000 != 0) as u8) * PERM_EXECUTE;
-        if permissions == 0 || permissions & (PERM_WRITE | PERM_EXECUTE) == (PERM_WRITE | PERM_EXECUTE) {
+        if permissions == 0
+            || permissions & (PERM_WRITE | PERM_EXECUTE) == (PERM_WRITE | PERM_EXECUTE)
+        {
             return Err(Error::Permissions);
         }
-        if virtual_address % section_alignment != 0 || virtual_address < align_up(headers_size, PAGE_SIZE)? {
+        if virtual_address % section_alignment != 0
+            || virtual_address < align_up(headers_size, PAGE_SIZE)?
+        {
             return Err(Error::Malformed);
         }
         let mapped_size = virtual_size.max(raw_size);
         if mapped_size == 0 {
             return Err(Error::Malformed);
         }
-        let section_end = virtual_address.checked_add(mapped_size).ok_or(Error::Bounds)?;
+        let section_end = virtual_address
+            .checked_add(mapped_size)
+            .ok_or(Error::Bounds)?;
         if section_end > image_size || section_end > MAX_IMAGE_SIZE {
             return Err(Error::Bounds);
         }
         if raw_size > 0 {
-            if raw_offset % file_alignment != 0 || raw_size % file_alignment != 0 || raw_offset < headers_size {
+            if raw_offset % file_alignment != 0
+                || raw_size % file_alignment != 0
+                || raw_offset < headers_size
+            {
                 return Err(Error::Malformed);
             }
             range_end(raw_offset as usize, raw_size as usize, bytes.len())?;
         } else if raw_offset != 0 {
             return Err(Error::Malformed);
         }
-        plan.sections[index] = Section { virtual_address, virtual_size, raw_offset, raw_size, mapped_size, permissions };
+        plan.sections[index] = Section {
+            virtual_address,
+            virtual_size,
+            raw_offset,
+            raw_size,
+            mapped_size,
+            permissions,
+        };
         let page_end = align_up(section_end, PAGE_SIZE)?;
         let mut rva = virtual_address;
         while rva < page_end {
             if plan.page_count >= MAX_PAGES {
                 return Err(Error::Capacity);
             }
-            if let Some(existing) = plan.pages[..plan.page_count].iter().find(|page| page.rva == rva) {
+            if let Some(existing) = plan.pages[..plan.page_count]
+                .iter()
+                .find(|page| page.rva == rva)
+            {
                 return Err(if existing.permissions != permissions {
                     Error::Permissions
                 } else {
@@ -256,7 +292,13 @@ pub fn parse(bytes: &[u8]) -> Result<Plan, Error> {
             }
             let offset_in_section = rva.checked_sub(virtual_address).ok_or(Error::Bounds)?;
             let file_bytes = raw_size.saturating_sub(offset_in_section).min(PAGE_SIZE);
-            let file_offset = if file_bytes == 0 { 0 } else { raw_offset.checked_add(offset_in_section).ok_or(Error::Bounds)? };
+            let file_offset = if file_bytes == 0 {
+                0
+            } else {
+                raw_offset
+                    .checked_add(offset_in_section)
+                    .ok_or(Error::Bounds)?
+            };
             plan.pages[plan.page_count] = Page {
                 rva,
                 permissions,
@@ -314,12 +356,26 @@ mod tests {
         put32(b, at + 8, vs);
         put32(b, at + 12, va);
         put32(b, at + 16, raw);
-        put32(b, at + 20, if raw == 0 { 0 } else if va == 0x1000 { 0x400 } else { 0x600 });
+        put32(
+            b,
+            at + 20,
+            if raw == 0 {
+                0
+            } else if va == 0x1000 {
+                0x400
+            } else {
+                0x600
+            },
+        );
         put32(b, at + 36, flags);
     }
 
-    fn put16(b: &mut [u8], at: usize, v: u16) { b[at..at + 2].copy_from_slice(&v.to_le_bytes()); }
-    fn put32(b: &mut [u8], at: usize, v: u32) { b[at..at + 4].copy_from_slice(&v.to_le_bytes()); }
+    fn put16(b: &mut [u8], at: usize, v: u16) {
+        b[at..at + 2].copy_from_slice(&v.to_le_bytes());
+    }
+    fn put32(b: &mut [u8], at: usize, v: u32) {
+        b[at..at + 4].copy_from_slice(&v.to_le_bytes());
+    }
 
     #[test]
     fn accepts_bounded_pe32_image_with_headers_code_data_and_bss() {
@@ -338,34 +394,64 @@ mod tests {
     #[test]
     fn rejects_truncation_and_bad_signatures() {
         let good = specimen();
-        for end in [0, 1, 63, 64, 0x80, 0x83, 0x98, 0x100, 0x1c0, 0x200, 0x278, 0x2a0] {
-            assert!(parse(&good[..end]).is_err(), "accepted truncation at {end:#x}");
+        for end in [
+            0, 1, 63, 64, 0x80, 0x83, 0x98, 0x100, 0x1c0, 0x200, 0x278, 0x2a0,
+        ] {
+            assert!(
+                parse(&good[..end]).is_err(),
+                "accepted truncation at {end:#x}"
+            );
         }
-        let mut b = good; b[0] = 0; assert_eq!(parse(&b), Err(Error::Malformed));
-        let mut b = specimen(); b[0x80] = 0; assert_eq!(parse(&b), Err(Error::Malformed));
+        let mut b = good;
+        b[0] = 0;
+        assert_eq!(parse(&b), Err(Error::Malformed));
+        let mut b = specimen();
+        b[0x80] = 0;
+        assert_eq!(parse(&b), Err(Error::Malformed));
     }
 
     #[test]
     fn rejects_invalid_optional_and_section_table_bounds() {
-        let mut b = specimen(); put16(&mut b, 0x94, 96); assert_eq!(parse(&b), Err(Error::Malformed));
-        let mut b = specimen(); put16(&mut b, 0x86, 0); assert_eq!(parse(&b), Err(Error::Unsupported));
-        let mut b = specimen(); put32(&mut b, 0x98 + 92, 17); assert_eq!(parse(&b), Err(Error::Malformed));
-        let mut b = specimen(); put16(&mut b, 0x94, 0xffff); assert_eq!(parse(&b), Err(Error::Bounds));
-        let mut b = specimen(); put32(&mut b, 0x98 + 60, 0x180); assert_eq!(parse(&b), Err(Error::Malformed));
-        let oversized = [0u8; MAX_FILE_SIZE + 1]; assert_eq!(parse(&oversized), Err(Error::Capacity));
+        let mut b = specimen();
+        put16(&mut b, 0x94, 96);
+        assert_eq!(parse(&b), Err(Error::Malformed));
+        let mut b = specimen();
+        put16(&mut b, 0x86, 0);
+        assert_eq!(parse(&b), Err(Error::Unsupported));
+        let mut b = specimen();
+        put32(&mut b, 0x98 + 92, 17);
+        assert_eq!(parse(&b), Err(Error::Malformed));
+        let mut b = specimen();
+        put16(&mut b, 0x94, 0xffff);
+        assert_eq!(parse(&b), Err(Error::Bounds));
+        let mut b = specimen();
+        put32(&mut b, 0x98 + 60, 0x180);
+        assert_eq!(parse(&b), Err(Error::Malformed));
+        let oversized = [0u8; MAX_FILE_SIZE + 1];
+        assert_eq!(parse(&oversized), Err(Error::Capacity));
     }
 
     #[test]
     fn rejects_machine_pe32_plus_and_dll() {
-        let mut b = specimen(); put16(&mut b, 0x84, 0x8664); assert_eq!(parse(&b), Err(Error::Unsupported));
-        let mut b = specimen(); put16(&mut b, 0x98, 0x020b); assert_eq!(parse(&b), Err(Error::Unsupported));
-        let mut b = specimen(); put16(&mut b, 0x96, 0x2102); assert_eq!(parse(&b), Err(Error::Unsupported));
+        let mut b = specimen();
+        put16(&mut b, 0x84, 0x8664);
+        assert_eq!(parse(&b), Err(Error::Unsupported));
+        let mut b = specimen();
+        put16(&mut b, 0x98, 0x020b);
+        assert_eq!(parse(&b), Err(Error::Unsupported));
+        let mut b = specimen();
+        put16(&mut b, 0x96, 0x2102);
+        assert_eq!(parse(&b), Err(Error::Unsupported));
     }
 
     #[test]
     fn rejects_sections_out_of_bounds_alignment_overlap_and_wx() {
-        let mut b = specimen(); put16(&mut b, 0x86, 5); assert_eq!(parse(&b), Err(Error::Unsupported));
-        let mut b = specimen(); put32(&mut b, 0x98 + 32, 2048); assert_eq!(parse(&b), Err(Error::Malformed));
+        let mut b = specimen();
+        put16(&mut b, 0x86, 5);
+        assert_eq!(parse(&b), Err(Error::Unsupported));
+        let mut b = specimen();
+        put32(&mut b, 0x98 + 32, 2048);
+        assert_eq!(parse(&b), Err(Error::Malformed));
         let mut b = specimen();
         put32(&mut b, 0x98 + 224 + 40 + 12, 0x1000);
         assert_eq!(parse(&b), Err(Error::Permissions));
@@ -377,16 +463,28 @@ mod tests {
         put32(&mut b, 0x98 + 224 + 40 + 12, 0x1000);
         put32(&mut b, 0x98 + 224 + 40 + 36, 0xc000_0080);
         assert_eq!(parse(&b), Err(Error::Permissions));
-        let mut b = specimen(); put32(&mut b, 0x98 + 224 + 36, 0xe000_0020); assert_eq!(parse(&b), Err(Error::Permissions));
-        let mut b = specimen(); put32(&mut b, 0x98 + 224 + 12, u32::MAX - 0xfff); assert_eq!(parse(&b), Err(Error::Bounds));
-        let mut b = specimen(); put32(&mut b, 0x98 + 224 + 20, u32::MAX - 0x1ff); assert_eq!(parse(&b), Err(Error::Bounds));
-        let mut b = specimen(); put32(&mut b, 0x98 + 224 + 20, 0x401); assert_eq!(parse(&b), Err(Error::Malformed));
-        let mut b = specimen(); put32(&mut b, 0x98 + 224 + 12, 0x1001); assert_eq!(parse(&b), Err(Error::Malformed));
+        let mut b = specimen();
+        put32(&mut b, 0x98 + 224 + 36, 0xe000_0020);
+        assert_eq!(parse(&b), Err(Error::Permissions));
+        let mut b = specimen();
+        put32(&mut b, 0x98 + 224 + 12, u32::MAX - 0xfff);
+        assert_eq!(parse(&b), Err(Error::Bounds));
+        let mut b = specimen();
+        put32(&mut b, 0x98 + 224 + 20, u32::MAX - 0x1ff);
+        assert_eq!(parse(&b), Err(Error::Bounds));
+        let mut b = specimen();
+        put32(&mut b, 0x98 + 224 + 20, 0x401);
+        assert_eq!(parse(&b), Err(Error::Malformed));
+        let mut b = specimen();
+        put32(&mut b, 0x98 + 224 + 12, 0x1001);
+        assert_eq!(parse(&b), Err(Error::Malformed));
     }
 
     #[test]
     fn rejects_bad_entry_and_unsupported_runtime_directories() {
-        let mut b = specimen(); put32(&mut b, 0x98 + 16, 0x3000); assert_eq!(parse(&b), Err(Error::Permissions));
+        let mut b = specimen();
+        put32(&mut b, 0x98 + 16, 0x3000);
+        assert_eq!(parse(&b), Err(Error::Permissions));
         for index in [1usize, 5, 9, 11, 12, 13, 14] {
             let mut b = specimen();
             put32(&mut b, 0x98 + 96 + index * 8, 1);
@@ -396,12 +494,18 @@ mod tests {
 
     #[test]
     fn rejects_wrong_fixed_base_and_out_of_window_image() {
-        let mut b = specimen(); put32(&mut b, 0x98 + 28, IMAGE_BASE + 0x1000); assert_eq!(parse(&b), Err(Error::Unsupported));
-        let mut b = specimen(); put32(&mut b, 0x98 + 56, 0x11000); assert_eq!(parse(&b), Err(Error::Malformed));
+        let mut b = specimen();
+        put32(&mut b, 0x98 + 28, IMAGE_BASE + 0x1000);
+        assert_eq!(parse(&b), Err(Error::Unsupported));
+        let mut b = specimen();
+        put32(&mut b, 0x98 + 56, 0x11000);
+        assert_eq!(parse(&b), Err(Error::Malformed));
     }
 
     #[test]
     fn rejects_image_larger_than_transport_bound() {
-        let mut b = specimen(); put32(&mut b, 0x98 + 56, 0x11000); assert_eq!(parse(&b), Err(Error::Malformed));
+        let mut b = specimen();
+        put32(&mut b, 0x98 + 56, 0x11000);
+        assert_eq!(parse(&b), Err(Error::Malformed));
     }
 }

@@ -155,6 +155,13 @@ def main() -> None:
              f"/base:0x{IMAGE_BASE:08x}", "/fixed", "/align:4096", "/filealign:512",
              "/nxcompat", f"/out:{image}", str(obj), str(zero_obj)])
     report = inspect_pe(image)
+    expected_a = 0x13579BDF
+    expected_b = 0x2468ACE0
+    initialized_after = (expected_a + 7) & 0xFFFF_FFFF
+    zero_after = ((expected_a ^ expected_b) + initialized_after) & 0xFFFF_FFFF
+    expected_result = ((zero_after + initialized_after) & 0xFFFF_FFFF) ^ 0x5A17C0DE
+    rust_plan = run(["cargo", "run", "--quiet", "--manifest-path", str(ROOT / "pe32/Cargo.toml"),
+                     "--bin", "inspect-pe32", "--", str(image)])
     readobj_report = run([readobj, "--file-headers", "--sections", "--coff-imports", str(image)])
     if re.search(r"(?m)^\s*Import\s*\{", readobj_report):
         raise SystemExit("LLVM reports imported symbols for the freestanding specimen")
@@ -170,6 +177,7 @@ def main() -> None:
                 "llvm_object_sections": object_sections,
                 "source": str(SOURCE.relative_to(ROOT)), "source_sha256": sha256(SOURCE),
                 "zero_fill_source": str(ZERO_SOURCE.relative_to(ROOT)), "zero_fill_source_sha256": sha256(ZERO_SOURCE),
+                "expected_result": f"0x{expected_result:08x}", "rust_parser_load_plan": rust_plan,
                 "pe": report, "pe_sha256": sha256(image), "llvm_objdump_disassembly": disassembly,
                 "llvm_readobj_report": readobj_report}
     metadata_path = args.output_dir / "specimen-inspection.json"
