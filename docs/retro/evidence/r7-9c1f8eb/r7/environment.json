@@ -1,0 +1,14 @@
+{
+  "source_sha": "9c1f8eb6a22282ea466553a643983a642924a359",
+  "host": "Microsoft Windows [Version 10.0.26300.9711]",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "nasm": "NASM version 2.16.01 compiled on Dec 21 2022",
+  "nasm_sha256": "edd81d22451246758450f1d5bd7f4c64937ed6cee06f3c2bbbba82401b32c6d4",
+  "qemu": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "qemu_sha256": "47d57a6072e0bb3bd98f87926eb129eb1736dfe818c67b3b81ef7ce4edd0b3cd",
+  "image_sha256": "9768a7dd79aa8594703c07c54ab06473a341e79b4e554ac608212b1c384e92c5",
+  "graphics_com_sha256": "93b0f6c16d68b29b9d2ba31dbee7ecd7766d2505ec857bdf18127f99e32bd47f",
+  "invalid_com_sha256": "268c800a721d7da7a7fdbed453a40babeea4ea2c8a5227d13ea5b8a1d4cc83e6",
+  "pass": true
+}
