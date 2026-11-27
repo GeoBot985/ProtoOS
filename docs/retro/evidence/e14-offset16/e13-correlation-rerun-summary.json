@@ -1,0 +1,35 @@
+{
+  "input_sha256": "b8020523561a5ad9706e009a52d61c578f37faafd85ac471962308406292ce27",
+  "matches": 10,
+  "mismatches": 3,
+  "relocation_record_10969": [
+    {
+      "actual_bytes_hex": "02e0",
+      "category": "unique OFFSET16 internal relocation",
+      "evidence": "debugger-transcript.jsonl; offset lies within captured sample-object2.bin",
+      "expected_bytes_hex": "0200",
+      "explanation": "Actual bytes compared with the E12 preferred-image result; runtime OFFSET16 selector semantics remain unresolved.",
+      "object": 2,
+      "object_offset": 15,
+      "relocation": {
+        "logical_page": 70,
+        "preferred_bytes_hex": "0200",
+        "record": 10969,
+        "runtime_expected_bytes_hex": null,
+        "source_type": 5,
+        "target_object": 2,
+        "target_offset": 2,
+        "target_runtime_base": 2088960,
+        "target_runtime_linear_address": 2088962
+      },
+      "result": "mismatch",
+      "runtime_address": 2088975,
+      "runtime_expected_bytes_hex": null,
+      "sample_id": "relocation16-object2",
+      "selector": 368,
+      "selector_base": 0
+    }
+  ],
+  "result": "PARTIAL",
+  "sample_count": 13
+}

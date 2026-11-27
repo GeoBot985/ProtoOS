@@ -1,0 +1,13 @@
+test_address_outside_object_mapping_rejected (test_e13_runtime_correlate.CorrelationTests.test_address_outside_object_mapping_rejected) ... ok
+test_byte_mismatch_is_reported_as_partial (test_e13_runtime_correlate.CorrelationTests.test_byte_mismatch_is_reported_as_partial) ... ok
+test_committed_evidence_json_and_sample_bounds (test_e13_runtime_correlate.CorrelationTests.test_committed_evidence_json_and_sample_bounds) ... ok
+test_duplicate_sample_ids_rejected (test_e13_runtime_correlate.CorrelationTests.test_duplicate_sample_ids_rejected) ... ok
+test_invalid_selector_rejected (test_e13_runtime_correlate.CorrelationTests.test_invalid_selector_rejected) ... ok
+test_rejects_32_bit_address_wrap (test_e13_runtime_correlate.CorrelationTests.test_rejects_32_bit_address_wrap) ... ok
+test_sample_crossing_object_end_rejected (test_e13_runtime_correlate.CorrelationTests.test_sample_crossing_object_end_rejected) ... ok
+test_valid_mapping_and_runtime_base_relocation (test_e13_runtime_correlate.CorrelationTests.test_valid_mapping_and_runtime_base_relocation) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.002s
+
+OK

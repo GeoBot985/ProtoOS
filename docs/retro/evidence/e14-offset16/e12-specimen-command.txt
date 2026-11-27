@@ -1,0 +1,3 @@
+COMMAND: python tools/retro/e12_le_relocate.py "$env:LOCALAPPDATA\ProtoOS\e10\game\DOOM.EXE" --output docs/retro/evidence/e14-offset16/e12-rerun-summary.json
+RESULT: PASS; exit 0. 12,104 records planned and independently verified; 12,097 unique destinations; 12,103 OFFSET32 and one OFFSET16; specimen SHA-256 unchanged.
+Raw machine-readable result: e12-rerun-summary.json.

@@ -1,0 +1,44 @@
+ProtoOS E14 verification record
+Source under test: b9bc3e381960ea0357f17776096dd24ef375c4fa plus E14 host-only tools/documentation; no kernel changes.
+Host: Windows 11 Pro build 26300 x64; Python 3.13.17 x64; DOSBox-X 2026.10.01.
+Specimen (external/local): 709905 bytes, SHA-256 b8020523561a5ad9706e009a52d61c578f37faafd85ac471962308406292ce27.
+
+Initial test-discovery invocation (failure retained for transparency):
+  python -m unittest test_e11_le_probe -v
+  Result: FAIL, exit 1, ModuleNotFoundError because tools/retro was absent from PYTHONPATH.
+  python -m unittest test_e13_runtime_correlate -v
+  Result: FAIL, exit 1, same import-discovery issue.
+Corrected invocation (from repository root):
+  $env:PYTHONPATH = (Resolve-Path tools/retro).Path
+  python -m unittest test_e11_le_probe -v
+  Result: PASS, exit 0, 4 tests. Raw output: e11-tests.txt.
+  python -m unittest test_e13_runtime_correlate -v
+  Result: PASS, exit 0, 8 tests. Raw output: e13-tests.txt.
+  python tools/retro/test_e12_le_relocate.py
+  Result: PASS, exit 0, 12 tests. Raw output: e12-tests.txt.
+  python tools/retro/test_e14_offset16.py
+  Result: PASS, exit 0, 3 tests. Raw output: e14-tests.txt.
+
+Genuine specimen commands:
+  python tools/retro/e12_le_relocate.py "$env:LOCALAPPDATA\ProtoOS\e10\game\DOOM.EXE" --output docs/retro/evidence/e14-offset16/e12-rerun-summary.json
+  Result: PASS, exit 0. Decoded/planned/verified 12,104 records; 12,103 OFFSET32 and one OFFSET16; 12,097 unique destinations; 14 cross-page records / 7 split pairs; no unsupported records, invalid records, or overlaps; source SHA unchanged.
+  python tools/retro/e14_offset16.py "$env:LOCALAPPDATA\ProtoOS\e10\game\DOOM.EXE" --output-dir docs/retro/evidence/e14-offset16
+  Result: PASS, exit 0. Specimen hash and record 10969 verified; four synthetic cases generated; three distinguish H1 and H2 in host calculations. No loader executed.
+  python tools/retro/e13_runtime_correlate.py "$env:LOCALAPPDATA\ProtoOS\e10\game\DOOM.EXE" docs/retro/evidence/e13-runtime-image/runtime-object-mapping.json docs/retro/evidence/e13-runtime-image/runtime-memory-samples.json --output <local E14 cache>\e13-correlation-rerun.json
+  Result: PARTIAL, exit 2 as designed; 13 comparisons, 10 match, 3 mismatch (same unique OFFSET16 discrepancy). Record 10969 actual 02e0 versus E12 preferred 0200. Summary: e13-correlation-rerun-summary.json.
+  python tools/retro/validate_e13_evidence.py
+  Result: PASS, exit 0; 26 debugger records, 13 samples, 6 relocations, PARTIAL consistency.
+
+Runtime observation:
+  DOSBox-X BPLM 1FE010 was set before RUN. It detected 00->4D, 4D->00 during earlier startup, then 00->E0 after the executable reads. At the final hit, DOSBox-X reported CPL0, CR0=0x11, CR3=0, paging disabled, CS:EIP=0088:601B, AL=E0, BX=0010, DS=00A0, ES=01D0. ES base was 001FE000, hence the writer at CS:6018 stored E0 to 001FE010. The source byte DS:1FAB was E0. The 25-byte object sample at 001FE000 was  eb010050b00be6a0eb00e4a02e080602e0b020e6a0e62058cf.
+  Result: PASS for observing the final object-memory copy write; PARTIAL for observing the OFFSET16 fixup generator. DOSBox-X was intentionally stopped after evidence capture; no guest exit code is asserted.
+
+Remaining checks:
+  python -m py_compile tools/retro/e14_offset16.py tools/retro/test_e14_offset16.py tools/retro/e11_le_probe.py tools/retro/e12_le_relocate.py tools/retro/e13_runtime_correlate.py tools/retro/test_e11_le_probe.py tools/retro/test_e12_le_relocate.py tools/retro/test_e13_runtime_correlate.py tools/retro/validate_e13_evidence.py
+  Result: PASS, exit 0.
+  JSON/JSONL parse and cross-evidence checks: PASS, exit 0.
+  E14 evidence validator: PASS; all required files nonempty; all 6 JSON and 1 JSONL parse; transcript is path-scrubbed; specimen hash unchanged. Captured in evidence-validation.txt.
+  SHA256SUMS verification: PASS after the final evidence set was frozen; 21 byte-preserved evidence entries, manifest excludes itself.
+  git diff --cached --check: PASS after staging.
+
+No E12/E13 file, architecture document, kernel source, main branch, or Actions workflow was changed. QEMU and ProtoOS kernel tests: NOT APPLICABLE — host-only experiment.
