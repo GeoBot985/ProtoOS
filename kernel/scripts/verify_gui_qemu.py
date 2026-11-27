@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
 CACHE = Path(os.environ.get("M01_CACHE_DIR", Path.home() / ".cache/protoos-gui"))
 ARTIFACTS = CACHE / "artifacts"
-EVIDENCE = Path(os.environ.get("GUI_EVIDENCE_DIR", REPO / "docs/gui/evidence/native-qemu"))
+EVIDENCE = Path(os.environ.get("GUI_EVIDENCE_DIR", CACHE / "evidence"))
 TIMEOUT = 35
 SUCCESS_EXIT = run_qemu.SUCCESS_EXIT
 
@@ -154,13 +154,14 @@ def marker_hex(text: str, name: str) -> int:
     return int(matches[0], 16)
 
 
-def qemu_baseline(qemu: str, image: Path, serial: Path, stdout: Path, stderr: Path) -> dict:
+def qemu_baseline(qemu: str, image: Path, serial: Path, stdout: Path, stderr: Path,
+                  timeout: float) -> dict:
     command = run_qemu.qemu_command(image, serial)
     print("QEMU BASELINE:", " ".join(command), flush=True)
     with stdout.open("wb") as out, stderr.open("wb") as err:
         proc = subprocess.Popen(command, cwd=REPO, stdout=out, stderr=err)
         try:
-            proc.wait(timeout=TIMEOUT)
+            proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             proc.kill(); proc.wait()
             raise TimeoutError("headless baseline QEMU timed out")
@@ -173,13 +174,13 @@ def qemu_baseline(qemu: str, image: Path, serial: Path, stdout: Path, stderr: Pa
 
 
 def qemu_gui(qemu: str, image: Path, serial: Path, ppm: Path,
-             stdout: Path, stderr: Path) -> dict:
+             stdout: Path, stderr: Path, timeout: float) -> dict:
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0)); port = listener.getsockname()[1]
     command, proc = launch_gui(qemu, image, serial, stdout, stderr, port)
     sock: socket.socket | None = None
     try:
-        text = wait_serial(serial, "GUI|DESKTOP|READY|PASS", proc, TIMEOUT)
+        text = wait_serial(serial, "GUI|DESKTOP|READY|PASS", proc, timeout)
         sock = read_qmp(port)
         buffer = b""
         greeting, buffer = qmp_read_line(sock, buffer)
@@ -213,7 +214,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, ppm: Path,
         sock.sendall(b'{"execute":"quit","id":3}\r\n')
         sock.close(); sock = None
         try:
-            code = proc.wait(timeout=10)
+            code = proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             proc.kill(); proc.wait()
             raise TimeoutError("QEMU did not exit after QMP quit")
@@ -251,11 +252,12 @@ def main() -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     baseline_build = run_build("baseline", source_sha)
     baseline = qemu_baseline(qemu, Path(baseline_build["artifact"]), EVIDENCE / "headless.serial.log",
-                             EVIDENCE / "headless.qemu-stdout.log", EVIDENCE / "headless.qemu-stderr.log")
+                             EVIDENCE / "headless.qemu-stdout.log", EVIDENCE / "headless.qemu-stderr.log",
+                             args.timeout)
     gui_build = run_build("gui", source_sha)
     ppm_cache = CACHE / "gui-native.ppm"
     gui = qemu_gui(qemu, Path(gui_build["artifact"]), EVIDENCE / "gui.serial.log", ppm_cache,
-                   EVIDENCE / "gui.qemu-stdout.log", EVIDENCE / "gui.qemu-stderr.log")
+                   EVIDENCE / "gui.qemu-stdout.log", EVIDENCE / "gui.qemu-stderr.log", args.timeout)
     width, height, pixels = parse_ppm(ppm_cache)
     screenshot = EVIDENCE / "gui-desktop.png"
     write_png(screenshot, width, height, pixels)
