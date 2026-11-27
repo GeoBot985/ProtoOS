@@ -870,9 +870,6 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     #[cfg(feature = "m04")]
     arch::x86_64::m04::run(user_contexts, kernel_root);
 
-    #[cfg(feature = "gui")]
-    arch::x86_64::gui::run(kernel_root);
-
     #[cfg(all(
         feature = "r2",
         not(any(feature = "r3", feature = "r4", feature = "r8", feature = "r11"))
@@ -928,13 +925,19 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
         serial::line("M01|BOOT|SERIAL_OK");
         serial::line("M01|BOOT|PASS");
     }
-    #[cfg(not(any(
-        feature = "r5",
-        feature = "r6",
-        feature = "r7",
-        feature = "r8",
-        feature = "r10"
-    )))]
+    #[cfg(feature = "gui")]
+    arch::x86_64::gui::run(kernel_root);
+
+    #[cfg(all(
+        not(feature = "gui"),
+        not(any(
+            feature = "r5",
+            feature = "r6",
+            feature = "r7",
+            feature = "r8",
+            feature = "r10"
+        ))
+    ))]
     exit_qemu(0x10)
 }
 
