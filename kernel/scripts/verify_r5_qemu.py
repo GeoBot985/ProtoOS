@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -61,12 +62,16 @@ def prepare_samples(nasm: str, work: Path) -> dict[str, Path]:
     return built
 
 
-def validate(mode: str, serial: str, exit_code: int, image: Path, payload: Path, run: int) -> dict[str, object]:
+def validate(mode: str, serial: str, exit_code: int, image: Path, payload: Path, run: int,
+             qemu_version: str) -> dict[str, object]:
     expected_marker = CASES[mode][1]
     expected_exit = CASES[mode][2]
     exact_markers = {marker: serial.count(marker) for marker in (
         "R5|SCENARIO|PASS", "R5|SCENARIO|REJECT|PASS", "R5|DOS|RETURNED_TO_PROTOOS|PASS",
-        "R5|RESOURCE|CLEAN|PASS", "R5|DOS|OUTPUT|BEGIN", "R5|DOS|OUTPUT|END")}
+        "R5|RESOURCE|CLEAN|PASS", "R5|DOS|OUTPUT|BEGIN", "R5|DOS|OUTPUT|END",
+        "R5|DOS|RUNTIME_MEMORY_BYTES|")}
+    memory_match = re.search(r"R5\|DOS\|RUNTIME_MEMORY_BYTES\|([0-9A-F]{16})", serial)
+    runtime_memory_bytes = int(memory_match.group(1), 16) if memory_match else None
     if mode == "positive":
         output_block = "R5|DOS|OUTPUT|BEGIN\nHello from ProtoOS DOS\n\nR5|DOS|OUTPUT|END"
         output_ok = serial.count(output_block) == 1
@@ -74,7 +79,10 @@ def validate(mode: str, serial: str, exit_code: int, image: Path, payload: Path,
                      and "R5|DOS|INSTRUCTIONS|0000000000000009" in serial
                      and "R5|DOS|INT21|AH09|COUNT|0000000000000001" in serial
                      and "R5|DOS|INT21|AH4C|COUNT|0000000000000001" in serial
-                     and "R5|DOS|LOAD|MATCH|PASS" in serial)
+                    and "R5|DOS|LOAD|MATCH|PASS" in serial
+                    and exact_markers["R5|DOS|RUNTIME_MEMORY_BYTES|"] == 1
+                    and runtime_memory_bytes is not None
+                    and 1_048_576 <= runtime_memory_bytes <= 1_052_672)
         markers_ok = exact_markers["R5|SCENARIO|PASS"] == 1 and exact_markers["R5|SCENARIO|REJECT|PASS"] == 0
         resource_ok = exact_markers["R5|RESOURCE|CLEAN|PASS"] == 1
         passed = exit_code == expected_exit and output_ok and result_ok and markers_ok and resource_ok
@@ -88,11 +96,12 @@ def validate(mode: str, serial: str, exit_code: int, image: Path, payload: Path,
     return {"schema": "protoos-r5-qemu-run-v1", "mode": mode, "run": run,
             "source_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "worktree_dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip()),
-            "qemu_version": subprocess.check_output([tool("qemu-system-x86_64"), "--version"], text=True).splitlines()[0],
+            "qemu_version": qemu_version,
             "command": None, "exit_code": exit_code, "expected_exit_code": expected_exit,
             "timed_out": False, "specimen_sha256": sha(payload), "kernel_sha256": sha(image),
             "serial_output": serial, "exact_marker_counts": exact_markers,
             "output_valid": output_ok, "exit_and_instruction_results_valid": result_ok,
+            "runtime_memory_bytes": runtime_memory_bytes,
             "resource_cleanup_valid": resource_ok, "pass": passed}
 
 
@@ -147,7 +156,12 @@ def main() -> int:
     environment = {"python": sys.version, "python_executable": sys.executable,
                    "nasm": nasm_version, "nasm_path": nasm, "qemu": qemu_version, "qemu_path": qemu,
                    "rustup_toolchain": env.get("RUSTUP_TOOLCHAIN"), "source_sha": env["PROTOOS_M01_SOURCE_SHA"],
-                   "host": subprocess.check_output(["cmd", "/c", "ver"], text=True).strip()}
+                   "rustc": subprocess.check_output(["rustc", "--version", "--verbose"], text=True).strip(),
+                   "cargo": subprocess.check_output(["cargo", "--version"], text=True).strip(),
+                   "clang": subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
+                   "lld": subprocess.check_output(["ld.lld", "--version"], text=True).strip(),
+                   "host": subprocess.check_output(["cmd", "/c", "ver"], text=True).strip(),
+                   "nasm_sha256": sha(Path(nasm)), "qemu_sha256": sha(Path(qemu))}
     (args.evidence_dir / "environment.json").write_text(json.dumps(environment, indent=2) + "\n", encoding="utf-8")
     modes = [args.suite] if args.suite != "all" else list(CASES)
     results = []
@@ -174,7 +188,7 @@ def main() -> int:
                 stdout_path.write_bytes(exc.stdout or b"")
                 raise RuntimeError(f"{mode} timed out after {args.timeout}s") from exc
             serial = serial_path.read_text(errors="replace") if serial_path.exists() else ""
-            record = validate(mode, serial, code, image, payload, index)
+            record = validate(mode, serial, code, image, payload, index, qemu_version)
             record.update({"command": cmd, "elapsed_ns": time.perf_counter_ns() - started,
                            "stderr_path": str(stderr_path), "stdout_path": str(stdout_path), "serial_path": str(serial_path)})
             out = args.evidence_dir / f"{mode}-{index}.json"

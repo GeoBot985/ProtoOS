@@ -22,6 +22,7 @@ pub fn run(_kernel_root: u64) -> ! {
     crate::serial::hex("R5|DOS|ENTRY|", 0x100);
     crate::serial::hex("R5|DOS|PSP_SEGMENT|", protoos_dos16::PSP_SEGMENT as u64);
     crate::serial::hex("R5|DOS|PSP_PHYSICAL|", PSP_BASE as u64);
+    crate::serial::hex("R5|DOS|RUNTIME_MEMORY_BYTES|", core::mem::size_of::<Machine>() as u64);
     match machine.run() {
         Ok(result) => {
             let text = match core::str::from_utf8(&machine.output[..result.output_len]) {
