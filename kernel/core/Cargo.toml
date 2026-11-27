@@ -43,6 +43,7 @@ r4-fail-copy = ["r4"]
 r4-fail-binding = ["r4"]
 r4-fail-mapping = ["r4"]
 r4-fail-permissions = ["r4"]
+r5 = ["dep:protoos-dos16"]
 
 [dependencies]
 bootloader_api = "=0.11.17"
@@ -50,3 +51,4 @@ protoos-elf64 = { path = "../../elf64" }
 protoos-fwcfg = { path = "../../fwcfg" }
 protoos-fat-ro = { path = "../../fat" }
 protoos-pe32 = { path = "../../pe32", default-features = false, optional = true }
+protoos-dos16 = { path = "../../dos16", optional = true }
