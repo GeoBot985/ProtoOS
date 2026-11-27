@@ -1,0 +1,36 @@
+{
+  "schema": "protoos-r5-review-evidence-v1",
+  "tested_source_sha": "9a71c0727e22c9c7d16132623315c61b5be0ff9b",
+  "files": [
+    {
+      "path": "environment.json",
+      "size_bytes": 1706,
+      "sha256": "4d31216532647d0983c2588f050f8cc7ca082106251a4cf0c39182d5b96d52d0"
+    },
+    {
+      "path": "host-tests.txt",
+      "size_bytes": 1473,
+      "sha256": "9293275919c98d69e6fac886d7fa23344f1baaf316292aeeb02096297e2a6ac5"
+    },
+    {
+      "path": "kernel-build.txt",
+      "size_bytes": 22649,
+      "sha256": "dbce127e6bfde577759879e996c5c55d3c1ec8ea0aa26bc5c13f8a34cbf2b4ab"
+    },
+    {
+      "path": "raw-evidence-manifest.json",
+      "size_bytes": 8864,
+      "sha256": "dd2cb71162f634ab5358b36a0eeb703c7a201d31ca9bb0384a8f1293dc15fb1a"
+    },
+    {
+      "path": "specimen-disassembly.txt",
+      "size_bytes": 1085,
+      "sha256": "f8f99da03659c10cb5419f39836c8e3f87130b98561d782145b70974a02607fa"
+    },
+    {
+      "path": "suite-result.json",
+      "size_bytes": 162802,
+      "sha256": "48e0d64f17e1e2a89824d377508d0094a1828175e0f00ef05df689edd1194da7"
+    }
+  ]
+}

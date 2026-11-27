@@ -1,6 +1,6 @@
 # ProtoOS Retro R5 — DOS Execution Feasibility
 
-**Status:** G0 recommendation — bounded interpreter is feasible; implementation authorized by the attached R5 goal.  
+**Status:** G0 recommendation — bounded interpreter is feasible; implementation authorized by the attached R5 goal.
 **Source baseline:** `36f7a6b5aca3095ed31d96d37b6db3e5ce92aba8`.
 
 ## Question and finding
