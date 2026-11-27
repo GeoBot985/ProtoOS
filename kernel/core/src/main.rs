@@ -44,11 +44,38 @@ compile_error!("R5, R6 and R7 are independent Retro test modes");
             feature = "r2-fault-write",
             feature = "r2-invalid-selector",
             feature = "r2-invalid-entry",
-            feature = "r2-wrong-result"
+            feature = "r2-wrong-result",
+            feature = "r8"
         ))
     )
 ))]
 compile_error!("select exactly one R2 test mode");
+#[cfg(all(
+    feature = "r8",
+    any(
+        feature = "m03-standard",
+        feature = "m03-idle",
+        feature = "m03-fault",
+        feature = "m04",
+        feature = "s01-g0",
+        feature = "s01",
+        feature = "s01-mbr",
+        feature = "s01-negative",
+        feature = "s01-mbr-negative",
+        feature = "r2-positive",
+        feature = "r2-fault-read",
+        feature = "r2-fault-write",
+        feature = "r2-invalid-selector",
+        feature = "r2-invalid-entry",
+        feature = "r2-wrong-result",
+        feature = "r3",
+        feature = "r4",
+        feature = "r5",
+        feature = "r6",
+        feature = "r7"
+    )
+))]
+compile_error!("R8 is an isolated Retro execution mode");
 #[cfg(any(
     all(
         feature = "r3",
@@ -693,13 +720,19 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     #[cfg(feature = "m04")]
     arch::x86_64::m04::run(user_contexts, kernel_root);
 
-    #[cfg(all(feature = "r2", not(any(feature = "r3", feature = "r4"))))]
+    #[cfg(all(
+        feature = "r2",
+        not(any(feature = "r3", feature = "r4", feature = "r8"))
+    ))]
     {
         serial::line("M01|BOOT|SERIAL_OK");
         serial::line("M01|BOOT|PASS");
     }
 
-    #[cfg(all(feature = "r2", not(any(feature = "r3", feature = "r4"))))]
+    #[cfg(all(
+        feature = "r2",
+        not(any(feature = "r3", feature = "r4", feature = "r8"))
+    ))]
     arch::x86_64::r2::run(user_contexts, kernel_root);
 
     #[cfg(feature = "r3")]
@@ -717,6 +750,9 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     #[cfg(feature = "r7")]
     arch::x86_64::r7::run(kernel_root);
 
+    #[cfg(feature = "r8")]
+    arch::x86_64::r8::run(kernel_root);
+
     #[cfg(not(any(
         feature = "s01-g0",
         feature = "s01",
@@ -728,13 +764,14 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
         feature = "r4",
         feature = "r5",
         feature = "r6",
-        feature = "r7"
+        feature = "r7",
+        feature = "r8"
     )))]
     {
         serial::line("M01|BOOT|SERIAL_OK");
         serial::line("M01|BOOT|PASS");
     }
-    #[cfg(not(any(feature = "r5", feature = "r6", feature = "r7")))]
+    #[cfg(not(any(feature = "r5", feature = "r6", feature = "r7", feature = "r8")))]
     exit_qemu(0x10)
 }
 

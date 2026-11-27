@@ -570,6 +570,11 @@ fn fail(reason: &'static str) -> ! {
 
 #[unsafe(no_mangle)]
 extern "C" fn r2_exception_dispatch(frame: *const u64) {
+    #[cfg(feature = "r8")]
+    if super::r8::active() {
+        super::r8::dispatch(frame);
+        return;
+    }
     #[cfg(feature = "r4")]
     if super::r4::active() {
         super::r4::dispatch(frame);
