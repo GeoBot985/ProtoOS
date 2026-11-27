@@ -1,7 +1,9 @@
 # ProtoOS Retro R5 — DOS Execution Design
 
-**Status:** Experimental implementation, isolated on `codex/retro-r5-dos-feasibility`  
-**Authorization base:** `36f7a6b5aca3095ed31d96d37b6db3e5ce92aba8`  
+**Status:** Experimental implementation, isolated on `codex/retro-r5-dos-feasibility`
+
+**Authorization base:** `36f7a6b5aca3095ed31d96d37b6db3e5ce92aba8`
+
 **Tested implementation source:** `9a71c0727e22c9c7d16132623315c61b5be0ff9b`
 
 ## Scope

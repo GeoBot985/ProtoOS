@@ -1,9 +1,12 @@
 # ProtoOS Retro R5 — DOS Execution Feasibility Report
 
-**Result:** G0–G5 PASS for the bounded `.COM` specimen  
-**Branch:** `codex/retro-r5-dos-feasibility`  
-**Authorized base:** `36f7a6b5aca3095ed31d96d37b6db3e5ce92aba8`  
-**Tested implementation SHA:** `9a71c0727e22c9c7d16132623315c61b5be0ff9b`  
+**Result:** G0–G5 PASS for the bounded `.COM` specimen
+
+**Branch:** `codex/retro-r5-dos-feasibility`
+
+**Authorized base:** `36f7a6b5aca3095ed31d96d37b6db3e5ce92aba8`
+
+**Tested implementation SHA:** `9a71c0727e22c9c7d16132623315c61b5be0ff9b`
 **Environment:** Native Windows / QEMU 11.1 experimental acceptance evidence. No GitHub Actions, WSL or hosted CI was used.
 
 ## Outcome
