@@ -1,0 +1,79 @@
+{
+  "source_base": "d89794e1f271360f4788c8a0ec0ab894dad24c36",
+  "emulator": "DOSBox-X 2026.10.01",
+  "clock_note": "Emulator log prefixes are internal DOSBox-X log-clock values, not calibrated wall-clock time. Debugger JSONL timestamps are host UTC.",
+  "events": [
+    {
+      "sequence": 1,
+      "stage": "MZ entry",
+      "interface": "x86 execution state",
+      "observation": {"cs": "0916", "ip": "2372", "cr0": "00000010", "vm": 0},
+      "interpretation": "Relocated real-mode MZ entry; the IP agrees with R9's inspected MZ header.",
+      "confidence": "direct observation; interpretation based on R9 metadata",
+      "evidence": "debugger-transcript.jsonl request 2-3"
+    },
+    {
+      "sequence": 2,
+      "stage": "DOS extender startup",
+      "interface": "INT 21h",
+      "observation": ["AH=4Ah AL=CFh", "AH=30h", "AH=44h repeated", "AH=30h AL=D3h", "AH=38h"],
+      "interpretation": "DOS memory resize, DOS version, IOCTL and country-info functions; complete argument/result state not logged.",
+      "confidence": "function registers observed in DOSBox-X log; meanings interpreted from DOS function numbers",
+      "evidence": "dosboxx-emulator.log lines 919-928; mz-int21-memory-resize-trace.txt"
+    },
+    {
+      "sequence": 3,
+      "stage": "Executable load",
+      "interface": "INT 21h and DOSBox-X file logger",
+      "observation": ["open DOOM.EXE", "read MZ header", "seek to offset 512", "read image and relocation data"],
+      "interpretation": "The loader reads executable content beyond the initial header.",
+      "confidence": "direct emulator file-I/O log",
+      "evidence": "dosboxx-emulator.log lines 817-848, 930-960"
+    },
+    {
+      "sequence": 4,
+      "stage": "Protected-mode transition",
+      "interface": "CPU control registers and descriptor tables",
+      "observation": {"cr0": "00000011", "cs": "0070", "eip": "00005409", "gdt_base": "00007E50", "idt_base": "00007650", "ldt_selector": "0068", "cs_descriptor_base": "00011620"},
+      "interpretation": "CR0.PE is set and descriptor tables are active. The exact mapping between this PC and a file/object offset is not established.",
+      "confidence": "direct debugger state",
+      "evidence": "debugger-transcript.jsonl requests 7-10"
+    },
+    {
+      "sequence": 5,
+      "stage": "First inspected DPMI breakpoint state",
+      "interface": "INT 31h",
+      "observation": {"ax": "0006", "bx": "0070"},
+      "interpretation": "AX=0006h is DPMI Get Segment Base Address; BX=0070h is the selector argument. Return state and carry/status were not captured.",
+      "confidence": "register state direct; request/function interpretation from DPMI specification; incomplete call/return evidence",
+      "evidence": "debugger-transcript.jsonl requests 4-9; https://openwatcom.org/ftp/devel/docs/dpmi10.pdf"
+    },
+    {
+      "sequence": 6,
+      "stage": "WAD initialization",
+      "interface": "DOS file I/O",
+      "observation": {"file": "DOOM1.WAD", "operation": "seek/read", "first_read_log_line": 18814},
+      "interpretation": "Game data is accessed after DOS/4GW startup.",
+      "confidence": "direct emulator file-I/O log",
+      "evidence": "dosboxx-emulator.log line 18814 onward"
+    },
+    {
+      "sequence": 7,
+      "stage": "Graphics initialization",
+      "interface": "BIOS INT 10h",
+      "observation": {"operation": "Set Video Mode 13", "log_line": 22211},
+      "interpretation": "Explicit BIOS video mode 13 request; later direct VGA access is not excluded by this log.",
+      "confidence": "direct DOSBox-X video log",
+      "evidence": "dosboxx-emulator.log line 22211"
+    },
+    {
+      "sequence": 8,
+      "stage": "Keyboard/audio",
+      "interface": "BIOS/device I/O",
+      "observation": {"int16_log_matches": 0, "sound_disabled": true, "game_argument": "-nosound"},
+      "interpretation": "No BIOS INT 16h entry was found in the log; user input was not exercised. Audio behavior was deliberately suppressed.",
+      "confidence": "bounded negative log search; audio not tested",
+      "evidence": "trace.conf.template; dosboxx-emulator.log"
+    }
+  ]
+}

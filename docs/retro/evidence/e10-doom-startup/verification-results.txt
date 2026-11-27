@@ -1,0 +1,35 @@
+ProtoOS E10 focused verification
+Source base: d89794e1f271360f4788c8a0ec0ab894dad24c36
+
+PASS — Doom executable metadata
+  Get-FileHash DOOM.EXE -Algorithm SHA256
+  B8020523561A5AD9706E009A52D61C578F37FAAFD85AC471962308406292CE27
+  File size: 709905 bytes
+
+PASS — Doom WAD metadata
+  Get-FileHash DOOM1.WAD -Algorithm SHA256
+  1D7D43BE501E67D927E415E0B8F3E29C3BF33075E859721816F652A526CAC771
+  File size: 4196020 bytes
+
+PASS — Python debugger controller syntax
+  py -3 -m py_compile tools\retro\e10_dosboxx_debugger.py
+  Exit code: 0 (Python 3.13.17)
+
+PASS — evidence JSON syntax
+  ConvertFrom-Json environment.json and startup-events.json
+  Both parsed without error.
+
+PASS — DOSBox-X diagnostic environment and trace
+  DOSBox-X version 2026.10.01 Commit b6abbd5 (Visual Studio SDL1 64-bit)
+  MZ entry CS:IP 0916:2372; CR0=00000010.
+  Subsequent state CR0=00000011 with GDT/IDT/LDT active.
+  INT 21h and file-I/O logs include DOOM.EXE and DOOM1.WAD reads.
+  DOSBox-X log includes INT10:Set Video Mode 13.
+  Visual result: active Doom gameplay visible in DOSBox-X window.
+  Emulator was stopped by operator via debugger controller :quit after observation; guest exit status not collected.
+
+PASS — repository whitespace validation
+  git diff --check
+  No whitespace errors reported before commit.
+
+NOT TESTED — keyboard input, sound, normal game exit, direct VGA register access, full-level runtime, ProtoOS kernel/QEMU regressions.
