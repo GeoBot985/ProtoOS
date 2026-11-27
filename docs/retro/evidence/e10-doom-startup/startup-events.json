@@ -34,8 +34,8 @@
       "sequence": 4,
       "stage": "Protected-mode transition",
       "interface": "CPU control registers and descriptor tables",
-      "observation": {"cr0": "00000011", "cs": "0070", "eip": "00005409", "gdt_base": "00007E50", "idt_base": "00007650", "ldt_selector": "0068", "cs_descriptor_base": "00011620"},
-      "interpretation": "CR0.PE is set and descriptor tables are active. The exact mapping between this PC and a file/object offset is not established.",
+      "observation": {"cr0": "00000011", "cpl": 0, "cs": "0070", "eip": "00005409", "gdt_base": "00007E50", "idt_base": "00007650", "ldt_selector": "0068", "cs_descriptor_base": "00011620", "cs_descriptor_dpl": 0},
+      "interpretation": "CR0.PE is set and descriptor tables are active, but the inspected context is ring 0 and does not demonstrate CPL3 isolation. The exact mapping between this PC and a file/object offset is not established.",
       "confidence": "direct debugger state",
       "evidence": "debugger-transcript.jsonl requests 7-10"
     },
