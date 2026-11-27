@@ -28,6 +28,11 @@ PASS — DOSBox-X diagnostic environment and trace
   Visual result: active Doom gameplay visible in DOSBox-X window.
   Emulator was stopped by operator via debugger controller :quit after observation; guest exit status not collected.
 
+PASS — focused file-write audit of captured emulator log
+  Select-String 'DEBUG FILES:Writing'; exclude records ending 'to CON'
+  Non-console file-write records: 0.
+  Open records include the guest specimen and DOSBox-X internal Z: system files.
+
 PASS — repository whitespace validation
   git diff --check
   No whitespace errors reported before commit.
