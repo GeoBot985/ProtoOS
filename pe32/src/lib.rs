@@ -74,6 +74,91 @@ pub struct Plan {
     pub page_count: usize,
 }
 
+/// The only Win32-style functions accepted by the bounded R4 experiment.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ImportedFunction {
+    GetTickCount,
+    ExitProcess,
+}
+
+/// One name-validated import and its immutable IAT binding target.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ImportBinding {
+    pub function: ImportedFunction,
+    pub lookup_rva: u32,
+    pub iat_rva: u32,
+    pub iat_va: u32,
+    pub name_file_offset: u32,
+    pub original_iat_value: u32,
+    pub patch_value: u32,
+}
+
+impl ImportBinding {
+    const EMPTY: Self = Self {
+        function: ImportedFunction::GetTickCount,
+        lookup_rva: 0,
+        iat_rva: 0,
+        iat_va: 0,
+        name_file_offset: 0,
+        original_iat_value: 0,
+        patch_value: 0,
+    };
+}
+
+/// Fixed-size R4 import result. Binding order reflects the PE thunk order;
+/// callers must resolve by `function`, never by slot position.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Imports {
+    pub directory_rva: u32,
+    pub directory_size: u32,
+    pub dll_name_file_offset: u32,
+    pub bindings: [ImportBinding; 2],
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct R4Plan {
+    pub image: Plan,
+    pub imports: Imports,
+}
+
+const R4_THUNK_PAGE: u32 = 0x4001_0000;
+const R4_GET_TICK_COUNT: u32 = R4_THUNK_PAGE;
+const R4_EXIT_PROCESS: u32 = R4_THUNK_PAGE + 0x10;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct DataDirectory {
+    rva: u32,
+    size: u32,
+}
+
+impl DataDirectory {
+    const EMPTY: Self = Self { rva: 0, size: 0 };
+
+    fn is_empty(self) -> bool {
+        self.rva == 0 && self.size == 0
+    }
+}
+
+#[derive(Clone, Copy)]
+struct RvaSpan {
+    start: u32,
+    end: u32,
+}
+
+impl RvaSpan {
+    fn new(start: u32, length: u32) -> Result<Self, Error> {
+        let end = start.checked_add(length).ok_or(Error::Bounds)?;
+        if length == 0 {
+            return Err(Error::Malformed);
+        }
+        Ok(Self { start, end })
+    }
+
+    fn overlaps(self, other: Self) -> bool {
+        self.start < other.end && other.start < self.end
+    }
+}
+
 /// Return the file offset and bounded length of an executable section range.
 ///
 /// This helper is for the temporary R3 mapped-byte verification path. It only
@@ -140,7 +225,8 @@ fn directory_nonempty(
     index: u32,
 ) -> Result<bool, Error> {
     let available = optional_size.checked_sub(96).ok_or(Error::Malformed)? / 8;
-    let count = u32_at(bytes, optional + 92)? as usize;
+    let count_offset = optional.checked_add(92).ok_or(Error::Bounds)?;
+    let count = u32_at(bytes, count_offset)? as usize;
     if count > available || count > 16 {
         return Err(Error::Malformed);
     }
@@ -149,12 +235,50 @@ fn directory_nonempty(
     }
     let entry = optional
         .checked_add(96)
-        .and_then(|v| v.checked_add(index as usize * 8))
+        .and_then(|v| {
+            (index as usize)
+                .checked_mul(8)
+                .and_then(|i| v.checked_add(i))
+        })
         .ok_or(Error::Bounds)?;
-    Ok(u32_at(bytes, entry)? != 0 || u32_at(bytes, entry + 4)? != 0)
+    let size_entry = entry.checked_add(4).ok_or(Error::Bounds)?;
+    Ok(u32_at(bytes, entry)? != 0 || u32_at(bytes, size_entry)? != 0)
 }
 
-pub fn parse(bytes: &[u8]) -> Result<Plan, Error> {
+fn directory_entry(
+    bytes: &[u8],
+    optional: usize,
+    optional_size: usize,
+    index: u32,
+) -> Result<DataDirectory, Error> {
+    let available = optional_size.checked_sub(96).ok_or(Error::Malformed)? / 8;
+    let count_offset = optional.checked_add(92).ok_or(Error::Bounds)?;
+    let count = u32_at(bytes, count_offset)? as usize;
+    if count > available || count > 16 {
+        return Err(Error::Malformed);
+    }
+    if index as usize >= count {
+        return Ok(DataDirectory::EMPTY);
+    }
+    let entry = optional
+        .checked_add(96)
+        .and_then(|value| {
+            (index as usize)
+                .checked_mul(8)
+                .and_then(|i| value.checked_add(i))
+        })
+        .ok_or(Error::Bounds)?;
+    let size_entry = entry.checked_add(4).ok_or(Error::Bounds)?;
+    Ok(DataDirectory {
+        rva: u32_at(bytes, entry)?,
+        size: u32_at(bytes, size_entry)?,
+    })
+}
+
+fn parse_image(
+    bytes: &[u8],
+    allow_r4_imports: bool,
+) -> Result<(Plan, DataDirectory, DataDirectory), Error> {
     if bytes.len() > MAX_FILE_SIZE {
         return Err(Error::Capacity);
     }
@@ -216,10 +340,14 @@ pub fn parse(bytes: &[u8]) -> Result<Plan, Error> {
     if table_end > headers_end {
         return Err(Error::Malformed);
     }
-    // Imports, relocation processing, TLS, delay imports, bound imports, IAT
-    // and CLR metadata each require runtime support outside this experiment.
+    let import_directory = directory_entry(bytes, optional, optional_size, 1)?;
+    let iat_directory = directory_entry(bytes, optional, optional_size, 12)?;
+    // R3 remains strict. R4 opts into only the import and IAT directories;
+    // relocation, TLS, bound/delay imports, and CLR metadata remain unsupported.
     for directory in [1, 5, 9, 11, 12, 13, 14] {
-        if directory_nonempty(bytes, optional, optional_size, directory)? {
+        if directory_nonempty(bytes, optional, optional_size, directory)?
+            && !(allow_r4_imports && matches!(directory, 1 | 12))
+        {
             return Err(Error::Unsupported);
         }
     }
@@ -347,7 +475,348 @@ pub fn parse(bytes: &[u8]) -> Result<Plan, Error> {
     if entry_rva == 0 || entry_rva >= image_size || !entry_in_executable_file_bytes {
         return Err(Error::Permissions);
     }
-    Ok(plan)
+    Ok((plan, import_directory, iat_directory))
+}
+
+/// Strict R3 PE32 parser. Nonempty import and IAT directories remain rejected.
+pub fn parse(bytes: &[u8]) -> Result<Plan, Error> {
+    parse_image(bytes, false).map(|(plan, _, _)| plan)
+}
+
+/// Parse the narrowly supported R4 import subset without changing R3 policy.
+pub fn parse_r4(bytes: &[u8]) -> Result<R4Plan, Error> {
+    let (image, import_directory, iat_directory) = parse_image(bytes, true)?;
+    let imports = parse_imports(bytes, &image, import_directory, iat_directory)?;
+    Ok(R4Plan { image, imports })
+}
+
+fn file_backed_rva_range(
+    bytes: &[u8],
+    plan: &Plan,
+    rva: u32,
+    length: u32,
+) -> Result<(usize, Section), Error> {
+    let end = rva.checked_add(length).ok_or(Error::Bounds)?;
+    if length == 0 {
+        return Err(Error::Malformed);
+    }
+    let section = plan.sections[..plan.section_count]
+        .iter()
+        .copied()
+        .find(|section| {
+            let Some(section_end) = section.virtual_address.checked_add(section.raw_size) else {
+                return false;
+            };
+            rva >= section.virtual_address && end <= section_end
+        })
+        .ok_or(Error::Bounds)?;
+    let offset = section
+        .raw_offset
+        .checked_add(
+            rva.checked_sub(section.virtual_address)
+                .ok_or(Error::Bounds)?,
+        )
+        .ok_or(Error::Bounds)?;
+    let offset = usize::try_from(offset).map_err(|_| Error::Bounds)?;
+    let length = usize::try_from(length).map_err(|_| Error::Bounds)?;
+    range_end(offset, length, bytes.len())?;
+    Ok((offset, section))
+}
+
+fn bounded_ascii_string(
+    bytes: &[u8],
+    plan: &Plan,
+    rva: u32,
+    maximum_length: usize,
+) -> Result<(usize, usize, Section), Error> {
+    let section = plan.sections[..plan.section_count]
+        .iter()
+        .copied()
+        .find(|section| {
+            rva >= section.virtual_address
+                && section
+                    .virtual_address
+                    .checked_add(section.raw_size)
+                    .is_some_and(|end| rva < end)
+        })
+        .ok_or(Error::Bounds)?;
+    let remaining = section
+        .virtual_address
+        .checked_add(section.raw_size)
+        .and_then(|end| end.checked_sub(rva))
+        .ok_or(Error::Bounds)?;
+    let offset = section
+        .raw_offset
+        .checked_add(
+            rva.checked_sub(section.virtual_address)
+                .ok_or(Error::Bounds)?,
+        )
+        .ok_or(Error::Bounds)?;
+    let remaining = usize::try_from(remaining).map_err(|_| Error::Bounds)?;
+    let offset = usize::try_from(offset).map_err(|_| Error::Bounds)?;
+    let scan = remaining.min(maximum_length.checked_add(1).ok_or(Error::Bounds)?);
+    let end = range_end(offset, scan, bytes.len())?;
+    let contents = bytes.get(offset..end).ok_or(Error::Bounds)?;
+    let terminator = contents
+        .iter()
+        .position(|byte| *byte == 0)
+        .ok_or(Error::Malformed)?;
+    if terminator == 0 {
+        return Err(Error::Malformed);
+    }
+    if contents[..terminator].iter().any(|byte| !byte.is_ascii()) {
+        return Err(Error::Unsupported);
+    }
+    if terminator > maximum_length {
+        return Err(Error::Capacity);
+    }
+    Ok((offset, terminator, section))
+}
+
+fn register_import_span(
+    spans: &mut [RvaSpan; 6],
+    used: &mut usize,
+    span: RvaSpan,
+) -> Result<(), Error> {
+    if spans[..*used]
+        .iter()
+        .any(|existing| existing.overlaps(span))
+    {
+        return Err(Error::Overlap);
+    }
+    let slot = spans.get_mut(*used).ok_or(Error::Capacity)?;
+    *slot = span;
+    *used += 1;
+    Ok(())
+}
+
+fn ascii_eq_ignore_case(left: &[u8], right: &[u8]) -> bool {
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(right)
+            .all(|(a, b)| a.to_ascii_uppercase() == b.to_ascii_uppercase())
+}
+
+fn parse_imports(
+    bytes: &[u8],
+    image: &Plan,
+    import_directory: DataDirectory,
+    iat_directory: DataDirectory,
+) -> Result<Imports, Error> {
+    if import_directory.is_empty()
+        || import_directory.rva == 0
+        || import_directory.size != 40
+        || import_directory.rva & 3 != 0
+    {
+        return Err(Error::Malformed);
+    }
+    let (descriptor_offset, descriptor_section) =
+        file_backed_rva_range(bytes, image, import_directory.rva, import_directory.size)?;
+    if descriptor_section.permissions & PERM_READ == 0
+        || descriptor_section.permissions & PERM_EXECUTE != 0
+    {
+        return Err(Error::Permissions);
+    }
+
+    let original_first_thunk = u32_at(bytes, descriptor_offset)?;
+    let timestamp = u32_at(
+        bytes,
+        descriptor_offset.checked_add(4).ok_or(Error::Bounds)?,
+    )?;
+    let forwarder_chain = u32_at(
+        bytes,
+        descriptor_offset.checked_add(8).ok_or(Error::Bounds)?,
+    )?;
+    let dll_name_rva = u32_at(
+        bytes,
+        descriptor_offset.checked_add(12).ok_or(Error::Bounds)?,
+    )?;
+    let first_thunk = u32_at(
+        bytes,
+        descriptor_offset.checked_add(16).ok_or(Error::Bounds)?,
+    )?;
+    let terminator_start = descriptor_offset.checked_add(20).ok_or(Error::Bounds)?;
+    let terminator_end = descriptor_offset.checked_add(40).ok_or(Error::Bounds)?;
+    if bytes
+        .get(terminator_start..terminator_end)
+        .ok_or(Error::Bounds)?
+        .iter()
+        .any(|byte| *byte != 0)
+    {
+        return Err(Error::Malformed);
+    }
+    if timestamp != 0 || forwarder_chain != 0 {
+        return Err(Error::Unsupported);
+    }
+    if original_first_thunk == 0 || first_thunk == 0 || original_first_thunk & 3 != 0 {
+        return Err(Error::Malformed);
+    }
+    if first_thunk & 3 != 0 {
+        return Err(Error::Malformed);
+    }
+
+    let (dll_name_offset, dll_name_length, dll_section) =
+        bounded_ascii_string(bytes, image, dll_name_rva, 64)?;
+    if dll_section.permissions & PERM_READ == 0 || dll_section.permissions & PERM_EXECUTE != 0 {
+        return Err(Error::Permissions);
+    }
+    let dll_name_end = dll_name_offset
+        .checked_add(dll_name_length)
+        .ok_or(Error::Bounds)?;
+    let dll_name = bytes
+        .get(dll_name_offset..dll_name_end)
+        .ok_or(Error::Bounds)?;
+    if !ascii_eq_ignore_case(dll_name, b"KERNEL32.DLL") {
+        return Err(Error::Unsupported);
+    }
+
+    let iat_rvas = [
+        first_thunk,
+        first_thunk.checked_add(4).ok_or(Error::Bounds)?,
+        first_thunk.checked_add(8).ok_or(Error::Bounds)?,
+    ];
+    let (lookup_offset, lookup_section) =
+        file_backed_rva_range(bytes, image, original_first_thunk, 12)?;
+    let (iat_offset, iat_section) = file_backed_rva_range(bytes, image, first_thunk, 12)?;
+    if lookup_section.permissions & PERM_READ == 0
+        || lookup_section.permissions & PERM_EXECUTE != 0
+        || iat_section.permissions & PERM_READ == 0
+        || iat_section.permissions & PERM_EXECUTE != 0
+    {
+        return Err(Error::Permissions);
+    }
+    // PE producers differ on whether the IAT directory size includes the
+    // terminating null thunk. Both forms cover the two four-byte slots.
+    if iat_directory.is_empty()
+        || iat_directory.rva != first_thunk
+        || !matches!(iat_directory.size, 8 | 12)
+    {
+        return Err(Error::Malformed);
+    }
+
+    let mut spans = [RvaSpan { start: 0, end: 0 }; 6];
+    let mut span_count = 0;
+    register_import_span(
+        &mut spans,
+        &mut span_count,
+        RvaSpan::new(import_directory.rva, import_directory.size)?,
+    )?;
+    register_import_span(
+        &mut spans,
+        &mut span_count,
+        RvaSpan::new(original_first_thunk, 12)?,
+    )?;
+    register_import_span(&mut spans, &mut span_count, RvaSpan::new(first_thunk, 12)?)?;
+    let dll_span_length = u32::try_from(dll_name_length.checked_add(1).ok_or(Error::Bounds)?)
+        .map_err(|_| Error::Bounds)?;
+    register_import_span(
+        &mut spans,
+        &mut span_count,
+        RvaSpan::new(dll_name_rva, dll_span_length)?,
+    )?;
+
+    let mut bindings = [ImportBinding::EMPTY; 2];
+    for index in 0usize..2 {
+        let slot_delta = index.checked_mul(4).ok_or(Error::Bounds)?;
+        let lookup_slot = lookup_offset.checked_add(slot_delta).ok_or(Error::Bounds)?;
+        let iat_file_slot = iat_offset.checked_add(slot_delta).ok_or(Error::Bounds)?;
+        let lookup = u32_at(bytes, lookup_slot)?;
+        let iat_value = u32_at(bytes, iat_file_slot)?;
+        if lookup == 0 || iat_value != lookup {
+            return Err(Error::Malformed);
+        }
+        if lookup & 0x8000_0000 != 0 {
+            return Err(Error::Unsupported);
+        }
+        if lookup >= image.image_size {
+            return Err(Error::Bounds);
+        }
+        if lookup & 1 != 0 {
+            return Err(Error::Malformed);
+        }
+        let (hint_offset, hint_section) = file_backed_rva_range(bytes, image, lookup, 2)?;
+        if hint_section.permissions & PERM_READ == 0 || hint_section.permissions & PERM_EXECUTE != 0
+        {
+            return Err(Error::Permissions);
+        }
+        let name_rva = lookup.checked_add(2).ok_or(Error::Bounds)?;
+        let (name_offset, name_length, name_section) =
+            bounded_ascii_string(bytes, image, name_rva, 64)?;
+        if name_section.permissions & PERM_READ == 0 || name_section.permissions & PERM_EXECUTE != 0
+        {
+            return Err(Error::Permissions);
+        }
+        let name_end = name_offset.checked_add(name_length).ok_or(Error::Bounds)?;
+        let name = bytes.get(name_offset..name_end).ok_or(Error::Bounds)?;
+        let function = if name == b"GetTickCount" {
+            ImportedFunction::GetTickCount
+        } else if name == b"ExitProcess" {
+            ImportedFunction::ExitProcess
+        } else {
+            return Err(Error::Unsupported);
+        };
+        if bindings[..index]
+            .iter()
+            .any(|binding| binding.function == function)
+        {
+            return Err(Error::Unsupported);
+        }
+        let hint_and_name_length = 2usize
+            .checked_add(name_length)
+            .and_then(|length| length.checked_add(1))
+            .ok_or(Error::Bounds)?;
+        let hint_name_span = u32::try_from(hint_and_name_length).map_err(|_| Error::Bounds)?;
+        register_import_span(
+            &mut spans,
+            &mut span_count,
+            RvaSpan::new(lookup, hint_name_span)?,
+        )?;
+        if hint_offset != name_offset.checked_sub(2).ok_or(Error::Bounds)? {
+            return Err(Error::Malformed);
+        }
+        let iat_slot = iat_rvas[index];
+        if iat_slot & 3 != 0 || iat_slot & (PAGE_SIZE - 1) > PAGE_SIZE - 4 {
+            return Err(Error::Malformed);
+        }
+        let patch_value = match function {
+            ImportedFunction::GetTickCount => R4_GET_TICK_COUNT,
+            ImportedFunction::ExitProcess => R4_EXIT_PROCESS,
+        };
+        bindings[index] = ImportBinding {
+            function,
+            lookup_rva: lookup,
+            iat_rva: iat_slot,
+            iat_va: image
+                .image_base
+                .checked_add(iat_slot)
+                .ok_or(Error::Bounds)?,
+            name_file_offset: u32::try_from(name_offset).map_err(|_| Error::Bounds)?,
+            original_iat_value: iat_value,
+            patch_value,
+        };
+    }
+    let lookup_terminator = lookup_offset.checked_add(8).ok_or(Error::Bounds)?;
+    let iat_terminator = iat_offset.checked_add(8).ok_or(Error::Bounds)?;
+    if u32_at(bytes, lookup_terminator)? != 0 || u32_at(bytes, iat_terminator)? != 0 {
+        return Err(Error::Malformed);
+    }
+    if !bindings
+        .iter()
+        .any(|binding| binding.function == ImportedFunction::GetTickCount)
+        || !bindings
+            .iter()
+            .any(|binding| binding.function == ImportedFunction::ExitProcess)
+    {
+        return Err(Error::Unsupported);
+    }
+
+    Ok(Imports {
+        directory_rva: import_directory.rva,
+        directory_size: import_directory.size,
+        dll_name_file_offset: u32::try_from(dll_name_offset).map_err(|_| Error::Bounds)?,
+        bindings,
+    })
 }
 
 #[cfg(test)]
@@ -378,6 +847,33 @@ mod tests {
         section(&mut b, sh + 80, 0x3000, 512, 512, 0x4000_0040);
         b[0x400] = 0xc3;
         b[0x600] = 0x5a;
+        b
+    }
+
+    fn import_specimen() -> [u8; 2048] {
+        let mut b = specimen();
+        let optional = 0x98;
+        put32(&mut b, optional + 96 + 8, 0x3000);
+        put32(&mut b, optional + 96 + 12, 40);
+        put32(&mut b, optional + 96 + 12 * 8, 0x3050);
+        put32(&mut b, optional + 96 + 12 * 8 + 4, 12);
+
+        // One descriptor and its zero terminator.
+        put32(&mut b, 0x600, 0x3040); // OriginalFirstThunk
+        put32(&mut b, 0x60c, 0x3028); // DLL name
+        put32(&mut b, 0x610, 0x3050); // FirstThunk
+        b[0x628..0x635].copy_from_slice(b"KERNEL32.DLL\0");
+
+        // The on-disk IAT contains the same unresolved name RVAs as the ILT.
+        for offset in [0x640, 0x650] {
+            put32(&mut b, offset, 0x3060);
+            put32(&mut b, offset + 4, 0x3070);
+            put32(&mut b, offset + 8, 0);
+        }
+        put16(&mut b, 0x660, 0);
+        b[0x662..0x66f].copy_from_slice(b"GetTickCount\0");
+        put16(&mut b, 0x670, 0);
+        b[0x672..0x67e].copy_from_slice(b"ExitProcess\0");
         b
     }
 
@@ -622,6 +1118,174 @@ mod tests {
             put32(&mut b, 0x98 + 96 + index * 8, 1);
             assert_eq!(parse(&b), Err(Error::Unsupported), "directory {index}");
         }
+    }
+
+    #[test]
+    fn r4_accepts_only_the_named_kernel32_import_subset_and_r3_stays_strict() {
+        let bytes = import_specimen();
+        assert_eq!(parse(&bytes), Err(Error::Unsupported));
+        let plan = parse_r4(&bytes).unwrap();
+        assert_eq!(plan.image.entry, IMAGE_BASE + 0x1000);
+        assert_eq!(plan.imports.directory_rva, 0x3000);
+        assert_eq!(plan.imports.directory_size, 40);
+        assert_eq!(plan.imports.dll_name_file_offset, 0x628);
+        assert_eq!(
+            plan.imports.bindings[0].function,
+            ImportedFunction::GetTickCount
+        );
+        assert_eq!(plan.imports.bindings[0].lookup_rva, 0x3060);
+        assert_eq!(plan.imports.bindings[0].iat_rva, 0x3050);
+        assert_eq!(plan.imports.bindings[0].iat_va, IMAGE_BASE + 0x3050);
+        assert_eq!(plan.imports.bindings[0].name_file_offset, 0x662);
+        assert_eq!(plan.imports.bindings[0].original_iat_value, 0x3060);
+        assert_eq!(plan.imports.bindings[0].patch_value, R4_GET_TICK_COUNT);
+        assert_eq!(
+            plan.imports.bindings[1].function,
+            ImportedFunction::ExitProcess
+        );
+        assert_eq!(plan.imports.bindings[1].lookup_rva, 0x3070);
+        assert_eq!(plan.imports.bindings[1].iat_rva, 0x3054);
+        assert_eq!(plan.imports.bindings[1].name_file_offset, 0x672);
+        assert_eq!(plan.imports.bindings[1].original_iat_value, 0x3070);
+        assert_eq!(plan.imports.bindings[1].patch_value, R4_EXIT_PROCESS);
+    }
+
+    #[test]
+    fn r4_resolves_import_order_by_function_name() {
+        let mut bytes = import_specimen();
+        for offset in [0x640, 0x650] {
+            put32(&mut bytes, offset, 0x3070);
+            put32(&mut bytes, offset + 4, 0x3060);
+        }
+        let plan = parse_r4(&bytes).unwrap();
+        assert_eq!(
+            plan.imports.bindings[0].function,
+            ImportedFunction::ExitProcess
+        );
+        assert_eq!(plan.imports.bindings[0].patch_value, R4_EXIT_PROCESS);
+        assert_eq!(
+            plan.imports.bindings[1].function,
+            ImportedFunction::GetTickCount
+        );
+        assert_eq!(plan.imports.bindings[1].patch_value, R4_GET_TICK_COUNT);
+    }
+
+    #[test]
+    fn r4_accepts_ascii_case_variation_of_dll_and_a_second_iat_location() {
+        let mut bytes = import_specimen();
+        bytes[0x628..0x635].copy_from_slice(b"kernel32.dll\0");
+        put32(&mut bytes, 0x610, 0x3080);
+        put32(&mut bytes, 0x680, 0x3060);
+        put32(&mut bytes, 0x684, 0x3070);
+        put32(&mut bytes, 0x688, 0);
+        put32(&mut bytes, 0x98 + 96 + 12 * 8, 0x3080);
+        let plan = parse_r4(&bytes).unwrap();
+        assert_eq!(plan.imports.bindings[0].iat_rva, 0x3080);
+        assert_eq!(plan.imports.bindings[0].iat_va, IMAGE_BASE + 0x3080);
+        assert_eq!(plan.imports.bindings[1].iat_rva, 0x3084);
+    }
+
+    #[test]
+    fn r4_accepts_iat_directory_size_with_or_without_null_thunk() {
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x98 + 96 + 12 * 8 + 4, 8);
+        assert!(parse_r4(&bytes).is_ok());
+        put32(&mut bytes, 0x98 + 96 + 12 * 8 + 4, 12);
+        assert!(parse_r4(&bytes).is_ok());
+        put32(&mut bytes, 0x98 + 96 + 12 * 8 + 4, 7);
+        assert_eq!(parse_r4(&bytes), Err(Error::Malformed));
+    }
+
+    #[test]
+    fn r4_rejects_unsupported_dll_function_ordinal_and_duplicate_imports() {
+        let mut bytes = import_specimen();
+        bytes[0x628] = b'X';
+        assert_eq!(parse_r4(&bytes), Err(Error::Unsupported));
+
+        let mut bytes = import_specimen();
+        bytes[0x662..0x66f].copy_from_slice(b"GetVersion\0\0\0");
+        assert_eq!(parse_r4(&bytes), Err(Error::Unsupported));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x640, 0x8000_0001);
+        put32(&mut bytes, 0x650, 0x8000_0001);
+        assert_eq!(parse_r4(&bytes), Err(Error::Unsupported));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x644, 0x3060);
+        put32(&mut bytes, 0x654, 0x3060);
+        assert_eq!(parse_r4(&bytes), Err(Error::Unsupported));
+    }
+
+    #[test]
+    fn r4_rejects_truncated_unterminated_and_non_file_backed_metadata() {
+        let bytes = import_specimen();
+        assert_eq!(parse_r4(&bytes[..0x67d]), Err(Error::Bounds));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x98 + 96 + 12, 20);
+        assert_eq!(parse_r4(&bytes), Err(Error::Malformed));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x614, 1); // second descriptor is not the terminator
+        assert_eq!(parse_r4(&bytes), Err(Error::Malformed));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x640 + 8, 0x3060); // no ILT terminator after two names
+        assert_eq!(parse_r4(&bytes), Err(Error::Malformed));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x60c, 0x2000); // virtual-only BSS is not file-backed
+        assert_eq!(parse_r4(&bytes), Err(Error::Bounds));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x98 + 96 + 8, 0x2000); // import descriptors in BSS
+        assert_eq!(parse_r4(&bytes), Err(Error::Bounds));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x60c, 0x30f0);
+        bytes[0x6f0..0x731].fill(b'K');
+        assert_eq!(parse_r4(&bytes), Err(Error::Malformed));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x640, 0x30e0);
+        put32(&mut bytes, 0x650, 0x30e0);
+        bytes[0x6e2..0x723].fill(b'G');
+        assert_eq!(parse_r4(&bytes), Err(Error::Malformed));
+    }
+
+    #[test]
+    fn r4_rejects_unsafe_iat_permissions_alignment_overlap_and_directories() {
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x640, 0x3061); // import-by-name records require WORD alignment
+        put32(&mut bytes, 0x650, 0x3061);
+        assert_eq!(parse_r4(&bytes), Err(Error::Malformed));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x610, 0x1000);
+        put32(&mut bytes, 0x98 + 96 + 12 * 8, 0x1000);
+        put32(&mut bytes, 0x400, 0x3060);
+        put32(&mut bytes, 0x404, 0x3070);
+        put32(&mut bytes, 0x408, 0);
+        assert_eq!(parse_r4(&bytes), Err(Error::Permissions));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x610, 0x3051);
+        put32(&mut bytes, 0x98 + 96 + 12 * 8, 0x3051);
+        assert_eq!(parse_r4(&bytes), Err(Error::Malformed));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x610, 0x3000); // IAT aliases the descriptor array
+        put32(&mut bytes, 0x98 + 96 + 12 * 8, 0x3000);
+        assert!(parse_r4(&bytes).is_err());
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x98 + 96 + 12 * 8 + 4, 7);
+        assert_eq!(parse_r4(&bytes), Err(Error::Malformed));
+
+        let mut bytes = import_specimen();
+        put32(&mut bytes, 0x98 + 96 + 13 * 8, 1); // delay imports remain unsupported
+        assert_eq!(parse_r4(&bytes), Err(Error::Unsupported));
     }
 
     #[test]

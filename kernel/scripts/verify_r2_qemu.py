@@ -11,6 +11,7 @@ import platform
 import re
 import shutil
 import subprocess
+from protoos_native_toolchain import WINDOWS_NATIVE, qemu_version, verify_qemu_version
 import time
 from datetime import datetime, timezone
 
@@ -190,9 +191,7 @@ def main() -> None:
     build = json.loads(build_path.read_text())
     if build.get("mode") != args.mode or build.get("source_sha") != SOURCE_SHA:
         raise SystemExit("build metadata mode/source SHA does not match requested evidence run")
-    qemu_version = subprocess.check_output(["qemu-system-x86_64", "--version"], text=True).splitlines()[0]
-    if not qemu_version.startswith("QEMU emulator version 8.2.2"):
-        raise SystemExit(f"expected pinned QEMU 8.2.2, got {qemu_version}")
+    observed_qemu_version = verify_qemu_version()
     fixture = ROOT / "fixtures/r2-compat32.bin"
     nasm = shutil.which("nasm")
     rustc = shutil.which("rustc")
@@ -203,7 +202,8 @@ def main() -> None:
     payload = {
         "schema": "protoos-r2-qemu-evidence-v1", "source_sha": SOURCE_SHA,
         "mode": args.mode, "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "environment": platform.platform(), "qemu_version": qemu_version,
+        "environment": platform.platform(), "qemu_version": observed_qemu_version,
+        "execution_environment": "native Windows / QEMU 11.1 experimental acceptance evidence" if WINDOWS_NATIVE else "Ubuntu / pinned QEMU 8.2.2",
         "guest": {"machine": "pc-i440fx-8.2", "cpu": "qemu64", "acceleration": "tcg,thread=single", "cpus": 1, "ram": "256M"},
         "fixture": {"path": "kernel/fixtures/r2-compat32.bin", "bytes": fixture.stat().st_size, "sha256": sha256(fixture)},
         "tools": {

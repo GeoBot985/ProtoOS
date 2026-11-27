@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import time
+from protoos_native_toolchain import WINDOWS_NATIVE, qemu_path, qemu_version, verify_qemu_version, python_command
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path(os.environ.get("M01_CACHE_DIR", Path.home() / ".cache/protoos-r3"))
@@ -105,8 +106,8 @@ def prepare_mode(mode: str, evidence: Path, env: dict[str, str]) -> tuple[Path, 
     child_env = env.copy()
     child_env["R3_OUTPUT_DIR"] = str(fixture_dir)
     child_env["CARGO_TARGET_DIR"] = str(CACHE / "cargo-target")
-    build_cmd = ["python3", str(ROOT / "scripts/build.py"), "--mode", build_mode]
-    fixture_cmd = ["python3", str(ROOT / "scripts/build_r3_fixture.py"), "--variant", fixture_mode]
+    build_cmd = [python_command(), str(ROOT / "scripts/build.py"), "--mode", build_mode]
+    fixture_cmd = [python_command(), str(ROOT / "scripts/build_r3_fixture.py"), "--variant", fixture_mode]
     subprocess.run(fixture_cmd, cwd=ROOT.parent, env=child_env, check=True)
     subprocess.run(build_cmd, cwd=ROOT, env=child_env, check=True)
     image = CACHE / "artifacts/m01-bios.img"
@@ -127,7 +128,7 @@ def prepare_mode(mode: str, evidence: Path, env: dict[str, str]) -> tuple[Path, 
 def prepare_baseline(evidence: Path, env: dict[str, str]) -> dict[str, object]:
     child_env = env.copy()
     child_env["CARGO_TARGET_DIR"] = str(CACHE / "cargo-target")
-    subprocess.run(["python3", str(ROOT / "scripts/build.py"), "--mode", "baseline"],
+    subprocess.run([python_command(), str(ROOT / "scripts/build.py"), "--mode", "baseline"],
                    cwd=ROOT, env=child_env, check=True)
     source_dir = CACHE / "artifacts"
     baseline_dir = evidence / "builds" / "baseline"
@@ -170,7 +171,7 @@ def run_one(mode: str, index: int, timeout_s: float, evidence: Path,
               "kernel_image_bytes": image.stat().st_size,
               "kernel_elf": str(kernel_elf), "kernel_elf_sha256": sha256(kernel_elf),
               "kernel_elf_bytes": kernel_elf.stat().st_size,
-              "qemu_version": subprocess.check_output(["qemu-system-x86_64", "--version"], text=True).splitlines()[0],
+              "qemu_version": qemu_version(),
               "command": command, "exit_code": code, "expected_exit_code": SUCCESS_EXIT,
               "timed_out": timed_out, "serial_output": serial_text,
               "serial_sha256": sha256(serial) if serial.exists() else None,
@@ -191,13 +192,12 @@ def main() -> None:
     args = ap.parse_args()
     if args.runs_per_mode != 3 or not 0 < args.timeout <= 60:
         raise SystemExit("R3 requires exactly three cold boots and a timeout in (0, 60]")
-    if os.name != "posix":
-        raise SystemExit("R3 QEMU verification requires the pinned Linux runner")
+    if os.name != "posix" and not WINDOWS_NATIVE:
+        raise SystemExit("R3 QEMU verification requires pinned Linux or explicitly selected native Windows mode")
     source_sha = os.environ.get("PROTOOS_M01_SOURCE_SHA", "")
     if len(source_sha) != 40 or any(c not in "0123456789abcdef" for c in source_sha):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the exact 40-character source commit")
-    if not subprocess.check_output(["qemu-system-x86_64", "--version"], text=True).startswith("QEMU emulator version 8.2.2"):
-        raise SystemExit("pinned QEMU 8.2.2 is required")
+    verify_qemu_version()
     args.evidence_dir.mkdir(parents=True, exist_ok=True)
     modes = list(MODES) if args.suite == "all" else [args.suite]
     env = os.environ.copy()
@@ -211,6 +211,7 @@ def main() -> None:
     payload = {"schema": "protoos-r3-qemu-v1", "source_sha": source_sha,
                "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                "host": platform.platform(), "qemu_version": records[0]["qemu_version"],
+               "execution_environment": "native Windows / QEMU 11.1 experimental acceptance evidence" if WINDOWS_NATIVE else "Ubuntu / pinned QEMU 8.2.2",
                "runs_per_mode": args.runs_per_mode, "result": "PASS", "runs": records,
                "baseline_build": baseline_measurement,
                "r3_positive_build": {"kernel_image_bytes": records[0]["kernel_image_bytes"],

@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import shutil
+from protoos_native_toolchain import WINDOWS_NATIVE
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,15 +32,29 @@ def sha256(path: Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("baseline", "m03-standard", "m03-idle", "m03-fault", "m04", "m04-fail-acquisition", "m04-fail-copy", "m04-fail-mapping", "m04-fail-permission", "m04-fail-entry-frame", "m04-fail-registration", "s01-g0", "s01", "s01-mbr", "s01-negative", "s01-mbr-negative", "r2-positive", "r2-fault-read", "r2-fault-write", "r2-invalid-selector", "r2-invalid-entry", "r2-wrong-result", "r3-positive", "r3-fault-read", "r3-fault-write", "r3-wrong-result", "r3-unsupported-import", "r3-fail-acquisition", "r3-fail-copy", "r3-fail-mapping"), default="baseline")
+    parser.add_argument("--mode", choices=("baseline", "m03-standard", "m03-idle", "m03-fault", "m04", "m04-fail-acquisition", "m04-fail-copy", "m04-fail-mapping", "m04-fail-permission", "m04-fail-entry-frame", "m04-fail-registration", "s01-g0", "s01", "s01-mbr", "s01-negative", "s01-mbr-negative", "r2-positive", "r2-fault-read", "r2-fault-write", "r2-invalid-selector", "r2-invalid-entry", "r2-wrong-result", "r3-positive", "r3-fault-read", "r3-fault-write", "r3-wrong-result", "r3-unsupported-import", "r3-fail-acquisition", "r3-fail-copy", "r3-fail-mapping", "r4-positive", "r4-order", "r4-iat-location", "r4-wrong-result", "r4-invalid-origin", "r4-fault-read", "r4-unsupported-import", "r4-fail-acquisition", "r4-fail-copy", "r4-fail-binding", "r4-fail-mapping", "r4-fail-permissions"), default="baseline")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", SOURCE_SHA):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the 40-character Git commit SHA being built")
     CACHE.mkdir(parents=True, exist_ok=True)
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    # Cargo's Windows artifact-dependency cache can reuse a kernel ELF built
+    # with a previous feature set. Isolate each native verification mode so
+    # the QEMU image always contains the requested test feature. Linux retains
+    # the existing shared cache behavior.
+    target = TARGET / args.mode if WINDOWS_NATIVE else TARGET
+    # The bootloader build script writes its disk image to M01_ARTIFACT_DIR.
+    # A shared output path lets a previously cached Cargo mode leave a stale
+    # image behind when another mode runs. Keep native artifacts mode-local,
+    # then stage only the requested mode into the stable verifier paths below.
+    mode_artifacts = ARTIFACTS / args.mode if WINDOWS_NATIVE else ARTIFACTS
+    mode_artifacts.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
-    env["CARGO_TARGET_DIR"] = str(TARGET)
-    env["M01_ARTIFACT_DIR"] = str(ARTIFACTS)
+    env["CARGO_TARGET_DIR"] = str(target)
+    env["M01_ARTIFACT_DIR"] = str(mode_artifacts)
+    if not args.mode.startswith("s01"):
+        # Do not inherit a previous S-01 fixture's image into an unrelated boot.
+        env.pop("S01_RAMDISK_PATH", None)
     rustc = subprocess.check_output(["rustc", "--version", "--verbose"], text=True, cwd=ROOT).strip()
     if not rustc.startswith("rustc 1.102.0-nightly ") or "commit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c" not in rustc:
         raise SystemExit(f"unexpected Rust compiler; expected pinned nightly-2026-11-08: {rustc.splitlines()[0]}")
@@ -64,16 +79,22 @@ def main() -> None:
         env.pop("PROTOOS_M04_FAIL_AT", None)
     print("COMMAND:", " ".join(cmd), flush=True)
     subprocess.run(cmd, cwd=ROOT, env=env, check=True)
-    image = ARTIFACTS / "m01-bios.img"
+    image = mode_artifacts / "m01-bios.img"
     if not image.is_file() or image.stat().st_size == 0:
         raise SystemExit(f"boot artifact missing or empty: {image}")
-    kernel_artifacts = list((TARGET / "x86_64-unknown-none/release/build/kernel").glob("*/artifact/bin/kernel"))
+    kernel_artifacts = list((target / "x86_64-unknown-none/release/build/kernel").glob("*/artifact/bin/kernel"))
     if not kernel_artifacts:
         raise SystemExit("kernel ELF artifact missing from Cargo build output")
     kernel_elf = max(kernel_artifacts, key=lambda path: path.stat().st_mtime_ns)
-    shutil.copy2(kernel_elf, ARTIFACTS / "kernel.elf")
+    mode_kernel_elf = mode_artifacts / "kernel.elf"
+    shutil.copy2(kernel_elf, mode_kernel_elf)
+    if WINDOWS_NATIVE:
+        shutil.copy2(image, ARTIFACTS / "m01-bios.img")
+        shutil.copy2(mode_kernel_elf, ARTIFACTS / "kernel.elf")
+    image = ARTIFACTS / "m01-bios.img"
+    staged_kernel_elf = ARTIFACTS / "kernel.elf"
     result = {
-        "schema": "protoos-r3-build-v1" if args.mode.startswith("r3") else ("protoos-r2-build-v1" if args.mode.startswith("r2") else ("protoos-s01-build-v1" if args.mode.startswith("s01") else ("protoos-m04-build-v1" if args.mode.startswith("m04") else ("protoos-m03-build-v1" if args.mode != "baseline" else "protoos-m01-build-v1")))),
+        "schema": "protoos-r4-build-v1" if args.mode.startswith("r4") else ("protoos-r3-build-v1" if args.mode.startswith("r3") else ("protoos-r2-build-v1" if args.mode.startswith("r2") else ("protoos-s01-build-v1" if args.mode.startswith("s01") else ("protoos-m04-build-v1" if args.mode.startswith("m04") else ("protoos-m03-build-v1" if args.mode != "baseline" else "protoos-m01-build-v1"))))),
         "mode": args.mode,
         "source_sha": SOURCE_SHA,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -83,8 +104,8 @@ def main() -> None:
         "artifact": str(image),
         "artifact_bytes": image.stat().st_size,
         "artifact_sha256": sha256(image),
-        "kernel_elf": str(ARTIFACTS / "kernel.elf"),
-        "kernel_elf_sha256": sha256(ARTIFACTS / "kernel.elf"),
+        "kernel_elf": str(staged_kernel_elf),
+        "kernel_elf_sha256": sha256(staged_kernel_elf),
         "exit_code": 0,
     }
     print(json.dumps(result, sort_keys=True, indent=2))

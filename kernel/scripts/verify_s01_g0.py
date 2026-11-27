@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import platform
 import subprocess
+from protoos_native_toolchain import WINDOWS_NATIVE, python_command, verify_qemu_version
 import time
 
 
@@ -63,7 +64,7 @@ def main() -> None:
     specimen.write_bytes(bytes((i * 37 + 11) & 0xff for i in range(SPECIMEN_LEN)))
     build_env = os.environ.copy()
     build_env["S01_RAMDISK_PATH"] = str(specimen)
-    build_cmd = ["python3", "kernel/scripts/build.py", "--mode", "s01-g0"]
+    build_cmd = [python_command(), "kernel/scripts/build.py", "--mode", "s01-g0"]
     (EVIDENCE / "g0-build-command.txt").write_text(
         "S01_RAMDISK_PATH=<cache>/s01-g0-specimen.bin\n" + " ".join(build_cmd) + "\n",
         encoding="utf-8",
@@ -73,7 +74,7 @@ def main() -> None:
     if not image.is_file() or not image.stat().st_size:
         raise SystemExit("G0 boot image missing or empty")
 
-    qemu_version = subprocess.check_output(["qemu-system-x86_64", "--version"], text=True).splitlines()[0]
+    qemu_version = verify_qemu_version()
     records = []
     for index in range(1, 4):
         serial = EVIDENCE / f"g0-run-{index}.serial.log"
@@ -111,6 +112,7 @@ def main() -> None:
         "schema": "protoos-s01-g0-v1", "source_sha": SOURCE_SHA,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "host": platform.platform(), "qemu_version": qemu_version,
+        "execution_environment": "native Windows / QEMU 11.1 experimental acceptance evidence" if WINDOWS_NATIVE else "Ubuntu / pinned QEMU 8.2.2",
         "fixture": {"bytes": SPECIMEN_LEN, "sha256": sha256(specimen)},
         "build_command": "S01_RAMDISK_PATH=<cache>/s01-g0-specimen.bin python3 kernel/scripts/build.py --mode s01-g0",
         "build_exit_code": 0, "boot_image_bytes": image.stat().st_size,
