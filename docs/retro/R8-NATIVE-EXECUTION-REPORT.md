@@ -1,10 +1,10 @@
 # ProtoOS Retro R8 — Native 32-bit Execution Proof
 
-**Status:** Complete for the bounded R8 experiment; isolated for independent review  
-**Branch:** `codex/retro-r8-native-execution`  
-**Base:** reviewed R7 HEAD `c432ed93eed79cc6323d81cc19479f40356b817e`  
-**Tested implementation source:** `ec7d49d4513495eb8de50145bfdc78e4c35f3787`  
-**Evidence:** [`evidence/r8-ec7d49d/`](evidence/r8-ec7d49d/)
+- **Status:** Complete for the bounded R8 experiment; isolated for independent review
+- **Branch:** `codex/retro-r8-native-execution`
+- **Base:** reviewed R7 HEAD `c432ed93eed79cc6323d81cc19479f40356b817e`
+- **Tested implementation source:** `ec7d49d4513495eb8de50145bfdc78e4c35f3787`
+- **Evidence:** [`evidence/r8-ec7d49d/`](evidence/r8-ec7d49d/)
 
 ## Result
 
