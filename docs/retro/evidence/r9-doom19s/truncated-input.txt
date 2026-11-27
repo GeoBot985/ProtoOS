@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import sys; sys.path.insert(0,'kernel/scripts'); import inspect_r9_mz_le as x; from pathlib import Path; b=Path(r'C:\Users\Geo\AppData\Local\ProtoOS\r9-game\extracted\DOOM.EXE').read_bytes(); r=x.inspect(b[:64]); print('FAIL: truncated MZ accepted')
+                                                                                                                                                                                                      ~~~~~~~~~^^^^^^^^
+  File "C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\retro-r9-real-game-analysis\kernel/scripts\inspect_r9_mz_le.py", line 16, in inspect
+    check(0, mz_size); check(reloc_off, relocs*4)
+    ~~~~~^^^^^^^^^^^^
+  File "C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\retro-r9-real-game-analysis\kernel/scripts\inspect_r9_mz_le.py", line 6, in check
+    if off < 0 or size < 0 or off + size > len(b): raise ValueError('structure extends beyond file')
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: structure extends beyond file
+Exit status 1: PASS (expected rejection)

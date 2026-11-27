@@ -1,0 +1,79 @@
+{
+  "bytes": 709905,
+  "sha256": "b8020523561a5ad9706e009a52d61c578f37faafd85ac471962308406292ce27",
+  "mz": {
+    "file_bytes": 62116,
+    "header_bytes": 512,
+    "relocations": 78,
+    "relocation_offset": 30,
+    "cs": 445,
+    "ip": 9074,
+    "ss": 289,
+    "sp": 832,
+    "next_bytes": "42577001"
+  },
+  "le_candidates": [
+    {
+      "offset": 162508,
+      "pages": 108,
+      "page_size": 4096,
+      "entry_object": 1,
+      "entry_offset": 265032,
+      "stack_object": 3,
+      "stack_offset": 548368,
+      "object_table_offset": 162704,
+      "page_map_offset": 162776,
+      "fixup_page_offset": 163220,
+      "fixup_record_offset": 163656,
+      "fixup_size": 106989,
+      "data_pages_offset": 118272,
+      "objects": [
+        {
+          "virtual_size": 282481,
+          "base": 65536,
+          "flags": 8261,
+          "page_index": 1,
+          "page_count": 69
+        },
+        {
+          "virtual_size": 25,
+          "base": 393216,
+          "flags": 4165,
+          "page_index": 70,
+          "page_count": 1
+        },
+        {
+          "virtual_size": 548368,
+          "base": 458752,
+          "flags": 8259,
+          "page_index": 71,
+          "page_count": 38
+        }
+      ]
+    }
+  ],
+  "markers": {
+    "DOS/4G": [
+      604,
+      67456,
+      137438,
+      138265,
+      139155,
+      141643
+    ],
+    "DOS4GW": [
+      145482
+    ],
+    "DPMI": [
+      4262,
+      6710,
+      7177,
+      7222,
+      7245,
+      7294,
+      7327,
+      687781,
+      687868
+    ]
+  }
+}
