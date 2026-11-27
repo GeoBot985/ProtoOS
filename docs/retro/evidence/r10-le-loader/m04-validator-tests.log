@@ -1,0 +1,23 @@
+test_duplicate_success_rejected (test_verify_m04.StrictEvidenceTests.test_duplicate_success_rejected) ... ok
+test_fault_allows_preemption_before_start_handshake (test_verify_m04.StrictEvidenceTests.test_fault_allows_preemption_before_start_handshake) ... ok
+test_invalid_without_category_rejected (test_verify_m04.StrictEvidenceTests.test_invalid_without_category_rejected) ... ok
+test_missing_guard_evidence_rejected (test_verify_m04.StrictEvidenceTests.test_missing_guard_evidence_rejected) ... ok
+test_missing_initial_frame_validation_rejected (test_verify_m04.StrictEvidenceTests.test_missing_initial_frame_validation_rejected) ... ok
+test_missing_peer_rejected (test_verify_m04.StrictEvidenceTests.test_missing_peer_rejected) ... ok
+test_missing_result_rejected (test_verify_m04.StrictEvidenceTests.test_missing_result_rejected) ... ok
+test_peer_must_follow_application_preemption (test_verify_m04.StrictEvidenceTests.test_peer_must_follow_application_preemption) ... ok
+test_preemption_before_start_needs_later_application_preemption (test_verify_m04.StrictEvidenceTests.test_preemption_before_start_needs_later_application_preemption) ... ok
+test_timeout_rejected (test_verify_m04.StrictEvidenceTests.test_timeout_rejected) ... ok
+test_unexpected_fault_rejected (test_verify_m04.StrictEvidenceTests.test_unexpected_fault_rejected) ... ok
+test_unverified_page_count_rejected (test_verify_m04.StrictEvidenceTests.test_unverified_page_count_rejected) ... ok
+test_valid_application (test_verify_m04.StrictEvidenceTests.test_valid_application) ... ok
+test_valid_invalid_rejection (test_verify_m04.StrictEvidenceTests.test_valid_invalid_rejection) ... ok
+test_writable_executable_mapping_rejected (test_verify_m04.StrictEvidenceTests.test_writable_executable_mapping_rejected) ... ok
+test_wrong_exit_code_rejected (test_verify_m04.StrictEvidenceTests.test_wrong_exit_code_rejected) ... ok
+test_wrong_payload_hash_rejected (test_verify_m04.StrictEvidenceTests.test_wrong_payload_hash_rejected) ... ok
+test_wrong_result_rejected (test_verify_m04.StrictEvidenceTests.test_wrong_result_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.002s
+
+OK

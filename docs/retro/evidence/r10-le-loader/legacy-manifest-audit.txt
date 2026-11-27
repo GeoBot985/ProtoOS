@@ -1,0 +1,5 @@
+E15 G1 baseline evidence audit (at base a7aa73065fa6a421f7ab85ccdf7c7e9fe7cac78a and current source commit 4b2700e965b468bbf2d052da3af975903e6d4953):
+
+- E12 SHA256SUMS.txt lists E11-DOOM-LE-STARTUP-PROBE-REPORT.md with digest 4eb2f00e72b313104e0f3cd6aab856092a6ba3c8b9c90518900249d5cbafb361; the tracked Git blob digest is 255cbaa7955816518fb67fdb877b226764c4aa70151fcc57e854cc9d91d1b4fd. Pre-existing mismatch.
+- R7 SHA256SUMS.txt lists six absent files: r6-regression/g0/serial.log; r6-regression/positive-A/serial.log; r6-regression/positive-B/serial.log; r7/build.log; r7/interactive/serial.log; r7/unsupported-mode/serial.log. All six blobs are absent at the R10 base and current implementation commit.
+- These seven discrepancies are pre-existing and outside R10. R10 did not edit any legacy evidence file or manifest. New R10 artifacts are checksummed separately by this evidence directory's SHA256SUMS.txt.

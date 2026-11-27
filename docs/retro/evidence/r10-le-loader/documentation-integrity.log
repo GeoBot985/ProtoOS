@@ -1,0 +1,8 @@
+PASS required file: AGENTS.md
+PASS required file: docs/FOUNDING_CHARTER.md
+PASS required file: docs/ARCHITECTURE_DECISIONS.md
+PASS required file: docs/OPEN_QUESTIONS.md
+PASS required file: docs/DEVELOPMENT_PLAN.md
+PASS required file: docs/INDEPENDENT_REVIEW.md
+PASS conflict-marker scan: 10 files; no markers
+PASS documentation-integrity equivalent; does not validate or boot ProtoOS

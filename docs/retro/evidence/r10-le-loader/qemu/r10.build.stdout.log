@@ -1,0 +1,16 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\retro-r10-le-loader\kernel\Cargo.toml --locked --release -p m01-image --features kernel/r10
+{
+  "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\cache\\r10\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "96c5e9fd4503b99ef5f48f87216ec97c8c202edfb224efe484a7c4a5a273911f",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\cache\\r10\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "06deeae15939d60b6d7e693836aec670d5ccc1d53fc45043a88df16c1d9a6db2",
+  "mode": "r10",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-r10-build-v1",
+  "source_sha": "4b2700e965b468bbf2d052da3af975903e6d4953",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-11-27T16:26:34.090770+00:00"
+}
