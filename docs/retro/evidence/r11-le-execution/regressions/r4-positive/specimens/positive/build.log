@@ -1,0 +1,368 @@
+COMMAND: C:\Users\Geo\AppData\Local\Programs\Python\Python313\python.exe C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\retro-r11-le-execution\kernel\scripts\build_r4_specimen.py --mode positive
+EXIT_CODE: 0
+COMMAND: C:\Users\Geo\AppData\Local\Programs\LLVM\bin\clang.exe --target=i686-pc-windows-msvc -c -O1 -ffreestanding -fno-stack-protector -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables -mno-sse -mno-mmx -msoft-float -Wall -Wextra -Werror C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\retro-r11-le-execution\specimens\retro-r4\minimal.c -o docs\retro\evidence\r11-le-execution\regressions\r4-positive\specimens\positive\minimal.obj
+
+COMMAND: C:\Users\Geo\AppData\Local\Programs\LLVM\bin\llvm-dlltool.exe -k -m i386 -d C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\retro-r11-le-execution\specimens\retro-r4\kernel32.def -l docs\retro\evidence\r11-le-execution\regressions\r4-positive\specimens\positive\kernel32.lib
+
+COMMAND: C:\Users\Geo\AppData\Local\Programs\LLVM\bin\lld-link.exe /entry:entry /subsystem:console /nodefaultlib /machine:x86 /safeseh:no /base:0x40000000 /fixed /align:4096 /filealign:512 /nxcompat /out:docs\retro\evidence\r11-le-execution\regressions\r4-positive\specimens\positive\minimal-pe32.exe docs\retro\evidence\r11-le-execution\regressions\r4-positive\specimens\positive\minimal.obj docs\retro\evidence\r11-le-execution\regressions\r4-positive\specimens\positive\kernel32.lib
+lld-link: warning: /align specified without /driver; image may not run
+COMMAND: C:\Users\Geo\AppData\Local\Programs\LLVM\bin\llvm-readobj.exe --file-headers --sections --coff-imports docs\retro\evidence\r11-le-execution\regressions\r4-positive\specimens\positive\minimal-pe32.exe
+
+File: docs\retro\evidence\r11-le-execution\regressions\r4-positive\specimens\positive\minimal-pe32.exe
+Format: COFF-i386
+Arch: i386
+AddressSize: 32bit
+ImageFileHeader {
+  Machine: IMAGE_FILE_MACHINE_I386 (0x14C)
+  SectionCount: 3
+  TimeDateStamp: 2026-11-27 19:48:29 (0x6B09DE8D)
+  PointerToSymbolTable: 0x0
+  SymbolCount: 0
+  StringTableSize: 0
+  OptionalHeaderSize: 224
+  Characteristics [ (0x103)
+    IMAGE_FILE_32BIT_MACHINE (0x100)
+    IMAGE_FILE_EXECUTABLE_IMAGE (0x2)
+    IMAGE_FILE_RELOCS_STRIPPED (0x1)
+  ]
+}
+ImageOptionalHeader {
+  Magic: 0x10B
+  MajorLinkerVersion: 14
+  MinorLinkerVersion: 0
+  SizeOfCode: 512
+  SizeOfInitializedData: 1024
+  SizeOfUninitializedData: 0
+  AddressOfEntryPoint: 0x1000
+  BaseOfCode: 0x1000
+  BaseOfData: 0x0
+  ImageBase: 0x40000000
+  SectionAlignment: 4096
+  FileAlignment: 512
+  MajorOperatingSystemVersion: 6
+  MinorOperatingSystemVersion: 0
+  MajorImageVersion: 0
+  MinorImageVersion: 0
+  MajorSubsystemVersion: 6
+  MinorSubsystemVersion: 0
+  SizeOfImage: 16384
+  SizeOfHeaders: 1024
+  CheckSum: 0x0
+  Subsystem: IMAGE_SUBSYSTEM_WINDOWS_CUI (0x3)
+  Characteristics [ (0x8100)
+    IMAGE_DLL_CHARACTERISTICS_NX_COMPAT (0x100)
+    IMAGE_DLL_CHARACTERISTICS_TERMINAL_SERVER_AWARE (0x8000)
+  ]
+  SizeOfStackReserve: 1048576
+  SizeOfStackCommit: 4096
+  SizeOfHeapReserve: 1048576
+  SizeOfHeapCommit: 4096
+  NumberOfRvaAndSize: 16
+  DataDirectory {
+    ExportTableRVA: 0x0
+    ExportTableSize: 0x0
+    ImportTableRVA: 0x2000
+    ImportTableSize: 0x28
+    ResourceTableRVA: 0x0
+    ResourceTableSize: 0x0
+    ExceptionTableRVA: 0x0
+    ExceptionTableSize: 0x0
+    CertificateTableRVA: 0x0
+    CertificateTableSize: 0x0
+    BaseRelocationTableRVA: 0x0
+    BaseRelocationTableSize: 0x0
+    DebugRVA: 0x0
+    DebugSize: 0x0
+    ArchitectureRVA: 0x0
+    ArchitectureSize: 0x0
+    GlobalPtrRVA: 0x0
+    GlobalPtrSize: 0x0
+    TLSTableRVA: 0x0
+    TLSTableSize: 0x0
+    LoadConfigTableRVA: 0x0
+    LoadConfigTableSize: 0x0
+    BoundImportRVA: 0x0
+    BoundImportSize: 0x0
+    IATRVA: 0x2034
+    IATSize: 0xC
+    DelayImportDescriptorRVA: 0x0
+    DelayImportDescriptorSize: 0x0
+    CLRRuntimeHeaderRVA: 0x0
+    CLRRuntimeHeaderSize: 0x0
+    ReservedRVA: 0x0
+    ReservedSize: 0x0
+  }
+}
+DOSHeader {
+  Magic: MZ
+  UsedBytesInTheLastPage: 120
+  FileSizeInPages: 1
+  NumberOfRelocationItems: 0
+  HeaderSizeInParagraphs: 4
+  MinimumExtraParagraphs: 0
+  MaximumExtraParagraphs: 0
+  InitialRelativeSS: 0
+  InitialSP: 0
+  Checksum: 0
+  InitialIP: 0
+  InitialRelativeCS: 0
+  AddressOfRelocationTable: 64
+  OverlayNumber: 0
+  OEMid: 0
+  OEMinfo: 0
+  AddressOfNewExeHeader: 120
+}
+Sections [
+  Section {
+    Number: 1
+    Name: .text (2E 74 65 78 74 00 00 00)
+    VirtualSize: 0x12
+    VirtualAddress: 0x1000
+    RawDataSize: 512
+    PointerToRawData: 0x400
+    PointerToRelocations: 0x0
+    PointerToLineNumbers: 0x0
+    RelocationCount: 0
+    LineNumberCount: 0
+    Characteristics [ (0x60000020)
+      IMAGE_SCN_CNT_CODE (0x20)
+      IMAGE_SCN_MEM_EXECUTE (0x20000000)
+      IMAGE_SCN_MEM_READ (0x40000000)
+    ]
+  }
+  Section {
+    Number: 2
+    Name: .rdata (2E 72 64 61 74 61 00 00)
+    VirtualSize: 0x6B
+    VirtualAddress: 0x2000
+    RawDataSize: 512
+    PointerToRawData: 0x600
+    PointerToRelocations: 0x0
+    PointerToLineNumbers: 0x0
+    RelocationCount: 0
+    LineNumberCount: 0
+    Characteristics [ (0x40000040)
+      IMAGE_SCN_CNT_INITIALIZED_DATA (0x40)
+      IMAGE_SCN_MEM_READ (0x40000000)
+    ]
+  }
+  Section {
+    Number: 3
+    Name: .data (2E 64 61 74 61 00 00 00)
+    VirtualSize: 0x4
+    VirtualAddress: 0x3000
+    RawDataSize: 512
+    PointerToRawData: 0x800
+    PointerToRelocations: 0x0
+    PointerToLineNumbers: 0x0
+    RelocationCount: 0
+    LineNumberCount: 0
+    Characteristics [ (0xC0000040)
+      IMAGE_SCN_CNT_INITIALIZED_DATA (0x40)
+      IMAGE_SCN_MEM_READ (0x40000000)
+      IMAGE_SCN_MEM_WRITE (0x80000000)
+    ]
+  }
+]
+Import {
+  Name: KERNEL32.DLL
+  ImportLookupTableRVA: 0x2028
+  ImportAddressTableRVA: 0x2034
+  Symbol: ExitProcess (0)
+  Symbol: GetTickCount (0)
+}
+COMMAND: C:\Users\Geo\AppData\Local\Programs\LLVM\bin\llvm-objdump.exe -d --no-show-raw-insn docs\retro\evidence\r11-le-execution\regressions\r4-positive\specimens\positive\minimal-pe32.exe
+
+docs\retro\evidence\r11-le-execution\regressions\r4-positive\specimens\positive\minimal-pe32.exe:	file format coff-i386
+
+Disassembly of section .text:
+
+40001000 <.text>:
+40001000:      	calll	*0x40002038
+40001006:      	xorl	$0x5a17c0de, %eax       # imm = 0x5A17C0DE
+4000100b:      	pushl	%eax
+4000100c:      	calll	*0x40002034
+COMMAND: cargo run --quiet --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\retro-r11-le-execution\pe32\Cargo.toml --bin inspect-pe32 -- --r4 docs\retro\evidence\r11-le-execution\regressions\r4-positive\specimens\positive\minimal-pe32.exe
+R4_IMPORT function=ExitProcess lookup_rva=0x2040 iat_rva=0x2034 iat_va=0x40002034 original=0x00002040 patch=0x40010010
+R4_IMPORT function=GetTickCount lookup_rva=0x204e iat_rva=0x2038 iat_va=0x40002038 original=0x0000204e patch=0x40010000
+R4_PARSER_STORAGE imports=68 plan=400
+OBSERVED image_base=0x40000000 image_size=0x4000 entry=0x40001000 sections=3 pages=4
+RUST_R4_PE32_PLAN_PASS image_base=0x40000000 image_size=0x4000 entry=0x40001000 sections=3 pages=4
+PAGE rva=0x0000 perms=0x01 file_offset=0x0000 file_bytes=1024
+PAGE rva=0x1000 perms=0x05 file_offset=0x0400 file_bytes=512
+PAGE rva=0x2000 perms=0x01 file_offset=0x0600 file_bytes=512
+PAGE rva=0x3000 perms=0x03 file_offset=0x0800 file_bytes=512
+{
+  "bytes": 2560,
+  "commands": [
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\clang.exe",
+        "--target=i686-pc-windows-msvc",
+        "-c",
+        "-O1",
+        "-ffreestanding",
+        "-fno-stack-protector",
+        "-fno-builtin",
+        "-fno-unwind-tables",
+        "-fno-asynchronous-unwind-tables",
+        "-mno-sse",
+        "-mno-mmx",
+        "-msoft-float",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\retro-r11-le-execution\\specimens\\retro-r4\\minimal.c",
+        "-o",
+        "docs\\retro\\evidence\\r11-le-execution\\regressions\\r4-positive\\specimens\\positive\\minimal.obj"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\llvm-dlltool.exe",
+        "-k",
+        "-m",
+        "i386",
+        "-d",
+        "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\retro-r11-le-execution\\specimens\\retro-r4\\kernel32.def",
+        "-l",
+        "docs\\retro\\evidence\\r11-le-execution\\regressions\\r4-positive\\specimens\\positive\\kernel32.lib"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\lld-link.exe",
+        "/entry:entry",
+        "/subsystem:console",
+        "/nodefaultlib",
+        "/machine:x86",
+        "/safeseh:no",
+        "/base:0x40000000",
+        "/fixed",
+        "/align:4096",
+        "/filealign:512",
+        "/nxcompat",
+        "/out:docs\\retro\\evidence\\r11-le-execution\\regressions\\r4-positive\\specimens\\positive\\minimal-pe32.exe",
+        "docs\\retro\\evidence\\r11-le-execution\\regressions\\r4-positive\\specimens\\positive\\minimal.obj",
+        "docs\\retro\\evidence\\r11-le-execution\\regressions\\r4-positive\\specimens\\positive\\kernel32.lib"
+      ],
+      "exit_code": 0,
+      "output": "lld-link: warning: /align specified without /driver; image may not run\n"
+    },
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\llvm-readobj.exe",
+        "--file-headers",
+        "--sections",
+        "--coff-imports",
+        "docs\\retro\\evidence\\r11-le-execution\\regressions\\r4-positive\\specimens\\positive\\minimal-pe32.exe"
+      ],
+      "exit_code": 0,
+      "output": "\nFile: docs\\retro\\evidence\\r11-le-execution\\regressions\\r4-positive\\specimens\\positive\\minimal-pe32.exe\nFormat: COFF-i386\nArch: i386\nAddressSize: 32bit\nImageFileHeader {\n  Machine: IMAGE_FILE_MACHINE_I386 (0x14C)\n  SectionCount: 3\n  TimeDateStamp: 2026-11-27 19:48:29 (0x6B09DE8D)\n  PointerToSymbolTable: 0x0\n  SymbolCount: 0\n  StringTableSize: 0\n  OptionalHeaderSize: 224\n  Characteristics [ (0x103)\n    IMAGE_FILE_32BIT_MACHINE (0x100)\n    IMAGE_FILE_EXECUTABLE_IMAGE (0x2)\n    IMAGE_FILE_RELOCS_STRIPPED (0x1)\n  ]\n}\nImageOptionalHeader {\n  Magic: 0x10B\n  MajorLinkerVersion: 14\n  MinorLinkerVersion: 0\n  SizeOfCode: 512\n  SizeOfInitializedData: 1024\n  SizeOfUninitializedData: 0\n  AddressOfEntryPoint: 0x1000\n  BaseOfCode: 0x1000\n  BaseOfData: 0x0\n  ImageBase: 0x40000000\n  SectionAlignment: 4096\n  FileAlignment: 512\n  MajorOperatingSystemVersion: 6\n  MinorOperatingSystemVersion: 0\n  MajorImageVersion: 0\n  MinorImageVersion: 0\n  MajorSubsystemVersion: 6\n  MinorSubsystemVersion: 0\n  SizeOfImage: 16384\n  SizeOfHeaders: 1024\n  CheckSum: 0x0\n  Subsystem: IMAGE_SUBSYSTEM_WINDOWS_CUI (0x3)\n  Characteristics [ (0x8100)\n    IMAGE_DLL_CHARACTERISTICS_NX_COMPAT (0x100)\n    IMAGE_DLL_CHARACTERISTICS_TERMINAL_SERVER_AWARE (0x8000)\n  ]\n  SizeOfStackReserve: 1048576\n  SizeOfStackCommit: 4096\n  SizeOfHeapReserve: 1048576\n  SizeOfHeapCommit: 4096\n  NumberOfRvaAndSize: 16\n  DataDirectory {\n    ExportTableRVA: 0x0\n    ExportTableSize: 0x0\n    ImportTableRVA: 0x2000\n    ImportTableSize: 0x28\n    ResourceTableRVA: 0x0\n    ResourceTableSize: 0x0\n    ExceptionTableRVA: 0x0\n    ExceptionTableSize: 0x0\n    CertificateTableRVA: 0x0\n    CertificateTableSize: 0x0\n    BaseRelocationTableRVA: 0x0\n    BaseRelocationTableSize: 0x0\n    DebugRVA: 0x0\n    DebugSize: 0x0\n    ArchitectureRVA: 0x0\n    ArchitectureSize: 0x0\n    GlobalPtrRVA: 0x0\n    GlobalPtrSize: 0x0\n    TLSTableRVA: 0x0\n    TLSTableSize: 0x0\n    LoadConfigTableRVA: 0x0\n    LoadConfigTableSize: 0x0\n    BoundImportRVA: 0x0\n    BoundImportSize: 0x0\n    IATRVA: 0x2034\n    IATSize: 0xC\n    DelayImportDescriptorRVA: 0x0\n    DelayImportDescriptorSize: 0x0\n    CLRRuntimeHeaderRVA: 0x0\n    CLRRuntimeHeaderSize: 0x0\n    ReservedRVA: 0x0\n    ReservedSize: 0x0\n  }\n}\nDOSHeader {\n  Magic: MZ\n  UsedBytesInTheLastPage: 120\n  FileSizeInPages: 1\n  NumberOfRelocationItems: 0\n  HeaderSizeInParagraphs: 4\n  MinimumExtraParagraphs: 0\n  MaximumExtraParagraphs: 0\n  InitialRelativeSS: 0\n  InitialSP: 0\n  Checksum: 0\n  InitialIP: 0\n  InitialRelativeCS: 0\n  AddressOfRelocationTable: 64\n  OverlayNumber: 0\n  OEMid: 0\n  OEMinfo: 0\n  AddressOfNewExeHeader: 120\n}\nSections [\n  Section {\n    Number: 1\n    Name: .text (2E 74 65 78 74 00 00 00)\n    VirtualSize: 0x12\n    VirtualAddress: 0x1000\n    RawDataSize: 512\n    PointerToRawData: 0x400\n    PointerToRelocations: 0x0\n    PointerToLineNumbers: 0x0\n    RelocationCount: 0\n    LineNumberCount: 0\n    Characteristics [ (0x60000020)\n      IMAGE_SCN_CNT_CODE (0x20)\n      IMAGE_SCN_MEM_EXECUTE (0x20000000)\n      IMAGE_SCN_MEM_READ (0x40000000)\n    ]\n  }\n  Section {\n    Number: 2\n    Name: .rdata (2E 72 64 61 74 61 00 00)\n    VirtualSize: 0x6B\n    VirtualAddress: 0x2000\n    RawDataSize: 512\n    PointerToRawData: 0x600\n    PointerToRelocations: 0x0\n    PointerToLineNumbers: 0x0\n    RelocationCount: 0\n    LineNumberCount: 0\n    Characteristics [ (0x40000040)\n      IMAGE_SCN_CNT_INITIALIZED_DATA (0x40)\n      IMAGE_SCN_MEM_READ (0x40000000)\n    ]\n  }\n  Section {\n    Number: 3\n    Name: .data (2E 64 61 74 61 00 00 00)\n    VirtualSize: 0x4\n    VirtualAddress: 0x3000\n    RawDataSize: 512\n    PointerToRawData: 0x800\n    PointerToRelocations: 0x0\n    PointerToLineNumbers: 0x0\n    RelocationCount: 0\n    LineNumberCount: 0\n    Characteristics [ (0xC0000040)\n      IMAGE_SCN_CNT_INITIALIZED_DATA (0x40)\n      IMAGE_SCN_MEM_READ (0x40000000)\n      IMAGE_SCN_MEM_WRITE (0x80000000)\n    ]\n  }\n]\nImport {\n  Name: KERNEL32.DLL\n  ImportLookupTableRVA: 0x2028\n  ImportAddressTableRVA: 0x2034\n  Symbol: ExitProcess (0)\n  Symbol: GetTickCount (0)\n}\n"
+    },
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\llvm-objdump.exe",
+        "-d",
+        "--no-show-raw-insn",
+        "docs\\retro\\evidence\\r11-le-execution\\regressions\\r4-positive\\specimens\\positive\\minimal-pe32.exe"
+      ],
+      "exit_code": 0,
+      "output": "\ndocs\\retro\\evidence\\r11-le-execution\\regressions\\r4-positive\\specimens\\positive\\minimal-pe32.exe:\tfile format coff-i386\n\nDisassembly of section .text:\n\n40001000 <.text>:\n40001000:      \tcalll\t*0x40002038\n40001006:      \txorl\t$0x5a17c0de, %eax       # imm = 0x5A17C0DE\n4000100b:      \tpushl\t%eax\n4000100c:      \tcalll\t*0x40002034\n"
+    },
+    {
+      "command": [
+        "cargo",
+        "run",
+        "--quiet",
+        "--manifest-path",
+        "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\retro-r11-le-execution\\pe32\\Cargo.toml",
+        "--bin",
+        "inspect-pe32",
+        "--",
+        "--r4",
+        "docs\\retro\\evidence\\r11-le-execution\\regressions\\r4-positive\\specimens\\positive\\minimal-pe32.exe"
+      ],
+      "exit_code": 0,
+      "output": "R4_IMPORT function=ExitProcess lookup_rva=0x2040 iat_rva=0x2034 iat_va=0x40002034 original=0x00002040 patch=0x40010010\nR4_IMPORT function=GetTickCount lookup_rva=0x204e iat_rva=0x2038 iat_va=0x40002038 original=0x0000204e patch=0x40010000\nR4_PARSER_STORAGE imports=68 plan=400\nOBSERVED image_base=0x40000000 image_size=0x4000 entry=0x40001000 sections=3 pages=4\nRUST_R4_PE32_PLAN_PASS image_base=0x40000000 image_size=0x4000 entry=0x40001000 sections=3 pages=4\nPAGE rva=0x0000 perms=0x01 file_offset=0x0000 file_bytes=1024\nPAGE rva=0x1000 perms=0x05 file_offset=0x0400 file_bytes=512\nPAGE rva=0x2000 perms=0x01 file_offset=0x0600 file_bytes=512\nPAGE rva=0x3000 perms=0x03 file_offset=0x0800 file_bytes=512\n"
+    }
+  ],
+  "dll": "KERNEL32.DLL",
+  "dll_name_file_offset": 1630,
+  "entry_rva": "0x00001000",
+  "import_rva": "0x00002000",
+  "import_size": 40,
+  "imports": [
+    {
+      "hint": 0,
+      "iat_rva": 8244,
+      "iat_va": 1073750068,
+      "lookup_rva": 8256,
+      "name": "ExitProcess",
+      "name_file_offset": 1602
+    },
+    {
+      "hint": 0,
+      "iat_rva": 8248,
+      "iat_va": 1073750072,
+      "lookup_rva": 8270,
+      "name": "GetTickCount",
+      "name_file_offset": 1616
+    }
+  ],
+  "llvm_packages": "native Windows LLVM 23.1.5",
+  "mode": "positive",
+  "schema": "protoos-r4-specimen-v1",
+  "sections": [
+    {
+      "flags": 1610612768,
+      "name": ".text",
+      "ro": 1024,
+      "rs": 512,
+      "va": 4096,
+      "vs": 18
+    },
+    {
+      "flags": 1073741888,
+      "name": ".rdata",
+      "ro": 1536,
+      "rs": 512,
+      "va": 8192,
+      "vs": 107
+    },
+    {
+      "flags": 3221225536,
+      "name": ".data",
+      "ro": 2048,
+      "rs": 512,
+      "va": 12288,
+      "vs": 4
+    }
+  ],
+  "sha256": "c515a4f78371360b9b6836d36fed53fc85e4a87ea381456db211a2d35759dd8c",
+  "tool_paths": {
+    "clang": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\clang.exe",
+    "dlltool": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\llvm-dlltool.exe",
+    "linker": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\lld-link.exe",
+    "objdump": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\llvm-objdump.exe",
+    "readobj": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\llvm-readobj.exe"
+  },
+  "tool_sha256": {
+    "clang": "b25538bfa8868ca51d99b0a6b90e21c2052bd14f42cc374d47ad2c10038b83e8",
+    "dlltool": "64af2d3d3a4f4e17cb1098e2931d3fdd47452caebf11d654da37b0e958890f37",
+    "linker": "efa3313117ad50954f2545fa00883237b3aff7741a82dd4285f065f46c66d75f",
+    "objdump": "4dadb313e5cc12f81ce3ad630b9a0f1767ae09ba66a750db3efbedeff221bd5f",
+    "readobj": "9e209c0799a99d31d89c4caac6306e09393d948095d6bc5094f3e6d395e4bc65"
+  },
+  "tool_versions": {
+    "clang": "clang version 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)\nTarget: x86_64-pc-windows-msvc\nThread model: posix\nInstalledDir: C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\nBuild config: +alloc:rpmalloc",
+    "dlltool_sha256": "64af2d3d3a4f4e17cb1098e2931d3fdd47452caebf11d654da37b0e958890f37",
+    "linker": "LLD 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)",
+    "objdump": "LLVM (http://llvm.org/):\n  LLVM version 23.1.5\n  Optimized build.\n\n\n  Registered Targets:\n    aarch64    - AArch64 (little endian)\n    aarch64_32 - AArch64 (little endian ILP32)\n    aarch64_be - AArch64 (big endian)\n    arm        - ARM\n    arm64      - ARM64 (little endian)\n    arm64_32   - ARM64 (little endian ILP32)\n    armeb      - ARM (big endian)\n    bpf        - BPF (host endian)\n    bpfeb      - BPF (big endian)\n    bpfel      - BPF (little endian)\n    nvptx      - NVIDIA PTX 32-bit\n    nvptx64    - NVIDIA PTX 64-bit\n    riscv32    - 32-bit RISC-V\n    riscv32be  - 32-bit big endian RISC-V\n    riscv64    - 64-bit RISC-V\n    riscv64be  - 64-bit big endian RISC-V\n    thumb      - Thumb\n    thumbeb    - Thumb (big endian)\n    wasm32     - WebAssembly 32-bit\n    wasm64     - WebAssembly 64-bit\n    x86        - 32-bit X86: Pentium-Pro and above\n    x86-64     - 64-bit X86: EM64T and AMD64",
+    "readobj": "LLVM (http://llvm.org/):\n  LLVM version 23.1.5\n  Optimized build."
+  }
+}

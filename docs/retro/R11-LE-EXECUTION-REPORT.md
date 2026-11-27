@@ -79,3 +79,9 @@ Approved architecture decisions and open questions were left unchanged. No perma
 ## Review handoff
 
 The implementation code tested by the evidence is commit `a84b5278c89fd7763f2441be285a9d5487bbc08d` on `codex/retro-r11-le-execution`. This report and its evidence are committed separately after that tested source revision; the final branch HEAD is reported in the handoff. See `evidence/r11-le-execution/SHA256SUMS.txt` for evidence checksums. The branch is isolated for independent source review; it has not been merged, no PR was opened, and GitHub Actions were not run. R12 remains unauthorized.
+
+### Independent-review evidence closeout
+
+Independent review found that the 252-entry checksum manifest included raw logs and build artifacts omitted from the Git tree because `.gitignore` excludes `*.log`, `*.elf`, `*.img`, `*.obj` and `*.lib`. At the reviewed HEAD `07f478bcc850597d433b44b4cb57071ae51b2c39`, 187 manifest paths were untracked; all 187 original files were present locally and matched their recorded SHA-256 values. They were added verbatim with explicit force-staging. No logs were regenerated or modified. After this packaging correction, all 252 manifest entries resolve to committed files and verify against the manifest. The QEMU summary remains 10/10 PASS, and the tested implementation commit remains `a84b5278c89fd7763f2441be285a9d5487bbc08d`. No QEMU, regression, host-test, or GitHub Actions jobs were rerun for closeout.
+
+The evidence directory now has a scoped .gitattributes rule (* -text) so Git preserves the original evidence bytes despite the host's core.autocrlf=true setting. The closeout re-stages the original files unchanged and validates SHA-256 against Git blob contents, not only the working tree.

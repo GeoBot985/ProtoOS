@@ -1,0 +1,16 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\retro-r11-le-execution\kernel\Cargo.toml --locked --release -p m01-image --features kernel/r11-invalid-relocation
+{
+  "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\cache\\r11-final\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "cce97f47f7dab101f043c0499b9a06ccad46feb0ca745271c75c434d17b4a4ed",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\cache\\r11-final\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "e1c4609d028e2ae01f896b2abb4e033b65fd91bf802aa011c5080506f3254296",
+  "mode": "r11-invalid-relocation",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-r11-build-v1",
+  "source_sha": "a84b5278c89fd7763f2441be285a9d5487bbc08d",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-11-27T19:25:53.879331+00:00"
+}
