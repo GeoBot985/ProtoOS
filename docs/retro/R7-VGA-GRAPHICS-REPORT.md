@@ -1,9 +1,13 @@
 # ProtoOS Retro R7 — VGA Mode 13h Graphics Feasibility
 
-**Status:** G0–G5 passed; isolated for independent review  
-**Branch:** `codex/retro-r7-vga-graphics`  
-**Base:** R6 reviewed source `13950fe52309343fe9d8b6ea353e76324e4eef5a`  
-**Tested implementation source:** `9c1f8eb6a22282ea466553a643983a642924a359`  
+**Status:** G0–G5 passed; isolated for independent review
+
+**Branch:** `codex/retro-r7-vga-graphics`
+
+**Base:** R6 reviewed source `13950fe52309343fe9d8b6ea353e76324e4eef5a`
+
+**Tested implementation source:** `9c1f8eb6a22282ea466553a643983a642924a359`
+
 **Evidence:** [`evidence/r7-9c1f8eb/`](evidence/r7-9c1f8eb/)
 
 ## Result
