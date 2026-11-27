@@ -22,7 +22,10 @@ pub fn run(_kernel_root: u64) -> ! {
     crate::serial::hex("R5|DOS|ENTRY|", 0x100);
     crate::serial::hex("R5|DOS|PSP_SEGMENT|", protoos_dos16::PSP_SEGMENT as u64);
     crate::serial::hex("R5|DOS|PSP_PHYSICAL|", PSP_BASE as u64);
-    crate::serial::hex("R5|DOS|RUNTIME_MEMORY_BYTES|", core::mem::size_of::<Machine>() as u64);
+    crate::serial::hex(
+        "R5|DOS|RUNTIME_MEMORY_BYTES|",
+        core::mem::size_of::<Machine>() as u64,
+    );
     match machine.run() {
         Ok(result) => {
             let text = match core::str::from_utf8(&machine.output[..result.output_len]) {
@@ -59,14 +62,20 @@ pub fn run(_kernel_root: u64) -> ! {
 
 fn report_error(error: Error, machine: &Machine) -> ! {
     let (name, code) = match error {
-        Error::Empty => ("EMPTY", 1), Error::TooLarge => ("TOO_LARGE", 2),
-        Error::Truncated => ("TRUNCATED", 3), Error::BadEntry => ("BAD_ENTRY", 4),
-        Error::FetchBounds => ("FETCH_BOUNDS", 5), Error::DataBounds => ("DATA_BOUNDS", 6),
-        Error::StackBounds => ("STACK_BOUNDS", 7), Error::UnsupportedOpcode(_) => ("OPCODE", 8),
+        Error::Empty => ("EMPTY", 1),
+        Error::TooLarge => ("TOO_LARGE", 2),
+        Error::Truncated => ("TRUNCATED", 3),
+        Error::BadEntry => ("BAD_ENTRY", 4),
+        Error::FetchBounds => ("FETCH_BOUNDS", 5),
+        Error::DataBounds => ("DATA_BOUNDS", 6),
+        Error::StackBounds => ("STACK_BOUNDS", 7),
+        Error::UnsupportedOpcode(_) => ("OPCODE", 8),
         Error::OutputTooLarge => ("OUTPUT_TOO_LARGE", 14),
-        Error::UnsupportedInterrupt(_) => ("INTERRUPT", 9), Error::UnsupportedDosFunction(_) => ("DOS_FUNCTION", 10),
+        Error::UnsupportedInterrupt(_) => ("INTERRUPT", 9),
+        Error::UnsupportedDosFunction(_) => ("DOS_FUNCTION", 10),
         Error::UnterminatedString => ("UNTERMINATED_STRING", 11),
-        Error::InstructionBudget => ("INSTRUCTION_BUDGET", 12), Error::MissingTermination => ("MISSING_TERMINATION", 13),
+        Error::InstructionBudget => ("INSTRUCTION_BUDGET", 12),
+        Error::MissingTermination => ("MISSING_TERMINATION", 13),
     };
     crate::serial::line("R5|DOS|REJECT|BEGIN");
     crate::serial::line(name);
