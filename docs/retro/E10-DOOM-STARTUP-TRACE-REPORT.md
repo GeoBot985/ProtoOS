@@ -56,7 +56,7 @@ The captured config is a template: replace `<E10_RUN_DIR>` and `<R9_GAME_DIR>` w
 
 ## G3–G5 — Observed startup timeline
 
-The raw DOSBox-X emulator log is [`dosboxx-emulator.log`](evidence/e10-doom-startup/dosboxx-emulator.log). The numeric prefix in that log is DOSBox-X's internal log clock; it is **not** treated as calibrated wall time. The debugger JSONL timestamps are host UTC timestamps. Event numbering below is the report's order, and raw log line numbers identify the exact source entries.
+The original DOSBox-X emulator log remains local at `%LOCALAPPDATA%\ProtoOS\e10\run-pm\emulator.log`. Its size is 928,341 bytes and its SHA-256 is `91693df2fa11b4f0552ddb06770074329e0769a8206021397b25cdbad6065654`, matching the original recorded checksum. Review found the log header contains the Windows username and absolute paths, plus display-adapter and screen details, so the full log is not published. Instead, [`dosboxx-emulator-events.log`](evidence/e10-doom-startup/dosboxx-emulator-events.log) contains bounded verbatim ranges for every cited emulator-log event, with each source line's original line number preserved. Its header identifies the full local log and why it remains local. The numeric prefix is DOSBox-X's internal log clock; it is **not** treated as calibrated wall time. Debugger JSONL timestamps are host UTC timestamps.
 
 | Seq. | Stage / interface | Observation | Interpretation / limits | Raw evidence |
 |---:|---|---|---|---|
@@ -144,7 +144,7 @@ The work follows AD-003/005/006/008/009/011/014 and the Founding Charter: it is 
 - [`environment.json`](evidence/e10-doom-startup/environment.json) — host, emulator, release/source and specimen hashes.
 - [`trace.conf.template`](evidence/e10-doom-startup/trace.conf.template) — isolated DOSBox-X configuration with path placeholders.
 - [`debugger-transcript.jsonl`](evidence/e10-doom-startup/debugger-transcript.jsonl) — raw MCP debugger exchanges and UTC timestamps.
-- [`dosboxx-emulator.log`](evidence/e10-doom-startup/dosboxx-emulator.log) — raw DOS, file-I/O, BIOS-video and emulator diagnostics.
+- [`dosboxx-emulator-events.log`](evidence/e10-doom-startup/dosboxx-emulator-events.log) — bounded verbatim extract of cited DOS, file-I/O, BIOS-video and emulator events, with original log line numbers. The full log stays local because its header contains host-identifying display/path details; its original SHA-256 is recorded in `environment.json`.
 - [`mz-int21-memory-resize-trace.txt`](evidence/e10-doom-startup/mz-int21-memory-resize-trace.txt) — bounded real-mode instruction excerpt around INT 21h/AH=4Ah.
 - [`startup-events.json`](evidence/e10-doom-startup/startup-events.json) — machine-readable key event index and confidence labels.
 - [`SHA256SUMS.txt`](evidence/e10-doom-startup/SHA256SUMS.txt) — checksums for committed evidence files.

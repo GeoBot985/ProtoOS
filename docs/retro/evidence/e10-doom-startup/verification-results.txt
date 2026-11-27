@@ -33,6 +33,19 @@ PASS — focused file-write audit of captured emulator log
   Non-console file-write records: 0.
   Open records include the guest specimen and DOSBox-X internal Z: system files.
 
+PASS — original emulator-log provenance
+  Local file: %LOCALAPPDATA%\ProtoOS\e10\run-pm\emulator.log
+  Size: 928341 bytes.
+  SHA-256: 91693DF2FA11B4F0552DDB06770074329E0769A8206021397B25CDBAD6065654
+  This matches the checksum recorded before this correction.
+
+PASS — published evidence privacy review
+  Full log includes the Windows username/absolute paths and host display-adapter/screen details.
+  Kept the complete log local and added dosboxx-emulator-events.log instead.
+  The committed extract is verbatim for original lines 816-848, 919-960, 17822-17903,
+  18810-18822, and 22206-22213, with original line numbers preserved.
+  Extract SHA-256: DC3443CE37BD619F87E30C6FBACBB787177D0A646F89A5E42E282120BF6EE410
+
 PASS — repository whitespace validation
   git diff --check
   No whitespace errors reported before commit.

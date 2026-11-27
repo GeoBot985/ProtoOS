@@ -19,7 +19,7 @@
       "observation": ["AH=4Ah AL=CFh", "AH=30h", "AH=44h repeated", "AH=30h AL=D3h", "AH=38h"],
       "interpretation": "DOS memory resize, DOS version, IOCTL and country-info functions; complete argument/result state not logged.",
       "confidence": "function registers observed in DOSBox-X log; meanings interpreted from DOS function numbers",
-      "evidence": "dosboxx-emulator.log lines 919-928; mz-int21-memory-resize-trace.txt"
+      "evidence": "dosboxx-emulator-events.log, original lines 919-928; mz-int21-memory-resize-trace.txt"
     },
     {
       "sequence": 3,
@@ -28,7 +28,7 @@
       "observation": ["open DOOM.EXE", "read MZ header", "seek to offset 512", "read image and relocation data"],
       "interpretation": "The loader reads executable content beyond the initial header.",
       "confidence": "direct emulator file-I/O log",
-      "evidence": "dosboxx-emulator.log lines 817-848, 930-960"
+      "evidence": "dosboxx-emulator-events.log, original lines 817-848 and 930-960"
     },
     {
       "sequence": 4,
@@ -55,7 +55,7 @@
       "observation": {"file": "DOOM1.WAD", "operation": "seek/read", "first_read_log_line": 18814},
       "interpretation": "Game data is accessed after DOS/4GW startup.",
       "confidence": "direct emulator file-I/O log",
-      "evidence": "dosboxx-emulator.log line 18814 onward"
+      "evidence": "dosboxx-emulator-events.log, original lines 18810-18822 (first observed WAD read at 18814)"
     },
     {
       "sequence": 7,
@@ -64,7 +64,7 @@
       "observation": {"operation": "Set Video Mode 13", "log_line": 22211},
       "interpretation": "Explicit BIOS video mode 13 request; later direct VGA access is not excluded by this log.",
       "confidence": "direct DOSBox-X video log",
-      "evidence": "dosboxx-emulator.log line 22211"
+      "evidence": "dosboxx-emulator-events.log, original line 22211"
     },
     {
       "sequence": 8,
@@ -73,7 +73,7 @@
       "observation": {"int16_log_matches": 0, "sound_disabled": true, "game_argument": "-nosound"},
       "interpretation": "No BIOS INT 16h entry was found in the log; user input was not exercised. Audio behavior was deliberately suppressed.",
       "confidence": "bounded negative log search; audio not tested",
-      "evidence": "trace.conf.template; dosboxx-emulator.log"
+      "evidence": "trace.conf.template; bounded emulator log extract searched; full log remains local"
     }
   ]
 }

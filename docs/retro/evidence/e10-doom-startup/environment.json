@@ -44,5 +44,15 @@
     "game_volume_read_only": true,
     "sound_devices_disabled": true,
     "game_argument": "-nosound"
+  },
+  "emulator_log": {
+    "full_log_local_path": "%LOCALAPPDATA%\\ProtoOS\\e10\\run-pm\\emulator.log",
+    "full_log_size_bytes": 928341,
+    "full_log_sha256": "91693df2fa11b4f0552ddb06770074329e0769a8206021397b25cdbad6065654",
+    "full_log_published": false,
+    "reason_not_published": "Full log header contains the Windows username and absolute paths, plus host display-adapter and screen details. A bounded verbatim extract contains all report-cited events with original log line numbers.",
+    "published_extract": "dosboxx-emulator-events.log",
+    "published_extract_sha256": "dc3443ce37bd619f87e30c6fbacbb787177d0a646f89a5e42e282120bf6ee410",
+    "published_extract_original_line_ranges": ["816-848", "919-960", "17822-17903", "18810-18822", "22206-22213"]
   }
 }
