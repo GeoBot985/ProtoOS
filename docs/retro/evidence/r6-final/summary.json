@@ -1,5 +1,5 @@
 {
-  "source_sha": "977d6c559093764a3752e4884ef5cb00199f93a5",
+  "source_sha": "e317bc01a1eb3dc8a0e1ee61e0baa3ce4104016f",
   "base_sha": "414946774326a14ec34985be9f92a894fef813a0",
   "g0": {
     "pass": true,
@@ -14,9 +14,9 @@
       "expected_exit_code": 33,
       "qmp_key_injected": true,
       "resource_cleanup_valid": true,
-      "serial_sha256": "d210b0edc18703630ca8978823761a25b3b5fa40cf999c0eb37862f9d651768a",
+      "serial_sha256": "ae1ec2430da093a496575e08a4d2993558be98e33acfa424de9e403e82f4cb91",
       "screenshot_sha256": "9eb23a61c697a5cf13623017691f1803190a4694c58499a8d5927ed0b678c0d6",
-      "elapsed_seconds": 5.3052554999885615
+      "elapsed_seconds": 5.224575800006278
     },
     {
       "mode": "positive-B",
@@ -25,9 +25,9 @@
       "expected_exit_code": 33,
       "qmp_key_injected": true,
       "resource_cleanup_valid": true,
-      "serial_sha256": "22d85f47673fa78588369dba81476f33da5502dfc536b994fcf71b4f436028a2",
+      "serial_sha256": "a87999fcb3ff966dc64ab427d198b99562cc53b9a4396dc7f78a5c2147f4acba",
       "screenshot_sha256": null,
-      "elapsed_seconds": 5.182089600013569
+      "elapsed_seconds": 5.134373099979712
     },
     {
       "mode": "unsupported",
@@ -36,9 +36,9 @@
       "expected_exit_code": 35,
       "qmp_key_injected": true,
       "resource_cleanup_valid": true,
-      "serial_sha256": "7650e3ed41579a8cf989f0448761b695c450bb85323b7fb0b2424acefeb68a80",
+      "serial_sha256": "8c7eb74c47f39bb4e4b7a6f898a49356db573ae86b1fc829a57975d078aa221d",
       "screenshot_sha256": null,
-      "elapsed_seconds": 3.1624638000212144
+      "elapsed_seconds": 3.0921997999830637
     },
     {
       "mode": "timeout",
@@ -47,11 +47,11 @@
       "expected_exit_code": 35,
       "qmp_key_injected": false,
       "resource_cleanup_valid": true,
-      "serial_sha256": "5dcb4b41f65b05dfc452ba1b97c2b5552f75690c912306a431fd0fbe27425e40",
+      "serial_sha256": "ab1ce6af1ef5469fd48557f1eb6e0f57f3fc94c18f9dbd70682c1d943afa2d8d",
       "screenshot_sha256": null,
-      "elapsed_seconds": 18.17225989999133
+      "elapsed_seconds": 18.10159420000855
     }
   ],
-  "host_tests": "16 passed, 0 failed; requires RUST_MIN_STACK=8388608 on this Windows host",
+  "host_tests": "17 passed, 0 failed; requires RUST_MIN_STACK=8388608 on this Windows host",
   "r5_positive": "3/3 passed; exit 33"
 }

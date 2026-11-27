@@ -1,7 +1,7 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
      Running unittests src\lib.rs (dos16\target\debug\build\protoos-dos16/7f8c6884c2a0c0ed\out\protoos_dos16-7f8c6884c2a0c0ed.exe)
 
-running 16 tests
+running 17 tests
 test tests::ah01_returns_and_echoes_actual_host_input_without_spending_guest_budget ... ok
 test tests::ah02_writes_dl_and_input_timeout_is_bounded_error ... ok
 test tests::arithmetic_and_flags ... ok
@@ -14,12 +14,13 @@ test tests::rejects_addresses_above_one_megabyte_without_a20_wrap ... ok
 test tests::rejects_bad_inputs_and_services ... ok
 test tests::rejects_instruction_fetch_outside_segment_window ... ok
 test tests::rejects_opcode ... ok
+test tests::rejects_unsupported_dos_function ... ok
 test tests::segment_register_selects_real_mode_physical_address ... ok
 test tests::segment_translation_and_bounds ... ok
 test tests::truncated_instruction_cannot_fetch_zero_filled_memory ... ok
 test tests::unterminated_string_is_bounded ... ok
 
-test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
    Doc-tests protoos_dos16
 
