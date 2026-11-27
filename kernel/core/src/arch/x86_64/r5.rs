@@ -78,6 +78,9 @@ fn report_error(error: Error, machine: &Machine, before: (usize, usize, usize)) 
         Error::MissingTermination => ("MISSING_TERMINATION", 13),
         Error::InputTimeout => ("INPUT_TIMEOUT", 15),
         Error::UnsupportedInput(_) => ("UNSUPPORTED_INPUT", 16),
+        Error::UnsupportedVideoMode(_) => ("VIDEO_MODE", 17),
+        Error::UnsupportedVideoFunction(_) => ("VIDEO_FUNCTION", 18),
+        Error::GraphicsPresentation => ("GRAPHICS_PRESENTATION", 19),
     };
     crate::serial::line("R5|DOS|REJECT|BEGIN");
     crate::serial::line(name);

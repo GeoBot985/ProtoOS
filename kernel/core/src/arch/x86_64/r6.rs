@@ -10,9 +10,9 @@ const PIT_TICKS_PER_SECOND: u64 = 1_193_182;
 const INPUT_TIMEOUT_SECONDS: u64 = 15;
 
 #[derive(Clone, Copy)]
-struct Framebuffer {
-    start: u64,
-    info: FrameBufferInfo,
+pub(super) struct Framebuffer {
+    pub(super) start: u64,
+    pub(super) info: FrameBufferInfo,
 }
 
 static mut FRAMEBUFFER: Option<Framebuffer> = None;
@@ -21,6 +21,10 @@ pub fn capture_framebuffer(start: u64, info: FrameBufferInfo) {
     unsafe {
         core::ptr::addr_of_mut!(FRAMEBUFFER).write_volatile(Some(Framebuffer { start, info }));
     }
+}
+
+pub(super) fn framebuffer() -> Option<Framebuffer> {
+    unsafe { core::ptr::addr_of!(FRAMEBUFFER).read_volatile() }
 }
 
 pub fn run(_kernel_root: u64) -> ! {
@@ -444,6 +448,9 @@ fn report_error(error: Error, before: (usize, usize, usize)) -> ! {
         Error::MissingTermination => "MISSING_TERMINATION",
         Error::InputTimeout => "INPUT_TIMEOUT",
         Error::UnsupportedInput(_) => "UNSUPPORTED_SCAN_CODE",
+        Error::UnsupportedVideoMode(_) => "UNSUPPORTED_VIDEO_MODE",
+        Error::UnsupportedVideoFunction(_) => "UNSUPPORTED_VIDEO_FUNCTION",
+        Error::GraphicsPresentation => "GRAPHICS_PRESENTATION",
     };
     crate::serial::line("R6|DOS|REJECT|BEGIN");
     crate::serial::line(reason);
@@ -473,6 +480,10 @@ fn reject(reason: &str, before: (usize, usize, usize)) -> ! {
 }
 
 fn read_ps2_character() -> Result<u8, Error> {
+    read_ps2_character_with_policy(false)
+}
+
+fn read_ps2_character_with_policy(ignore_unsupported: bool) -> Result<u8, Error> {
     let mut shift = false;
     let mut caps = false;
     let mut previous_timer = pit_counter();
@@ -482,6 +493,9 @@ fn read_ps2_character() -> Result<u8, Error> {
         if status & 0x01 != 0 {
             let code = unsafe { io_in8(0x60) };
             if code == 0xe0 || code == 0xe1 {
+                if ignore_unsupported {
+                    continue;
+                }
                 return Err(Error::UnsupportedInput(code));
             }
             let released = code & 0x80 != 0;
@@ -489,9 +503,11 @@ fn read_ps2_character() -> Result<u8, Error> {
                 0x2a | 0x36 => shift = !released,
                 0x3a if !released => caps = !caps,
                 _scan if released => {}
-                scan => {
-                    return translate_set1(scan, shift, caps).ok_or(Error::UnsupportedInput(scan));
-                }
+                scan => match translate_set1(scan, shift, caps) {
+                    Some(character) => return Ok(character),
+                    None if ignore_unsupported => continue,
+                    None => return Err(Error::UnsupportedInput(scan)),
+                },
             }
         }
         let current_timer = pit_counter();
@@ -502,6 +518,10 @@ fn read_ps2_character() -> Result<u8, Error> {
         }
         core::hint::spin_loop();
     }
+}
+
+pub(super) fn read_for_r7() -> Result<u8, Error> {
+    read_ps2_character_with_policy(true)
 }
 
 fn translate_set1(scan: u8, shift: bool, caps: bool) -> Option<u8> {
@@ -542,6 +562,7 @@ fn translate_set1(scan: u8, shift: bool, caps: bool) -> Option<u8> {
         });
     }
     let (plain, shifted) = match scan {
+        0x01 => (0x1b, 0x1b),
         0x02 => (b'1', b'!'),
         0x03 => (b'2', b'@'),
         0x04 => (b'3', b'#'),

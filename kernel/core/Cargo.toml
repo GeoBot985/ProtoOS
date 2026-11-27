@@ -46,6 +46,7 @@ r4-fail-permissions = ["r4"]
 r5 = ["dep:protoos-dos16"]
 r6 = ["dep:protoos-dos16"]
 r6-g0 = ["r6"]
+r7 = ["dep:protoos-dos16"]
 
 [dependencies]
 bootloader_api = "=0.11.17"

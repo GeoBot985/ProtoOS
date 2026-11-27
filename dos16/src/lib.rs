@@ -4,6 +4,9 @@
 extern crate std;
 
 pub const MEMORY_SIZE: usize = 0x100000;
+pub const VGA_MEMORY_BASE: usize = 0xA0000;
+pub const VGA_MEMORY_SIZE: usize = 0x10000;
+pub const VGA_VISIBLE_BYTES: usize = 320 * 200;
 pub const PSP_SIZE: usize = 0x100;
 pub const PSP_SEGMENT: u16 = 0x1000;
 pub const PSP_BASE: usize = (PSP_SEGMENT as usize) * 16;
@@ -29,6 +32,9 @@ pub enum Error {
     MissingTermination,
     InputTimeout,
     UnsupportedInput(u8),
+    UnsupportedVideoMode(u8),
+    UnsupportedVideoFunction(u8),
+    GraphicsPresentation,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -40,8 +46,12 @@ pub struct ResultRecord {
     pub ah09_calls: u32,
     pub ah01_calls: u32,
     pub ah02_calls: u32,
+    pub ah08_calls: u32,
     pub ah4c_calls: u32,
     pub input_char: Option<u8>,
+    pub video_mode: u8,
+    pub mode13_set_count: u32,
+    pub vga_write_count: u32,
 }
 
 #[derive(Clone)]
@@ -67,8 +77,12 @@ pub struct Machine {
     ah09_calls: u32,
     ah01_calls: u32,
     ah02_calls: u32,
+    ah08_calls: u32,
     ah4c_calls: u32,
     input_char: Option<u8>,
+    video_mode: u8,
+    mode13_set_count: u32,
+    vga_write_count: u32,
 }
 
 impl Machine {
@@ -95,8 +109,12 @@ impl Machine {
             ah09_calls: 0,
             ah01_calls: 0,
             ah02_calls: 0,
+            ah08_calls: 0,
             ah4c_calls: 0,
             input_char: None,
+            video_mode: 0x03,
+            mode13_set_count: 0,
+            vga_write_count: 0,
         }
     }
 
@@ -133,7 +151,25 @@ impl Machine {
     fn write_byte(&mut self, seg: u16, off: u16, v: u8) -> Result<(), Error> {
         let p = Self::linear(seg, off)?;
         *self.mem.get_mut(p).ok_or(Error::DataBounds)? = v;
+        if self.video_mode == 0x13
+            && (VGA_MEMORY_BASE..VGA_MEMORY_BASE + VGA_VISIBLE_BYTES).contains(&p)
+        {
+            self.vga_write_count = self.vga_write_count.saturating_add(1);
+        }
         Ok(())
+    }
+
+    pub fn video_mode(&self) -> u8 {
+        self.video_mode
+    }
+
+    pub fn vga_memory(&self) -> Option<&[u8]> {
+        (self.video_mode == 0x13)
+            .then(|| &self.mem[VGA_MEMORY_BASE..VGA_MEMORY_BASE + VGA_MEMORY_SIZE])
+    }
+
+    pub fn vga_write_count(&self) -> u32 {
+        self.vga_write_count
     }
     fn linear(seg: u16, off: u16) -> Result<usize, Error> {
         (seg as usize)
@@ -175,7 +211,12 @@ impl Machine {
 
     #[cfg(test)]
     fn interrupt(&mut self, n: u8) -> Result<(), Error> {
-        self.interrupt_with_io(n, &mut || Err(Error::InputTimeout), &mut |_| Ok(()))
+        self.interrupt_with_io(
+            n,
+            &mut || Err(Error::InputTimeout),
+            &mut |_| Ok(()),
+            &mut |_| Ok(()),
+        )
     }
 
     fn interrupt_with_io<FIn, FOut>(
@@ -183,11 +224,28 @@ impl Machine {
         n: u8,
         input: &mut FIn,
         output: &mut FOut,
+        present: &mut impl FnMut(&[u8]) -> Result<(), Error>,
     ) -> Result<(), Error>
     where
         FIn: FnMut() -> Result<u8, Error>,
         FOut: FnMut(u8) -> Result<(), Error>,
     {
+        if n == 0x10 {
+            if (self.r[0] >> 8) as u8 != 0 {
+                return Err(Error::UnsupportedVideoFunction((self.r[0] >> 8) as u8));
+            }
+            let mode = self.r[0] as u8;
+            match mode {
+                0x03 | 0x13 => {
+                    self.video_mode = mode;
+                    if mode == 0x13 {
+                        self.mode13_set_count = self.mode13_set_count.saturating_add(1);
+                    }
+                    return Ok(());
+                }
+                other => return Err(Error::UnsupportedVideoMode(other)),
+            }
+        }
         if n != 0x21 {
             return Err(Error::UnsupportedInterrupt(n));
         }
@@ -229,6 +287,16 @@ impl Machine {
                 self.append_output(byte)?;
                 output(byte)
             }
+            0x08 => {
+                self.ah08_calls += 1;
+                if let Some(bytes) = self.vga_memory() {
+                    present(bytes)?;
+                }
+                let byte = input()?;
+                self.input_char = Some(byte);
+                self.r[0] = byte as u16;
+                Ok(())
+            }
             0x4c => {
                 self.ah4c_calls += 1;
                 self.exit_code = self.r[0] as u8;
@@ -257,12 +325,29 @@ impl Machine {
     /// increment the guest instruction count.
     pub fn run_with_io<FIn, FOut>(
         &mut self,
-        mut input: FIn,
-        mut output: FOut,
+        input: FIn,
+        output: FOut,
     ) -> Result<ResultRecord, Error>
     where
         FIn: FnMut() -> Result<u8, Error>,
         FOut: FnMut(u8) -> Result<(), Error>,
+    {
+        self.run_with_graphics_io(input, output, |_| Ok(()))
+    }
+
+    /// Execute DOS input/output while presenting the guest VGA aperture at
+    /// keyboard wait points. The adapter receives only modeled guest video
+    /// memory and cannot access the emulator's host memory directly.
+    pub fn run_with_graphics_io<FIn, FOut, FPresent>(
+        &mut self,
+        mut input: FIn,
+        mut output: FOut,
+        mut present: FPresent,
+    ) -> Result<ResultRecord, Error>
+    where
+        FIn: FnMut() -> Result<u8, Error>,
+        FOut: FnMut(u8) -> Result<(), Error>,
+        FPresent: FnMut(&[u8]) -> Result<(), Error>,
     {
         while !self.terminated {
             if self.instructions >= self.budget {
@@ -284,6 +369,80 @@ impl Machine {
                         self.r[i] = (self.r[i] & 0xff00) | v as u16;
                     } else {
                         self.r[i] = (self.r[i] & 0x00ff) | ((v as u16) << 8);
+                    }
+                }
+                0x40..=0x47 => {
+                    let reg = (op - 0x40) as usize;
+                    let old = self.r[reg];
+                    let value = old.wrapping_add(1);
+                    self.r[reg] = value;
+                    self.zf = value == 0;
+                    self.sf = value & 0x8000 != 0;
+                    self.of = old == 0x7fff;
+                }
+                0x48..=0x4f => {
+                    let reg = (op - 0x48) as usize;
+                    let old = self.r[reg];
+                    let value = old.wrapping_sub(1);
+                    self.r[reg] = value;
+                    self.zf = value == 0;
+                    self.sf = value & 0x8000 != 0;
+                    self.of = old == 0x8000;
+                }
+                0x01 | 0x89 | 0x8b => {
+                    let modrm = self.fetch()?;
+                    if modrm & 0xc0 != 0xc0 {
+                        return Err(Error::UnsupportedOpcode(op));
+                    }
+                    let reg = ((modrm >> 3) & 7) as usize;
+                    let rm = (modrm & 7) as usize;
+                    if op == 0x01 {
+                        let lhs = self.r[rm];
+                        let rhs = self.r[reg];
+                        let (value, carry) = lhs.overflowing_add(rhs);
+                        self.r[rm] = value;
+                        self.cf = carry;
+                        self.of = ((!(lhs ^ rhs) & (lhs ^ value)) & 0x8000) != 0;
+                        self.set_flags(value);
+                    } else if op == 0x89 {
+                        self.r[rm] = self.r[reg];
+                    } else {
+                        self.r[reg] = self.r[rm];
+                    }
+                }
+                0x81 => {
+                    let modrm = self.fetch()?;
+                    if modrm != 0xc7 {
+                        return Err(Error::UnsupportedOpcode(op));
+                    }
+                    let rhs = self.fetch16()?;
+                    let lhs = self.r[7];
+                    let (value, carry) = lhs.overflowing_add(rhs);
+                    self.r[7] = value;
+                    self.cf = carry;
+                    self.of = ((!(lhs ^ rhs) & (lhs ^ value)) & 0x8000) != 0;
+                    self.set_flags(value);
+                }
+                0x83 => {
+                    let modrm = self.fetch()?;
+                    let rhs = self.fetch()? as i8 as i16 as u16;
+                    match modrm {
+                        0xc7 => {
+                            let lhs = self.r[7];
+                            let (value, carry) = lhs.overflowing_add(rhs);
+                            self.r[7] = value;
+                            self.cf = carry;
+                            self.of = ((!(lhs ^ rhs) & (lhs ^ value)) & 0x8000) != 0;
+                            self.set_flags(value);
+                        }
+                        0xf8 => {
+                            let lhs = self.ax();
+                            let value = lhs.wrapping_sub(rhs);
+                            self.cf = lhs < rhs;
+                            self.of = (((lhs ^ rhs) & (lhs ^ value)) & 0x8000) != 0;
+                            self.set_flags(value);
+                        }
+                        _ => return Err(Error::UnsupportedOpcode(op)),
                     }
                 }
                 0x05 => {
@@ -328,6 +487,20 @@ impl Machine {
                         .checked_add_signed(rel as i16)
                         .ok_or(Error::FetchBounds)?;
                 }
+                0xe9 => {
+                    let rel = self.fetch16()? as i16;
+                    self.ip = self.ip.checked_add_signed(rel).ok_or(Error::FetchBounds)?;
+                }
+                0xe2 => {
+                    let rel = self.fetch()? as i8;
+                    self.r[1] = self.r[1].wrapping_sub(1);
+                    if self.r[1] != 0 {
+                        self.ip = self
+                            .ip
+                            .checked_add_signed(rel as i16)
+                            .ok_or(Error::FetchBounds)?;
+                    }
+                }
                 0x90 => {}
                 0x8e => {
                     let modrm = self.fetch()?;
@@ -364,9 +537,28 @@ impl Machine {
                     self.write_byte(self.ds, off, self.r[0] as u8)?;
                     self.write_byte(self.ds, hi, (self.r[0] >> 8) as u8)?;
                 }
+                0xaa => {
+                    self.write_byte(self.es, self.r[7], self.r[0] as u8)?;
+                    self.r[7] = self.r[7].wrapping_add(1);
+                }
+                0xf3 => {
+                    let following = self.fetch()?;
+                    if following != 0xaa {
+                        return Err(Error::UnsupportedOpcode(op));
+                    }
+                    while self.r[1] != 0 {
+                        if self.instructions >= self.budget {
+                            return Err(Error::InstructionBudget);
+                        }
+                        self.instructions += 1;
+                        self.write_byte(self.es, self.r[7], self.r[0] as u8)?;
+                        self.r[7] = self.r[7].wrapping_add(1);
+                        self.r[1] -= 1;
+                    }
+                }
                 0xcd => {
                     let n = self.fetch()?;
-                    self.interrupt_with_io(n, &mut input, &mut output)?;
+                    self.interrupt_with_io(n, &mut input, &mut output, &mut present)?;
                 }
                 0x50..=0x57 => {
                     let reg = (op - 0x50) as usize;
@@ -402,8 +594,12 @@ impl Machine {
             ah09_calls: self.ah09_calls,
             ah01_calls: self.ah01_calls,
             ah02_calls: self.ah02_calls,
+            ah08_calls: self.ah08_calls,
             ah4c_calls: self.ah4c_calls,
             input_char: self.input_char,
+            video_mode: self.video_mode,
+            mode13_set_count: self.mode13_set_count,
+            vga_write_count: self.vga_write_count,
         })
     }
 }
@@ -533,6 +729,76 @@ mod tests {
             b"Press a key: A\r\nYou pressed: A\r\n"
         );
     }
+
+    #[test]
+    fn r7_com_writes_guest_vga_memory_and_redraws_on_repeated_input() {
+        let mut m = machine();
+        m.set_budget(250_000);
+        m.load_com(include_bytes!("../../specimens/retro-r7/graphics.com"))
+            .unwrap();
+        let mut keys = [b'd', b'd', b'd', b'd', b's', b's', 0x1b].into_iter();
+        let mut frames = std::vec::Vec::new();
+        let result = m
+            .run_with_graphics_io(
+                || {
+                    Ok(keys
+                        .next()
+                        .expect("specimen requests the seven scripted keys"))
+                },
+                |_| Ok(()),
+                |vga| {
+                    let mut min_x = 320usize;
+                    let mut min_y = 200usize;
+                    let mut count = 0usize;
+                    for (index, pixel) in vga[..VGA_VISIBLE_BYTES].iter().enumerate() {
+                        if *pixel == 12 {
+                            min_x = min_x.min(index % 320);
+                            min_y = min_y.min(index / 320);
+                            count += 1;
+                        }
+                    }
+                    assert_eq!(count, 256);
+                    frames.push((min_x, min_y, vga[VGA_MEMORY_SIZE - 1]));
+                    Ok(())
+                },
+            )
+            .unwrap();
+        assert_eq!(result.video_mode, 0x03);
+        assert_eq!(result.mode13_set_count, 1);
+        assert_eq!(result.exit_code, 0);
+        assert_eq!(result.input_char, Some(0x1b));
+        assert_eq!(result.ah08_calls, 7);
+        assert_eq!(result.vga_write_count, 64_000 + 256 + 6 * 512);
+        assert_eq!(frames.len(), 7);
+        assert_eq!(frames[0].0, 152);
+        assert_eq!(frames[0].1, 92);
+        assert_eq!(frames[4].0, 156);
+        assert_eq!(frames[5].1, 93);
+        assert_eq!(frames[6].1, 94);
+    }
+
+    #[test]
+    fn rejects_unsupported_vga_mode_from_assembled_com() {
+        let mut m = machine();
+        m.load_com(include_bytes!("../../specimens/retro-r7/invalid-mode.com"))
+            .unwrap();
+        assert_eq!(m.run(), Err(Error::UnsupportedVideoMode(0x12)));
+        assert_eq!(m.video_mode(), 0x03);
+    }
+
+    #[test]
+    fn rep_stosb_rejects_out_of_model_memory() {
+        let mut m = machine();
+        m.load_com(&[
+            0xb8, 0xff, 0xff, 0x8e, 0xc0, // mov ax,ffff / mov es,ax
+            0xbf, 0xff, 0xff, // mov di,ffff
+            0xb9, 1, 0, // mov cx,1
+            0xf3, 0xaa, // rep stosb
+        ])
+        .unwrap();
+        assert_eq!(m.run(), Err(Error::DataBounds));
+    }
+
     #[test]
     fn instruction_budget_stops_loop() {
         let mut m = machine();
