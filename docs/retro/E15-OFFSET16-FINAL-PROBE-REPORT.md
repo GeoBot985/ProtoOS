@@ -14,7 +14,7 @@ The external Doom 1.9 shareware specimen remained outside Git: 709,905 bytes, SH
 
 Record 10969 is at file offset `0x3F7D1`, raw bytes `05 00 0F 00 02 02 00`: object 2, source offset `0x0F`, OFFSET16, target object 2 offset `0x0002`. E12's preferred-image result remains `02 00`. The record was independently re-identified in this run's specimen analysis; [`offset16-record.json`](evidence/e15-offset16-final/offset16-record.json) records the identity and competing arithmetic values.
 
-The runtime object base observed by E13/E14 is `0x001FE000`. E12's current calculation `(0x001FE000 + 2) & 0xFFFF` yields candidate `0xE002`, but this numerical agreement is not producer evidence.
+The runtime object base observed by E13/E14 is `0x001FE000`. The expression `(0x001FE000 + 2) & 0xFFFF` is the E14/E15 **H2 runtime-linear hypothesis**, yielding candidate `0xE002`; it is not E12's OFFSET16 calculation. E12 calculates the object-relative result `0x0002`. Neither expression is established as the runtime producer semantics; E15 remains unresolved.
 
 ## G0 — Environment and instrumentation: PASS
 

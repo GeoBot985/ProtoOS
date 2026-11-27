@@ -32,7 +32,7 @@ def sha256(path: Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("baseline", "m03-standard", "m03-idle", "m03-fault", "m04", "m04-fail-acquisition", "m04-fail-copy", "m04-fail-mapping", "m04-fail-permission", "m04-fail-entry-frame", "m04-fail-registration", "s01-g0", "s01", "s01-mbr", "s01-negative", "s01-mbr-negative", "r2-positive", "r2-fault-read", "r2-fault-write", "r2-invalid-selector", "r2-invalid-entry", "r2-wrong-result", "r3-positive", "r3-fault-read", "r3-fault-write", "r3-wrong-result", "r3-unsupported-import", "r3-fail-acquisition", "r3-fail-copy", "r3-fail-mapping", "r4-positive", "r4-order", "r4-iat-location", "r4-wrong-result", "r4-invalid-origin", "r4-fault-read", "r4-unsupported-import", "r4-fail-acquisition", "r4-fail-copy", "r4-fail-binding", "r4-fail-mapping", "r4-fail-permissions", "r5", "r6", "r6-g0", "r7", "r8-positive", "r8-fault-code-write"), default="baseline")
+    parser.add_argument("--mode", choices=("baseline", "m03-standard", "m03-idle", "m03-fault", "m04", "m04-fail-acquisition", "m04-fail-copy", "m04-fail-mapping", "m04-fail-permission", "m04-fail-entry-frame", "m04-fail-registration", "s01-g0", "s01", "s01-mbr", "s01-negative", "s01-mbr-negative", "r2-positive", "r2-fault-read", "r2-fault-write", "r2-invalid-selector", "r2-invalid-entry", "r2-wrong-result", "r3-positive", "r3-fault-read", "r3-fault-write", "r3-wrong-result", "r3-unsupported-import", "r3-fail-acquisition", "r3-fail-copy", "r3-fail-mapping", "r4-positive", "r4-order", "r4-iat-location", "r4-wrong-result", "r4-invalid-origin", "r4-fault-read", "r4-unsupported-import", "r4-fail-acquisition", "r4-fail-copy", "r4-fail-binding", "r4-fail-mapping", "r4-fail-permissions", "r5", "r6", "r6-g0", "r7", "r8-positive", "r8-fault-code-write", "r10", "r10-fail-after-acquire"), default="baseline")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", SOURCE_SHA):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the 40-character Git commit SHA being built")
@@ -63,7 +63,7 @@ def main() -> None:
         raise SystemExit("pinned Rust toolchain lacks x86_64-unknown-none target")
     cmd = ["cargo", "-Z", "bindeps", "build", "--manifest-path", str(ROOT / "Cargo.toml"), "--locked", "--release", "-p", "m01-image"]
     if args.mode != "baseline":
-        feature = args.mode if args.mode.startswith("r8-") else ("r8" if args.mode == "r8" else ("m04" if args.mode.startswith("m04") else args.mode))
+        feature = args.mode if args.mode.startswith(("r8-", "r10-")) else ("r8" if args.mode == "r8" else ("m04" if args.mode.startswith("m04") else args.mode))
         cmd += ["--features", f"kernel/{feature}"]
     fail_at = {
         "m04-fail-acquisition": "frame-acquisition",
@@ -93,7 +93,7 @@ def main() -> None:
         shutil.copy2(mode_kernel_elf, ARTIFACTS / "kernel.elf")
     image = ARTIFACTS / "m01-bios.img"
     staged_kernel_elf = ARTIFACTS / "kernel.elf"
-    schema = "protoos-r8-build-v1" if args.mode.startswith("r8") else ("protoos-r7-build-v1" if args.mode == "r7" else (
+    schema = "protoos-r10-build-v1" if args.mode.startswith("r10") else ("protoos-r8-build-v1" if args.mode.startswith("r8") else ("protoos-r7-build-v1" if args.mode == "r7" else (
         "protoos-r6-build-v1" if args.mode.startswith("r6") else (
         "protoos-r5-build-v1" if args.mode == "r5" else (
         "protoos-r4-build-v1" if args.mode.startswith("r4") else (
@@ -108,7 +108,7 @@ def main() -> None:
             )
         )
         )
-    ))
+    )))
     )
     result = {
         "schema": schema,

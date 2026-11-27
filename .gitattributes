@@ -1,4 +1,19 @@
-# Captured machine evidence is hash-referenced by its JSON manifest; preserve bytes.
-docs/retro/evidence/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+# Existing evidence bundles with byte-level SHA-256 manifests. Keep attributes
+# scoped to these committed bundles; new evidence is text-normalized by default.
+docs/retro/evidence/e10-doom-startup/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/retro/evidence/e11-doom-le-startup/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/retro/evidence/e12-le-relocation/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/retro/evidence/e13-runtime-image/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/retro/evidence/e14-offset16/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/retro/evidence/e15-offset16-final/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/retro/evidence/r0-baseline-417ace191bdbcc3abbc*/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/retro/evidence/r2-def077725242f37141cbbfadfc11*/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/retro/evidence/R5-9a71c07/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/retro/evidence/r6-final/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/retro/evidence/r7-9c1f8eb/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/retro/evidence/r8-ec7d49d/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/retro/evidence/r9-doom19s/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+# R10's committed raw serial/QEMU evidence and specimen hashes are byte-sensitive.
+docs/retro/evidence/r10-le-loader/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
 # Preserve upstream whitespace in the external DOSBox-X diagnostic patch artifact.
 docs/retro/evidence/e15-offset16-final/dosbox-x-e15-diagnostic.patch whitespace=-space-before-tab,-blank-at-eol,-blank-at-eof,cr-at-eol

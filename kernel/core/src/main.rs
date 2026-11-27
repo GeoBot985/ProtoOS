@@ -72,10 +72,13 @@ compile_error!("select exactly one R2 test mode");
         feature = "r4",
         feature = "r5",
         feature = "r6",
-        feature = "r7"
+        feature = "r7",
+        feature = "r10"
     )
 ))]
 compile_error!("R8 is an isolated Retro execution mode");
+#[cfg(all(feature = "r10", any(feature = "r8", feature = "r2", feature = "r3", feature = "r4", feature = "r5", feature = "r6", feature = "r7", feature = "m04", feature = "m03-standard", feature = "m03-idle", feature = "m03-fault", feature = "s01", feature = "s01-g0", feature = "s01-mbr", feature = "s01-negative", feature = "s01-mbr-negative")))]
+compile_error!("R10 is an isolated Retro test mode");
 #[cfg(any(
     all(
         feature = "r3",
@@ -753,6 +756,9 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     #[cfg(feature = "r8")]
     arch::x86_64::r8::run(kernel_root);
 
+    #[cfg(feature = "r10")]
+    arch::x86_64::r10::run(kernel_root);
+
     #[cfg(not(any(
         feature = "s01-g0",
         feature = "s01",
@@ -765,13 +771,14 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
         feature = "r5",
         feature = "r6",
         feature = "r7",
-        feature = "r8"
+        feature = "r8",
+        feature = "r10"
     )))]
     {
         serial::line("M01|BOOT|SERIAL_OK");
         serial::line("M01|BOOT|PASS");
     }
-    #[cfg(not(any(feature = "r5", feature = "r6", feature = "r7", feature = "r8")))]
+    #[cfg(not(any(feature = "r5", feature = "r6", feature = "r7", feature = "r8", feature = "r10")))]
     exit_qemu(0x10)
 }
 

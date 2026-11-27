@@ -50,6 +50,8 @@ r7 = ["dep:protoos-dos16"]
 r8 = ["r2"]
 r8-positive = ["r8"]
 r8-fault-code-write = ["r8"]
+r10 = []
+r10-fail-after-acquire = ["r10"]
 
 [dependencies]
 bootloader_api = "=0.11.17"
