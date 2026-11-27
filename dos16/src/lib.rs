@@ -459,6 +459,12 @@ mod tests {
         assert_eq!(m.run(), Err(Error::UnsupportedInterrupt(0x20)));
     }
     #[test]
+    fn rejects_unsupported_dos_function() {
+        let mut m = machine();
+        m.load_com(&[0xb4, 0xff, 0xcd, 0x21]).unwrap();
+        assert_eq!(m.run(), Err(Error::UnsupportedDosFunction(0xff)));
+    }
+    #[test]
     fn rejects_opcode() {
         let mut m = machine();
         m.load_com(&[0x0f]).unwrap();
