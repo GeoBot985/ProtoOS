@@ -97,6 +97,17 @@ pub fn run(kernel_root: u64) -> ! {
             .iter()
             .chain(tables.iter())
             .any(|p| *p >= 256 * 1024 * 1024)
+        || pages
+            .iter()
+            .chain(tables.iter())
+            .enumerate()
+            .any(|(index, physical)| {
+                pages
+                    .iter()
+                    .chain(tables.iter())
+                    .take(index)
+                    .any(|prior| prior == physical)
+            })
     {
         fail("R8 physical frame outside bounded identity map");
     }
@@ -245,7 +256,10 @@ fn mapping_valid(
             && pt.add(5).read_volatile() & 0x000f_ffff_ffff_f000 == pages[2]
             && pt.add(2).read_volatile() & PRESENT == 0
             && pt.add(4).read_volatile() & PRESENT == 0
-            && pdpt.add(2).read_volatile() & PRESENT == 0
+            && [2usize, 4, 6, 128]
+                .iter()
+                .all(|index| root.add(*index).read_volatile() & USER == 0)
+            && (2..512).all(|index| pdpt.add(index).read_volatile() & PRESENT == 0)
     }
 }
 
