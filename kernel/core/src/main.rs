@@ -114,22 +114,55 @@ compile_error!("select exactly one R2 test mode");
     all(feature = "r3-fail-copy", feature = "r3-fail-mapping")
 ))]
 compile_error!("select exactly one R3 test mode");
-#[cfg(all(feature = "r5", any(
-    feature = "m03-standard", feature = "m03-idle", feature = "m03-fault",
-    feature = "m04", feature = "m04-fail-acquisition", feature = "m04-fail-copy",
-    feature = "m04-fail-mapping", feature = "m04-fail-permission", feature = "m04-fail-entry-frame",
-    feature = "m04-fail-registration", feature = "s01-g0", feature = "s01", feature = "s01-mbr",
-    feature = "s01-negative", feature = "s01-mbr-negative", feature = "r2", feature = "r2-positive",
-    feature = "r2-fault-read", feature = "r2-fault-write", feature = "r2-invalid-selector",
-    feature = "r2-invalid-entry", feature = "r2-wrong-result", feature = "r3", feature = "r3-positive",
-    feature = "r3-fault-read", feature = "r3-fault-write", feature = "r3-wrong-result",
-    feature = "r3-unsupported-import", feature = "r3-fail-acquisition", feature = "r3-fail-copy",
-    feature = "r3-fail-mapping", feature = "r4", feature = "r4-positive", feature = "r4-order",
-    feature = "r4-iat-location", feature = "r4-wrong-result", feature = "r4-invalid-origin",
-    feature = "r4-fault-read", feature = "r4-unsupported-import", feature = "r4-fail-acquisition",
-    feature = "r4-fail-copy", feature = "r4-fail-binding", feature = "r4-fail-mapping",
-    feature = "r4-fail-permissions"
-)))]
+#[cfg(all(
+    feature = "r5",
+    any(
+        feature = "m03-standard",
+        feature = "m03-idle",
+        feature = "m03-fault",
+        feature = "m04",
+        feature = "m04-fail-acquisition",
+        feature = "m04-fail-copy",
+        feature = "m04-fail-mapping",
+        feature = "m04-fail-permission",
+        feature = "m04-fail-entry-frame",
+        feature = "m04-fail-registration",
+        feature = "s01-g0",
+        feature = "s01",
+        feature = "s01-mbr",
+        feature = "s01-negative",
+        feature = "s01-mbr-negative",
+        feature = "r2",
+        feature = "r2-positive",
+        feature = "r2-fault-read",
+        feature = "r2-fault-write",
+        feature = "r2-invalid-selector",
+        feature = "r2-invalid-entry",
+        feature = "r2-wrong-result",
+        feature = "r3",
+        feature = "r3-positive",
+        feature = "r3-fault-read",
+        feature = "r3-fault-write",
+        feature = "r3-wrong-result",
+        feature = "r3-unsupported-import",
+        feature = "r3-fail-acquisition",
+        feature = "r3-fail-copy",
+        feature = "r3-fail-mapping",
+        feature = "r4",
+        feature = "r4-positive",
+        feature = "r4-order",
+        feature = "r4-iat-location",
+        feature = "r4-wrong-result",
+        feature = "r4-invalid-origin",
+        feature = "r4-fault-read",
+        feature = "r4-unsupported-import",
+        feature = "r4-fail-acquisition",
+        feature = "r4-fail-copy",
+        feature = "r4-fail-binding",
+        feature = "r4-fail-mapping",
+        feature = "r4-fail-permissions"
+    )
+))]
 compile_error!("R5 is an isolated Retro execution mode");
 #[cfg(any(
     all(
