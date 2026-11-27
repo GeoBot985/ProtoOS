@@ -13,6 +13,8 @@
 compile_error!("select at most one M-03/M-04/R-02 execution mode");
 #[cfg(all(feature = "r2", feature = "m04"))]
 compile_error!("R2 and M-04 are independent test modes");
+#[cfg(all(feature = "r5", feature = "r6"))]
+compile_error!("R5 and R6 are independent Retro test modes");
 #[cfg(any(
     all(feature = "r2-positive", feature = "r2-fault-read"),
     all(feature = "r2-positive", feature = "r2-fault-write"),
@@ -158,6 +160,25 @@ compile_error!("select exactly one R3 test mode");
     )
 ))]
 compile_error!("R5 is an isolated Retro execution mode");
+#[cfg(all(
+    feature = "r6",
+    any(
+        feature = "r5",
+        feature = "m03-standard",
+        feature = "m03-idle",
+        feature = "m03-fault",
+        feature = "m04",
+        feature = "s01-g0",
+        feature = "s01",
+        feature = "s01-mbr",
+        feature = "s01-negative",
+        feature = "s01-mbr-negative",
+        feature = "r2",
+        feature = "r3",
+        feature = "r4"
+    )
+))]
+compile_error!("R6 is an isolated Retro execution mode");
 #[cfg(any(
     all(
         feature = "r4",
@@ -381,6 +402,16 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
             exit_qemu(0x11)
         }
     };
+    #[cfg(feature = "r6")]
+    let framebuffer_mapping = _boot_info.framebuffer.as_mut().map(|framebuffer| {
+        let info = framebuffer.info();
+        let buffer = framebuffer.buffer_mut();
+        let start = buffer.as_mut_ptr() as u64;
+        arch::x86_64::r6::capture_framebuffer(start, info);
+        (start, info.byte_len as u64)
+    });
+    #[cfg(not(feature = "r6"))]
+    let framebuffer_mapping = None;
     let paging = match unsafe {
         paging::install(
             kernel_offset,
@@ -389,6 +420,7 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
             _boot_info.kernel_stack_len,
             boot_snapshot.ramdisk_virtual,
             boot_snapshot.ramdisk_len,
+            framebuffer_mapping,
         )
     } {
         Ok(report) => report,
@@ -655,6 +687,9 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     #[cfg(feature = "r5")]
     arch::x86_64::r5::run(kernel_root);
 
+    #[cfg(feature = "r6")]
+    arch::x86_64::r6::run(kernel_root);
+
     #[cfg(not(any(
         feature = "s01-g0",
         feature = "s01",
@@ -664,12 +699,14 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
         all(feature = "r2", not(any(feature = "r3", feature = "r4"))),
         feature = "r3",
         feature = "r4",
-        feature = "r5"
+        feature = "r5",
+        feature = "r6"
     )))]
     {
         serial::line("M01|BOOT|SERIAL_OK");
         serial::line("M01|BOOT|PASS");
     }
+    #[cfg(not(any(feature = "r5", feature = "r6")))]
     exit_qemu(0x10)
 }
 

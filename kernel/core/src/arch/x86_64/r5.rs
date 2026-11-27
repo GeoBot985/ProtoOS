@@ -76,6 +76,8 @@ fn report_error(error: Error, machine: &Machine, before: (usize, usize, usize)) 
         Error::UnterminatedString => ("UNTERMINATED_STRING", 11),
         Error::InstructionBudget => ("INSTRUCTION_BUDGET", 12),
         Error::MissingTermination => ("MISSING_TERMINATION", 13),
+        Error::InputTimeout => ("INPUT_TIMEOUT", 15),
+        Error::UnsupportedInput(_) => ("UNSUPPORTED_INPUT", 16),
     };
     crate::serial::line("R5|DOS|REJECT|BEGIN");
     crate::serial::line(name);

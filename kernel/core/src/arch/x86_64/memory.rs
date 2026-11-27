@@ -59,6 +59,10 @@ pub fn capture_boot_map(info: &BootInfo) -> Result<BootSnapshot, &'static str> {
 }
 
 pub fn ramdisk_range_is_reserved(start: u64, length: u64) -> bool {
+    range_is_nonusable(start, length)
+}
+
+pub fn range_is_nonusable(start: u64, length: u64) -> bool {
     let Some(end) = start.checked_add(length) else {
         return false;
     };
@@ -86,6 +90,27 @@ pub fn ramdisk_range_is_reserved(start: u64, length: u64) -> bool {
             index += 1;
         }
         if !found {
+            return false;
+        }
+    }
+    true
+}
+
+/// The frame allocator can only hand out frames inside regions marked usable.
+/// This predicate verifies that a device range has no overlap with any such
+/// region, even when firmware omits the device address from its RAM map.
+pub fn range_is_not_usable(start: u64, length: u64) -> bool {
+    let Some(end) = start.checked_add(length) else {
+        return false;
+    };
+    if length == 0 || end <= start {
+        return false;
+    }
+    let maps = core::ptr::addr_of!(MAP_COPY).cast::<Region>();
+    let map_count = unsafe { core::ptr::addr_of!(MAP_COUNT).read_volatile() };
+    for index in 0..map_count {
+        let region = unsafe { maps.add(index).read_volatile() };
+        if region.kind == RegionKind::Usable && start < region.end && region.start < end {
             return false;
         }
     }

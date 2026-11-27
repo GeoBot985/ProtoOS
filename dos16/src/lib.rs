@@ -27,6 +27,8 @@ pub enum Error {
     UnterminatedString,
     InstructionBudget,
     MissingTermination,
+    InputTimeout,
+    UnsupportedInput(u8),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -36,7 +38,10 @@ pub struct ResultRecord {
     pub instructions: u32,
     pub ax: u16,
     pub ah09_calls: u32,
+    pub ah01_calls: u32,
+    pub ah02_calls: u32,
     pub ah4c_calls: u32,
+    pub input_char: Option<u8>,
 }
 
 #[derive(Clone)]
@@ -60,7 +65,10 @@ pub struct Machine {
     terminated: bool,
     exit_code: u8,
     ah09_calls: u32,
+    ah01_calls: u32,
+    ah02_calls: u32,
     ah4c_calls: u32,
+    input_char: Option<u8>,
 }
 
 impl Machine {
@@ -85,7 +93,10 @@ impl Machine {
             terminated: false,
             exit_code: 0,
             ah09_calls: 0,
+            ah01_calls: 0,
+            ah02_calls: 0,
             ah4c_calls: 0,
+            input_char: None,
         }
     }
 
@@ -162,7 +173,21 @@ impl Machine {
         self.sf = v & 0x8000 != 0;
     }
 
+    #[cfg(test)]
     fn interrupt(&mut self, n: u8) -> Result<(), Error> {
+        self.interrupt_with_io(n, &mut || Err(Error::InputTimeout), &mut |_| Ok(()))
+    }
+
+    fn interrupt_with_io<FIn, FOut>(
+        &mut self,
+        n: u8,
+        input: &mut FIn,
+        output: &mut FOut,
+    ) -> Result<(), Error>
+    where
+        FIn: FnMut() -> Result<u8, Error>,
+        FOut: FnMut(u8) -> Result<(), Error>,
+    {
         if n != 0x21 {
             return Err(Error::UnsupportedInterrupt(n));
         }
@@ -184,10 +209,25 @@ impl Machine {
                     }
                     self.output[self.output_len] = b;
                     self.output_len += 1;
+                    output(b)?;
                     scanned += 1;
                     off = off.checked_add(1).ok_or(Error::UnterminatedString)?;
                 }
                 Ok(())
+            }
+            0x01 => {
+                self.ah01_calls += 1;
+                let byte = input()?;
+                self.input_char = Some(byte);
+                self.r[0] = (self.r[0] & 0xff00) | byte as u16;
+                self.append_output(byte)?;
+                output(byte)
+            }
+            0x02 => {
+                self.ah02_calls += 1;
+                let byte = self.r[2] as u8;
+                self.append_output(byte)?;
+                output(byte)
             }
             0x4c => {
                 self.ah4c_calls += 1;
@@ -199,7 +239,31 @@ impl Machine {
         }
     }
 
+    fn append_output(&mut self, byte: u8) -> Result<(), Error> {
+        if self.output_len == MAX_OUTPUT {
+            return Err(Error::OutputTooLarge);
+        }
+        self.output[self.output_len] = byte;
+        self.output_len += 1;
+        Ok(())
+    }
+
     pub fn run(&mut self) -> Result<ResultRecord, Error> {
+        self.run_with_io(|| Err(Error::InputTimeout), |_| Ok(()))
+    }
+
+    /// Execute the same bounded instruction stream while delegating DOS input
+    /// and output to a temporary host adapter. Waiting in `input` does not
+    /// increment the guest instruction count.
+    pub fn run_with_io<FIn, FOut>(
+        &mut self,
+        mut input: FIn,
+        mut output: FOut,
+    ) -> Result<ResultRecord, Error>
+    where
+        FIn: FnMut() -> Result<u8, Error>,
+        FOut: FnMut(u8) -> Result<(), Error>,
+    {
         while !self.terminated {
             if self.instructions >= self.budget {
                 return Err(Error::InstructionBudget);
@@ -302,7 +366,7 @@ impl Machine {
                 }
                 0xcd => {
                     let n = self.fetch()?;
-                    self.interrupt(n)?;
+                    self.interrupt_with_io(n, &mut input, &mut output)?;
                 }
                 0x50..=0x57 => {
                     let reg = (op - 0x50) as usize;
@@ -336,7 +400,10 @@ impl Machine {
             instructions: self.instructions,
             ax: self.ax(),
             ah09_calls: self.ah09_calls,
+            ah01_calls: self.ah01_calls,
+            ah02_calls: self.ah02_calls,
             ah4c_calls: self.ah4c_calls,
+            input_char: self.input_char,
         })
     }
 }
@@ -396,6 +463,69 @@ mod tests {
         let mut m = machine();
         m.load_com(&[0x0f]).unwrap();
         assert_eq!(m.run(), Err(Error::UnsupportedOpcode(0x0f)));
+    }
+
+    #[test]
+    fn ah01_returns_and_echoes_actual_host_input_without_spending_guest_budget() {
+        let mut m = machine();
+        m.load_com(&[0xb4, 0x01, 0xcd, 0x21, 0xb4, 0x4c, 0xcd, 0x21])
+            .unwrap();
+        let mut echoed = std::vec::Vec::new();
+        let result = m
+            .run_with_io(
+                || Ok(b'Q'),
+                |byte| {
+                    echoed.push(byte);
+                    Ok(())
+                },
+            )
+            .unwrap();
+        assert_eq!(result.instructions, 4);
+        assert_eq!(result.ah01_calls, 1);
+        assert_eq!(result.exit_code, b'Q');
+        assert_eq!(m.ax() & 0xff, b'Q' as u16);
+        assert_eq!(&m.output[..result.output_len], b"Q");
+        assert_eq!(echoed, b"Q");
+    }
+
+    #[test]
+    fn ah02_writes_dl_and_input_timeout_is_bounded_error() {
+        let mut m = machine();
+        m.load_com(&[0xb2, b'Z', 0xb4, 0x02, 0xcd, 0x21, 0xb4, 0x01, 0xcd, 0x21])
+            .unwrap();
+        let mut echoed = std::vec::Vec::new();
+        assert_eq!(
+            m.run_with_io(
+                || Err(Error::InputTimeout),
+                |byte| {
+                    echoed.push(byte);
+                    Ok(())
+                }
+            ),
+            Err(Error::InputTimeout)
+        );
+        assert_eq!(echoed, b"Z");
+        assert_eq!(&m.output[..m.output_len], b"Z");
+        assert_eq!(m.ah02_calls, 1);
+        assert_eq!(m.ah01_calls, 1);
+        assert_eq!(m.instructions, 5);
+    }
+
+    #[test]
+    fn interactive_r6_com_uses_actual_host_input_for_echo_and_output() {
+        let mut m = machine();
+        m.load_com(include_bytes!("../../specimens/retro-r6/interactive.com"))
+            .unwrap();
+        let result = m.run_with_io(|| Ok(b'A'), |_| Ok(())).unwrap();
+        assert_eq!(result.input_char, Some(b'A'));
+        assert_eq!(result.exit_code, 0);
+        assert_eq!(result.ah09_calls, 2);
+        assert_eq!(result.ah01_calls, 1);
+        assert_eq!(result.ah02_calls, 5);
+        assert_eq!(
+            &m.output[..result.output_len],
+            b"Press a key: A\r\nYou pressed: A\r\n"
+        );
     }
     #[test]
     fn instruction_budget_stops_loop() {

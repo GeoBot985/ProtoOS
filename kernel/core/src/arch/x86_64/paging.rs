@@ -12,6 +12,8 @@ const GUEST_RAM: u64 = 256 * 1024 * 1024;
 const MAP_ENTRIES: usize = (GUEST_RAM / TWO_MIB) as usize;
 const PHYS_MASK: u64 = 0x000f_ffff_ffff_f000;
 const RAMDISK_BASE: u64 = 0x0000_0200_0000_0000;
+const FRAMEBUFFER_BASE: u64 = 0x0000_0280_0000_0000;
+const FRAMEBUFFER_MAX_BYTES: u64 = 64 * 1024 * 1024;
 const RAMDISK_MAX_PAGES: usize = (64 * 1024 * 1024 / PAGE_SIZE) as usize;
 
 #[repr(C, align(4096))]
@@ -47,6 +49,7 @@ pub unsafe fn install(
     stack_len: u64,
     ramdisk_virtual: u64,
     ramdisk_len: u64,
+    framebuffer: Option<(u64, u64)>,
 ) -> Result<PagingReport, &'static str> {
     if kernel_offset & ((1 << 39) - 1) != 0 || ((kernel_offset >> 39) & 0x1ff) != 2 {
         return Err("unexpected bootloader kernel virtual offset");
@@ -72,6 +75,48 @@ pub unsafe fn install(
     if old_physical_entry & PRESENT == 0 || old_physical_entry & USER != 0 {
         return Err("bootloader physical-memory view is missing or user-accessible");
     }
+
+    // R6 may retain only the bootloader's known, fixed framebuffer subtree.
+    // Validate the complete exposed byte range before copying the mapping into
+    // the new root; no framebuffer pointer is dereferenced during validation.
+    let framebuffer_pml4_entry = if let Some((start, byte_len)) = framebuffer {
+        if start == 0 || byte_len == 0 || byte_len > FRAMEBUFFER_MAX_BYTES {
+            return Err("invalid or oversized R6 framebuffer range");
+        }
+        let end = start
+            .checked_add(byte_len)
+            .ok_or("R6 framebuffer range overflow")?;
+        let first_page = start & !(PAGE_SIZE - 1);
+        let last_page = (end - 1) & !(PAGE_SIZE - 1);
+        let framebuffer_index = ((start >> 39) & 0x1ff) as usize;
+        if start < FRAMEBUFFER_BASE
+            || framebuffer_index != ((FRAMEBUFFER_BASE >> 39) & 0x1ff) as usize
+            || ((end - 1) >> 39) & 0x1ff != framebuffer_index as u64
+        {
+            return Err("R6 framebuffer is outside its reserved bootloader mapping");
+        }
+        let entry = unsafe { old_root.add(framebuffer_index).read_volatile() };
+        if entry & PRESENT == 0 || entry & WRITABLE == 0 || entry & USER != 0 {
+            return Err("bootloader framebuffer root mapping is absent or unsafe");
+        }
+        let mut page = first_page;
+        loop {
+            let (writable, user, nx) =
+                mapping_permissions_for(page, previous_cr3, physical_offset)?;
+            if !writable || user || !nx {
+                return Err("bootloader framebuffer page is not writable, supervisor-only and NX");
+            }
+            if page == last_page {
+                break;
+            }
+            page = page
+                .checked_add(PAGE_SIZE)
+                .ok_or("R6 framebuffer page range overflow")?;
+        }
+        Some((framebuffer_index, entry))
+    } else {
+        None
+    };
 
     let ramdisk_physical_start =
         validate_ramdisk(ramdisk_virtual, ramdisk_len, previous_cr3, physical_offset)?;
@@ -181,6 +226,12 @@ pub unsafe fn install(
             .add(pml4_i)
             .write_volatile(stack_pdpt_phys | PRESENT | WRITABLE);
         root_ptr.add(128).write_volatile(old_physical_entry & !USER);
+        if let Some((index, entry)) = framebuffer_pml4_entry {
+            if index == 0 || index == 2 || index == 4 || index == pml4_i || index == 128 {
+                return Err("R6 framebuffer mapping conflicts with a reserved root entry");
+            }
+            root_ptr.add(index).write_volatile(entry);
+        }
         if ramdisk_len != 0 {
             root_ptr
                 .add(4)
@@ -404,6 +455,69 @@ pub fn mapping_permissions(virtual_address: u64) -> Result<(bool, bool, bool), &
             && pde & WRITABLE != 0
             && pte & WRITABLE != 0,
         pml4e & USER != 0 && pdpte & USER != 0 && pde & USER != 0 && pte & USER != 0,
+        pml4e & NX != 0 || pdpte & NX != 0 || pde & NX != 0 || pte & NX != 0,
+    ))
+}
+
+fn mapping_permissions_for(
+    virtual_address: u64,
+    cr3: u64,
+    physical_offset: u64,
+) -> Result<(bool, bool, bool), &'static str> {
+    let pml4 = phys_ptr::<u64>(physical_offset, cr3 & PHYS_MASK);
+    let pml4e = unsafe {
+        pml4.add(((virtual_address >> 39) & 0x1ff) as usize)
+            .read_volatile()
+    };
+    if pml4e & PRESENT == 0 {
+        return Err("framebuffer PML4 entry is absent");
+    }
+    let pdpt = phys_ptr::<u64>(physical_offset, pml4e & PHYS_MASK);
+    let pdpte = unsafe {
+        pdpt.add(((virtual_address >> 30) & 0x1ff) as usize)
+            .read_volatile()
+    };
+    if pdpte & PRESENT == 0 {
+        return Err("framebuffer PDPT entry is absent");
+    }
+    if pdpte & HUGE != 0 {
+        return Ok((
+            pml4e & WRITABLE != 0 && pdpte & WRITABLE != 0,
+            pml4e & USER != 0 || pdpte & USER != 0,
+            pml4e & NX != 0 || pdpte & NX != 0,
+        ));
+    }
+    let directory = phys_ptr::<u64>(physical_offset, pdpte & PHYS_MASK);
+    let pde = unsafe {
+        directory
+            .add(((virtual_address >> 21) & 0x1ff) as usize)
+            .read_volatile()
+    };
+    if pde & PRESENT == 0 {
+        return Err("framebuffer page-directory entry is absent");
+    }
+    if pde & HUGE != 0 {
+        return Ok((
+            pml4e & WRITABLE != 0 && pdpte & WRITABLE != 0 && pde & WRITABLE != 0,
+            pml4e & USER != 0 || pdpte & USER != 0 || pde & USER != 0,
+            pml4e & NX != 0 || pdpte & NX != 0 || pde & NX != 0,
+        ));
+    }
+    let table = phys_ptr::<u64>(physical_offset, pde & PHYS_MASK);
+    let pte = unsafe {
+        table
+            .add(((virtual_address >> 12) & 0x1ff) as usize)
+            .read_volatile()
+    };
+    if pte & PRESENT == 0 {
+        return Err("framebuffer page-table entry is absent");
+    }
+    Ok((
+        pml4e & WRITABLE != 0
+            && pdpte & WRITABLE != 0
+            && pde & WRITABLE != 0
+            && pte & WRITABLE != 0,
+        pml4e & USER != 0 || pdpte & USER != 0 || pde & USER != 0 || pte & USER != 0,
         pml4e & NX != 0 || pdpte & NX != 0 || pde & NX != 0 || pte & NX != 0,
     ))
 }
