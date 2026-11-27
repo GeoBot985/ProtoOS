@@ -1,0 +1,47 @@
+{
+  "schema": "protoos-r11-context-v1",
+  "source_sha": "a84b5278c89fd7763f2441be285a9d5487bbc08d",
+  "mode": "single-threaded bounded Retro experiment",
+  "entry": {
+    "linear_address": "0x40000000",
+    "observed_eip_at_completion_trap": "0x40000016",
+    "code_selector": "0x3b",
+    "code_descriptor": "DPL3, 32-bit compatibility code (L=0, D=1)",
+    "data_selector": "0x1b",
+    "observed_cpl": 3,
+    "completion_vector": "0x84"
+  },
+  "private_address_space": {
+    "cr3_at_user_entry": "0x001055000",
+    "cr3_at_cpl3_trap": "0x001055000",
+    "kernel_sentinel": "supervisor-only identity-mapped physical address seeded into test data",
+    "sentinel_unchanged": true
+  },
+  "mapping_permissions": {
+    "code": "user, present, read-execute, not writable",
+    "data": "user, present, read-write, NX",
+    "stack": "user, present, read-write, NX",
+    "stack_virtual_range": "0x40020000..0x40021000",
+    "stack_pointer_at_completion": "0x40020ff0",
+    "guard_page_before": "unmapped",
+    "guard_page_after": "unmapped",
+    "supervisor_mapping_user_bit": false
+  },
+  "application_result": {
+    "relocated_pointer": "0x40010008",
+    "operands": [17, 25],
+    "eax_at_completion": 42,
+    "private_data_result": 42,
+    "application_witness": "0x52313145"
+  },
+  "resource_accounting": {
+    "image_pages": 4,
+    "stack_pages": 1,
+    "page_size_bytes": 4096,
+    "image_and_stack_lease_bytes": 20480,
+    "post_cleanup_owned_frames": 0,
+    "post_cleanup_mapped_frames": 0,
+    "allocator_free_frames_before_and_after": "0xf99c"
+  },
+  "scope": "No process ABI, public syscall, scheduler, DOS service, DPMI, filesystem write path, or arbitrary LE compatibility claim"
+}
