@@ -1,0 +1,55 @@
+{
+  "host": {
+    "os": "Microsoft Windows 11 Pro",
+    "version": "10.0.26300",
+    "build": "26300",
+    "architecture": "64-bit"
+  },
+  "python": {
+    "version": "3.13.17",
+    "architecture": "64-bit"
+  },
+  "specimen": {
+    "name": "Original Doom 1.9 shareware DOOM.EXE",
+    "size_bytes": 709905,
+    "sha256": "b8020523561a5ad9706e009a52d61c578f37faafd85ac471962308406292ce27",
+    "location": "Outside Git; existing local E10 specimen path"
+  },
+  "e12_baseline": {
+    "commit": "260eb57bc4bda9b4940765aa8046675e2ec17ce1",
+    "unrelocated_object_sha256": {
+      "1": "79f9969d5a90213c39f8e22e6ee91a594233ed114effba8bf7a936c98f11ae74",
+      "2": "53e055d255a1fc77ff9b98a5b68f63e0583ec4e1ed89d3cd3bfd1b76fe606c34",
+      "3": "9018c96df1eecbbe18f07c6b198c2f6f537445ebf4ca2c84047670a16f344341"
+    },
+    "relocated_object_sha256": {
+      "1": "e46ca8056eec19a07f1c37d92e63f441ac060378f1f5fad2c8cb98323e6bd389",
+      "2": "53e055d255a1fc77ff9b98a5b68f63e0583ec4e1ed89d3cd3bfd1b76fe606c34",
+      "3": "2e71411a5a0cd78806f8be8443b225c64808284ae3e999744697485f0673c815"
+    }
+  },
+  "emulator": {
+    "name": "DOSBox-X",
+    "version": "2026.10.01",
+    "version_source": "Windows executable ProductVersion and FileVersion",
+    "executable_sha256": "5534a75e0bcb9c725af0f77ce6dec8db422c22552a3d1cacd68ed06badd02110d",
+    "release_archive_sha256": "3c50915e63aefe35777d65ebb4391a06b4a2c2342e4c75cbee6bbda4c6916e33",
+    "source_commit": "b6abbd5980a885f5f310a4088c59a8688d1b116c",
+    "configuration": "16 MiB emulated memory; sound and networking disabled; specimen directory read-only; loopback debugger MCP"
+  },
+  "capture_runs": [
+    {
+      "id": "capture-run1",
+      "debugger_started_utc": "2026-11-27T12:39:47Z",
+      "protected_state_capture_utc": "2026-11-27T12:43:08Z",
+      "working_directory": "Outside Git; local ProtoOS E13 evidence cache"
+    },
+    {
+      "id": "run3",
+      "debugger_started_utc": "2026-11-27T12:57:11Z",
+      "protected_state_capture_utc": "2026-11-27T12:57:58Z",
+      "working_directory": "Outside Git; local ProtoOS E13 evidence cache"
+    }
+  ],
+  "scope": "Host-only DOSBox-X inspection. No ProtoOS kernel/QEMU execution, no Actions, no game/WAD files committed."
+}
