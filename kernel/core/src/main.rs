@@ -45,7 +45,8 @@ compile_error!("R5, R6 and R7 are independent Retro test modes");
             feature = "r2-invalid-selector",
             feature = "r2-invalid-entry",
             feature = "r2-wrong-result",
-            feature = "r8"
+            feature = "r8",
+            feature = "r11"
         ))
     )
 ))]
@@ -73,12 +74,28 @@ compile_error!("select exactly one R2 test mode");
         feature = "r5",
         feature = "r6",
         feature = "r7",
-        feature = "r10"
+        feature = "r10",
+        feature = "r11"
     )
 ))]
 compile_error!("R8 is an isolated Retro execution mode");
-#[cfg(all(feature = "r10", any(feature = "r8", feature = "r2", feature = "r3", feature = "r4", feature = "r5", feature = "r6", feature = "r7", feature = "m04", feature = "m03-standard", feature = "m03-idle", feature = "m03-fault", feature = "s01", feature = "s01-g0", feature = "s01-mbr", feature = "s01-negative", feature = "s01-mbr-negative")))]
+#[cfg(all(feature = "r10", not(feature = "r11"), any(feature = "r8", feature = "r2", feature = "r3", feature = "r4", feature = "r5", feature = "r6", feature = "r7", feature = "m04", feature = "m03-standard", feature = "m03-idle", feature = "m03-fault", feature = "s01", feature = "s01-g0", feature = "s01-mbr", feature = "s01-negative", feature = "s01-mbr-negative")))]
 compile_error!("R10 is an isolated Retro test mode");
+#[cfg(any(
+    all(feature = "r11", not(any(feature = "r11-positive", feature = "r11-wrong-result", feature = "r11-code-page-write", feature = "r11-kernel-read", feature = "r11-kernel-write", feature = "r11-data-exec", feature = "r11-invalid-relocation", feature = "r11-offset16", feature = "r11-invalid-entry", feature = "r11-fail-after-map"))),
+    all(feature = "r11-positive", any(feature = "r11-wrong-result", feature = "r11-code-page-write", feature = "r11-kernel-read", feature = "r11-kernel-write", feature = "r11-data-exec", feature = "r11-invalid-relocation", feature = "r11-offset16", feature = "r11-invalid-entry", feature = "r11-fail-after-map")),
+    all(feature = "r11-wrong-result", any(feature = "r11-code-page-write", feature = "r11-kernel-read", feature = "r11-kernel-write", feature = "r11-data-exec", feature = "r11-invalid-relocation", feature = "r11-offset16", feature = "r11-invalid-entry", feature = "r11-fail-after-map")),
+    all(feature = "r11-code-page-write", any(feature = "r11-kernel-read", feature = "r11-kernel-write", feature = "r11-data-exec", feature = "r11-invalid-relocation", feature = "r11-offset16", feature = "r11-invalid-entry", feature = "r11-fail-after-map")),
+    all(feature = "r11-kernel-read", any(feature = "r11-kernel-write", feature = "r11-data-exec", feature = "r11-invalid-relocation", feature = "r11-offset16", feature = "r11-invalid-entry", feature = "r11-fail-after-map")),
+    all(feature = "r11-kernel-write", any(feature = "r11-data-exec", feature = "r11-invalid-relocation", feature = "r11-offset16", feature = "r11-invalid-entry", feature = "r11-fail-after-map")),
+    all(feature = "r11-data-exec", any(feature = "r11-invalid-relocation", feature = "r11-offset16", feature = "r11-invalid-entry", feature = "r11-fail-after-map")),
+    all(feature = "r11-invalid-relocation", any(feature = "r11-offset16", feature = "r11-invalid-entry", feature = "r11-fail-after-map")),
+    all(feature = "r11-offset16", any(feature = "r11-invalid-entry", feature = "r11-fail-after-map")),
+    all(feature = "r11-invalid-entry", feature = "r11-fail-after-map")
+))]
+compile_error!("select exactly one R11 execution mode");
+#[cfg(all(feature = "r11", any(feature = "m03-standard", feature = "m03-idle", feature = "m03-fault", feature = "m04", feature = "s01-g0", feature = "s01", feature = "s01-mbr", feature = "s01-negative", feature = "s01-mbr-negative", feature = "r3", feature = "r4", feature = "r5", feature = "r6", feature = "r7", feature = "r8")))]
+compile_error!("R11 is an isolated Retro execution mode");
 #[cfg(any(
     all(
         feature = "r3",
@@ -725,7 +742,7 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
 
     #[cfg(all(
         feature = "r2",
-        not(any(feature = "r3", feature = "r4", feature = "r8"))
+        not(any(feature = "r3", feature = "r4", feature = "r8", feature = "r11"))
     ))]
     {
         serial::line("M01|BOOT|SERIAL_OK");
@@ -734,7 +751,7 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
 
     #[cfg(all(
         feature = "r2",
-        not(any(feature = "r3", feature = "r4", feature = "r8"))
+        not(any(feature = "r3", feature = "r4", feature = "r8", feature = "r11"))
     ))]
     arch::x86_64::r2::run(user_contexts, kernel_root);
 

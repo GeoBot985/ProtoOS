@@ -59,7 +59,16 @@ pub unsafe fn enter_r3(entry: u32, stack: u32) {
     }
 }
 
-#[cfg(any(feature = "r3", feature = "r4"))]
+/// Enter one bounded R11 LE image through the existing compatibility-mode
+/// transition. This remains a private Retro experiment path, not an ABI.
+#[cfg(feature = "r11")]
+pub unsafe fn enter_r11(entry: u32, stack: u32) {
+    unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(1) };
+    unsafe { exceptions::enter_r2_compat32(entry, stack, COMPAT_CODE) };
+    unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(0) };
+}
+
+#[cfg(any(feature = "r3", feature = "r4", feature = "r11"))]
 pub fn compat_return_valid(expected_cr3: u64) -> bool {
     let cs: u16;
     let ds: u16;
@@ -570,6 +579,11 @@ fn fail(reason: &'static str) -> ! {
 
 #[unsafe(no_mangle)]
 extern "C" fn r2_exception_dispatch(frame: *const u64) {
+    #[cfg(feature = "r11")]
+    if super::r11::active() {
+        super::r11::dispatch(frame);
+        return;
+    }
     #[cfg(feature = "r8")]
     if super::r8::active() {
         super::r8::dispatch(frame);

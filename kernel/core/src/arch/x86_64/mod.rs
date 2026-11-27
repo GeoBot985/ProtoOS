@@ -22,6 +22,8 @@ pub mod r7;
 pub mod r8;
 #[cfg(feature = "r10")]
 pub mod r10;
+#[cfg(feature = "r11")]
+pub mod r11;
 #[cfg(any(
     feature = "s01",
     feature = "s01-mbr",

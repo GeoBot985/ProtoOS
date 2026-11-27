@@ -7,8 +7,10 @@ use crate::{
 };
 use le32::{
     IMAGE_BASE, MAX_FIXUPS, MAX_IMAGE_BYTES, MAX_OBJECTS, MAX_PAGES, OBJECT_SLOT_BYTES,
-    PAGE_SIZE as LE_PAGE, Plan,
+    Plan,
 };
+#[cfg(not(feature = "r11"))]
+use le32::PAGE_SIZE as LE_PAGE;
 
 const PRESENT: u64 = 1;
 const WRITABLE: u64 = 2;
@@ -21,19 +23,30 @@ static mut PDPT: Table = Table([0; 512]);
 static mut PD: Table = Table([0; 512]);
 static mut PT: Table = Table([0; 512]);
 static mut STAGING: [[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS] = [[0; MAX_IMAGE_BYTES]; MAX_OBJECTS];
+const R11_STACK_VA: u32 = IMAGE_BASE + 0x2_0000;
+const R11_STACK_SLOT: usize = (R11_STACK_VA >> 12) as usize & 0x1ff;
 
 pub fn run(kernel_root: u64) -> ! {
+    #[cfg(not(feature = "r11"))]
     crate::serial::line("R10|START");
+    #[cfg(feature = "r11")]
+    crate::serial::line("R11|START");
     let input = match unsafe { super::m04::read_r3_payload() } {
         Ok(bytes) => bytes,
         Err(_) => fail("fw_cfg test image unavailable"),
     };
+    #[cfg(not(feature = "r11"))]
     crate::serial::hex("R10|INPUT|BYTES|", input.len() as u64);
+    #[cfg(feature = "r11")]
+    crate::serial::hex("R11|INPUT|BYTES|", input.len() as u64);
     let plan = match le32::parse(input) {
         Ok(p) => p,
         Err(e) => reject(e),
     };
+    #[cfg(not(feature = "r11"))]
     crate::serial::line("R10|LE|SUPPORTED-SUBSET|PASS");
+    #[cfg(feature = "r11")]
+    crate::serial::line("R11|LE|SUPPORTED-SUBSET|PASS");
     crate::serial::hex("R10|OBJECTS|COUNT|", plan.object_count as u64);
     crate::serial::hex(
         "R10|RESOURCE|STAGING-BYTES|",
@@ -58,6 +71,13 @@ pub fn run(kernel_root: u64) -> ! {
         physical(core::ptr::addr_of!(PT) as u64),
     ];
     paging::seed_supervisor_entries(root);
+    #[cfg(feature = "r11")]
+    unsafe {
+        pdpt.write_volatile(match paging::supervisor_identity_pdpt_entry_zero() {
+            Ok(entry) => entry,
+            Err(_) => fail("R11 supervisor identity mapping unavailable"),
+        });
+    }
     unsafe {
         root.write_volatile(table_phys[1] | PRESENT | WRITABLE | USER);
         pdpt.add(1)
@@ -116,6 +136,11 @@ pub fn run(kernel_root: u64) -> ! {
                 source.len(),
             )
         };
+    }
+    #[cfg(feature = "r11")]
+    if super::r11::seed_test_pointer(&plan, core::ptr::addr_of_mut!(STAGING)).is_err() {
+        cleanup(&leases, kernel_root);
+        fail("R11 supervisor-sentinel test setup failed")
     }
     crate::serial::line("R10|COPY|INITIALIZED|PASS");
     if plan.initialized_bytes != 8192 || plan.zero_bytes != 8192 {
@@ -238,12 +263,19 @@ pub fn run(kernel_root: u64) -> ! {
     }
     crate::serial::line("R10|MAPPING|PRIVATE-USER-RANGE|PASS");
     crate::serial::line("R10|PERMISSIONS|CODE-RX-DATA-RW-NX|PASS");
+    #[cfg(feature = "r11")]
+    super::r11::run_mapped(plan, &leases, kernel_root, root_phys, before);
+    #[cfg(not(feature = "r11"))]
     paging::activate(root_phys);
+    #[cfg(not(feature = "r11"))]
     let entry = plan.entry_address as *const u8;
+    #[cfg(not(feature = "r11"))]
     let entry_ok = unsafe { core::slice::from_raw_parts(entry, 8) } == b"R10-NOEX";
+    #[cfg(not(feature = "r11"))]
     let mut relocated = patch_count == 2
         && patches[..patch_count].contains(&(1, 4094, IMAGE_BASE + OBJECT_SLOT_BYTES + 8))
         && patches[..patch_count].contains(&(2, 20, IMAGE_BASE + OBJECT_SLOT_BYTES + 40));
+    #[cfg(not(feature = "r11"))]
     for &(obj, off, value) in &patches[..patch_count] {
         let va = IMAGE_BASE + ((obj as u32 - 1) * OBJECT_SLOT_BYTES) + off;
         let bytes = va as *const u8;
@@ -259,11 +291,14 @@ pub fn run(kernel_root: u64) -> ! {
             relocated = false
         }
     }
+    #[cfg(not(feature = "r11"))]
     let zero_va = IMAGE_BASE + OBJECT_SLOT_BYTES + LE_PAGE as u32;
+    #[cfg(not(feature = "r11"))]
     let zero_ok = unsafe { core::slice::from_raw_parts(zero_va as *const u8, LE_PAGE) }
         .iter()
         .all(|b| *b == 0);
     paging::activate(kernel_root);
+    #[cfg(not(feature = "r11"))]
     if !entry_ok || !relocated || !zero_ok {
         cleanup(&leases, kernel_root);
         fail("mapped image content verification failed")
@@ -278,6 +313,129 @@ pub fn run(kernel_root: u64) -> ! {
     crate::serial::line("R10|CLEANUP|NO-LEAK|PASS");
     crate::serial::line("R10|RESULT|PASS");
     crate::exit_qemu(0x10)
+}
+
+/// Adds the R11 user stack to the already validated private R10 map.
+#[cfg(feature = "r11")]
+pub fn map_r11_stack(lease: Lease) -> Result<(), &'static str> {
+    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let leaf = unsafe { pt.add(R11_STACK_SLOT) };
+    if unsafe { leaf.read_volatile() } & PRESENT != 0 {
+        return Err("R11 stack slot is already mapped");
+    }
+    memory::validate_map(lease).map_err(|_| "R11 stack lease is not available for mapping")?;
+    let pte = lease.frame as u64 * PAGE_SIZE | PRESENT | USER | WRITABLE | NX;
+    unsafe { leaf.write_volatile(pte) };
+    if memory::mark_mapped(lease, true).is_err() {
+        unsafe { leaf.write_volatile(0) };
+        return Err("R11 stack lease mapping ownership update failed");
+    }
+    Ok(())
+}
+
+#[cfg(feature = "r11")]
+pub fn r11_stack_pte() -> u64 {
+    let pt = unsafe { core::ptr::addr_of!(PT.0).cast::<u64>() };
+    unsafe { pt.add(R11_STACK_SLOT).read_volatile() }
+}
+
+#[cfg(feature = "r11")]
+pub fn r11_leaf_pte(va: u32) -> u64 {
+    let pt = unsafe { core::ptr::addr_of!(PT.0).cast::<u64>() };
+    unsafe { pt.add(((va >> 12) & 0x1ff) as usize).read_volatile() }
+}
+
+#[cfg(feature = "r11")]
+pub fn r11_supervisor_pdpt_zero() -> u64 {
+    let pdpt = unsafe { core::ptr::addr_of!(PDPT.0).cast::<u64>() };
+    unsafe { pdpt.read_volatile() }
+}
+
+/// Tear down the feature-local user mappings while their root is active,
+/// invalidate translations, restore the kernel root, then release leases.
+#[cfg(feature = "r11")]
+pub fn cleanup_r11(
+    plan: &Plan,
+    leases: &[Option<Lease>; MAX_PAGES],
+    stack: Lease,
+    kernel_root: u64,
+    root_phys: u64,
+) -> Result<(), &'static str> {
+    paging::activate(root_phys);
+    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    for page in &plan.pages[..plan.page_count] {
+        let va = IMAGE_BASE
+            + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES)
+            + page.object_offset;
+        let slot = ((va >> 12) & 0x1ff) as usize;
+        let leaf = unsafe { pt.add(slot) };
+        if unsafe { leaf.read_volatile() } & PRESENT == 0 {
+            return Err("R11 image mapping disappeared before cleanup");
+        }
+        unsafe { leaf.write_volatile(0) };
+        unsafe { core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags)) };
+    }
+    let stack_leaf = unsafe { pt.add(R11_STACK_SLOT) };
+    if unsafe { stack_leaf.read_volatile() } & PRESENT == 0 {
+        return Err("R11 stack mapping disappeared before cleanup");
+    }
+    unsafe { stack_leaf.write_volatile(0) };
+    unsafe { core::arch::asm!("invlpg [{}]", in(reg) R11_STACK_VA as u64, options(nostack, preserves_flags)) };
+    paging::activate(kernel_root);
+
+    let mut release_failed = false;
+    for lease in leases.iter().flatten().copied().chain(core::iter::once(stack)) {
+        if memory::mark_mapped(lease, false).is_err() {
+            release_failed = true;
+            continue;
+        }
+        if memory::release(lease).is_err() {
+            release_failed = true;
+        }
+    }
+    if release_failed {
+        Err("R11 failed to return one or more unmapped frame leases")
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(feature = "r11")]
+pub fn cleanup_r11_images(
+    plan: &Plan,
+    leases: &[Option<Lease>; MAX_PAGES],
+    kernel_root: u64,
+    root_phys: u64,
+) -> Result<(), &'static str> {
+    paging::activate(root_phys);
+    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    for page in &plan.pages[..plan.page_count] {
+        let va = IMAGE_BASE
+            + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES)
+            + page.object_offset;
+        let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize) };
+        if unsafe { leaf.read_volatile() } & PRESENT == 0 {
+            return Err("R11 image mapping disappeared before rollback");
+        }
+        unsafe { leaf.write_volatile(0) };
+        unsafe { core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags)) };
+    }
+    paging::activate(kernel_root);
+    let mut release_failed = false;
+    for lease in leases.iter().flatten().copied() {
+        if memory::mark_mapped(lease, false).is_err() {
+            release_failed = true;
+            continue;
+        }
+        if memory::release(lease).is_err() {
+            release_failed = true;
+        }
+    }
+    if release_failed {
+        Err("R11 image rollback could not return every frame lease")
+    } else {
+        Ok(())
+    }
 }
 
 fn permissions_valid(
@@ -295,6 +453,8 @@ fn permissions_valid(
             || pdpt.add(1).read_volatile() & (PRESENT | WRITABLE | USER)
                 != PRESENT | WRITABLE | USER
             || pd.read_volatile() & (PRESENT | WRITABLE | USER) != PRESENT | WRITABLE | USER
+            || (cfg!(feature = "r11")
+                && (pdpt.read_volatile() & PRESENT == 0 || pdpt.read_volatile() & USER != 0))
     } {
         return false;
     }
@@ -352,7 +512,11 @@ fn reject(e: le32::Error) -> ! {
         le32::Error::RelocationBounds => "RELOCATION-DESTINATION",
         le32::Error::RelocationOverlap => "RELOCATION-OVERLAP",
     };
+    #[cfg(not(feature = "r11"))]
     crate::serial::line("R10|IMAGE|REJECTED");
+    #[cfg(feature = "r11")]
+    crate::serial::line("R11|IMAGE|REJECTED");
+    #[cfg(not(feature = "r11"))]
     crate::serial::line(match text {
         "SIGNATURE" => "R10|ERROR|SIGNATURE",
         "TRUNCATED" => "R10|ERROR|TRUNCATED",
@@ -371,8 +535,33 @@ fn reject(e: le32::Error) -> ! {
         "RELOCATION-DESTINATION" => "R10|ERROR|RELOCATION-DESTINATION",
         _ => "R10|ERROR|RELOCATION-OVERLAP",
     });
+    #[cfg(feature = "r11")]
+    crate::serial::line(match text {
+        "SIGNATURE" => "R11|ERROR|SIGNATURE",
+        "TRUNCATED" => "R11|ERROR|TRUNCATED",
+        "HEADER" => "R11|ERROR|HEADER",
+        "UNSUPPORTED-FEATURE" => "R11|ERROR|UNSUPPORTED-FEATURE",
+        "LIMIT" => "R11|ERROR|LIMIT",
+        "BOUNDS" => "R11|ERROR|BOUNDS",
+        "OVERFLOW" => "R11|ERROR|OVERFLOW",
+        "OBJECT" => "R11|ERROR|OBJECT",
+        "OVERLAP" => "R11|ERROR|OVERLAP",
+        "PAGE" => "R11|ERROR|PAGE",
+        "ENTRY" => "R11|ERROR|ENTRY",
+        "OFFSET16-UNSUPPORTED" => "R11|ERROR|OFFSET16-UNSUPPORTED",
+        "RELOCATION-UNSUPPORTED" => "R11|ERROR|RELOCATION-UNSUPPORTED",
+        "RELOCATION-TARGET" => "R11|ERROR|RELOCATION-TARGET",
+        "RELOCATION-DESTINATION" => "R11|ERROR|RELOCATION-DESTINATION",
+        _ => "R11|ERROR|RELOCATION-OVERLAP",
+    });
+    #[cfg(not(feature = "r11"))]
     crate::serial::line("R10|REJECT|NO-ALLOCATION|PASS");
+    #[cfg(feature = "r11")]
+    crate::serial::line("R11|REJECT|NO-ALLOCATION|PASS");
+    #[cfg(not(feature = "r11"))]
     crate::serial::line("R10|RESULT|PASS");
+    #[cfg(feature = "r11")]
+    crate::serial::line("R11|RESULT|PASS");
     crate::exit_qemu(0x10)
 }
 fn fail(_: &'static str) -> ! {
