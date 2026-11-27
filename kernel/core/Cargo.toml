@@ -9,6 +9,7 @@ m03-standard = []
 m03-idle = []
 m03-fault = []
 m04 = []
+gui = ["dep:protoos-gui"]
 s01-g0 = []
 s01 = []
 s01-mbr = []
@@ -71,3 +72,4 @@ protoos-fwcfg = { path = "../../fwcfg" }
 protoos-fat-ro = { path = "../../fat" }
 protoos-pe32 = { path = "../../pe32", default-features = false, optional = true }
 protoos-dos16 = { path = "../../dos16", optional = true }
+protoos-gui = { path = "../../gui", default-features = false, optional = true }

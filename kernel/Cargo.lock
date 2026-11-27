@@ -142,6 +142,7 @@ dependencies = [
  "protoos-elf64",
  "protoos-fat-ro",
  "protoos-fwcfg",
+ "protoos-gui",
  "protoos-pe32",
 ]
 
@@ -225,6 +226,10 @@ version = "0.1.0"
 
 [[package]]
 name = "protoos-fwcfg"
+version = "0.1.0"
+
+[[package]]
+name = "protoos-gui"
 version = "0.1.0"
 
 [[package]]

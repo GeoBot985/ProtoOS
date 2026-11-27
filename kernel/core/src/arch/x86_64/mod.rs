@@ -1,11 +1,17 @@
 pub mod boot;
 pub mod contexts;
 pub mod exceptions;
+#[cfg(feature = "gui")]
+pub mod gui;
 pub mod m02;
 pub mod m03;
 pub mod m04;
 pub mod memory;
 pub mod paging;
+#[cfg(feature = "r10")]
+pub mod r10;
+#[cfg(feature = "r11")]
+pub mod r11;
 #[cfg(feature = "r2")]
 pub mod r2;
 #[cfg(feature = "r3")]
@@ -20,10 +26,6 @@ pub mod r6;
 pub mod r7;
 #[cfg(feature = "r8")]
 pub mod r8;
-#[cfg(feature = "r10")]
-pub mod r10;
-#[cfg(feature = "r11")]
-pub mod r11;
 #[cfg(any(
     feature = "s01",
     feature = "s01-mbr",
