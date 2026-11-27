@@ -118,6 +118,9 @@ def main() -> int:
     cache.mkdir(parents=True, exist_ok=True)
     args.evidence_dir.mkdir(parents=True, exist_ok=True)
     (cache / "specimens").mkdir(parents=True, exist_ok=True)
+    llvm_root = Path(os.environ.get("PROTOOS_LLVM_ROOT", Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/LLVM/bin"))
+    clang = tool("clang", llvm_root / "clang.exe")
+    lld = tool("ld.lld", llvm_root / "ld.lld.exe")
     nasm = tool("nasm", Path(os.environ.get("LOCALAPPDATA", "")) / "ProtoOS/tools/nasm-2.16.01/nasm.exe")
     nasm_version = subprocess.check_output([nasm, "-v"], text=True).strip()
     if "2.16.01" not in nasm_version:
@@ -158,9 +161,12 @@ def main() -> int:
                    "rustup_toolchain": env.get("RUSTUP_TOOLCHAIN"), "source_sha": env["PROTOOS_M01_SOURCE_SHA"],
                    "rustc": subprocess.check_output(["rustc", "--version", "--verbose"], text=True).strip(),
                    "cargo": subprocess.check_output(["cargo", "--version"], text=True).strip(),
-                   "clang": subprocess.check_output(["clang", "--version"], text=True).splitlines()[0],
-                   "lld": subprocess.check_output(["ld.lld", "--version"], text=True).strip(),
+                   "clang": subprocess.check_output([clang, "--version"], text=True).splitlines()[0],
+                   "clang_path": clang,
+                   "lld": subprocess.check_output([lld, "--version"], text=True).strip(),
+                   "lld_path": lld,
                    "host": subprocess.check_output(["cmd", "/c", "ver"], text=True).strip(),
+                   "clang_sha256": sha(Path(clang)), "lld_sha256": sha(Path(lld)),
                    "nasm_sha256": sha(Path(nasm)), "qemu_sha256": sha(Path(qemu))}
     (args.evidence_dir / "environment.json").write_text(json.dumps(environment, indent=2) + "\n", encoding="utf-8")
     modes = [args.suite] if args.suite != "all" else list(CASES)
