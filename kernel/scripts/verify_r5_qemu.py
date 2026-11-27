@@ -84,14 +84,16 @@ def validate(mode: str, serial: str, exit_code: int, image: Path, payload: Path,
                     and runtime_memory_bytes is not None
                     and 1_048_576 <= runtime_memory_bytes <= 1_052_672)
         markers_ok = exact_markers["R5|SCENARIO|PASS"] == 1 and exact_markers["R5|SCENARIO|REJECT|PASS"] == 0
-        resource_ok = exact_markers["R5|RESOURCE|CLEAN|PASS"] == 1
+        resource_ok = (exact_markers["R5|RESOURCE|CLEAN|PASS"] == 1
+                       and "R5|RESOURCE|CLEAN|FAIL" not in serial)
         passed = exit_code == expected_exit and output_ok and result_ok and markers_ok and resource_ok
     else:
         output_ok = "Hello from ProtoOS DOS" not in serial
         result_ok = f"R5|DOS|REJECT|BEGIN\n{expected_marker}\n" in serial
         result_ok = result_ok and serial.count("R5|DOS|SUCCESS_MARKER|ABSENT") == 1
         markers_ok = exact_markers["R5|SCENARIO|REJECT|PASS"] == 1 and exact_markers["R5|SCENARIO|PASS"] == 0
-        resource_ok = "R5|RESOURCE|CLEAN|PASS" in serial or expected_marker == "INPUT_REJECTED"
+        resource_ok = (exact_markers["R5|RESOURCE|CLEAN|PASS"] == 1
+                       and "R5|RESOURCE|CLEAN|FAIL" not in serial)
         passed = exit_code == expected_exit and output_ok and result_ok and markers_ok and resource_ok
     return {"schema": "protoos-r5-qemu-run-v1", "mode": mode, "run": run,
             "source_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
@@ -159,8 +161,8 @@ def main() -> int:
     environment = {"python": sys.version, "python_executable": sys.executable,
                    "nasm": nasm_version, "nasm_path": nasm, "qemu": qemu_version, "qemu_path": qemu,
                    "rustup_toolchain": env.get("RUSTUP_TOOLCHAIN"), "source_sha": env["PROTOOS_M01_SOURCE_SHA"],
-                   "rustc": subprocess.check_output(["rustc", "--version", "--verbose"], text=True).strip(),
-                   "cargo": subprocess.check_output(["cargo", "--version"], text=True).strip(),
+                   "rustc": subprocess.check_output(["rustc", "--version", "--verbose"], text=True, env=env).strip(),
+                   "cargo": subprocess.check_output(["cargo", "--version"], text=True, env=env).strip(),
                    "clang": subprocess.check_output([clang, "--version"], text=True).splitlines()[0],
                    "clang_path": clang,
                    "lld": subprocess.check_output([lld, "--version"], text=True).strip(),

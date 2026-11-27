@@ -8,14 +8,14 @@ pub fn run(_kernel_root: u64) -> ! {
     let before = super::memory::counts();
     let payload = match unsafe { super::m04::read_r3_payload() } {
         Ok(bytes) if !bytes.is_empty() => bytes,
-        _ => reject("INPUT_REJECTED"),
+        _ => reject("INPUT_REJECTED", before),
     };
     let machine = unsafe { &mut *core::ptr::addr_of_mut!(MACHINE) };
     if let Err(error) = machine.load_com(payload) {
-        report_error(error, machine);
+        report_error(error, machine, before);
     }
     if !machine.verify_loaded_com(payload) {
-        reject("LOADED_BYTES_MISMATCH");
+        reject("LOADED_BYTES_MISMATCH", before);
     }
     crate::serial::line("R5|DOS|LOAD|MATCH|PASS");
     crate::serial::hex("R5|DOS|BYTES|", payload.len() as u64);
@@ -30,7 +30,7 @@ pub fn run(_kernel_root: u64) -> ! {
         Ok(result) => {
             let text = match core::str::from_utf8(&machine.output[..result.output_len]) {
                 Ok(text) => text,
-                Err(_) => reject("OUTPUT_NOT_UTF8"),
+                Err(_) => reject("OUTPUT_NOT_UTF8", before),
             };
             crate::serial::line("R5|DOS|OUTPUT|BEGIN");
             crate::serial::line(text);
@@ -46,21 +46,21 @@ pub fn run(_kernel_root: u64) -> ! {
                 || result.ah09_calls != 1
                 || result.ah4c_calls != 1
             {
-                reject("SPECIMEN_RESULT");
+                reject("SPECIMEN_RESULT", before);
             }
             if super::memory::counts() != before {
-                reject("RESOURCE_LEAK");
+                reject("RESOURCE_LEAK", before);
             }
             crate::serial::line("R5|DOS|RETURNED_TO_PROTOOS|PASS");
             crate::serial::line("R5|RESOURCE|CLEAN|PASS");
             crate::serial::line("R5|SCENARIO|PASS");
             crate::exit_qemu(0x10)
         }
-        Err(error) => report_error(error, machine),
+        Err(error) => report_error(error, machine, before),
     }
 }
 
-fn report_error(error: Error, machine: &Machine) -> ! {
+fn report_error(error: Error, machine: &Machine, before: (usize, usize, usize)) -> ! {
     let (name, code) = match error {
         Error::Empty => ("EMPTY", 1),
         Error::TooLarge => ("TOO_LARGE", 2),
@@ -82,16 +82,24 @@ fn report_error(error: Error, machine: &Machine) -> ! {
     crate::serial::hex("R5|DOS|ERROR|", code);
     crate::serial::hex("R5|DOS|INSTRUCTIONS|", machine.instruction_count() as u64);
     crate::serial::line("R5|DOS|SUCCESS_MARKER|ABSENT");
-    crate::serial::line("R5|RESOURCE|CLEAN|PASS");
+    report_resource_cleanup(before);
     crate::serial::line("R5|SCENARIO|REJECT|PASS");
     crate::exit_qemu(0x11)
 }
 
-fn reject(reason: &str) -> ! {
+fn reject(reason: &str, before: (usize, usize, usize)) -> ! {
     crate::serial::line("R5|DOS|REJECT|BEGIN");
     crate::serial::line(reason);
     crate::serial::line("R5|DOS|SUCCESS_MARKER|ABSENT");
-    crate::serial::line("R5|RESOURCE|CLEAN|PASS");
+    report_resource_cleanup(before);
     crate::serial::line("R5|SCENARIO|REJECT|PASS");
     crate::exit_qemu(0x11)
+}
+
+fn report_resource_cleanup(before: (usize, usize, usize)) {
+    if super::memory::counts() == before {
+        crate::serial::line("R5|RESOURCE|CLEAN|PASS");
+    } else {
+        crate::serial::line("R5|RESOURCE|CLEAN|FAIL");
+    }
 }
