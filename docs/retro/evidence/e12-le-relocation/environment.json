@@ -1,0 +1,24 @@
+{
+  "experiment": "ProtoOS E12",
+  "source_base": "eced56439d48af427ca853d1b2192857b9c0c557",
+  "host": {
+    "os": "Microsoft Windows 11 Pro",
+    "version": "10.0.26300",
+    "build": "26300",
+    "architecture": "AMD64",
+    "python": "3.13.17",
+    "python_command": "py -3.13"
+  },
+  "specimen": {
+    "filename": "DOOM.EXE",
+    "size_bytes": 709905,
+    "sha256": "b8020523561a5ad9706e009a52d61c578f37faafd85ac471962308406292ce27",
+    "repository_inclusion": "Excluded; remained outside Git"
+  },
+  "execution": {
+    "game_code_executed": false,
+    "reconstructed_code_executed": false,
+    "qemu_used": false,
+    "github_actions_triggered": false
+  }
+}
