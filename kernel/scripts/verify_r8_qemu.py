@@ -6,12 +6,13 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import shutil
 import subprocess
 import sys
 import time
 
-from protoos_native_toolchain import WINDOWS_NATIVE
+from protoos_native_toolchain import WINDOWS_NATIVE, verify_qemu_version
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
@@ -69,6 +70,20 @@ def main() -> None:
     require(nasm is not None and qemu is not None, "NASM and QEMU must be available on PATH")
     nasm_version = subprocess.check_output([nasm, "-v"], text=True).strip()
     require(nasm_version == "NASM version 2.16.01 compiled on Dec 21 2022", f"expected pinned NASM 2.16.01, got: {nasm_version}")
+    qemu_version = verify_qemu_version(subprocess.check_output([qemu, "--version"], text=True).splitlines()[0])
+    rustc, cargo = shutil.which("rustc"), shutil.which("cargo")
+    require(rustc is not None and cargo is not None, "Rust and Cargo must be available on PATH")
+    environment = {
+        "schema": "protoos-r8-environment-v1", "source_sha": args.source_sha,
+        "host": platform.platform(), "python": sys.version,
+        "rustc": subprocess.check_output([rustc, "--version", "--verbose"], text=True),
+        "cargo": subprocess.check_output([cargo, "--version"], text=True).strip(),
+        "nasm": nasm_version, "qemu": qemu_version,
+        "executables": {name: {"path": str(Path(path).resolve()), "sha256": sha256(Path(path))}
+                        for name, path in (("rustc", rustc), ("cargo", cargo), ("nasm", nasm), ("qemu-system-x86_64", qemu))},
+        "execution_environment": "native Windows / QEMU 11.1 experimental evidence" if WINDOWS_NATIVE else "Linux/QEMU",
+    }
+    (evidence / "environment.json").write_text(json.dumps(environment, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     results = []
     for mode, source_name in (("r8-positive", "native.asm"), ("r8-fault-code-write", "fault-code-write.asm")):
         source = SPECIMENS / source_name
@@ -113,7 +128,7 @@ def main() -> None:
                   "execution_environment": "native Windows / QEMU 11.1 experimental evidence" if WINDOWS_NATIVE else "Linux/QEMU",
                   "commands": {"assemble": asm, "build": [sys.executable, str(SCRIPTS / "build.py"), "--mode", mode], "qemu": command},
                   "nasm_version": nasm_version,
-                  "qemu_version": subprocess.check_output([qemu, "--version"], text=True).splitlines()[0],
+                  "qemu_version": qemu_version,
                   "fixture": {"path": str(fixture), "bytes": fixture.stat().st_size, "sha256": sha256(fixture)},
                   "image": {"path": str(image), "bytes": image.stat().st_size, "sha256": sha256(image)},
                   "timeout_seconds": args.timeout, "elapsed_ns": time.perf_counter_ns() - started,
