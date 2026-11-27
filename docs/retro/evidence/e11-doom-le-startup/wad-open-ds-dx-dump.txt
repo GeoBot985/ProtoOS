@@ -1,0 +1,8 @@
+DOSBox-X debugger MEMDUMP output (20h bytes), captured at the INT 21h / AH=3Dh candidate state.
+Guest address: 0759:1190 (DS:DX)
+Host output path redacted; full local run directory is not required to interpret this dump.
+
+0759:1190   43 3A 5C 44 4F 4F 4D 2E 45 58 45 00 00 00 00 00
+0759:11A0   00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+Decoded guest bytes: "C:\DOOM.EXE\0". This was the first observed open candidate, not DOOM1.WAD.
