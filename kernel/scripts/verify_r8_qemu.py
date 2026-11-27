@@ -45,11 +45,17 @@ def validate(mode: str, text: str, exit_code: int | None, timed_out: bool) -> di
         fault_valid = len(fault) == 1 and fault[0].endswith("40001000")
     else:
         fault_valid = "R8|NEGATIVE|" not in text
+    trap_count = 1 if mode == "r8-fault-code-write" else 2
+    trap_evidence_valid = (text.count("R8|TRAP|CS|000000000000003b") == trap_count
+                           and text.count("R8|TRAP|CPL|3") == trap_count
+                           and text.count("R8|TRAP|VECTOR|0000000000000084") == (0 if mode == "r8-fault-code-write" else 2)
+                           and text.count("R8|TRAP|VECTOR|000000000000000e") == (1 if mode == "r8-fault-code-write" else 0))
     passed = (not timed_out and exit_code == EXPECTED_EXIT and all(n == 1 for n in counts.values())
               and all(a >= 0 and a < b for a, b in zip(positions, positions[1:])) and fault_valid
-              and "R8|FAIL|" not in text and "|PANIC|" not in text)
+              and trap_evidence_valid and "R8|FAIL|" not in text and "|PANIC|" not in text)
     return {"pass": passed, "expected_marker_counts": counts, "ordered": all(a >= 0 and a < b for a, b in zip(positions, positions[1:])),
-            "fault_address_valid": fault_valid, "exit_code": exit_code, "timed_out": timed_out}
+            "fault_address_valid": fault_valid, "trap_evidence_valid": trap_evidence_valid,
+            "exit_code": exit_code, "timed_out": timed_out}
 
 
 def main() -> None:

@@ -199,6 +199,9 @@ pub extern "C" fn dispatch(frame: *const u64) {
     {
         fail("unexpected R8 privilege/trap frame");
     }
+    crate::serial::hex("R8|TRAP|CS|", cs);
+    crate::serial::line("R8|TRAP|CPL|3");
+    crate::serial::hex("R8|TRAP|VECTOR|", vector);
     unsafe {
         core::ptr::addr_of_mut!(LAST_VECTOR).write_volatile(vector);
         core::ptr::addr_of_mut!(LAST_ERROR).write_volatile(error);
