@@ -1,0 +1,23 @@
+DOSBox-X baseline selector attempt; selected original emulator.log lines with original line numbers.
+5943: DEBUG: Set breakpoint at 01CC:000C
+5944: DEBUG: Set breakpoint at 0170:1FE00C
+5945: Breakpoint list:
+5946: -------------------------------------------------------------------------
+5947: 00. BP 0170:1FE00C
+5948: 01. BP 01CC:000C
+5949: 02. BPLM 00187CDB (EC)
+5950: 03. BPLM 001FE010 (E0)
+9871: cr0:00000011 cr2:00000000 cr3:00000000  cpl=0
+9872: eflags:00000202 [vm=0 iopl=0 nt=0]
+9873: GDT base=00170010 limit=00003FFF
+9874: IDT base=00007650 limit=000007FF
+9875: TR selector=0000, base=00000015 limit=00000000*1
+9876: LDT selector=0068, base=00170010 limit=00003FFF*1
+9877: EV of 'CS EIP' is:
+9878: 170 1ecc0b
+9879: Breakpoint list:
+9880: -------------------------------------------------------------------------
+9881: 00. BP 0170:1FE00C
+9882: 01. BP 01CC:000C
+9883: 02. BPLM 00187CDB (EC)
+9884: 03. BPLM 001FE010 (E0)

@@ -1,0 +1,22 @@
+{
+  "record_number": 10969,
+  "record_file_offset": "0x3F7D1",
+  "raw_record_hex": "05000f00020200",
+  "pre_relocation_value": "0x0002",
+  "runtime_bytes_observed": "02 E0",
+  "hypotheses": {
+    "H1_object_relative": {
+      "expected": "0x0002",
+      "status": "NOT ESTABLISHED"
+    },
+    "H2_truncated_relocated_linear": {
+      "calculated_candidate": "(0x001FE000 + 2) & 0xFFFF = 0xE002",
+      "status": "NOT ESTABLISHED; numerical match alone is insufficient"
+    },
+    "H3_other_loader_or_selector_transformation": {
+      "status": "REMAINS VIABLE"
+    }
+  },
+  "overall_disposition": "D — insufficient producer evidence",
+  "e12_changed": false
+}

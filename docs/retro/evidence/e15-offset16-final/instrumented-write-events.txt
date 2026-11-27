@@ -1,0 +1,8 @@
+DOSBox-X instrumented run; selected original emulator.log lines; log not distributed whole.
+899: DEBUG: Set linear memory breakpoint at 001FE010
+900: DEBUG: Set linear memory breakpoint at 00187CDB
+929: DEBUG: Memory breakpoint : 0000:1FE010 - 00 -> 4D
+931: DEBUG: Memory breakpoint : 0000:1FE010 - 4D -> 00
+1012: E15_TARGET_WRITE addr=00187CDB old=00 new=EC path=mem_writeb_inline
+1013: DEBUG: Memory breakpoint : 0000:187CDB - 00 -> EC
+1804: DEBUG: Memory breakpoint : 0000:1FE010 - 00 -> E0

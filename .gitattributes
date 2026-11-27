@@ -1,2 +1,4 @@
 # Captured machine evidence is hash-referenced by its JSON manifest; preserve bytes.
 docs/retro/evidence/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+# Preserve upstream whitespace in the external DOSBox-X diagnostic patch artifact.
+docs/retro/evidence/e15-offset16-final/dosbox-x-e15-diagnostic.patch whitespace=-space-before-tab,-blank-at-eol,-blank-at-eof,cr-at-eol

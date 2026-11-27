@@ -1,0 +1,68 @@
+diff --git a/include/paging.h b/include/paging.h
+index e7e69741f..aae90233b 100644
+--- a/include/paging.h
++++ b/include/paging.h
+@@ -38,6 +38,9 @@ void MEM_FreeHandler(Bitu phys_page,Bitu page_range=1);
+ 
+ void MEM_InvalidateCachedHandler(Bitu phys_page,Bitu range=1);
+ 
++// E15 one-off diagnostic: report writes to the observed staging-byte address.
++void E15_TraceTargetByteWrite(LinearPt address,uint8_t value,const char *path);
++
+ static const Bitu MEMMASK_ISA_20BIT = 0x000000FFU; /* ISA 20-bit decode (20 - 12 = 8) */
+ static const Bitu MEMMASK_ISA_24BIT = 0x00000FFFU; /* ISA 24-bit decode (24 - 12 = 12) */
+ static const Bitu MEMMASK_FULL      = 0x000FFFFFU; /* full 32-bit decode (32 - 12 = 20) */
+@@ -461,12 +464,15 @@ static INLINE uint32_t mem_readd_inline(const LinearPt address) {
+ }
+ 
+ static INLINE void mem_writeb_inline(const LinearPt address,const uint8_t val) {
++	if (address==0x00187CDBu) E15_TraceTargetByteWrite(address,val,"mem_writeb_inline");
+ 	const HostPt tlb_addr=get_tlb_write(address);
+ 	if (tlb_addr) host_writeb(tlb_addr+address,val);
+ 	else (get_tlb_writehandler(address))->writeb(address,val);
+ }
+ 
+ static INLINE void mem_writew_inline(const LinearPt address,const uint16_t val) {
++	if (address==0x00187CDBu) E15_TraceTargetByteWrite(address,(uint8_t)val,"mem_writew_inline");
++	if (address+1u==0x00187CDBu) E15_TraceTargetByteWrite(address+1u,(uint8_t)(val>>8u),"mem_writew_inline");
+ 	if ((address & 0xfffu)<0xfffu) {
+ 		const HostPt tlb_addr=get_tlb_write(address);
+ 		if (tlb_addr) host_writew(tlb_addr+address,val);
+@@ -475,6 +481,10 @@ static INLINE void mem_writew_inline(const LinearPt address,const uint16_t val)
+ }
+ 
+ static INLINE void mem_writed_inline(const LinearPt address,const uint32_t val) {
++	if (address==0x00187CDBu) E15_TraceTargetByteWrite(address,(uint8_t)val,"mem_writed_inline");
++	if (address+1u==0x00187CDBu) E15_TraceTargetByteWrite(address+1u,(uint8_t)(val>>8u),"mem_writed_inline");
++	if (address+2u==0x00187CDBu) E15_TraceTargetByteWrite(address+2u,(uint8_t)(val>>16u),"mem_writed_inline");
++	if (address+3u==0x00187CDBu) E15_TraceTargetByteWrite(address+3u,(uint8_t)(val>>24u),"mem_writed_inline");
+ 	if ((address & 0xfffu)<0xffdu) {
+ 		const HostPt tlb_addr=get_tlb_write(address);
+ 		if (tlb_addr) host_writed(tlb_addr+address,val);
+diff --git a/src/hardware/memory.cpp b/src/hardware/memory.cpp
+index ad63287ef..dda7a1797 100644
+--- a/src/hardware/memory.cpp
++++ b/src/hardware/memory.cpp
+@@ -918,11 +918,22 @@ void MEM_BlockRead(LinearPt pt,void * data,Bitu size) {
+     }
+ }
+ 
++void E15_TraceTargetByteWrite(LinearPt address,uint8_t value,const char *path) {
++    if (address!=0x00187CDBu)
++        return;
++    const uint8_t previous=mem_readb_inline(address);
++    LOG_MSG("E15_TARGET_WRITE addr=%08X old=%02X new=%02X path=%s",
++            (unsigned)address,(unsigned)previous,(unsigned)value,path);
++}
++
+ void MEM_BlockWrite(LinearPt pt, const void *data, size_t size) {
+     const uint8_t* read = static_cast<const uint8_t *>(data);
+     if (size==0)
+         return;
+ 
++    if (pt<=0x00187CDBu && (size_t)(0x00187CDBu-pt)<size)
++        E15_TraceTargetByteWrite(0x00187CDBu,read[0x00187CDBu-pt],"MEM_BlockWrite");
++
+     if ((pt >> 12) == ((pt+size-1)>>12)) { // Always same TLB entry
+         HostPt tlb_addr=get_tlb_write(pt);
+         if (!tlb_addr) {

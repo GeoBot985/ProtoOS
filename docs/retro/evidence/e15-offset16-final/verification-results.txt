@@ -1,0 +1,46 @@
+ProtoOS E15 verification record
+ProtoOS source under test: b3409dc94d16b19604479b6d674cb0230455768a (E15 branch starts here; this report/evidence is the only intended change).
+
+Specimen provenance
+  Size: 709905 bytes
+  SHA-256: b8020523561a5ad9706e009a52d61c578f37faafd85ac471962308406292ce27
+  Result: PASS; specimen remains outside Git.
+  E14 record-analysis replay: python tools/retro/e14_offset16.py <DOOM.EXE> --output-dir <local-cache>\e14-replay
+  Result: PASS, exit 0; record 10969 at 0x3F7D1, raw 05000f00020200, OFFSET16, source object 2 offset 0x0F, target object 2 offset 2. Four synthetic cases generated; no loader executed.
+  E12 specimen replay: python tools/retro/e12_le_relocate.py <DOOM.EXE> --output <local-cache>\e12-replay.json
+  Result: PASS, exit 0; 12,104 records accounted for (12,103 OFFSET32, one OFFSET16), 12,104 planned and verified, zero unsupported records. Summary: e12-specimen-replay-summary.json.
+
+Instrumentation provenance and build
+  DOSBox-X source: b6abbd5980a885f5f310a4088c59a8688d1b116c.
+  Successful command: MSBuild.exe <DOSBox-X source>\vs\dosbox-x.sln /m /p:Configuration='Debug SDL2' /p:Platform=x64 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0 /verbosity:minimal
+  Result: PASS, exit 0. A repeat incremental build exited 0. MSBuild 17.14.60; MSVC 19.44.35229; linker 14.44.35229.
+  Instrumented DOSBox-X version: 2026.10.01; SHA-256 99d7ebc9be80bc2e8b500d5bb3f8a4507c5509f83196b92aab5fbe3efed7ba40.
+  An earlier plain Debug SDL2 build failed with MSB8020 because project default v142 was absent; the command-line v143 override resolved it without source project edits. The Agent Debug build compiled but its agent bridge configuration did not service the initial debugger request before timeout; it was not used for guest evidence.
+  Runtime warning: MSVC runtime-check dialog reported SDL variable 'obtained' used uninitialized during SDL initialization. Sound was disabled. After dismissing the warning, the debugger initialized and the test proceeded; this warning remains a limitation.
+
+Instrumented DOSBox-X run
+  Command: python <local E10 controller copy> --exe <instrumented DOSBox-X> --config <isolated E15 config> --cwd <local E15 run directory> --transcript <local JSONL> --port 58998
+  Controller copy differs only by a 180-second socket timeout; the initial PING completed after DOSBox-X reached its debugger. Commands: BPLM 1FE010; BPLM 187CDB; RUN; RUN; RUN; EV CS EIP AX BX CX DX SI DI DS ES SS; SELINFO CS; SELINFO DS; SELINFO ES; MEMDUMPBIN A0:1FAB 1 source-final.bin; MEMDUMPBIN 01D0:0010 1 dest-final.bin; BPLIST; :quit.
+  Result: PASS for final-copy event; PARTIAL for producer. Destination 0x1FE010 changed 00->E0. DS base 0x186330 plus source offset 0x1FAB equals 0x187CDB; source and destination dumps both read E0. Instrumentation captured 00->EC at 0x187CDB via mem_writeb_inline, but did not capture the subsequent E0 transition. BPLM still listed EC at the final-copy stop.
+  Debugger transcript: debugger-transcript.jsonl. Selected original emulator log lines: instrumented-write-events.txt. One-byte captures: source-at-final-copy.bin and destination-at-final-copy.bin. Full emulator logs and machine-specific paths remain local.
+  Emulator process was intentionally terminated after evidence capture. No game exit code or completed-game claim is made.
+
+Selector attempt
+  Commands in the baseline run: BP 01CC:000C; BP 0170:1FE00C; RUN. After about 20 seconds, the emulator was manually interrupted while reading DOOM1.WAD. Neither execution breakpoint had fired; BPLIST still showed both. State at interruption: CS=0170, EIP=1ECC0B, CPL=0, CR0=11, CR3=0.
+  Result: INCONCLUSIVE; this bounded non-hit does not prove unreachability.
+
+Focused regressions
+  $env:PYTHONPATH=(Resolve-Path tools/retro).Path
+  python -m unittest test_e11_le_probe -v: PASS, exit 0, 4 tests (e11-tests.txt).
+  python -m unittest test_e12_le_relocate -v: PASS, exit 0, 12 tests (e12-tests.txt).
+  python -m unittest test_e13_runtime_correlate -v: PASS, exit 0, 8 tests (e13-tests.txt).
+  python -m unittest test_e14_offset16 -v: PASS, exit 0, 3 tests (e14-tests.txt).
+  python tools/retro/validate_e13_evidence.py: PASS, exit 0; existing E13 evidence remains PARTIAL by design (26 debugger records, 13 samples, 10 matches, 3 mismatches).
+  python -m py_compile <E11-E14 tools and tests>: PASS, exit 0.
+  All E15 JSON files and JSONL lines parse; cross-evidence checks passed for source/destination E0 bytes, record identity, specimen hash and regression counts. See the report's test table.
+
+Integrity
+  Evidence files are byte-preserved by .gitattributes rule docs/retro/evidence/** -text.
+  SHA-256 manifest was generated after the evidence set was frozen and excludes itself. Manifest verification: PASS, 19 entries.
+  git diff --check: PASS before staging; staged diff check is recorded by commit validation.
+  QEMU/kernel tests: NOT APPLICABLE — host-only experiment; no kernel or boot path is in scope.
