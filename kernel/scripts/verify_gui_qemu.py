@@ -977,8 +977,10 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             "desktop_state_bytes": last_marker_hex(text, "GUI|MEMORY|DESKTOP_STATE_BYTES|"),
             "irq_queue_bytes": last_marker_hex(text, "GUI|MEMORY|IRQ_QUEUE_BYTES|"),
         }
-        if final_paints["full_screen"] != 2 or final_paints["damage"] == 0:
-            raise RuntimeError(f"expected initial and theme full paints plus damage paints: {final_paints}")
+        if final_paints["full_screen"] != 3 or final_paints["damage"] == 0:
+            raise RuntimeError(
+                f"expected initial desktop and both theme full paints plus damage paints: {final_paints}"
+            )
         if queue_metrics["dropped"] != 0 or queue_metrics["events_processed"] == 0:
             raise RuntimeError(f"native input queue metrics are invalid: {queue_metrics}")
 
