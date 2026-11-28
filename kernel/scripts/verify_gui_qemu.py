@@ -119,6 +119,23 @@ def qmp_events(sock: socket.socket, buffer: bytes, events: list[dict], request_i
     return buffer
 
 
+def qmp_move_pointer(sock: socket.socket, buffer: bytes, origin: tuple[int, int],
+                     target: tuple[int, int], request_id: int) -> bytes:
+    dx, dy = target[0] - origin[0], target[1] - origin[1]
+    for event_group in mouse_move_chunks(dx, dy):
+        buffer = qmp_events(sock, buffer, event_group, request_id)
+        request_id += 1
+    return buffer
+
+
+def qmp_click_at(sock: socket.socket, buffer: bytes, origin: tuple[int, int],
+                 target: tuple[int, int], request_id: int) -> bytes:
+    buffer = qmp_move_pointer(sock, buffer, origin, target, request_id)
+    request_id += len(mouse_move_chunks(target[0] - origin[0], target[1] - origin[1]))
+    buffer = qmp_events(sock, buffer, [mouse_button(True)], request_id)
+    return qmp_events(sock, buffer, [mouse_button(False)], request_id + 1)
+
+
 def mouse_relative(dx: int, dy: int) -> list[dict]:
     events = []
     if dx:
@@ -233,6 +250,19 @@ def app_signals(text: str) -> list[tuple[int, int, int, int]]:
     return [tuple(int(value, 16) for value in match) for match in re.findall(pattern, text)]
 
 
+def wait_app_signal_count(path: Path, count: int, process: subprocess.Popen,
+                          timeout: float) -> str:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+        if len(app_signals(text)) >= count:
+            return text
+        if process.poll() is not None:
+            raise RuntimeError(f"QEMU exited before {count} application signals with status {process.returncode}")
+        time.sleep(0.05)
+    raise TimeoutError(f"timed out waiting for {count} application signals")
+
+
 def require_window_marker(text: str, event: str, window_id: int) -> None:
     if not re.search(rf"GUI\|WINDOW\|{re.escape(event)}\|0*{window_id:x}\r?\n", text, re.IGNORECASE):
         raise RuntimeError(f"expected {event} marker for window {window_id:#x}")
@@ -265,7 +295,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                   evidence / "gui-01-initial.ppm",
                   evidence / "gui-02-window-moved.ppm",
                   evidence / "gui-03-theme-changed.ppm",
-                  evidence / "gui-04-calculator-closed.ppm"):
+                  evidence / "gui-07-final-desktop.ppm",
+                  evidence / "gui-05-calculator-result.ppm",
+                  evidence / "gui-06-editor-text.ppm"):
         stale.unlink(missing_ok=True)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0)); port = listener.getsockname()[1]
@@ -301,6 +333,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         }
         text = wait_serial(serial, "GUI|WORK|COOPERATIVE|COMPLETE|PASS", proc, timeout)
         initial_ppm = evidence / "gui-01-initial.ppm"
+        additional_ppms: list[Path] = []
         buffer = qmp_screendump(sock, buffer, initial_ppm, 2)
         width, height, pixels = parse_ppm(initial_ppm)
         sample_step = max(1, (width * height) // 65536)
@@ -406,8 +439,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             buffer = qmp_events(sock, buffer, event_group, 28)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 29)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 30)
-        text = wait_serial_after(serial, "GUI|APP|COUNTER|VALUE|0000000000000001",
-                                 second_click_offset, proc, timeout)
+        text = wait_app_signal_count(serial, 2, proc, timeout)
         signals = app_signals(text)
         expected_initial_signals = [(0x100, 6, 2, 1), (0x101, 6, 2, 1)]
         if signals != expected_initial_signals:
@@ -427,8 +459,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             buffer = qmp_events(sock, buffer, event_group, 34)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 35)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 36)
-        text = wait_serial_after(serial, "GUI|APP|COUNTER|VALUE|0000000000000002",
-                                 first_increment_offset, proc, timeout)
+        text = wait_app_signal_count(serial, 3, proc, timeout)
         signals = app_signals(text)
         expected_signals = [(0x100, 6, 2, 1), (0x101, 6, 2, 1), (0x100, 6, 2, 2)]
         if signals != expected_signals:
@@ -489,8 +520,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             buffer = qmp_events(sock, buffer, event_group, 56)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 57)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 58)
-        text = wait_serial_after(serial, "GUI|APP|COUNTER|VALUE|0000000000000002",
-                                 surviving_increment_offset, proc, timeout)
+        text = wait_app_signal_count(serial, 4, proc, timeout)
         signals = app_signals(text)
         expected_signals.append((0x101, 6, 2, 2))
         if signals != expected_signals:
@@ -517,6 +547,59 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             raise RuntimeError("Start menu did not open the Calculator window")
         if signals != expected_signals:
             raise RuntimeError(f"native Counter instances did not retain independent values: {signals}")
+
+        # Launch an independent second Calculator, edit its state, then focus
+        # the first instance and exercise 5 + 7 = 12 with guest mouse input.
+        start4_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (54, menu_calc_y), (sx, sy), 100)
+        text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", start4_offset, proc, timeout)
+        calculator_menu_y = menu_y + 6 + 30 + 14
+        buffer = qmp_click_at(sock, buffer, (sx, sy), (54, calculator_menu_y), 110)
+        text = wait_serial(serial, "GUI|APP|OPENED|0000000000000103", proc, timeout)
+        second_calc_first_digit = (214, 256)
+        signal_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (54, calculator_menu_y), second_calc_first_digit, 120)
+        text = wait_app_signal_count(serial, len(expected_signals) + 1, proc, timeout)
+        signals = app_signals(text)
+        if signals != expected_signals + [(0x103, 3, 1, 1)]:
+            raise RuntimeError(f"second Calculator did not start with independent state: {signals}")
+
+        calc1_taskbar = (112 + 2 * 116 + 56, height - 20)
+        calc1_digit5 = (202, 264)
+        buffer = qmp_click_at(sock, buffer, second_calc_first_digit, calc1_taskbar, 130)
+        signal_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, calc1_taskbar, calc1_digit5, 140)
+        calc1_add = (322, 296)
+        buffer = qmp_click_at(sock, buffer, calc1_digit5, calc1_add, 150)
+        calc1_digit7 = (322, 264)
+        buffer = qmp_click_at(sock, buffer, calc1_add, calc1_digit7, 160)
+        calc1_equals = (382, 296)
+        buffer = qmp_click_at(sock, buffer, calc1_digit7, calc1_equals, 170)
+        text = wait_app_signal_count(serial, 9, proc, timeout)
+        calculator_expected = [
+            (0x103, 3, 1, 1), (0x102, 3, 5, 5), (0x102, 3, 10, 0),
+            (0x102, 3, 7, 7), (0x102, 3, 11, 12),
+        ]
+        if signals != expected_signals + calculator_expected:
+            raise RuntimeError(f"Calculator arithmetic/focus isolation failed: {signals}")
+        calculator_ppm = evidence / "gui-05-calculator-result.ppm"
+        buffer = qmp_screendump(sock, buffer, calculator_ppm, 180)
+        _, _, calculator_pixels = parse_ppm(calculator_ppm)
+        calculator_visual_difference = pixel_difference(theme_pixels, calculator_pixels)
+        if calculator_visual_difference < 100:
+            raise RuntimeError("Calculator result did not change the rendered framebuffer")
+        additional_ppms.append(calculator_ppm)
+
+        # Leave a pending 128 + operation in Calculator 1. Its later close
+        # must destroy that instance without damaging Calculator 2.
+        calc1_digit8 = (382, 264)
+        buffer = qmp_click_at(sock, buffer, calc1_equals, calc1_digit8, 190)
+        buffer = qmp_click_at(sock, buffer, calc1_digit8, calc1_add, 200)
+        text = wait_app_signal_count(serial, 11, proc, timeout)
+        signals = app_signals(text)
+        if signals[-2:] != [(0x102, 3, 8, 128), (0x102, 3, 10, 0)]:
+            raise RuntimeError(f"Calculator pending operation was not established before close: {signals[-2:]}")
+        calculator_expected.extend([(0x102, 3, 8, 128), (0x102, 3, 10, 0)])
         if "GUI|INPUT|KEYBOARD|PASS" not in text or "GUI|INPUT|MOUSE|PASS" not in text:
             raise RuntimeError("native keyboard and mouse IRQs were not both observed")
         if "GUI|EVENT|DISPATCHED|PASS" not in text:
@@ -528,7 +611,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         calc_window_y = 70 + 3 * 24
         calc_minimize_x = calc_x + min(380, width - 32) - 59
         calc_minimize_y = calc_window_y + 13
-        for event_group in mouse_move_chunks(calc_minimize_x - sx, calc_minimize_y - menu_calc_y):
+        for event_group in mouse_move_chunks(calc_minimize_x - calc1_add[0], calc_minimize_y - calc1_add[1]):
             buffer = qmp_events(sock, buffer, event_group, 20)
         calc_minimize_offset = serial_offset(serial)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 21)
@@ -556,6 +639,122 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 28)
         text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", calc_close_offset, proc, timeout)
         require_window_marker(text, "CLOSED", 0x102)
+
+        # The surviving Calculator retained value 1 after its sibling was
+        # closed with a pending 128 + operation. Appending 2 must therefore
+        # yield 12, not inherit or complete the closed instance's arithmetic.
+        calc2_taskbar = (112 + 4 * 116 + 56, taskbar_y)
+        calc2_digit2 = (286, 256)
+        buffer = qmp_click_at(sock, buffer, (calc_close_x, calc_close_y), calc2_taskbar, 300)
+        calculator_continuation_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, calc2_taskbar, calc2_digit2, 310)
+        text = wait_app_signal_count(serial, 12, proc, timeout)
+        signals = app_signals(text)
+        calculator_expected.append((0x103, 3, 2, 12))
+        if signals != expected_signals + calculator_expected:
+            raise RuntimeError(f"closing pending Calculator affected its sibling: {signals}")
+        calculator_acceptance = {
+            "independent_instances": True,
+            "first_expression": "5 + 7 = 12",
+            "closed_pending_expression": "128 +",
+            "surviving_value_after_append_2": 12,
+            "signals": calculator_expected,
+            "visual_difference_pixels": calculator_visual_difference,
+        }
+
+        # Open two independent Editors. Verify ASCII input, backspace, focus
+        # routing, and that a Calculator receives but ignores editor text.
+        start5_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, calc2_digit2, (sx, sy), 320)
+        text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", start5_offset, proc, timeout)
+        editor_menu_y = menu_y + 6 + 2 * 30 + 14
+        buffer = qmp_click_at(sock, buffer, (sx, sy), (54, editor_menu_y), 330)
+        text = wait_serial(serial, "GUI|APP|OPENED|0000000000000104", proc, timeout)
+        editor1_field = (376, 243)
+        editor_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (54, editor_menu_y), editor1_field, 340)
+        for index, key in enumerate(("a", "b")):
+            buffer = qmp_events(sock, buffer, [key_event(key, True)], 350 + index * 2)
+            buffer = qmp_events(sock, buffer, [key_event(key, False)], 351 + index * 2)
+        buffer = qmp_events(sock, buffer, [key_event("backspace", True)], 354)
+        buffer = qmp_events(sock, buffer, [key_event("backspace", False)], 355)
+        text = wait_app_signal_count(serial, 15, proc, timeout)
+        editor_expected = [(0x104, 4, 1, 1), (0x104, 4, 1, 2), (0x104, 4, 2, 1)]
+        signals = app_signals(text)
+        if signals != expected_signals + calculator_expected + editor_expected:
+            raise RuntimeError(f"Editor text/backspace behavior failed: {signals}")
+
+        start6_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, editor1_field, (sx, sy), 360)
+        text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", start6_offset, proc, timeout)
+        buffer = qmp_click_at(sock, buffer, (sx, sy), (54, editor_menu_y), 370)
+        text = wait_serial(serial, "GUI|APP|OPENED|0000000000000105", proc, timeout)
+        editor2_field = (400, 267)
+        editor2_taskbar = (112 + 5 * 116 + 56, taskbar_y)
+        editor_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (54, editor_menu_y), editor2_field, 380)
+        buffer = qmp_events(sock, buffer, [key_event("x", True)], 390)
+        buffer = qmp_events(sock, buffer, [key_event("x", False)], 391)
+        text = wait_app_signal_count(serial, 16, proc, timeout)
+        editor_expected.append((0x105, 4, 1, 1))
+        signals = app_signals(text)
+        if signals != expected_signals + calculator_expected + editor_expected:
+            raise RuntimeError(f"second Editor state was not independent: {signals}")
+
+        editor1_taskbar = (112 + 2 * 116 + 56, taskbar_y)
+        editor_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, editor2_field, editor1_taskbar, 400)
+        buffer = qmp_events(sock, buffer, [key_event("c", True)], 410)
+        buffer = qmp_events(sock, buffer, [key_event("c", False)], 411)
+        text = wait_app_signal_count(serial, 17, proc, timeout)
+        editor_expected.append((0x104, 4, 1, 2))
+        signals = app_signals(text)
+        if signals != expected_signals + calculator_expected + editor_expected:
+            raise RuntimeError(f"Editor focus did not route input to selected instance: {signals}")
+
+        editor2_taskbar = (112 + 5 * 116 + 56, taskbar_y)
+        editor_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor2_taskbar, 420)
+        buffer = qmp_events(sock, buffer, [key_event("y", True)], 430)
+        buffer = qmp_events(sock, buffer, [key_event("y", False)], 431)
+        text = wait_app_signal_count(serial, 18, proc, timeout)
+        editor_expected.append((0x105, 4, 1, 2))
+        signals = app_signals(text)
+        if signals != expected_signals + calculator_expected + editor_expected:
+            raise RuntimeError(f"second Editor input changed unexpected state: {signals}")
+
+        # Type while Calculator 2 has focus, then backspace in Editor 1. Its
+        # length must remain 2 until that explicit backspace reduces it to 1.
+        editor1_taskbar = (112 + 2 * 116 + 56, taskbar_y)
+        calculator2_taskbar = (112 + 4 * 116 + 56, taskbar_y)
+        buffer = qmp_click_at(sock, buffer, editor2_taskbar, calculator2_taskbar, 440)
+        buffer = qmp_events(sock, buffer, [key_event("9", True)], 450)
+        buffer = qmp_events(sock, buffer, [key_event("9", False)], 451)
+        editor_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, calculator2_taskbar, editor1_taskbar, 460)
+        buffer = qmp_events(sock, buffer, [key_event("backspace", True)], 470)
+        buffer = qmp_events(sock, buffer, [key_event("backspace", False)], 471)
+        text = wait_app_signal_count(serial, 19, proc, timeout)
+        editor_expected.append((0x104, 4, 2, 1))
+        signals = app_signals(text)
+        if signals != expected_signals + calculator_expected + editor_expected:
+            raise RuntimeError(f"keyboard focus leaked into an unfocused Editor: {signals}")
+
+        editor_ppm = evidence / "gui-06-editor-text.ppm"
+        buffer = qmp_screendump(sock, buffer, editor_ppm, 480)
+        _, _, editor_pixels = parse_ppm(editor_ppm)
+        editor_visual_difference = pixel_difference(calculator_pixels, editor_pixels)
+        if editor_visual_difference < 100:
+            raise RuntimeError("Editor text did not change the rendered framebuffer")
+        additional_ppms.append(editor_ppm)
+        editor_acceptance = {
+            "independent_instances": True,
+            "typed_ascii": "abxcy",
+            "backspace": True,
+            "calculator_focus_rejected_editor_input": True,
+            "signals": editor_expected,
+            "visual_difference_pixels": editor_visual_difference,
+        }
         text = wait_serial(serial, "GUI|METRIC|FINAL_PIXELS_WRITTEN|", proc, timeout)
         final_paints = {
             "full_screen": marker_hex(text, "GUI|METRIC|FINAL_FULL_SCREEN_REPAINTS|"),
@@ -577,7 +776,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         if queue_metrics["dropped"] != 0 or queue_metrics["events_processed"] == 0:
             raise RuntimeError(f"native input queue metrics are invalid: {queue_metrics}")
 
-        final_ppm = evidence / "gui-04-calculator-closed.ppm"
+        final_ppm = evidence / "gui-07-final-desktop.ppm"
         buffer = qmp_screendump(sock, buffer, final_ppm, 29)
         sock.sendall(b'{"execute":"quit","id":3}\r\n')
         sock.close(); sock = None
@@ -591,7 +790,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         initial_ppm_sha256 = sha256(initial_ppm)
         initial_ppm_bytes = initial_ppm.stat().st_size
         screenshot_hashes = {}
-        for ppm in (initial_ppm, moved_ppm, theme_ppm, final_ppm):
+        for ppm in (initial_ppm, moved_ppm, theme_ppm, *additional_ppms, final_ppm):
             png = ppm.with_suffix(".png")
             png_width, png_height, png_pixels = parse_ppm(ppm)
             write_png(png, png_width, png_height, png_pixels)
@@ -607,6 +806,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                                  "drag_exposed_pixel_rgb": exposed,
                                  "theme_changed_pixels": theme_difference,
                                  "counter": counter_acceptance,
+                                 "calculator": calculator_acceptance,
+                                 "editor": editor_acceptance,
                                  "final_paint_counts": final_paints,
                                  "cooperative_interleaving": cooperative_interleaving,
                                  "input_queue": queue_metrics,
