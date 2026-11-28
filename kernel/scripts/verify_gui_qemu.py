@@ -242,6 +242,13 @@ def marker_hex(text: str, name: str) -> int:
     return int(matches[0], 16)
 
 
+def last_marker_hex(text: str, name: str) -> int:
+    matches = re.findall(rf"^{re.escape(name)}([0-9a-f]{{16}})\r?$", text, re.MULTILINE)
+    if not matches:
+        raise RuntimeError(f"expected at least one {name} marker, found none")
+    return int(matches[-1], 16)
+
+
 def app_signals(text: str) -> list[tuple[int, int, int, int]]:
     pattern = (r"GUI\|APP\|SIGNAL\|WINDOW\|([0-9a-f]{16})\r?\n"
                r"GUI\|APP\|SIGNAL\|APPLICATION\|([0-9a-f]{16})\r?\n"
@@ -297,7 +304,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                   evidence / "gui-03-theme-changed.ppm",
                   evidence / "gui-07-final-desktop.ppm",
                   evidence / "gui-05-calculator-result.ppm",
-                  evidence / "gui-06-editor-text.ppm"):
+                  evidence / "gui-06-editor-text.ppm",
+                  evidence / "gui-08-editor-sibling.ppm",
+                  evidence / "gui-09-final-desktop.ppm"):
         stale.unlink(missing_ok=True)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0)); port = listener.getsockname()[1]
@@ -750,34 +759,75 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         additional_ppms.append(editor_ppm)
         editor_acceptance = {
             "independent_instances": True,
-            "typed_ascii": "abxcy",
+            "typed_sequences": {"first": "a, b, backspace, c, backspace",
+                                "second": "x, y"},
             "backspace": True,
             "calculator_focus_rejected_editor_input": True,
             "signals": editor_expected,
             "visual_difference_pixels": editor_visual_difference,
         }
-        text = wait_serial(serial, "GUI|METRIC|FINAL_PIXELS_WRITTEN|", proc, timeout)
+
+        # Close Editor 2, then prove Editor 1 still accepts input. Close Editor
+        # 1 last so the guest's final metrics include the complete interaction.
+        editor2_taskbar = (112 + 5 * 116 + 56, taskbar_y)
+        editor2_close = (210 + min(380, width - 32) - 15, 190 + 13)
+        editor2_close_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor2_taskbar, 490)
+        buffer = qmp_click_at(sock, buffer, editor2_taskbar, editor2_close, 500)
+        text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", editor2_close_offset, proc, timeout)
+        require_window_marker(text, "CLOSED", 0x105)
+
+        editor1_field = (376, 243)
+        editor1_close = (186 + min(380, width - 32) - 15, 166 + 13)
+        editor1_sibling_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, editor2_close, editor1_taskbar, 510)
+        buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor1_field, 520)
+        buffer = qmp_events(sock, buffer, [key_event("z", True)], 530)
+        buffer = qmp_events(sock, buffer, [key_event("z", False)], 531)
+        text = wait_app_signal_count(serial, 20, proc, timeout)
+        editor_expected.append((0x104, 4, 1, 2))
+        signals = app_signals(text)
+        if signals != expected_signals + calculator_expected + editor_expected:
+            raise RuntimeError(f"closing one Editor affected its sibling: {signals}")
+        editor_sibling_ppm = evidence / "gui-08-editor-sibling.ppm"
+        buffer = qmp_screendump(sock, buffer, editor_sibling_ppm, 540)
+        _, _, editor_sibling_pixels = parse_ppm(editor_sibling_ppm)
+        editor_sibling_visual_difference = pixel_difference(editor_pixels, editor_sibling_pixels)
+        if editor_sibling_visual_difference < 100:
+            raise RuntimeError("surviving Editor did not render its post-close text update")
+        additional_ppms.append(editor_sibling_ppm)
+        editor_acceptance["surviving_editor_after_sibling_close"] = True
+        editor_acceptance["final_text_lengths"] = {"first": 2, "second": 2}
+        editor_acceptance["post_close_visual_difference_pixels"] = editor_sibling_visual_difference
+
+        editor1_close_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, editor1_field, editor1_taskbar, 550)
+        buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor1_close, 560)
+        text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", editor1_close_offset, proc, timeout)
+        require_window_marker(text, "CLOSED", 0x104)
+        text = wait_serial_after(serial, "GUI|METRIC|FINAL_PIXELS_WRITTEN|", editor1_close_offset,
+                                 proc, timeout)
         final_paints = {
-            "full_screen": marker_hex(text, "GUI|METRIC|FINAL_FULL_SCREEN_REPAINTS|"),
-            "damage": marker_hex(text, "GUI|METRIC|FINAL_DAMAGE_REPAINTS|"),
-            "idle_compose_calls": marker_hex(text, "GUI|METRIC|FINAL_IDLE_COMPOSE_CALLS|"),
-            "pixels_written": marker_hex(text, "GUI|METRIC|FINAL_PIXELS_WRITTEN|"),
+            "full_screen": last_marker_hex(text, "GUI|METRIC|FINAL_FULL_SCREEN_REPAINTS|"),
+            "damage": last_marker_hex(text, "GUI|METRIC|FINAL_DAMAGE_REPAINTS|"),
+            "idle_compose_calls": last_marker_hex(text, "GUI|METRIC|FINAL_IDLE_COMPOSE_CALLS|"),
+            "pixels_written": last_marker_hex(text, "GUI|METRIC|FINAL_PIXELS_WRITTEN|"),
         }
         queue_metrics = {
-            "high_water": marker_hex(text, "GUI|METRIC|QUEUE_HIGH_WATER|"),
-            "dropped": marker_hex(text, "GUI|METRIC|QUEUE_DROPPED|"),
-            "events_processed": marker_hex(text, "GUI|METRIC|EVENTS_PROCESSED|"),
+            "high_water": last_marker_hex(text, "GUI|METRIC|QUEUE_HIGH_WATER|"),
+            "dropped": last_marker_hex(text, "GUI|METRIC|QUEUE_DROPPED|"),
+            "events_processed": last_marker_hex(text, "GUI|METRIC|EVENTS_PROCESSED|"),
         }
         memory_metrics = {
-            "desktop_state_bytes": marker_hex(text, "GUI|MEMORY|DESKTOP_STATE_BYTES|"),
-            "irq_queue_bytes": marker_hex(text, "GUI|MEMORY|IRQ_QUEUE_BYTES|"),
+            "desktop_state_bytes": last_marker_hex(text, "GUI|MEMORY|DESKTOP_STATE_BYTES|"),
+            "irq_queue_bytes": last_marker_hex(text, "GUI|MEMORY|IRQ_QUEUE_BYTES|"),
         }
         if final_paints["full_screen"] != 2 or final_paints["damage"] == 0:
             raise RuntimeError(f"expected initial and theme full paints plus damage paints: {final_paints}")
         if queue_metrics["dropped"] != 0 or queue_metrics["events_processed"] == 0:
             raise RuntimeError(f"native input queue metrics are invalid: {queue_metrics}")
 
-        final_ppm = evidence / "gui-07-final-desktop.ppm"
+        final_ppm = evidence / "gui-09-final-desktop.ppm"
         buffer = qmp_screendump(sock, buffer, final_ppm, 29)
         sock.sendall(b'{"execute":"quit","id":3}\r\n')
         sock.close(); sock = None
