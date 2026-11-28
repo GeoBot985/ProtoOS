@@ -227,8 +227,9 @@ impl<'a> TextViewport<'a> {
             } => 1,
             _ => return false,
         };
+        let max_chars = (bounds.width.saturating_sub(8) / 6).max(1) as usize;
         let max_first = self
-            .line_count()
+            .line_count(max_chars)
             .saturating_sub(self.visible_lines(bounds).max(1));
         let next = if direction < 0 {
             self.first_line.saturating_sub(1)
@@ -253,11 +254,9 @@ impl<'a> TextViewport<'a> {
         if max_chars == 0 {
             return;
         }
-        for (row, line) in self
-            .text
-            .lines()
+        for (row, line) in WrappedLines::new(self.text, max_chars)
             .skip(self.first_line)
-            .take(self.visible_lines(text_bounds))
+            .take(self.visible_lines(bounds))
             .enumerate()
         {
             let y = text_bounds
@@ -267,12 +266,62 @@ impl<'a> TextViewport<'a> {
         }
     }
 
-    fn line_count(&self) -> usize {
-        self.text.lines().count()
+    fn line_count(&self, max_chars: usize) -> usize {
+        WrappedLines::new(self.text, max_chars).count()
     }
 
     fn visible_lines(&self, bounds: Rect) -> usize {
-        (bounds.height / TEXT_LINE_HEIGHT) as usize
+        (bounds.height.saturating_sub(8) / TEXT_LINE_HEIGHT) as usize
+    }
+}
+
+struct WrappedLines<'a> {
+    remaining: &'a str,
+    max_chars: usize,
+}
+
+impl<'a> WrappedLines<'a> {
+    fn new(text: &'a str, max_chars: usize) -> Self {
+        Self {
+            remaining: text,
+            max_chars,
+        }
+    }
+}
+
+impl<'a> Iterator for WrappedLines<'a> {
+    type Item = &'a str;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.remaining.is_empty() || self.max_chars == 0 {
+            return None;
+        }
+        if let Some(rest) = self.remaining.strip_prefix('\n') {
+            self.remaining = rest;
+            return Some("");
+        }
+
+        let current = self.remaining;
+        let mut char_count = 0usize;
+        let mut line_end = current.len();
+        let mut next_start = current.len();
+        for (index, ch) in current.char_indices() {
+            if ch == '\n' {
+                line_end = index;
+                next_start = index + ch.len_utf8();
+                break;
+            }
+            if char_count == self.max_chars {
+                line_end = index;
+                next_start = index;
+                break;
+            }
+            char_count += 1;
+        }
+
+        let line = &current[..line_end];
+        self.remaining = &current[next_start..];
+        Some(line)
     }
 }
 
@@ -379,6 +428,15 @@ mod tests {
         ));
         assert!(view.set_text("new\ntext"));
         assert_eq!(view.first_line(), 0);
+    }
+
+    #[test]
+    fn text_viewport_wraps_long_lines_at_character_boundaries() {
+        let mut lines = WrappedLines::new("ABéCDEF\nGH", 4);
+        assert_eq!(lines.next(), Some("ABéC"));
+        assert_eq!(lines.next(), Some("DEF"));
+        assert_eq!(lines.next(), Some("GH"));
+        assert_eq!(lines.next(), None);
     }
 
     #[test]
