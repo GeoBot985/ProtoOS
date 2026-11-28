@@ -1160,6 +1160,7 @@ fn draw_cursor(surface: &mut Surface<'_>, p: Point, theme: Theme) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::applications::NOTES_VIEWER_APP_ID;
     use crate::renderer::{PixelFormat, Surface};
     use crate::runtime::RuntimeApplication;
     #[test]
@@ -1662,7 +1663,12 @@ mod tests {
             desktop.open_shell_window(ABOUT),
             DesktopNotice::AppOpened(ABOUT)
         );
-        let app_ids = [COUNTER_APP_ID, CALCULATOR_APP_ID, EDITOR_APP_ID];
+        let app_ids = [
+            COUNTER_APP_ID,
+            CALCULATOR_APP_ID,
+            EDITOR_APP_ID,
+            NOTES_VIEWER_APP_ID,
+        ];
         let mut opened = [WindowId(0); APP_INSTANCE_CAPACITY];
         for index in 0..APP_INSTANCE_CAPACITY {
             let app_id = app_ids[index % app_ids.len()];
@@ -1684,19 +1690,50 @@ mod tests {
         assert_eq!(desktop.runtime.active_instances(), 0);
         assert_eq!(desktop.windows.windows().count(), SHELL_WINDOW_CAPACITY);
 
-        for _ in 0..100 {
-            let window = match desktop.launch_application(COUNTER_APP_ID) {
+        let mut previous_instance = None;
+        for cycle in 0..100 {
+            let app_id = app_ids[cycle % app_ids.len()];
+            let window = match desktop.launch_application(app_id) {
                 DesktopNotice::AppOpened(window) => window,
                 other => panic!("repeated launch failed: {other:?}"),
             };
             let instance = desktop.runtime.instance_for_window(window).unwrap();
+            if let Some(previous) = previous_instance {
+                assert_ne!(
+                    instance, previous,
+                    "a reused runtime slot must advance generation"
+                );
+                assert_eq!(
+                    desktop.runtime.application_id(previous),
+                    Err(crate::runtime::RuntimeError::StaleInstance)
+                );
+            }
             assert_eq!(desktop.runtime.pending_events(instance), Ok(0));
+            for _ in 0..APP_EVENT_QUEUE_CAPACITY {
+                desktop
+                    .runtime
+                    .post_event(instance, Event::InputReset)
+                    .unwrap();
+            }
+            assert_eq!(
+                desktop.runtime.pending_events(instance),
+                Ok(APP_EVENT_QUEUE_CAPACITY)
+            );
+            assert_eq!(
+                desktop.runtime.post_event(instance, Event::InputReset),
+                Err(crate::runtime::RuntimeError::EventQueueFull)
+            );
             assert_eq!(
                 desktop.close_window(window),
                 Some(DesktopNotice::WindowClosed(window))
             );
             assert_eq!(desktop.runtime.active_instances(), 0);
             assert_eq!(desktop.runtime.instance_for_window(window), None);
+            assert_eq!(
+                desktop.runtime.pending_events(instance),
+                Err(crate::runtime::RuntimeError::StaleInstance)
+            );
+            previous_instance = Some(instance);
         }
     }
 
