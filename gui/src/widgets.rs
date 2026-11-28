@@ -227,14 +227,17 @@ impl<'a> TextViewport<'a> {
             } => 1,
             _ => return false,
         };
-        let max_chars = (bounds.width.saturating_sub(8) / 6).max(1) as usize;
-        let max_first = self
-            .line_count(max_chars)
-            .saturating_sub(self.visible_lines(bounds).max(1));
+        let max_chars = (bounds.width.saturating_sub(8) / 6) as usize;
+        let visible_lines = self.visible_lines(bounds);
+        if max_chars == 0 || visible_lines == 0 {
+            return false;
+        }
+        let max_first = self.line_count(max_chars).saturating_sub(visible_lines);
+        let clamped = self.first_line.min(max_first);
         let next = if direction < 0 {
-            self.first_line.saturating_sub(1)
+            clamped.saturating_sub(1)
         } else {
-            self.first_line.saturating_add(1).min(max_first)
+            clamped.saturating_add(1).min(max_first)
         };
         let changed = next != self.first_line;
         self.first_line = next;
@@ -278,6 +281,7 @@ impl<'a> TextViewport<'a> {
 struct WrappedLines<'a> {
     remaining: &'a str,
     max_chars: usize,
+    trailing_empty: bool,
 }
 
 impl<'a> WrappedLines<'a> {
@@ -285,6 +289,7 @@ impl<'a> WrappedLines<'a> {
         Self {
             remaining: text,
             max_chars,
+            trailing_empty: false,
         }
     }
 }
@@ -293,33 +298,79 @@ impl<'a> Iterator for WrappedLines<'a> {
     type Item = &'a str;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.remaining.is_empty() || self.max_chars == 0 {
+        if self.max_chars == 0 {
             return None;
+        }
+        if self.remaining.is_empty() {
+            return core::mem::replace(&mut self.trailing_empty, false).then_some("");
         }
         if let Some(rest) = self.remaining.strip_prefix('\n') {
             self.remaining = rest;
+            if rest.is_empty() {
+                self.trailing_empty = true;
+            }
             return Some("");
         }
 
         let current = self.remaining;
         let mut char_count = 0usize;
-        let mut line_end = current.len();
-        let mut next_start = current.len();
+        let mut hard_break = None;
+        let mut limit_end = current.len();
         for (index, ch) in current.char_indices() {
             if ch == '\n' {
-                line_end = index;
-                next_start = index + ch.len_utf8();
+                hard_break = Some(index);
                 break;
             }
             if char_count == self.max_chars {
-                line_end = index;
-                next_start = index;
+                limit_end = index;
                 break;
             }
             char_count += 1;
         }
 
-        let line = &current[..line_end];
+        if let Some(line_end) = hard_break {
+            let line = current[..line_end]
+                .strip_suffix('\r')
+                .unwrap_or(&current[..line_end]);
+            let next_start = line_end + 1;
+            self.remaining = &current[next_start..];
+            if self.remaining.is_empty() {
+                self.trailing_empty = true;
+            }
+            return Some(line);
+        }
+        if limit_end == current.len() {
+            self.remaining = "";
+            return Some(current);
+        }
+
+        // Prefer a whitespace boundary in the visible-width candidate. The
+        // separator is layout, so trim it and following spaces at the wrap.
+        let split = current[limit_end..]
+            .chars()
+            .next()
+            .filter(|ch| ch.is_whitespace())
+            .map(|_| limit_end)
+            .or_else(|| {
+                current[..limit_end]
+                    .char_indices()
+                    .filter_map(|(index, ch)| ch.is_whitespace().then_some(index))
+                    .last()
+                    .filter(|index| *index > 0)
+            })
+            .unwrap_or(limit_end);
+        let line = current[..split].trim_end_matches(char::is_whitespace);
+        let mut next_start = split;
+        while next_start < current.len() {
+            let ch = current[next_start..]
+                .chars()
+                .next()
+                .expect("valid UTF-8 boundary");
+            if !ch.is_whitespace() {
+                break;
+            }
+            next_start += ch.len_utf8();
+        }
         self.remaining = &current[next_start..];
         Some(line)
     }
@@ -431,12 +482,60 @@ mod tests {
     }
 
     #[test]
-    fn text_viewport_wraps_long_lines_at_character_boundaries() {
-        let mut lines = WrappedLines::new("ABéCDEF\nGH", 4);
-        assert_eq!(lines.next(), Some("ABéC"));
-        assert_eq!(lines.next(), Some("DEF"));
-        assert_eq!(lines.next(), Some("GH"));
-        assert_eq!(lines.next(), None);
+    fn text_viewport_prefers_word_boundaries_and_preserves_hard_lines() {
+        let lines: std::vec::Vec<_> = WrappedLines::new("one two three\n\nlast\n", 7).collect();
+        assert_eq!(lines, ["one two", "three", "", "last", ""]);
+    }
+
+    #[test]
+    fn text_viewport_splits_only_overlong_words_at_unicode_boundaries() {
+        let lines: std::vec::Vec<_> = WrappedLines::new("ABéCDEF\n超長い word", 4).collect();
+        assert_eq!(lines, ["ABéC", "DEF", "超長い", "word"]);
+
+        let lines: std::vec::Vec<_> = WrappedLines::new("abcdefgh", 3).collect();
+        assert_eq!(lines, ["abc", "def", "gh"]);
+    }
+
+    #[test]
+    fn text_viewport_ignores_scroll_events_without_visible_text_area_and_clamps_after_resize() {
+        let mut view = TextViewport::new("one\ntwo\nthree\nfour\nfive");
+        let narrow = Rect::new(0, 0, 8, 28);
+        assert!(!view.handle_event(
+            Event::Key {
+                key: Key::Down,
+                pressed: true,
+            },
+            narrow,
+        ));
+        let short = Rect::new(0, 0, 80, 8);
+        assert!(!view.handle_event(
+            Event::Key {
+                key: Key::Down,
+                pressed: true,
+            },
+            short,
+        ));
+        assert_eq!(view.first_line(), 0);
+
+        let small = Rect::new(0, 0, 80, 28);
+        for _ in 0..3 {
+            view.handle_event(
+                Event::Key {
+                    key: Key::Down,
+                    pressed: true,
+                },
+                small,
+            );
+        }
+        assert_eq!(view.first_line(), 3);
+        assert!(view.handle_event(
+            Event::Key {
+                key: Key::Down,
+                pressed: true,
+            },
+            Rect::new(0, 0, 80, 80),
+        ));
+        assert_eq!(view.first_line(), 0);
     }
 
     #[test]

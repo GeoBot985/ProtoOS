@@ -589,13 +589,11 @@ impl InteractiveDesktop {
     }
 
     fn demo_bounds(&self) -> Rect {
-        let offset = self.windows.windows().count() as i32 * 24;
-        Rect::new(
-            self.screen.x + 90 + offset,
-            self.screen.y + 70 + offset,
-            380u32.min(self.screen.width.saturating_sub(32)).max(220),
-            280u32.min(self.screen.height.saturating_sub(56)).max(150),
-        )
+        let mut existing = [None; WINDOW_CAPACITY];
+        for (slot, window) in self.windows.windows().enumerate() {
+            existing[slot] = Some(window);
+        }
+        choose_window_bounds(self.screen, &existing)
     }
 
     fn demo_spec(&self, id: WindowId) -> (&'static str, Rect) {
@@ -849,13 +847,7 @@ fn draw_interactive_scene(
     let mut task_x = screen.x + 112;
     for window in taskbar.iter().flatten() {
         let bounds = Rect::new(task_x, task_y + 5, 112, 30);
-        let state = if window.state == WindowState::Minimized {
-            VisualState::Disabled
-        } else if window.id.0 == 0 {
-            VisualState::Normal
-        } else {
-            VisualState::Normal
-        };
+        let state = taskbar_visual_state(*window, focused);
         draw_button(surface, bounds, task_title(*window), theme, state);
         task_x = task_x.saturating_add(116);
         if task_x > screen.x.saturating_add(screen.width as i32 - 116) {
@@ -1130,6 +1122,61 @@ fn taskbar_window(
 fn task_title(window: Window) -> &'static str {
     window.title
 }
+
+fn taskbar_visual_state(window: Window, focused: Option<WindowId>) -> VisualState {
+    if window.state == WindowState::Minimized {
+        VisualState::Disabled
+    } else if focused == Some(window.id) {
+        VisualState::Focused
+    } else {
+        VisualState::Normal
+    }
+}
+
+fn choose_window_bounds(screen: Rect, existing: &[Option<Window>]) -> Rect {
+    let width = 380u32.min(screen.width.saturating_sub(32)).max(220);
+    let height = 280u32
+        .min(screen.height.saturating_sub(TASKBAR_HEIGHT + 16))
+        .max(150);
+    let left = screen.x.saturating_add(16);
+    let right = screen
+        .x
+        .saturating_add(screen.width.saturating_sub(width).min(i32::MAX as u32) as i32)
+        .saturating_sub(16);
+    let center = screen
+        .x
+        .saturating_add((screen.width.saturating_sub(width) / 2) as i32);
+    let top = screen.y.saturating_add(16);
+    let lower = screen
+        .y
+        .saturating_add(screen.height.saturating_sub(TASKBAR_HEIGHT + height + 16) as i32)
+        .max(top);
+    let candidates = [
+        Rect::new(center, top, width, height),
+        Rect::new(left, top, width, height),
+        Rect::new(right, top, width, height),
+        Rect::new(center, lower, width, height),
+        Rect::new(left, lower, width, height),
+        Rect::new(right, lower, width, height),
+    ];
+    let mut best = candidates[0];
+    let mut best_overlap = u64::MAX;
+    for candidate in candidates {
+        let overlap = existing
+            .iter()
+            .flatten()
+            .filter(|window| window.visible && window.state != WindowState::Minimized)
+            .filter_map(|window| candidate.intersection(window.bounds))
+            .map(|intersection| intersection.width as u64 * intersection.height as u64)
+            .sum();
+        if overlap < best_overlap {
+            best = candidate;
+            best_overlap = overlap;
+        }
+    }
+    best
+}
+
 fn cursor_bounds(p: Point) -> Rect {
     Rect::new(p.x, p.y, 16, 21)
 }
@@ -1163,6 +1210,61 @@ mod tests {
     use crate::applications::NOTES_VIEWER_APP_ID;
     use crate::renderer::{PixelFormat, Surface};
     use crate::runtime::RuntimeApplication;
+
+    #[test]
+    fn taskbar_distinguishes_focused_inactive_and_minimized_windows() {
+        let screen = Rect::new(0, 0, 640, 480);
+        let mut windows = WindowManager::<4>::new(screen);
+        windows
+            .open(WindowId(40), "First", Rect::new(20, 20, 200, 120))
+            .unwrap();
+        windows
+            .open(WindowId(41), "Second", Rect::new(40, 40, 200, 120))
+            .unwrap();
+        let focused = windows
+            .windows()
+            .find(|window| window.id == WindowId(41))
+            .unwrap();
+        let inactive = windows
+            .windows()
+            .find(|window| window.id == WindowId(40))
+            .unwrap();
+        assert_eq!(
+            taskbar_visual_state(focused, windows.focused()),
+            VisualState::Focused
+        );
+        assert_eq!(
+            taskbar_visual_state(inactive, windows.focused()),
+            VisualState::Normal
+        );
+        windows.minimize(WindowId(40)).unwrap();
+        let minimized = windows
+            .windows()
+            .find(|window| window.id == WindowId(40))
+            .unwrap();
+        assert_eq!(
+            taskbar_visual_state(minimized, windows.focused()),
+            VisualState::Disabled
+        );
+    }
+
+    #[test]
+    fn new_windows_choose_the_least_overlapping_deterministic_position() {
+        let screen = Rect::new(0, 0, 1280, 720);
+        let mut windows = WindowManager::<4>::new(screen);
+        windows
+            .open(WindowId(40), "Center", Rect::new(450, 16, 380, 280))
+            .unwrap();
+        let existing = [windows.windows().next()];
+        let placed = choose_window_bounds(screen, &existing);
+        assert_eq!(placed, Rect::new(16, 16, 380, 280));
+        assert_eq!(
+            placed.intersection(windows.windows().next().unwrap().bounds),
+            None
+        );
+        assert_eq!(choose_window_bounds(screen, &existing), placed);
+    }
+
     #[test]
     fn desktop_window_manager_drives_drag_focus_close_damage_and_theme() {
         let screen = Rect::new(0, 0, 640, 480);
