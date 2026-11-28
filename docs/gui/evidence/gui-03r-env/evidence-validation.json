@@ -1,0 +1,16 @@
+{
+  "pass": true,
+  "results": {
+    "fixture_images": true,
+    "r5_positive": true,
+    "r6_suite": true,
+    "r7_suite": true,
+    "s01_g0": true,
+    "s01_guest_matrix": true,
+    "s01_three_runs_each": true,
+    "sha256_entries": 327,
+    "sha256_manifest": true,
+    "source_unchanged": true
+  },
+  "source_sha": "cb2407319db7efb054351b59f19302af2c480aee"
+}

@@ -5,6 +5,7 @@
 #[cfg(feature = "std")]
 pub mod api;
 pub mod app;
+pub mod applications;
 pub mod damage;
 pub mod desktop;
 pub mod event;

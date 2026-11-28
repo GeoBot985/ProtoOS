@@ -1,0 +1,5 @@
+COMMAND: python kernel/scripts/verify_s01_qemu.py
+SOURCE_SHA=cb2407319db7efb054351b59f19302af2c480aee
+QEMU=QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)
+S-01 QEMU PASS: 21 cases x 3 independent cold boots; evidence C:\Users\Geo\AppData\Local\Temp\ProtoOS-GUI03R-env\evidence\s01-qemu-results.json
+EXIT_CODE=0

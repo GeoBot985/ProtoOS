@@ -75,44 +75,51 @@ impl<const N: usize> WindowManager<N> {
             bounds: self.clamp_bounds(bounds, 120, 80),
             state: WindowState::Normal,
             visible: true,
-            z: self.next_z,
+            z: self.allocate_z(),
             restore_bounds: self.clamp_bounds(bounds, 120, 80),
             state_before_minimize: WindowState::Normal,
         };
-        self.next_z = self.next_z.saturating_add(1);
         self.damage.add(w.bounds);
+        if let Some(old) = self.focused.and_then(|id| self.find(id)) {
+            self.damage.add(old.bounds);
+        }
         self.windows[slot] = Some(w);
         self.focused = Some(id);
         Ok(())
     }
     pub fn close(&mut self, id: WindowId) -> Result<(), WindowError> {
         let i = self.index(id).ok_or(WindowError::NotFound)?;
+        let was_focused = self.focused == Some(id);
         if let Some(w) = self.windows[i].take() {
             self.damage.add(w.bounds)
         }
-        if self.focused == Some(id) {
-            self.focused = self.top_visible()
+        if was_focused {
+            self.focused = self.top_visible();
+            if let Some(bounds) = self
+                .focused
+                .and_then(|next| self.find(next).map(|w| w.bounds))
+            {
+                self.damage.add(bounds);
+            }
         }
         Ok(())
     }
     pub fn focus(&mut self, id: WindowId) -> Result<(), WindowError> {
         let i = self.index(id).ok_or(WindowError::NotFound)?;
-        let w = self.windows[i].as_mut().unwrap();
-        if !w.visible {
+        let window = self.windows[i].unwrap();
+        if !window.visible {
             return Err(WindowError::NotFound);
         }
         let old = self.focused;
-        if old == Some(id) {
-            return Ok(());
-        }
+        let old_bounds = old
+            .filter(|old_id| *old_id != id)
+            .and_then(|old_id| self.find(old_id).map(|window| window.bounds));
         self.focused = Some(id);
-        w.z = self.next_z;
-        self.next_z = self.next_z.saturating_add(1);
-        self.damage.add(w.bounds);
-        if let Some(old) = old {
-            if let Some(i) = self.index(old) {
-                self.damage.add(self.windows[i].unwrap().bounds)
-            }
+        let z = self.allocate_z();
+        self.windows[i].as_mut().unwrap().z = z;
+        self.damage.add(window.bounds);
+        if let Some(bounds) = old_bounds {
+            self.damage.add(bounds);
         }
         Ok(())
     }
@@ -256,6 +263,38 @@ impl<const N: usize> WindowManager<N> {
             .filter(|w| w.visible)
             .max_by_key(|w| w.z)
             .map(|w| w.id)
+    }
+    fn allocate_z(&mut self) -> u32 {
+        if self.next_z == u32::MAX {
+            self.renumber_z();
+        }
+        let z = self.next_z;
+        self.next_z += 1;
+        z
+    }
+    fn renumber_z(&mut self) {
+        let mut order = [usize::MAX; N];
+        let mut len = 0;
+        for index in 0..N {
+            let Some(window) = self.windows[index] else {
+                continue;
+            };
+            let mut at = len;
+            while at > 0 {
+                let before = self.windows[order[at - 1]].unwrap();
+                if before.z <= window.z {
+                    break;
+                }
+                order[at] = order[at - 1];
+                at -= 1;
+            }
+            order[at] = index;
+            len += 1;
+        }
+        for (rank, index) in order[..len].iter().copied().enumerate() {
+            self.windows[index].as_mut().unwrap().z = (rank as u32).saturating_add(1);
+        }
+        self.next_z = (len as u32).saturating_add(1);
     }
     fn clamp_bounds(&self, mut bounds: Rect, min_width: u32, min_height: u32) -> Rect {
         bounds.width = bounds
@@ -542,6 +581,67 @@ mod tests {
         m.close(WindowId(1)).unwrap();
         assert_eq!(m.focused(), Some(WindowId(2)));
     }
+
+    #[test]
+    fn closing_focused_damages_closed_and_promoted_windows_without_full_repaint() {
+        let screen = Rect::new(0, 0, 800, 600);
+        let mut wm = WindowManager::<4>::new(screen);
+        let first = Rect::new(30, 40, 220, 160);
+        let second = Rect::new(300, 40, 220, 160);
+        let third = Rect::new(570, 40, 220, 160);
+        wm.open(WindowId(1), "First", first).unwrap();
+        wm.open(WindowId(2), "Second", second).unwrap();
+        wm.open(WindowId(3), "Third", third).unwrap();
+        wm.take_damage().clear();
+
+        wm.close(WindowId(3)).unwrap();
+
+        assert_eq!(wm.focused(), Some(WindowId(2)));
+        assert_eq!(wm.take_damage().regions(), &[third, second]);
+        assert!(!wm.take_damage().is_full());
+    }
+
+    #[test]
+    fn closing_unfocused_damages_only_closed_window_and_preserves_focus() {
+        let screen = Rect::new(0, 0, 800, 600);
+        let mut wm = WindowManager::<2>::new(screen);
+        let first = Rect::new(30, 40, 220, 160);
+        let second = Rect::new(300, 40, 220, 160);
+        wm.open(WindowId(1), "First", first).unwrap();
+        wm.open(WindowId(2), "Second", second).unwrap();
+        wm.take_damage().clear();
+
+        wm.close(WindowId(1)).unwrap();
+
+        assert_eq!(wm.focused(), Some(WindowId(2)));
+        assert_eq!(wm.take_damage().regions(), &[first]);
+        assert!(!wm.take_damage().is_full());
+    }
+
+    #[test]
+    fn repeated_focus_close_minimize_restore_keeps_lifecycle_consistent() {
+        let mut wm = WindowManager::<3>::new(Rect::new(0, 0, 800, 600));
+        for raw in 1..=3 {
+            wm.open(
+                WindowId(raw),
+                "Window",
+                Rect::new(raw as i32 * 30, 50, 220, 160),
+            )
+            .unwrap();
+        }
+        wm.focus(WindowId(1)).unwrap();
+        wm.close(WindowId(2)).unwrap();
+        assert_eq!(wm.focused(), Some(WindowId(1)));
+        wm.minimize(WindowId(1)).unwrap();
+        assert_eq!(wm.focused(), Some(WindowId(3)));
+        wm.restore(WindowId(1)).unwrap();
+        assert_eq!(wm.focused(), Some(WindowId(1)));
+        wm.close(WindowId(1)).unwrap();
+        assert_eq!(wm.focused(), Some(WindowId(3)));
+        assert_eq!(wm.windows().count(), 1);
+        assert_eq!(wm.get(WindowId(2)), None);
+        assert_eq!(wm.get(WindowId(3)).unwrap().visible, true);
+    }
     #[test]
     fn default_geometry_and_window_state_transitions_stay_bounded() {
         let screen = Rect::new(0, 0, 640, 480);
@@ -595,5 +695,55 @@ mod tests {
         let resized = wm.get(WindowId(1)).unwrap().bounds;
         assert!(resized.width >= 160 && resized.height >= 96);
         assert!(wm.take_damage().is_full());
+    }
+
+    #[test]
+    fn z_order_compacts_before_saturation_and_twenty_windows_keep_lifecycle_consistent() {
+        let mut wm = WindowManager::<24>::new(Rect::new(0, 0, 800, 600));
+        for raw in 1..=20 {
+            let id = WindowId(raw);
+            wm.open(id, "Managed window", Rect::new(80, 70, 360, 260))
+                .unwrap();
+            assert_eq!(wm.focused(), Some(id));
+            assert_eq!(wm.hit_test(Point { x: 100, y: 100 }), Some(id));
+        }
+        wm.next_z = u32::MAX;
+        wm.focus(WindowId(3)).unwrap();
+        assert_eq!(wm.hit_test(Point { x: 100, y: 100 }), Some(WindowId(3)));
+        assert_eq!(wm.focused(), Some(WindowId(3)));
+        let mut z: [u32; 20] = core::array::from_fn(|_| 0);
+        for (index, window) in wm.windows().enumerate() {
+            z[index] = window.z;
+        }
+        z.sort_unstable();
+        assert!(z.windows(2).all(|pair| pair[0] < pair[1]));
+
+        wm.move_to(WindowId(3), 120, 110).unwrap();
+        wm.resize(WindowId(3), 240, 180).unwrap();
+        wm.minimize(WindowId(3)).unwrap();
+        assert_eq!(wm.focused(), Some(WindowId(20)));
+        assert_ne!(wm.hit_test(Point { x: 130, y: 120 }), Some(WindowId(3)));
+        wm.restore(WindowId(3)).unwrap();
+        assert_eq!(wm.focused(), Some(WindowId(3)));
+        assert_eq!(
+            wm.get(WindowId(3)).unwrap().bounds,
+            Rect::new(120, 110, 240, 180)
+        );
+        wm.maximize(WindowId(3)).unwrap();
+        wm.restore(WindowId(3)).unwrap();
+        assert_eq!(
+            wm.get(WindowId(3)).unwrap().bounds,
+            Rect::new(120, 110, 240, 180)
+        );
+        wm.close(WindowId(3)).unwrap();
+        assert_eq!(wm.focused(), Some(WindowId(20)));
+        wm.open(WindowId(3), "Reopened", Rect::new(30, 40, 280, 200))
+            .unwrap();
+        assert_eq!(wm.focused(), Some(WindowId(3)));
+        for raw in 1..=20 {
+            wm.close(WindowId(raw)).unwrap();
+        }
+        assert_eq!(wm.windows().count(), 0);
+        assert_eq!(wm.focused(), None);
     }
 }

@@ -1,0 +1,8 @@
+COMMAND: python kernel/scripts/verify_r7_qemu.py --timeout 90 --evidence-dir C:\Users\Geo\AppData\Local\Temp\ProtoOS-GUI03R-env\evidence\r7
+SOURCE_SHA=cb2407319db7efb054351b59f19302af2c480aee
+QEMU=QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)
+NASM=C:\Users\Geo\AppData\Local\ProtoOS\tools\nasm-2.16.01\nasm.exe
+R7 interactive guest VGA + keyboard: PASS
+R7 unsupported video mode: PASS (clean rejection)
+R7 suite: PASS
+EXIT_CODE=0

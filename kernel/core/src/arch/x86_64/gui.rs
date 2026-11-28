@@ -326,6 +326,9 @@ fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Su
             Some(DesktopNotice::AppOpened(id)) => {
                 crate::serial::hex("GUI|APP|OPENED|", id.0 as u64)
             }
+            Some(DesktopNotice::CounterIncremented(value)) => {
+                crate::serial::hex("GUI|APP|COUNTER|VALUE|", value as u64)
+            }
             _ => {}
         }
     }

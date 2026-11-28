@@ -1,0 +1,8 @@
+COMMAND: python kernel/scripts/verify_r5_qemu.py --suite positive --runs 3 --timeout 20 --evidence-dir C:\Users\Geo\AppData\Local\Temp\ProtoOS-GUI03R-env\evidence\r5
+SOURCE_SHA=cb2407319db7efb054351b59f19302af2c480aee
+QEMU=QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)
+NASM=C:\Users\Geo\AppData\Local\ProtoOS\tools\nasm-2.16.01\nasm.exe
+R5 positive run 1: PASS exit=33
+R5 positive run 2: PASS exit=33
+R5 positive run 3: PASS exit=33
+EXIT_CODE=0

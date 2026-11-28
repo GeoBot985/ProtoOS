@@ -1,0 +1,17 @@
+{
+  "host": "Microsoft Windows 10.0.26300",
+  "architecture": "X64",
+  "rustToolchain": "nightly-2026-11-08",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\r\nbinary: rustc\r\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\r\ncommit-date: 2026-11-07\r\nhost: x86_64-pc-windows-msvc\r\nrelease: 1.102.0-nightly\r\nLLVM version: 23.1.5",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "target": "x86_64-unknown-none",
+  "python": "Python 3.13.17",
+  "qemu_path": "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "qemu_sha256": "47D57A6072E0BB3BD98F87926EB129EB1736DFE818C67B3B81EF7CE4EDD0B3CD",
+  "llvm_in_rustc": true,
+  "active_rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "active_cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+  "clang_installed_not_used": "clang version 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)",
+  "lld_link_installed_not_used": "LLD 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)"
+}

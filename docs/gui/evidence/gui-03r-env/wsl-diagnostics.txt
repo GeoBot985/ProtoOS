@@ -1,0 +1,33 @@
+=== wsl.exe --status (exit 0) ===
+Default Distribution: Ubuntu-24.04
+
+Default Version: 2
+
+
+
+=== wsl.exe --list --verbose (exit 0) ===
+  NAME            STATE           VERSION
+
+* Ubuntu-24.04    Stopped         2
+
+
+
+=== wsl.exe --shutdown ===
+Exit code: 0 (completed before the Ubuntu launch retry)
+=== launch retry ===
+Command: wsl.exe -d Ubuntu-24.04 -- bash -lc 'id -un; uname -a; rustc --version; qemu-system-x86_64 --version | head -n 1'
+Exit code: 1
+Error: Wsl/Service/CreateInstance/E_FAIL (error code 6, failure step 2)
+=== relevant services ===
+
+Name        Status StartType
+----        ------ ---------
+vmcompute  Running    Manual
+vmms       Running Automatic
+WslService Running Automatic
+
+
+=== event log inspection ===
+wevtutil channel enumeration found no Lxss/WSL channels; available channels included Microsoft-Windows-Hyper-V-Compute-Admin/Operational/Analytic.
+System log scan of the most recent 1500 records matched zero WSL/Lxss/Ubuntu-24.04 entries.
+Get-WinEvent could not read Hyper-V-Compute-Admin or Operational (Attempted to perform an unauthorized operation). Analytic is forward-only and was not read. No event-log error conclusion is claimed.

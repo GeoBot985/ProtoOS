@@ -45,6 +45,13 @@ pub struct App<'a> {
 }
 
 impl<'a> App<'a> {
+    /// Construct a hosted app from the same built-in definition registry used
+    /// by the native desktop shell.
+    pub fn from_definition(id: u16) -> Result<Self, AppError> {
+        let definition = crate::applications::definition(id).ok_or(AppError::UnknownApplication)?;
+        Ok(Self::new(definition.identity).window(definition.title))
+    }
+
     pub fn new(identity: &'static str) -> Self {
         Self {
             identity,
@@ -176,7 +183,14 @@ impl<'a> App<'a> {
             match widget {
                 Widget::Empty => {}
                 Widget::Label(text) => application.label(text)?,
+                Widget::DynamicLabel { id } => application.dynamic_label(id, "")?,
                 Widget::Button { id, label } => application.button(id, label)?,
+                Widget::GridButton {
+                    id,
+                    label,
+                    column,
+                    row,
+                } => application.grid_button(id, label, column, row)?,
                 Widget::TextInput { id, placeholder } => application.text_input(id, placeholder)?,
                 Widget::Canvas(draw) => application.canvas(draw)?,
             }
@@ -293,6 +307,33 @@ mod tests {
             app = app.label("one");
         }
         assert_eq!(app.run(), Err(AppError::TooManyWidgets));
+    }
+
+    #[test]
+    fn hosted_and_native_counter_resolve_the_same_registered_definition() {
+        let definition = crate::applications::definition(6).unwrap();
+        assert_eq!(definition.identity, "org.protoos.counter");
+        let result = App::from_definition(6)
+            .unwrap()
+            .label("Count: 0")
+            .button("Increment", AppAction::Command(2))
+            .run_with_events([
+                Event::PointerButton {
+                    position: crate::geometry::Point { x: 50, y: 220 },
+                    pressed: true,
+                },
+                Event::PointerButton {
+                    position: crate::geometry::Point { x: 50, y: 220 },
+                    pressed: false,
+                },
+            ])
+            .unwrap();
+        assert_eq!(result.actions[0], Some(AppAction::Command(2)));
+        assert_eq!(result.action_count, 1);
+        assert!(matches!(
+            App::from_definition(99),
+            Err(AppError::UnknownApplication)
+        ));
     }
 
     #[test]
