@@ -1,9 +1,13 @@
 # GUI-03R-FINAL — Correctness Closure and Integration Readiness
 
-**Branch:** `codex/gui-03r-finalization`  
-**Base:** `codex/gui-03r-consolidation` at `d8cc204746adb4ba1a5738a61264430d45c52b14`  
-**Tested implementation source:** `7bd0f6b323ef9979ecfeaf2183e11693389358a1`  
-**Documentation updates:** documentation/evidence-only commits descend from the tested implementation; final HEAD is reported in the handoff.  
+**Branch:** `codex/gui-03r-finalization`
+
+**Base:** `codex/gui-03r-consolidation` at `d8cc204746adb4ba1a5738a61264430d45c52b14`
+
+**Tested implementation source:** `7bd0f6b323ef9979ecfeaf2183e11693389358a1`
+
+**Documentation updates:** documentation/evidence-only commits descend from the tested implementation; final HEAD is reported in the handoff.
+
 **Status:** **BLOCKED for acceptance/review readiness** — focused GUI validation and M-01–M-04 native regressions pass; S-01 FAT/Retro guest matrices remain untested.
 
 ## Change
@@ -73,5 +77,3 @@ AD-002, AD-008, AD-014 and AD-015 remain unchanged. OQ-3, OQ-5, OQ-16 and OQ-30 
 The original GUI-03R base is `codex/gui-03-interactive` at `37881f0309c017154ea8244fa0a3b01e918679f5`; GUI-03R itself was based on that branch. It is therefore the justified PR target: it carries the GUI-03R ancestry and avoids `main` and unrelated development. The PR is prepared as **draft/blocked** until the unrun regression matrix is completed. No merge is authorized.
 
 No RAM/power/performance claims are made. The QEMU structured metrics are run-specific observations, not device power measurements. **OS boot path:** native QEMU headless and GUI paths passed as above; broader boot regressions remain NOT TESTED.
-
-
