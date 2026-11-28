@@ -1,0 +1,5 @@
+Source SHA: 1d86167ef815dc072c55303f5c530a4aca689a76
+Command: cargo fmt --manifest-path gui/Cargo.toml -- --check
+
+
+Exit code: 0
