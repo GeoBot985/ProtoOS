@@ -240,13 +240,34 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
     command, proc = launch_gui(qemu, image, serial, stdout, stderr, port)
     sock: socket.socket | None = None
     try:
-        text = wait_serial(serial, "GUI|WORK|COOPERATIVE|COMPLETE|PASS", proc, timeout)
+        text = wait_serial(serial, "GUI|INPUT|IRQ|READY|PASS", proc, timeout)
         sock = read_qmp(port)
         buffer = b""
         greeting, buffer = qmp_read_line(sock, buffer)
         if "QMP" not in greeting:
             raise RuntimeError(f"invalid QMP greeting: {greeting}")
         _, buffer = qmp_execute(sock, buffer, "qmp_capabilities", request_id=1)
+        text = wait_serial(serial, "GUI|WORK|PROGRESS|0000000000000014", proc, timeout)
+        for index, event_group in enumerate(mouse_move_chunks(8, 0), start=1000):
+            buffer = qmp_events(sock, buffer, event_group, index)
+        text = wait_serial(serial, "GUI|INPUT|MOUSE|PASS", proc, timeout)
+        if "GUI|WORK|COOPERATIVE|COMPLETE|PASS" in text:
+            raise RuntimeError("native mouse input was not handled while cooperative work remained active")
+        text = wait_serial(serial, "GUI|WORK|PROGRESS|0000000000000028", proc, timeout)
+        progress_marker = "GUI|WORK|PROGRESS|0000000000000014"
+        mouse_marker = "GUI|INPUT|MOUSE|PASS"
+        next_progress_marker = "GUI|WORK|PROGRESS|0000000000000028"
+        if not progress_marker in text or not (text.index(progress_marker) < text.index(mouse_marker)
+                                               < text.index(next_progress_marker)):
+            raise RuntimeError("native input was not processed between cooperative progress chunks")
+        if "GUI|WORK|COOPERATIVE|COMPLETE|PASS" in text:
+            raise RuntimeError("cooperative task completed before the interleaved input check")
+        cooperative_interleaving = {
+            "progress_before_input": 20,
+            "progress_after_input": 40,
+            "mouse_irq_and_dispatch_before_completion": True,
+        }
+        text = wait_serial(serial, "GUI|WORK|COOPERATIVE|COMPLETE|PASS", proc, timeout)
         initial_ppm = evidence / "gui-01-initial.ppm"
         buffer = qmp_screendump(sock, buffer, initial_ppm, 2)
         width, height, pixels = parse_ppm(initial_ppm)
@@ -273,8 +294,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         usable_height = height - 40
         title_x = (420 * width // 1024) + (360 * width // 1024) // 2
         title_y = (220 * usable_height // 728) + 10
-        move_events = mouse_relative(title_x - width // 2, title_y - height // 2)
-        for event_group in mouse_move_chunks(title_x - width // 2, title_y - height // 2):
+        for event_group in mouse_move_chunks(title_x - width // 2 - 8, title_y - height // 2):
             buffer = qmp_events(sock, buffer, event_group, 3)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 4)
         for event_group in mouse_move_chunks(48, 36):
@@ -411,6 +431,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                                  "drag_exposed_pixel_rgb": exposed,
                                  "theme_changed_pixels": theme_difference,
                                  "final_paint_counts": final_paints,
+                                 "cooperative_interleaving": cooperative_interleaving,
                                  "input_queue": queue_metrics,
                                  "memory": memory_metrics,
                                  "screenshots": screenshot_hashes,
@@ -462,7 +483,8 @@ def main() -> None:
     commands = {"source_sha": source_sha,
                 "baseline_qemu": baseline["command"], "gui_qemu": gui["command"],
                 "qmp_interaction_sequence": [
-                    "Wait for GUI|INPUT|IRQ|READY|PASS after clearing prior serial/screenshots.",
+                    "Wait for GUI|INPUT|IRQ|READY|PASS, then wait for cooperative progress 20%.",
+                    "Inject PS/2 mouse motion and require its IRQ/event marker between 20% and 40%, before task completion.",
                     "Move the PS/2 pointer to the initial Settings title bar, press left, drag by (48, 36), release.",
                     "Require GUI|WINDOW|MOVED|2 and compare the exposed Welcome-content pixel plus frame diff.",
                     "Send Tab and Enter key-down/key-up to switch the focused Settings theme.",
