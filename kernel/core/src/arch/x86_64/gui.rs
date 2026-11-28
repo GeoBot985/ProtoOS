@@ -328,7 +328,14 @@ fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Su
                 crate::serial::line("GUI|START_MENU|CLOSED|PASS")
             }
             Some(DesktopNotice::AppOpened(id)) => {
-                crate::serial::hex("GUI|APP|OPENED|", id.0 as u64)
+                crate::serial::hex("GUI|APP|OPENED|", id.0 as u64);
+                if let Some(window) = desktop.windows().find(|window| window.id == id) {
+                    let packed_bounds = ((window.bounds.x as u16 as u64) << 48)
+                        | ((window.bounds.y as u16 as u64) << 32)
+                        | ((window.bounds.width as u16 as u64) << 16)
+                        | window.bounds.height as u16 as u64;
+                    crate::serial::hex("GUI|APP|BOUNDS|", packed_bounds);
+                }
             }
             Some(DesktopNotice::AppLaunchFailed(application)) => {
                 crate::serial::hex("GUI|APP|LAUNCH|FAILED|", application as u64)

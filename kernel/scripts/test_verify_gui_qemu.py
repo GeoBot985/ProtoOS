@@ -1,6 +1,10 @@
 import unittest
 
-from verify_gui_qemu import serial_marker_count_ready, serial_marker_line_ready
+from verify_gui_qemu import (
+    app_bounds_from_serial,
+    serial_marker_count_ready,
+    serial_marker_line_ready,
+)
 
 
 class SerialMarkerReadinessTests(unittest.TestCase):
@@ -34,6 +38,23 @@ class SerialMarkerReadinessTests(unittest.TestCase):
         text = marker + "0000000000000106\n" + marker + "0000000000000106"
         self.assertEqual(serial_marker_count_ready(text, marker, 0), 1)
         self.assertEqual(serial_marker_count_ready(text + "\n", marker, 0), 2)
+
+
+class ApplicationBoundsEvidenceTests(unittest.TestCase):
+    def test_decodes_bounds_after_matching_open_marker(self):
+        text = (
+            "GUI|APP|OPENED|0000000000000106\n"
+            "GUI|APP|BOUNDS|00300020017c017c\n"
+        )
+        self.assertEqual(app_bounds_from_serial(text, 0x106), (48, 32, 380, 380))
+
+    def test_rejects_bounds_marker_unrelated_to_an_open_event(self):
+        with self.assertRaisesRegex(RuntimeError, "open marker"):
+            app_bounds_from_serial("GUI|APP|BOUNDS|0000000000000000\n", 0x106)
+
+    def test_rejects_open_event_without_following_bounds(self):
+        with self.assertRaisesRegex(RuntimeError, "bounds marker"):
+            app_bounds_from_serial("GUI|APP|OPENED|0000000000000106\n", 0x106)
 
 
 if __name__ == "__main__":

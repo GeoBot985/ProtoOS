@@ -280,6 +280,32 @@ def last_marker_hex(text: str, name: str) -> int:
     return int(matches[-1], 16)
 
 
+def app_bounds_from_serial(text: str, window_id: int) -> tuple[int, int, int, int]:
+    opened = re.search(rf"GUI\|APP\|OPENED\|0*{window_id:x}\r?\n", text, re.IGNORECASE)
+    if not opened:
+        raise RuntimeError(f"application-open marker for {window_id:#x} is missing")
+    match = re.search(r"GUI\|APP\|BOUNDS\|([0-9a-fA-F]{16})\r?\n", text[opened.end():])
+    if not match:
+        raise RuntimeError(f"application bounds marker for {window_id:#x} is missing")
+    packed = int(match.group(1), 16)
+    return ((packed >> 48) & 0xffff, (packed >> 32) & 0xffff,
+            (packed >> 16) & 0xffff, packed & 0xffff)
+
+
+def wait_app_bounds(path: Path, window_id: int, process: subprocess.Popen,
+                    timeout: float) -> tuple[int, int, int, int]:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+        try:
+            return app_bounds_from_serial(text, window_id)
+        except RuntimeError:
+            if process.poll() is not None:
+                raise RuntimeError(f"QEMU exited before app bounds for {window_id:#x}")
+            time.sleep(0.02)
+    raise TimeoutError(f"timed out waiting for app bounds for {window_id:#x}")
+
+
 def app_signals(text: str) -> list[tuple[int, int, int, int]]:
     pattern = (r"GUI\|APP\|SIGNAL\|WINDOW\|([0-9a-f]{16})\r?\n"
                r"GUI\|APP\|SIGNAL\|APPLICATION\|([0-9a-f]{16})\r?\n"
@@ -447,8 +473,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 17)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 18)
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000100", proc, timeout)
-        counter_x = 138 + 2 + 10 + 90 + 26
-        counter_button_y = 118 + 2 + 34 + 2 + 10 + 152 + 15
+        counter1_bounds = wait_app_bounds(serial, 0x100, proc, timeout)
+        counter_x = counter1_bounds[0] + 128
+        counter_button_y = counter1_bounds[1] + 215
         for event_group in mouse_move_chunks(counter_x - 54, counter_button_y - counter_y):
             buffer = qmp_events(sock, buffer, event_group, 19)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 20)
@@ -472,8 +499,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 26)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 27)
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000101", proc, timeout)
-        second_counter_x = 162 + 2 + 10 + 90 + 26
-        second_counter_y = 142 + 2 + 34 + 2 + 10 + 152 + 15
+        counter2_bounds = wait_app_bounds(serial, 0x101, proc, timeout)
+        second_counter_x = counter2_bounds[0] + 128
+        second_counter_y = counter2_bounds[1] + 215
         second_click_offset = serial_offset(serial)
         for event_group in mouse_move_chunks(second_counter_x - 54, second_counter_y - counter_y):
             buffer = qmp_events(sock, buffer, event_group, 28)
@@ -492,8 +520,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             buffer = qmp_events(sock, buffer, event_group, 31)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 32)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 33)
-        first_counter_x = 138 + 2 + 10 + 90 + 26
-        first_counter_y = 118 + 2 + 34 + 2 + 10 + 152 + 15
+        first_counter_x = counter1_bounds[0] + 128
+        first_counter_y = counter1_bounds[1] + 215
         first_increment_offset = serial_offset(serial)
         for event_group in mouse_move_chunks(first_counter_x - first_taskbar_x, first_counter_y - taskbar_y):
             buffer = qmp_events(sock, buffer, event_group, 34)
@@ -511,7 +539,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             buffer = qmp_events(sock, buffer, event_group, 37)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 38)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 39)
-        drag_x, drag_y = 210, 153
+        drag_x, drag_y = counter2_bounds[0] + 80, counter2_bounds[1] + 12
         for event_group in mouse_move_chunks(drag_x - second_taskbar_x, drag_y - taskbar_y):
             buffer = qmp_events(sock, buffer, event_group, 40)
         move_offset = serial_offset(serial)
@@ -521,7 +549,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 43)
         text = wait_serial_after(serial, "GUI|WINDOW|MOVED|", move_offset, proc, timeout)
         require_window_marker(text, "MOVED", 0x101)
-        second_window_x, second_window_y = 187, 157
+        second_window_x, second_window_y = counter2_bounds[0] + 25, counter2_bounds[1] + 15
         second_minimize_x = second_window_x + min(380, width - 32) - 59
         second_minimize_y = second_window_y + 13
         for event_group in mouse_move_chunks(second_minimize_x - (drag_x + 25), second_minimize_y - (drag_y + 15)):
@@ -544,8 +572,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             buffer = qmp_events(sock, buffer, event_group, 50)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 51)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 52)
-        first_close_x = 138 + min(380, width - 32) - 15
-        first_close_y = 118 + 13
+        first_close_x = counter1_bounds[0] + counter1_bounds[2] - 15
+        first_close_y = counter1_bounds[1] + 13
         for event_group in mouse_move_chunks(first_close_x - first_taskbar_x, first_close_y - taskbar_y):
             buffer = qmp_events(sock, buffer, event_group, 53)
         close_counter_offset = serial_offset(serial)
@@ -596,7 +624,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         calculator_menu_y = menu_y + 6 + 30 + 14
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, calculator_menu_y), 110)
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000103", proc, timeout)
-        second_calc_first_digit = (214, 256)
+        calculator2_bounds = wait_app_bounds(serial, 0x103, proc, timeout)
+        second_calc_first_digit = (calculator2_bounds[0] + 28, calculator2_bounds[1] + 90)
         signal_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (54, calculator_menu_y), second_calc_first_digit, 120)
         text = wait_app_signal_count(serial, len(expected_signals) + 1, proc, timeout)
@@ -604,16 +633,17 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         if signals != expected_signals + [(0x103, 3, 1, 1)]:
             raise RuntimeError(f"second Calculator did not start with independent state: {signals}")
 
+        calculator1_bounds = wait_app_bounds(serial, 0x102, proc, timeout)
         calc1_taskbar = (112 + 2 * 116 + 56, height - 20)
-        calc1_digit5 = (202, 264)
+        calc1_digit5 = (calculator1_bounds[0] + 40, calculator1_bounds[1] + 122)
         buffer = qmp_click_at(sock, buffer, second_calc_first_digit, calc1_taskbar, 130)
         signal_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, calc1_taskbar, calc1_digit5, 140)
-        calc1_add = (322, 296)
+        calc1_add = (calculator1_bounds[0] + 160, calculator1_bounds[1] + 154)
         buffer = qmp_click_at(sock, buffer, calc1_digit5, calc1_add, 150)
-        calc1_digit7 = (322, 264)
+        calc1_digit7 = (calculator1_bounds[0] + 160, calculator1_bounds[1] + 122)
         buffer = qmp_click_at(sock, buffer, calc1_add, calc1_digit7, 160)
-        calc1_equals = (382, 296)
+        calc1_equals = (calculator1_bounds[0] + 220, calculator1_bounds[1] + 154)
         buffer = qmp_click_at(sock, buffer, calc1_digit7, calc1_equals, 170)
         text = wait_app_signal_count(serial, 9, proc, timeout)
         signals = app_signals(text)
@@ -633,7 +663,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
 
         # Leave a pending 128 + operation in Calculator 1. Its later close
         # must destroy that instance without damaging Calculator 2.
-        calc1_digit8 = (382, 264)
+        calc1_digit8 = (calculator1_bounds[0] + 220, calculator1_bounds[1] + 122)
         buffer = qmp_click_at(sock, buffer, calc1_equals, calc1_digit8, 190)
         buffer = qmp_click_at(sock, buffer, calc1_digit8, calc1_add, 200)
         text = wait_app_signal_count(serial, 11, proc, timeout)
@@ -648,9 +678,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
 
         # Minimize Calculator, restore it from its taskbar button, then close it.
         # These checks prove the taskbar and lifecycle actions change WM state.
-        calc_x = 90 + 3 * 24
-        calc_window_y = 70 + 3 * 24
-        calc_minimize_x = calc_x + min(380, width - 32) - 59
+        calc_x, calc_window_y, calc_width, _ = calculator1_bounds
+        calc_minimize_x = calc_x + calc_width - 59
         calc_minimize_y = calc_window_y + 13
         for event_group in mouse_move_chunks(calc_minimize_x - calc1_add[0], calc_minimize_y - calc1_add[1]):
             buffer = qmp_events(sock, buffer, event_group, 20)
@@ -671,7 +700,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         text = wait_serial_after(serial, "GUI|WINDOW|RESTORED|", calc_restore_offset, proc, timeout)
         require_window_marker(text, "RESTORED", 0x102)
 
-        calc_close_x = calc_x + min(380, width - 32) - 15
+        calc_close_x = calc_x + calc_width - 15
         calc_close_y = calc_window_y + 13
         for event_group in mouse_move_chunks(calc_close_x - taskbar_x, calc_close_y - taskbar_y):
             buffer = qmp_events(sock, buffer, event_group, 26)
@@ -685,7 +714,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # closed with a pending 128 + operation. Appending 2 must therefore
         # yield 12, not inherit or complete the closed instance's arithmetic.
         calc2_taskbar = (112 + 4 * 116 + 56, taskbar_y)
-        calc2_digit2 = (286, 256)
+        calc2_digit2 = (calculator2_bounds[0] + 100, calculator2_bounds[1] + 90)
         buffer = qmp_click_at(sock, buffer, (calc_close_x, calc_close_y), calc2_taskbar, 300)
         calculator_continuation_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, calc2_taskbar, calc2_digit2, 310)
@@ -711,7 +740,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         editor_menu_y = menu_y + 6 + 2 * 30 + 14
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, editor_menu_y), 330)
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000104", proc, timeout)
-        editor1_field = (376, 243)
+        editor1_bounds = wait_app_bounds(serial, 0x104, proc, timeout)
+        editor1_field = (editor1_bounds[0] + 166, editor1_bounds[1] + 53)
         editor_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (54, editor_menu_y), editor1_field, 340)
         for index, key in enumerate(("a", "b")):
@@ -730,7 +760,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", start6_offset, proc, timeout)
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, editor_menu_y), 370)
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000105", proc, timeout)
-        editor2_field = (400, 267)
+        editor2_bounds = wait_app_bounds(serial, 0x105, proc, timeout)
+        editor2_field = (editor2_bounds[0] + 166, editor2_bounds[1] + 53)
         editor2_taskbar = (112 + 5 * 116 + 56, taskbar_y)
         editor_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (54, editor_menu_y), editor2_field, 380)
@@ -800,14 +831,14 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
 
         # Close Editor 2, then prove Editor 1 still accepts input. Close Editor
         # 1 last so the guest's final metrics include the complete interaction.
-        editor2_close = (210 + min(380, width - 32) - 15, 190 + 13)
+        editor2_close = (editor2_bounds[0] + editor2_bounds[2] - 15, editor2_bounds[1] + 13)
         editor2_close_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor2_close, 500)
         text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", editor2_close_offset, proc, timeout)
         require_window_marker(text, "CLOSED", 0x105)
 
-        editor1_field = (376, 243)
-        editor1_close = (186 + min(380, width - 32) - 15, 166 + 13)
+        editor1_field = (editor1_bounds[0] + 166, editor1_bounds[1] + 53)
+        editor1_close = (editor1_bounds[0] + editor1_bounds[2] - 15, editor1_bounds[1] + 13)
         editor1_sibling_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, editor2_close, editor1_field, 520)
         buffer = qmp_events(sock, buffer, [key_event("z", True)], 530)
@@ -843,9 +874,10 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         notes_open_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, notes_menu_y), 580)
         text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000106", notes_open_offset, proc, timeout)
+        notes_first_bounds = wait_app_bounds(serial, 0x106, proc, timeout)
         notes_first = {"window_id": "0x106", "opened_from_registry": True}
 
-        notes_list_first = (218, 239)
+        notes_list_first = (notes_first_bounds[0] + 32, notes_first_bounds[1] + 73)
         notes_signal_count = len(app_signals(serial.read_text(encoding="utf-8", errors="replace")))
         buffer = qmp_click_at(sock, buffer, (54, notes_menu_y), notes_list_first, 590)
         text = wait_app_signal_count(serial, notes_signal_count + 1, proc, timeout)
@@ -864,7 +896,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
 
         # Select the long Architecture note, move focus to its viewport, and
         # verify scrolling emits a new state signal and changes the framebuffer.
-        notes_resize_corner = (554, 434)
+        notes_resize_corner = (notes_first_bounds[0] + notes_first_bounds[2] - 12,
+                               notes_first_bounds[1] + notes_first_bounds[3] - 12)
         notes_before_resize = evidence / "gui-10-notes-before-resize.ppm"
         buffer = qmp_screendump(sock, buffer, notes_before_resize, 615)
         _, _, notes_before_resize_pixels = parse_ppm(notes_before_resize)
@@ -893,7 +926,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         notes_scroll_offset = serial_offset(serial)
         # Focus the content pane with a native click after resize; the list
         # remains the default keyboard target until this click.
-        buffer = qmp_click_at(sock, buffer, (554, 250), (360, 225), 640)
+        notes_text_pane = (notes_first_bounds[0] + 260, notes_first_bounds[1] + 84)
+        buffer = qmp_click_at(sock, buffer, notes_resize_corner, notes_text_pane, 640)
         buffer = qmp_events(sock, buffer, [key_event("down", True)], 650)
         buffer = qmp_events(sock, buffer, [key_event("down", False)], 651)
         text = wait_app_signal_count(serial, notes_signal_count + 1, proc, timeout)
@@ -917,13 +951,17 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         notes_second_open = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, notes_second_menu_y), 680)
         text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000107", notes_second_open, proc, timeout)
-        notes_second_close = (210 + min(380, width - 32) - 15, 190 + 13)
+        notes_second_bounds = wait_app_bounds(serial, 0x107, proc, timeout)
+        notes_second_close = (notes_second_bounds[0] + notes_second_bounds[2] - 15,
+                             notes_second_bounds[1] + 13)
         # The resize drag's fixed x-coordinate leaves this first window 12 px
         # narrower than its initial 380 px width.
-        notes_first_close = (186 + min(368, width - 32) - 15, 166 + 13)
+        notes_first_close = (notes_first_bounds[0] + notes_resized_width - 15,
+                            notes_first_bounds[1] + 13)
 
         notes_second_taskbar = (112 + 5 * 116 + 56, height - 20)
-        notes_minimize = (210 + min(380, width - 32) - 59, 190 + 13)
+        notes_minimize = (notes_second_bounds[0] + notes_second_bounds[2] - 59,
+                          notes_second_bounds[1] + 13)
         notes_minimize_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (54, notes_second_menu_y), notes_minimize, 681)
         text = wait_serial_after(
@@ -964,7 +1002,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         if notes_theme_id != 1:
             raise RuntimeError(f"Notes Viewer alternate-theme check expected Blue (1), got {notes_theme_id}")
         notes_focus_offset = serial_offset(serial)
-        notes_title = (310, 190 + 13)
+        notes_title = (notes_second_bounds[0] + 100, notes_second_bounds[1] + 13)
         buffer = qmp_click_at(sock, buffer, (54, appearance_y), notes_title, 688)
         text = wait_serial_after(serial, "GUI|WINDOW|FOCUSED|0000000000000107", notes_focus_offset, proc, timeout)
         require_window_marker(text, "FOCUSED", 0x107)
