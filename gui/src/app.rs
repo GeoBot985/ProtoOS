@@ -23,6 +23,7 @@ pub enum Action {
 pub enum AppError {
     TooManyWidgets,
     InvalidBounds,
+    GeometryCapacity,
 }
 
 /// Experimental retained view for the hosted prototypes. Fixed capacity avoids

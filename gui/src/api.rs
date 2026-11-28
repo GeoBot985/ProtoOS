@@ -7,6 +7,9 @@ use crate::{
     geometry::Rect,
     renderer::{PixelFormat, Surface},
     theme::Theme,
+    window::{
+        DisplayBounds, GeometryPolicy, GeometryStore, WindowKey, WindowPlacement, WindowState,
+    },
 };
 
 const WIDGETS: usize = 8;
@@ -25,13 +28,16 @@ pub struct RunResult {
     pub redraws: usize,
     pub frame_checksum: u64,
     pub quit_requested: bool,
+    pub final_bounds: Rect,
 }
 
 /// Builder for a basic application. UI construction stays fixed-capacity and
 /// reports overflow from `run` instead of allocating per widget.
 pub struct App<'a> {
-    identity: &'a str,
+    identity: &'static str,
     title: &'a str,
+    role: &'static str,
+    bounds: Rect,
     widgets: [Widget<'a>; WIDGETS],
     actions: [Option<AppAction>; WIDGETS],
     count: usize,
@@ -39,10 +45,12 @@ pub struct App<'a> {
 }
 
 impl<'a> App<'a> {
-    pub fn new(identity: &'a str) -> Self {
+    pub fn new(identity: &'static str) -> Self {
         Self {
             identity,
             title: "ProtoOS Application",
+            role: "main",
+            bounds: Rect::new(32, 32, 480, 320),
             widgets: [Widget::Empty; WIDGETS],
             actions: [None; WIDGETS],
             count: 0,
@@ -52,6 +60,18 @@ impl<'a> App<'a> {
 
     pub fn window(mut self, title: &'a str) -> Self {
         self.title = title;
+        self
+    }
+
+    /// Select a stable window role and initial placement. Normal applications
+    /// can omit both; the host runtime remembers final geometry automatically.
+    pub fn role(mut self, role: &'static str) -> Self {
+        self.role = role;
+        self
+    }
+
+    pub fn default_geometry(mut self, bounds: Rect) -> Self {
+        self.bounds = bounds;
         self
     }
 
@@ -94,10 +114,63 @@ impl<'a> App<'a> {
         self,
         events: impl IntoIterator<Item = Event>,
     ) -> Result<RunResult, AppError> {
+        let bounds = self.bounds;
+        self.run_at_bounds(bounds, events)
+    }
+
+    /// Run through a hosted window runtime that restores and saves geometry
+    /// around the ordinary application lifecycle.
+    pub fn run_with_runtime<const N: usize>(
+        self,
+        runtime: &mut WindowGeometryRuntime<N>,
+        events: impl IntoIterator<Item = Event>,
+    ) -> Result<RunResult, AppError> {
         if let Some(error) = self.error {
             return Err(error);
         }
-        let bounds = Rect::new(32, 32, 480, 320);
+        let key = WindowKey {
+            application: self.identity,
+            role: self.role,
+        };
+        let default = WindowPlacement {
+            bounds: self.bounds,
+            state: WindowState::Normal,
+            display_id: runtime.display.id,
+        };
+        let placement = runtime
+            .geometry
+            .restore(
+                key,
+                default,
+                runtime.display,
+                runtime.policy,
+                Theme::CLASSIC.title_height,
+            )
+            .ok_or(AppError::InvalidBounds)?;
+        let result = self.run_at_bounds(placement.bounds, events)?;
+        runtime
+            .geometry
+            .save(
+                key,
+                WindowPlacement {
+                    bounds: result.final_bounds,
+                    state: WindowState::Normal,
+                    display_id: runtime.display.id,
+                },
+                runtime.policy,
+            )
+            .map_err(|_| AppError::GeometryCapacity)?;
+        Ok(result)
+    }
+
+    fn run_at_bounds(
+        self,
+        bounds: Rect,
+        events: impl IntoIterator<Item = Event>,
+    ) -> Result<RunResult, AppError> {
+        if let Some(error) = self.error {
+            return Err(error);
+        }
         let mut application = Application::<WIDGETS>::new(self.identity, self.title, bounds)?;
         for widget in self.widgets[..self.count].iter().copied() {
             match widget {
@@ -114,6 +187,7 @@ impl<'a> App<'a> {
         let mut action_count = 0;
         let mut events_processed: usize = 0;
         let mut redraws: usize = 0;
+        let mut final_bounds = bounds;
         {
             let mut surface = Surface::new(
                 &mut pixels,
@@ -140,6 +214,7 @@ impl<'a> App<'a> {
                         }
                     }
                 }
+                final_bounds = application.bounds;
                 if application.take_redraw() {
                     application.render(&mut surface, Theme::CLASSIC);
                     redraws += 1;
@@ -158,7 +233,26 @@ impl<'a> App<'a> {
             quit_requested: actions[..action_count]
                 .iter()
                 .any(|action| *action == Some(AppAction::Quit)),
+            final_bounds,
         })
+    }
+}
+
+/// Temporary in-memory hosted window state. It models application/role geometry
+/// ownership without introducing filesystem persistence or a native ABI.
+pub struct WindowGeometryRuntime<const N: usize = 16> {
+    geometry: GeometryStore<N>,
+    display: DisplayBounds,
+    policy: GeometryPolicy,
+}
+
+impl<const N: usize> WindowGeometryRuntime<N> {
+    pub const fn new(display: DisplayBounds, policy: GeometryPolicy) -> Self {
+        Self {
+            geometry: GeometryStore::new(),
+            display,
+            policy,
+        }
     }
 }
 
@@ -199,5 +293,47 @@ mod tests {
             app = app.label("one");
         }
         assert_eq!(app.run(), Err(AppError::TooManyWidgets));
+    }
+
+    #[test]
+    fn hosted_runtime_remembers_geometry_by_application_and_role() {
+        let display = DisplayBounds {
+            id: 7,
+            bounds: Rect::new(0, 0, 800, 600),
+        };
+        let mut runtime =
+            WindowGeometryRuntime::<4>::new(display, GeometryPolicy::RememberPositionAndSize);
+        let editor_bounds = Rect::new(80, 70, 400, 280);
+        let resized = Rect::new(240, 180, 500, 350);
+        let editor = App::new("org.protoos.notes")
+            .role("editor")
+            .window("Notes")
+            .default_geometry(editor_bounds)
+            .run_with_runtime(
+                &mut runtime,
+                [Event::Resize {
+                    window: 0,
+                    bounds: resized,
+                }],
+            )
+            .unwrap();
+        assert_eq!(editor.final_bounds, resized);
+
+        let settings_bounds = Rect::new(12, 14, 300, 220);
+        let settings = App::new("org.protoos.notes")
+            .role("settings")
+            .window("Settings")
+            .default_geometry(settings_bounds)
+            .run_with_runtime(&mut runtime, [])
+            .unwrap();
+        assert_eq!(settings.final_bounds, settings_bounds);
+
+        let reopened = App::new("org.protoos.notes")
+            .role("editor")
+            .window("Notes")
+            .default_geometry(editor_bounds)
+            .run_with_runtime(&mut runtime, [])
+            .unwrap();
+        assert_eq!(reopened.final_bounds, resized);
     }
 }
