@@ -769,19 +769,16 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
 
         # Close Editor 2, then prove Editor 1 still accepts input. Close Editor
         # 1 last so the guest's final metrics include the complete interaction.
-        editor2_taskbar = (112 + 5 * 116 + 56, taskbar_y)
         editor2_close = (210 + min(380, width - 32) - 15, 190 + 13)
         editor2_close_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor2_taskbar, 490)
-        buffer = qmp_click_at(sock, buffer, editor2_taskbar, editor2_close, 500)
+        buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor2_close, 500)
         text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", editor2_close_offset, proc, timeout)
         require_window_marker(text, "CLOSED", 0x105)
 
         editor1_field = (376, 243)
         editor1_close = (186 + min(380, width - 32) - 15, 166 + 13)
         editor1_sibling_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, editor2_close, editor1_taskbar, 510)
-        buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor1_field, 520)
+        buffer = qmp_click_at(sock, buffer, editor2_close, editor1_field, 520)
         buffer = qmp_events(sock, buffer, [key_event("z", True)], 530)
         buffer = qmp_events(sock, buffer, [key_event("z", False)], 531)
         text = wait_app_signal_count(serial, 20, proc, timeout)
@@ -801,8 +798,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         editor_acceptance["post_close_visual_difference_pixels"] = editor_sibling_visual_difference
 
         editor1_close_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, editor1_field, editor1_taskbar, 550)
-        buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor1_close, 560)
+        buffer = qmp_click_at(sock, buffer, editor1_field, editor1_close, 560)
         text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", editor1_close_offset, proc, timeout)
         require_window_marker(text, "CLOSED", 0x104)
         text = wait_serial_after(serial, "GUI|METRIC|FINAL_PIXELS_WRITTEN|", editor1_close_offset,
