@@ -176,7 +176,14 @@ impl<'a> App<'a> {
             match widget {
                 Widget::Empty => {}
                 Widget::Label(text) => application.label(text)?,
+                Widget::DynamicLabel { id } => application.dynamic_label(id, "")?,
                 Widget::Button { id, label } => application.button(id, label)?,
+                Widget::GridButton {
+                    id,
+                    label,
+                    column,
+                    row,
+                } => application.grid_button(id, label, column, row)?,
                 Widget::TextInput { id, placeholder } => application.text_input(id, placeholder)?,
                 Widget::Canvas(draw) => application.canvas(draw)?,
             }

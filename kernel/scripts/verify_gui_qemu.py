@@ -327,19 +327,43 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         if theme_difference < 100:
             raise RuntimeError(f"theme input did not change the framebuffer ({theme_difference} pixels)")
 
-        # Open Start then Calculator using a second physical pointer click.
+        # Open the registered Counter application and click its native common
+        # widget. The serial value proves model dispatch, not merely QMP input.
         sx, sy = 54, height - 20
         for event_group in mouse_move_chunks(sx - title_x - 48, sy - title_y - 36):
             buffer = qmp_events(sock, buffer, event_group, 13)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 14)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 15)
         text = wait_serial(serial, "GUI|START_MENU|OPEN|PASS", proc, timeout)
-        menu_y = height - 40 - 164
-        menu_calc_y = menu_y + 6 + 30 + 14
-        for event_group in mouse_move_chunks(0, menu_calc_y - sy):
+        menu_y = height - 40 - 194
+        counter_y = menu_y + 6 + 5 * 30 + 14
+        for event_group in mouse_move_chunks(54 - sx, counter_y - sy):
             buffer = qmp_events(sock, buffer, event_group, 16)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 17)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 18)
+        text = wait_serial(serial, "GUI|APP|OPENED|0000000000000006", proc, timeout)
+        counter_x = 138 + 2 + 10 + 90 + 26
+        counter_button_y = 118 + 2 + 34 + 2 + 10 + 152 + 15
+        for event_group in mouse_move_chunks(counter_x - 54, counter_button_y - counter_y):
+            buffer = qmp_events(sock, buffer, event_group, 19)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 20)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 21)
+        text = wait_serial(serial, "GUI|APP|COUNTER|VALUE|0000000000000001", proc, timeout)
+        counter_acceptance = {"opened": True, "value": 1,
+                              "serial_marker": "GUI|APP|COUNTER|VALUE|0000000000000001"}
+
+        # Open Start then Calculator using a second physical pointer click.
+        for event_group in mouse_move_chunks(sx - counter_x, sy - counter_button_y):
+            buffer = qmp_events(sock, buffer, event_group, 22)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 23)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 24)
+        text = wait_serial(serial, "GUI|START_MENU|OPEN|PASS", proc, timeout)
+        menu_y = height - 40 - 194
+        menu_calc_y = menu_y + 6 + 30 + 14
+        for event_group in mouse_move_chunks(0, menu_calc_y - sy):
+            buffer = qmp_events(sock, buffer, event_group, 25)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 26)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 27)
         text = wait_serial(serial, "GUI|APP|OPENED|", proc, timeout)
         if not re.search(r"GUI\|APP\|OPENED\|0*3\r?\n", text):
             raise RuntimeError("Start menu did not open the Calculator window")
@@ -350,8 +374,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
 
         # Minimize Calculator, restore it from its taskbar button, then close it.
         # These checks prove the taskbar and lifecycle actions change WM state.
-        calc_x = 90 + 2 * 24
-        calc_window_y = 70 + 2 * 24
+        calc_x = 90 + 3 * 24
+        calc_window_y = 70 + 3 * 24
         calc_minimize_x = calc_x + min(380, width - 32) - 59
         calc_minimize_y = calc_window_y + 13
         for event_group in mouse_move_chunks(calc_minimize_x - sx, calc_minimize_y - menu_calc_y):
@@ -361,7 +385,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         text = wait_serial(serial, "GUI|WINDOW|MINIMIZED|", proc, timeout)
         if not re.search(r"GUI\|WINDOW\|MINIMIZED\|0*3\r?\n", text):
             raise RuntimeError("Calculator title-bar minimize did not update window state")
-        taskbar_x = 112 + 2 * 116 + 56
+        taskbar_x = 112 + 3 * 116 + 56
         taskbar_y = height - 20
         for event_group in mouse_move_chunks(taskbar_x - calc_minimize_x, taskbar_y - calc_minimize_y):
             buffer = qmp_events(sock, buffer, event_group, 23)
@@ -430,6 +454,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                 "interactions": {"drag_changed_pixels": drag_difference,
                                  "drag_exposed_pixel_rgb": exposed,
                                  "theme_changed_pixels": theme_difference,
+                                 "counter": counter_acceptance,
                                  "final_paint_counts": final_paints,
                                  "cooperative_interleaving": cooperative_interleaving,
                                  "input_queue": queue_metrics,

@@ -9,8 +9,23 @@ use crate::{
 pub enum Widget<'a> {
     Empty,
     Label(&'a str),
-    Button { id: u16, label: &'a str },
-    TextInput { id: u16, placeholder: &'a str },
+    DynamicLabel {
+        id: u16,
+    },
+    Button {
+        id: u16,
+        label: &'a str,
+    },
+    GridButton {
+        id: u16,
+        label: &'a str,
+        column: u8,
+        row: u8,
+    },
+    TextInput {
+        id: u16,
+        placeholder: &'a str,
+    },
     Canvas(fn(&mut Surface<'_>, Rect)),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +53,8 @@ pub struct Application<'a, const N: usize = 16> {
     focused: Option<u16>,
     input: [u8; 64],
     input_len: usize,
+    dynamic_text: [[u8; 48]; N],
+    dynamic_len: [u8; N],
     dirty: bool,
 }
 impl<'a, const N: usize> Application<'a, N> {
@@ -55,6 +72,8 @@ impl<'a, const N: usize> Application<'a, N> {
             focused: None,
             input: [0; 64],
             input_len: 0,
+            dynamic_text: [[0; 48]; N],
+            dynamic_len: [0; N],
             dirty: true,
         })
     }
@@ -63,6 +82,44 @@ impl<'a, const N: usize> Application<'a, N> {
     }
     pub fn button(&mut self, id: u16, label: &'a str) -> Result<(), AppError> {
         self.push(Widget::Button { id, label })
+    }
+    pub fn grid_button(
+        &mut self,
+        id: u16,
+        label: &'a str,
+        column: u8,
+        row: u8,
+    ) -> Result<(), AppError> {
+        self.push(Widget::GridButton {
+            id,
+            label,
+            column,
+            row,
+        })
+    }
+    pub fn dynamic_label(&mut self, id: u16, initial: &str) -> Result<(), AppError> {
+        let index = self.count;
+        self.push(Widget::DynamicLabel { id })?;
+        self.set_dynamic_label(id, initial)
+            .map_err(|_| AppError::TooManyWidgets)?;
+        debug_assert_eq!(self.count, index + 1);
+        Ok(())
+    }
+    pub fn set_dynamic_label(&mut self, id: u16, text: &str) -> Result<(), AppError> {
+        let Some(index) = self.widgets[..self.count].iter().position(
+            |widget| matches!(widget, Widget::DynamicLabel { id: found } if *found == id),
+        ) else {
+            return Err(AppError::TooManyWidgets);
+        };
+        let bytes = text.as_bytes();
+        if bytes.len() > self.dynamic_text[index].len() {
+            return Err(AppError::TooManyWidgets);
+        }
+        self.dynamic_text[index] = [0; 48];
+        self.dynamic_text[index][..bytes.len()].copy_from_slice(bytes);
+        self.dynamic_len[index] = bytes.len() as u8;
+        self.dirty = true;
+        Ok(())
     }
     pub fn text_input(&mut self, id: u16, placeholder: &'a str) -> Result<(), AppError> {
         self.push(Widget::TextInput { id, placeholder })
@@ -78,6 +135,10 @@ impl<'a, const N: usize> Application<'a, N> {
         self.dirty = false;
         dirty
     }
+    pub fn set_bounds(&mut self, bounds: Rect) {
+        self.bounds = bounds;
+        self.dirty = true;
+    }
     pub fn render(&self, surface: &mut Surface<'_>, theme: Theme) {
         draw_window_frame(surface, self.bounds, self.title, theme, true);
         let b = theme.border_width as i32;
@@ -89,6 +150,9 @@ impl<'a, const N: usize> Application<'a, N> {
                 .height
                 .saturating_sub(theme.title_height + b as u32),
         );
+        self.render_content(surface, content, theme);
+    }
+    pub fn render_content(&self, surface: &mut Surface<'_>, content: Rect, theme: Theme) {
         surface.fill_rect(content, theme.window);
         if self.count == 0 {
             return;
@@ -105,9 +169,30 @@ impl<'a, const N: usize> Application<'a, N> {
             match widget {
                 Widget::Empty => {}
                 Widget::Label(text) => surface.text(slot.x, slot.y + 4, text, theme.text),
+                Widget::DynamicLabel { id } => {
+                    if let Some(index) = self.widgets[..self.count].iter().position(
+                        |item| matches!(item, Widget::DynamicLabel { id: found } if *found == id),
+                    ) {
+                        let len = self.dynamic_len[index] as usize;
+                        let text =
+                            core::str::from_utf8(&self.dynamic_text[index][..len]).unwrap_or("");
+                        surface.text(slot.x, slot.y + 4, text, theme.text);
+                    }
+                }
                 Widget::Button { id, label } => {
                     let button =
                         Rect::new(slot.x, slot.y, slot.width.min(160), slot.height.min(30));
+                    let state = if self.pressed == Some(id) {
+                        VisualState::Pressed
+                    } else if self.focused == Some(id) {
+                        VisualState::Focused
+                    } else {
+                        VisualState::Normal
+                    };
+                    draw_button(surface, button, label, theme, state);
+                }
+                Widget::GridButton { id, label, .. } => {
+                    let button = self.widget_bounds_for(id, theme).unwrap_or(slot);
                     let state = if self.pressed == Some(id) {
                         VisualState::Pressed
                     } else if self.focused == Some(id) {
@@ -145,7 +230,7 @@ impl<'a, const N: usize> Application<'a, N> {
                     return None;
                 }
                 for (i, w) in self.widgets[..self.count].iter().enumerate() {
-                    if let Widget::Button { id, .. } = w {
+                    if let Widget::Button { id, .. } | Widget::GridButton { id, .. } = w {
                         if self.widget_bounds(i, theme).contains(position) {
                             self.pressed = Some(*id);
                             self.focused = Some(*id);
@@ -273,17 +358,42 @@ impl<'a, const N: usize> Application<'a, N> {
             self.bounds.height.saturating_sub(t.title_height + b as u32),
         );
         let h = (c.height / self.count.max(1) as u32).max(1);
-        Rect::new(
-            c.x + t.spacing as i32,
-            c.y + (index as i32 * h as i32) + t.spacing as i32,
-            c.width.saturating_sub(t.spacing * 2).min(160),
-            h.saturating_sub(t.spacing).min(30),
-        )
+        match self.widgets.get(index).copied().unwrap_or(Widget::Empty) {
+            Widget::GridButton { column, row, .. } => {
+                let grid_bounds = Rect::new(
+                    c.x + t.spacing as i32,
+                    c.y + t.spacing as i32,
+                    c.width.saturating_sub(t.spacing * 2),
+                    c.height.saturating_sub(t.spacing * 2),
+                );
+                let mut cells = [Rect::default(); 20];
+                let cols = 4usize;
+                let rows = 3usize;
+                if crate::layout::grid(grid_bounds, cols, rows, 4, &mut cells).is_ok()
+                    && (row as usize * cols + column as usize) < cells.len()
+                {
+                    let mut cell = cells[row as usize * cols + column as usize];
+                    cell.width = cell.width.min(52);
+                    cell.height = cell.height.min(30);
+                    cell
+                } else {
+                    Rect::default()
+                }
+            }
+            _ => Rect::new(
+                c.x + t.spacing as i32,
+                c.y + (index as i32 * h as i32) + t.spacing as i32,
+                c.width.saturating_sub(t.spacing * 2).min(160),
+                h.saturating_sub(t.spacing).min(30),
+            ),
+        }
     }
     fn widget_bounds_for(&self, id: u16, theme: Theme) -> Option<Rect> {
         self.widgets[..self.count]
             .iter()
-            .position(|w| matches!(w,Widget::Button{id:wid,..}if *wid==id))
+            .position(
+                |w| matches!(w,Widget::Button{id:wid,..}|Widget::GridButton{id:wid,..}if *wid==id),
+            )
             .map(|i| self.widget_bounds(i, theme))
     }
     fn focus_next(&mut self) {
@@ -291,7 +401,9 @@ impl<'a, const N: usize> Application<'a, N> {
         let mut count = 0;
         for w in self.widgets[..self.count].iter() {
             match w {
-                Widget::Button { id, .. } | Widget::TextInput { id, .. } => {
+                Widget::Button { id, .. }
+                | Widget::GridButton { id, .. }
+                | Widget::TextInput { id, .. } => {
                     ids[count] = *id;
                     count += 1
                 }
