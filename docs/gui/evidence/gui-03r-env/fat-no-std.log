@@ -1,0 +1,4 @@
+COMMAND: cargo +nightly-2026-11-08 check --manifest-path fat/Cargo.toml --locked --target x86_64-unknown-none
+    Checking protoos-fat-ro v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-03r-env\fat)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.28s
+EXIT_CODE=0
