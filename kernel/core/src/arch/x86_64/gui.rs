@@ -285,7 +285,11 @@ fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Su
                 crate::serial::hex("GUI|WINDOW|MOVED|", id.0 as u64)
             }
             Some(DesktopNotice::WindowResized(id)) => {
-                crate::serial::hex("GUI|WINDOW|RESIZED|", id.0 as u64)
+                crate::serial::hex("GUI|WINDOW|RESIZED|", id.0 as u64);
+                if let Some(window) = desktop.windows().find(|window| window.id == id) {
+                    crate::serial::hex("GUI|WINDOW|RESIZE_WIDTH|", window.bounds.width as u64);
+                    crate::serial::hex("GUI|WINDOW|RESIZE_HEIGHT|", window.bounds.height as u64);
+                }
             }
             Some(DesktopNotice::WindowFocused(id)) => {
                 crate::serial::hex("GUI|WINDOW|FOCUSED|", id.0 as u64)

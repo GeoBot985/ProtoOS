@@ -858,6 +858,10 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 632)
         resize_marker = "GUI|WINDOW|RESIZED|0000000000000106"
         text = wait_marker_count_after(serial, resize_marker, notes_resize_offset, 3, proc, timeout)
+        notes_resized_width = last_marker_hex(text, "GUI|WINDOW|RESIZE_WIDTH|")
+        notes_resized_height = last_marker_hex(text, "GUI|WINDOW|RESIZE_HEIGHT|")
+        if notes_resized_width >= 380 or notes_resized_height >= 280:
+            raise RuntimeError(f"Notes Viewer geometry did not shrink after resize: {notes_resized_width}x{notes_resized_height}")
         notes_after_resize = evidence / "gui-11-notes-after-resize.ppm"
         buffer = qmp_screendump(sock, buffer, notes_after_resize, 633)
         _, _, notes_after_resize_pixels = parse_ppm(notes_after_resize)
@@ -911,6 +915,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             "mouse_selection": {"index": 1, "signal": "application 7, code 10"},
             "keyboard_navigation": True,
             "resize_framebuffer_difference_pixels": notes_resize_difference,
+            "resized_bounds": {"width": notes_resized_width, "height": notes_resized_height},
             "resize_markers": text[notes_resize_offset:].count(resize_marker),
             "scroll_signal": notes_signals[-1][3],
             "scroll_framebuffer_difference_pixels": notes_scroll_difference,
