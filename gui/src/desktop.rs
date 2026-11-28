@@ -280,6 +280,12 @@ impl InteractiveDesktop {
                     let height =
                         (next.y as i64 - w.bounds.y as i64).clamp(96, u32::MAX as i64) as u32;
                     if self.windows.resize(window, width, height).is_ok() {
+                        if let (Some(instance), Some(resized)) = (
+                            self.runtime.instance_for_window(window),
+                            self.windows.get(window),
+                        ) {
+                            let _ = self.runtime.set_content_bounds(instance, resized.bounds);
+                        }
                         return Some(DesktopNotice::WindowResized(window));
                     }
                 }
@@ -1380,6 +1386,33 @@ mod tests {
             desktop.runtime.application(second_instance),
             Ok(NativeApplication::Notes(_))
         ));
+
+        let original = desktop.windows.get(second).unwrap().bounds;
+        let corner = Point {
+            x: original.x + original.width as i32 - 6,
+            y: original.y + original.height as i32 - 6,
+        };
+        desktop.handle(Event::PointerButton {
+            position: corner,
+            pressed: true,
+        });
+        desktop.handle(Event::PointerMove(Point {
+            x: corner.x,
+            y: corner.y - 140,
+        }));
+        desktop.handle(Event::PointerButton {
+            position: Point {
+                x: corner.x,
+                y: corner.y - 140,
+            },
+            pressed: false,
+        });
+        let resized = desktop.windows.get(second).unwrap().bounds;
+        assert!(resized.height < original.height);
+        match desktop.runtime.application(second_instance).unwrap() {
+            NativeApplication::Notes(notes) => assert_eq!(notes.bounds, resized),
+            _ => panic!("Notes Viewer instance changed type"),
+        }
     }
 
     #[test]
