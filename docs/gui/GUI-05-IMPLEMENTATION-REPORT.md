@@ -53,7 +53,7 @@ Several early QEMU attempts exposed hardcoded coordinates in the verifier after 
 
 ## Remaining limitations
 
-- Only the existing 1280×720 QEMU mode was validated. Higher resolutions, including 2560×1440, remain untested; no display or memory contract was changed to pursue them.
+- Only the 1280×720 framebuffer actually returned by the native QEMU run was validated. The image build requests a minimum framebuffer of 1024×768, but the captured guest framebuffer is 1280×720; the current verifier does not select or parameterize another mode. Higher resolutions, including 2560×1440, remain untested, and no display or memory contract was changed to pursue them.
 - Focused/cold QEMU execution is evidence for the existing experimental GUI kernel path, not production desktop readiness.
 - GUI-04's runtime remains an in-process experiment. The native application registry is closed and experiment-specific; no dynamic plugin or stable application ABI is implied.
 - Broad M-01–M-04/S-01/Retro regressions were not repeated at GUI-05 source because the changes are confined to GUI behavior and its verifier. GUI-05's own GUI tests and same-source headless baseline passed.
