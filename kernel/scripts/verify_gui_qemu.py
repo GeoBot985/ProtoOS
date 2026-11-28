@@ -240,7 +240,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
     command, proc = launch_gui(qemu, image, serial, stdout, stderr, port)
     sock: socket.socket | None = None
     try:
-        text = wait_serial(serial, "GUI|INPUT|IRQ|READY|PASS", proc, timeout)
+        text = wait_serial(serial, "GUI|WORK|COOPERATIVE|COMPLETE|PASS", proc, timeout)
         sock = read_qmp(port)
         buffer = b""
         greeting, buffer = qmp_read_line(sock, buffer)
@@ -250,9 +250,11 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         initial_ppm = evidence / "gui-01-initial.ppm"
         buffer = qmp_screendump(sock, buffer, initial_ppm, 2)
         width, height, pixels = parse_ppm(initial_ppm)
-        unique_sample = len(set(pixels[::max(3, len(pixels) // 65536)]))
+        sample_step = max(1, (width * height) // 65536)
+        unique_sample = len({tuple(pixels[index * 3:index * 3 + 3])
+                             for index in range(0, width * height, sample_step)})
         if width < 320 or height < 240 or unique_sample < 16:
-            raise RuntimeError(f"framebuffer capture is blank/too small ({width}x{height}, sample={unique_sample})")
+            raise RuntimeError(f"framebuffer capture is blank/too small ({width}x{height}, sampled RGB colors={unique_sample})")
         required = ["M01|BOOT|PASS", "GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS",
                     "GUI|DESKTOP|READY|PASS", "GUI|INPUT|IRQ|READY|PASS"]
         counts = {marker: text.count(marker) for marker in required}
@@ -404,7 +406,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                                       "stride_bytes": stride, "bytes_per_pixel": bpp},
                 "qemu_capture": {"width": width, "height": height,
                                  "ppm_sha256": initial_ppm_sha256, "ppm_bytes": initial_ppm_bytes,
-                                 "sampled_unique_channel_values": unique_sample},
+                                 "sampled_unique_rgb_colors": unique_sample},
                 "interactions": {"drag_changed_pixels": drag_difference,
                                  "drag_exposed_pixel_rgb": exposed,
                                  "theme_changed_pixels": theme_difference,
