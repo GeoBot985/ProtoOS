@@ -1,0 +1,94 @@
+SOURCE_SHA=4922c59062cb7081032129675f968a5b1062fed1
+COMMAND: cargo fmt --manifest-path gui/Cargo.toml -- --check
+EXIT_CODE: 0
+COMMAND: cargo test --manifest-path gui/Cargo.toml --locked
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src\lib.rs (gui\target\debug\deps\protoos_gui-3ad6f1da93ad64a2.exe)
+
+running 59 tests
+test app::tests::keyboard_focus_and_text_updates_stay_in_application_state ... ok
+test damage::tests::clips_damage_and_falls_back_when_capacity_exhausted ... ok
+test applications::tests::notes_instances_select_scroll_and_keep_state_independent ... ok
+test applications::tests::calculator_and_editor_own_their_behavior_and_bounds ... ok
+test applications::tests::calculator_runtime_instances_keep_arithmetic_and_focus_independent ... ok
+test applications::tests::editor_runtime_instances_route_text_and_enforce_the_fixed_buffer ... ok
+test applications::tests::counter_definition_and_shared_widget_model_increment_once ... ok
+test api::tests::hosted_run_rejects_capacity_overflow ... ok
+test desktop::tests::launch_rolls_back_on_window_capacity_and_association_failure ... ok
+test desktop::tests::native_desktop_counter_uses_the_common_application_event_model ... ok
+test desktop::tests::notes_viewer_launches_from_the_shared_registry_and_owns_independent_instances ... ok
+test desktop::tests::runtime_desktop_routes_mixed_app_input_and_cleans_only_the_closed_instance ... ok
+test desktop::tests::start_menu_theme_switch_and_taskbar_restore_are_stateful ... ok
+test event::tests::bounded_fifo_events_and_task_terminal_states ... ok
+test event::tests::worker_task_completes_once_and_cancellation_is_terminal ... ok
+test input::tests::caps_lock_repeat_pause_and_malformed_prefix_recover ... ok
+test input::tests::mouse_sign_flags_preserve_the_full_signed_packet_range ... ok
+test input::tests::left_and_right_modifiers_release_independently ... ok
+test input::tests::mouse_sync_sign_extension_bounds_and_button_edges_are_correct ... ok
+test input::tests::queue_overflow_is_counted_and_recoverable ... ok
+test input::tests::mouse_vertical_direction_overflow_clamping_and_packet_reset_are_bounded ... ok
+test input::tests::set1_shift_keyup_enter_arrows_and_ascii_are_decoded ... ok
+test layout::tests::row_column_padding_and_flex_are_bounded ... ok
+test desktop::tests::six_instances_fill_remaining_window_capacity_and_one_hundred_cycles_release ... ok
+test layout::tests::rejects_invalid_track_and_small_output ... ok
+test renderer::tests::blits_clipped_source_in_bgr_and_draws_text ... ok
+test renderer::tests::clips_negative_and_oversized_rectangles_without_touching_guards ... ok
+test renderer::tests::honors_format_stride_and_clipping ... ok
+test renderer::tests::validates_dimensions_stride_and_length ... ok
+test runtime::tests::closing_with_pending_events_discards_only_that_instance_and_rejects_stale_id ... ok
+test runtime::tests::definition_capacity_and_window_uniqueness_are_enforced ... ok
+test runtime::tests::failed_construction_and_dispatch_do_not_mutate_other_instances ... ok
+test runtime::tests::ring_queue_is_bounded_and_survives_wraparound ... ok
+test runtime::tests::two_counter_instances_own_state_and_route_events_independently ... ok
+test runtime::tests::unknown_duplicate_invalid_association_and_capacity_errors_are_recoverable ... ok
+test runtime::tests::zero_capacity_event_queue_rejects_events_without_panicking ... ok
+test shell::tests::composition_runs_only_for_initial_or_damaged_regions ... ok
+test theme::tests::themes_are_visually_distinct_and_have_state_fallbacks ... ok
+test widgets::tests::list_view_bounds_items_and_empty_selection ... ok
+test widgets::tests::list_view_routes_keyboard_mouse_and_keeps_selection_visible ... ok
+test widgets::tests::text_viewport_scroll_is_clamped_and_set_text_resets_position ... ok
+test widgets::tests::text_viewport_wraps_long_lines_at_character_boundaries ... ok
+test window::tests::closing_focused_damages_closed_and_promoted_windows_without_full_repaint ... ok
+test window::tests::closing_unfocused_damages_only_closed_window_and_preserves_focus ... ok
+test window::tests::default_geometry_and_window_state_transitions_stay_bounded ... ok
+test window::tests::focus_stack_hit_testing_visibility_and_damage ... ok
+test window::tests::geometry_save_restore_handles_missing_display_and_size_changes ... ok
+test window::tests::repeated_focus_close_minimize_restore_keeps_lifecycle_consistent ... ok
+test window::tests::size_only_and_disabled_policies ... ok
+test window::tests::z_order_compacts_before_saturation_and_twenty_windows_keep_lifecycle_consistent ... ok
+test widgets::tests::list_and_text_widgets_render_inside_the_supplied_surface ... ok
+test app::tests::hello_window_needs_no_message_pump_and_activation_is_reported ... ok
+test shell::tests::two_themes_render_same_desktop_components_and_no_idle_paint_is_required ... ok
+test api::tests::hosted_runtime_remembers_geometry_by_application_and_role ... ok
+test api::tests::hello_application_runs_and_returns_semantic_action_without_framebuffer_code ... ok
+test desktop::tests::closing_focused_non_overlapping_window_repaints_promoted_title_bar_only ... ok
+test api::tests::hosted_and_native_counter_resolve_the_same_registered_definition ... ok
+test desktop::tests::desktop_window_manager_drives_drag_focus_close_damage_and_theme ... ok
+test desktop::tests::twenty_window_desktop_stress_repaints_exposed_stacks_and_removes_lifecycle_state ... ok
+
+test result: ok. 59 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+   Doc-tests protoos_gui
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+EXIT_CODE: 0
+COMMAND: cargo check --manifest-path gui/Cargo.toml --locked --no-default-features
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s
+EXIT_CODE: 0
+COMMAND: cargo +nightly-2026-11-08 check --manifest-path gui/Cargo.toml --locked --no-default-features --target x86_64-unknown-none
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s
+EXIT_CODE: 0
+COMMAND: python kernel/scripts/test_verify_gui_qemu.py
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK
+EXIT_CODE: 0
+COMMAND: python -m py_compile kernel/scripts/verify_gui_qemu.py kernel/scripts/test_verify_gui_qemu.py
+EXIT_CODE: 0
+COMMAND: git diff --check
+EXIT_CODE: 0

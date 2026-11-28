@@ -1,6 +1,6 @@
 # ProtoOS GUI-04 — Unified Application Runtime
 
-**Status:** GUI-04B implementation and required native regressions complete; branch is isolated and ready for independent review. GUI-04C/04D are separately scoped next stages.
+**Status:** GUI-04B implementation and required native regressions are complete on PR #21. GUI-04C Notes Viewer is complete on descendant branch `codex/gui-04c-extensibility` at tested source `4922c59062cb7081032129675f968a5b1062fed1`; see [`GUI-04C-EXTENSIBILITY-REPORT.md`](GUI-04C-EXTENSIBILITY-REPORT.md). GUI-04D integration acceptance remains pending.
 **Implementation branch:** `codex/gui-04b-native-runtime`
 **GUI-04A reviewed base:** `c4484ad5c5258808b76ac42df808de5ae072c071`
 **GUI-03 integration baseline:** `3202f593de7e75c926844bb9a925182b668bda8e`

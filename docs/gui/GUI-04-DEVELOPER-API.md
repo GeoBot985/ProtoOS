@@ -22,16 +22,18 @@ The API in `gui/src/runtime.rs` is an experimental in-process Rust library inter
 
 The event ring is bounded and reports `EventQueueFull`. Dispatch consumes a rejected event exactly once and reports `DispatchFailed`. Closed handles become stale; a reused slot has a different generation. These are library error semantics, not OS-level isolation or scheduling guarantees.
 
-## Native GUI-04B integration
+## Native GUI-04B/04C integration
 
-The native GUI uses the fixed-capacity `NativeApplication` enum as the runtime's state type. `ApplicationRuntime<NativeApplication, 3, 21, 8>` registers Counter, Calculator, and Editor factories in `gui/src/desktop.rs`; the enum delegates behavior and rendering to the corresponding application adapters in `gui/src/applications.rs`.
+The native GUI uses the fixed-capacity `NativeApplication` enum as the runtime's state type. `ApplicationRuntime<NativeApplication, 4, 21, 8>` registers Counter, Calculator, Editor, and Notes Viewer factories in `gui/src/desktop.rs`; the enum delegates behavior and rendering to the corresponding application adapters in `gui/src/applications.rs`.
 
 `InteractiveDesktop` owns the runtime and calls it through generic lifecycle operations. The runtime owns the authoritative instance/window association. The window manager remains the only authority for focus, stacking, geometry, visibility, minimize/restore, and damage. The desktop handles shell controls and window policy, routes normalized application input to the selected instance, dispatches outside interrupt context, and applies outcomes. Failed multi-step launches roll back the partially created window and/or instance; close discards that instance's queued events and makes its generation-bearing ID stale.
 
-The `NativeApplication` enum and capacities are experiment details. Adding another adapter requires updating that bounded enum and the application registry; ordinary application event behavior and rendering belong in the application module. This does not establish a stable application API or ABI.
+Notes Viewer is an in-memory, read-only example using the reusable `ListView` and `TextViewport` controls in `gui/src/widgets.rs`. Its state, input behavior, resize handling, and rendering remain in the adapter. The desktop's application dispatch is generic; it does not have Notes-specific event or rendering cases.
+
+The `NativeApplication` enum, definition registry, and capacities are experiment details. Adding another adapter requires updating that bounded enum and registry; ordinary application event behavior and rendering belong in the application module. This is registry wiring, not dynamic plugin loading, and does not establish a stable application API or ABI.
 
 ## GUI-04A boundaries
 
 The hosted builder API and the native Counter/Calculator/Editor instances use this runtime. Window creation, stacking, global focus, hit testing, input decoding, compositor scheduling, OS resource authority, and process isolation remain outside it. Capability values are documentation metadata and do not grant or enforce authority.
 
-See `GUI-04-RUNTIME-DESIGN.md` for baseline analysis, `GUI-04B-INTEGRATION-DESIGN.md` for the native integration and capacity analysis, and `GUI-04-IMPLEMENTATION-REPORT.md` for tested scope and limitations.
+See `GUI-04-RUNTIME-DESIGN.md` for baseline analysis, `GUI-04B-INTEGRATION-DESIGN.md` for native integration and capacity analysis, `GUI-04C-EXTENSIBILITY-REPORT.md` for the Notes Viewer extensibility proof, and `GUI-04-IMPLEMENTATION-REPORT.md` for GUI-04B results and shared limitations.
