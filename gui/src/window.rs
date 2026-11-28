@@ -657,10 +657,16 @@ mod tests {
         assert_ne!(wm.hit_test(Point { x: 130, y: 120 }), Some(WindowId(3)));
         wm.restore(WindowId(3)).unwrap();
         assert_eq!(wm.focused(), Some(WindowId(3)));
-        assert_eq!(wm.get(WindowId(3)).unwrap().bounds, Rect::new(120, 110, 240, 180));
+        assert_eq!(
+            wm.get(WindowId(3)).unwrap().bounds,
+            Rect::new(120, 110, 240, 180)
+        );
         wm.maximize(WindowId(3)).unwrap();
         wm.restore(WindowId(3)).unwrap();
-        assert_eq!(wm.get(WindowId(3)).unwrap().bounds, Rect::new(120, 110, 240, 180));
+        assert_eq!(
+            wm.get(WindowId(3)).unwrap().bounds,
+            Rect::new(120, 110, 240, 180)
+        );
         wm.close(WindowId(3)).unwrap();
         assert_eq!(wm.focused(), Some(WindowId(20)));
         wm.open(WindowId(3), "Reopened", Rect::new(30, 40, 280, 200))
