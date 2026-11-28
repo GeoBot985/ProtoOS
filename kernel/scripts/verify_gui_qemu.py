@@ -853,9 +853,10 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         notes_scroll_before = evidence / "gui-10-notes-before-scroll.ppm"
         buffer = qmp_screendump(sock, buffer, notes_scroll_before, 634)
         _, _, notes_before_pixels = parse_ppm(notes_scroll_before)
-        buffer = qmp_events(sock, buffer, [key_event("tab", True)], 640)
-        buffer = qmp_events(sock, buffer, [key_event("tab", False)], 641)
         notes_scroll_offset = serial_offset(serial)
+        # Focus the content pane with a native click after resize; the list
+        # remains the default keyboard target until this click.
+        buffer = qmp_click_at(sock, buffer, (554, 250), (360, 225), 640)
         buffer = qmp_events(sock, buffer, [key_event("down", True)], 650)
         buffer = qmp_events(sock, buffer, [key_event("down", False)], 651)
         text = wait_app_signal_count(serial, notes_signal_count + 1, proc, timeout)
@@ -873,7 +874,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # Launch a second Notes Viewer from the registry and close each one
         # independently. The first must remain available after the second closes.
         notes_second_start = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, notes_scroll_after, (sx, sy), 670)
+        buffer = qmp_click_at(sock, buffer, (360, 225), (sx, sy), 670)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", notes_second_start, proc, timeout)
         notes_second_menu_y = notes_menu_y
         notes_second_open = serial_offset(serial)
