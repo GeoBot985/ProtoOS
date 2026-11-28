@@ -116,9 +116,13 @@ struct KeyboardState {
     extended: bool,
     shift_left: bool,
     shift_right: bool,
-    control: bool,
-    alt: bool,
+    control_left: bool,
+    control_right: bool,
+    alt_left: bool,
+    alt_right: bool,
     caps: bool,
+    caps_down: bool,
+    pause_index: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -198,12 +202,27 @@ impl Ps2Decoder {
         }
     }
     fn decode_key(&mut self, byte: u8) -> EventBatch {
-        if byte == 0xe0 {
-            self.keyboard.extended = true;
-            return EventBatch::empty();
+        const PAUSE_TAIL: [u8; 5] = [0x1d, 0x45, 0xe1, 0x9d, 0xc5];
+        if self.keyboard.pause_index != 0 {
+            let index = usize::from(self.keyboard.pause_index - 1);
+            if byte == PAUSE_TAIL[index] {
+                self.keyboard.pause_index += 1;
+                if usize::from(self.keyboard.pause_index - 1) == PAUSE_TAIL.len() {
+                    self.keyboard.pause_index = 0;
+                }
+                return EventBatch::empty();
+            }
+            // A truncated/malformed Pause sequence must not consume the next
+            // ordinary key. Reprocess its first unexpected byte normally.
+            self.keyboard.pause_index = 0;
         }
         if byte == 0xe1 {
             self.keyboard.extended = false;
+            self.keyboard.pause_index = 1;
+            return EventBatch::empty();
+        }
+        if byte == 0xe0 {
+            self.keyboard.extended = true;
             return EventBatch::empty();
         }
         let extended = core::mem::replace(&mut self.keyboard.extended, false);
@@ -211,23 +230,56 @@ impl Ps2Decoder {
         let scan = byte & 0x7f;
         let key = match (extended, scan) {
             (false, 0x2a) => {
+                let old = self.keyboard.shift_left || self.keyboard.shift_right;
                 self.keyboard.shift_left = !released;
-                Key::Shift
+                return modifier_transition(
+                    old,
+                    self.keyboard.shift_left || self.keyboard.shift_right,
+                    Key::Shift,
+                );
             }
             (false, 0x36) => {
+                let old = self.keyboard.shift_left || self.keyboard.shift_right;
                 self.keyboard.shift_right = !released;
-                Key::Shift
+                return modifier_transition(
+                    old,
+                    self.keyboard.shift_left || self.keyboard.shift_right,
+                    Key::Shift,
+                );
             }
-            (_, 0x1d) if extended || !extended => {
-                self.keyboard.control = !released;
-                Key::Control
+            (_, 0x1d) => {
+                let old = self.keyboard.control_left || self.keyboard.control_right;
+                if extended {
+                    self.keyboard.control_right = !released;
+                } else {
+                    self.keyboard.control_left = !released;
+                }
+                return modifier_transition(
+                    old,
+                    self.keyboard.control_left || self.keyboard.control_right,
+                    Key::Control,
+                );
             }
-            (true, 0x38) | (false, 0x38) => {
-                self.keyboard.alt = !released;
-                Key::Alt
+            (_, 0x38) => {
+                let old = self.keyboard.alt_left || self.keyboard.alt_right;
+                if extended {
+                    self.keyboard.alt_right = !released;
+                } else {
+                    self.keyboard.alt_left = !released;
+                }
+                return modifier_transition(
+                    old,
+                    self.keyboard.alt_left || self.keyboard.alt_right,
+                    Key::Alt,
+                );
             }
-            (false, 0x3a) if !released => {
-                self.keyboard.caps = !self.keyboard.caps;
+            (false, 0x3a) => {
+                if released {
+                    self.keyboard.caps_down = false;
+                } else if !self.keyboard.caps_down {
+                    self.keyboard.caps = !self.keyboard.caps;
+                    self.keyboard.caps_down = true;
+                }
                 return EventBatch::empty();
             }
             (false, 0x01) => Key::Escape,
@@ -269,12 +321,17 @@ impl Ps2Decoder {
         let [flags, dx_byte, dy_byte] = self.mouse_packet;
         let mut result = EventBatch::empty();
         if flags & 0xc0 == 0 {
-            let dx = dx_byte as i8 as i64;
-            let dy = -(dy_byte as i8 as i64);
+            let dx = i64::from(signed_mouse_delta(dx_byte, flags & 0x10 != 0));
+            // PS/2 positive Y is upward; desktop coordinates grow downward.
+            let dy = -i64::from(signed_mouse_delta(dy_byte, flags & 0x20 != 0));
             let min_x = self.screen.x as i64;
             let min_y = self.screen.y as i64;
-            let max_x = (min_x + self.screen.width.saturating_sub(1) as i64).max(min_x);
-            let max_y = (min_y + self.screen.height.saturating_sub(1) as i64).max(min_y);
+            let max_x = (min_x + self.screen.width.saturating_sub(1) as i64)
+                .clamp(i32::MIN as i64, i32::MAX as i64)
+                .max(min_x);
+            let max_y = (min_y + self.screen.height.saturating_sub(1) as i64)
+                .clamp(i32::MIN as i64, i32::MAX as i64)
+                .max(min_y);
             let x = (self.pointer.x as i64 + dx).clamp(min_x, max_x) as i32;
             let y = (self.pointer.y as i64 + dy).clamp(min_y, max_y) as i32;
             if x != self.pointer.x || y != self.pointer.y {
@@ -291,6 +348,22 @@ impl Ps2Decoder {
             });
         }
         result
+    }
+}
+
+fn signed_mouse_delta(byte: u8, negative: bool) -> i16 {
+    let high = if negative { 0xff00 } else { 0 };
+    (high | u16::from(byte)) as i16
+}
+
+fn modifier_transition(was_down: bool, is_down: bool, key: Key) -> EventBatch {
+    if was_down == is_down {
+        EventBatch::empty()
+    } else {
+        EventBatch::one(Event::Key {
+            key,
+            pressed: is_down,
+        })
     }
 }
 
@@ -358,6 +431,29 @@ fn set1_character(scan: u8) -> Option<(char, char, bool)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn key(d: &mut Ps2Decoder, byte: u8) -> EventBatch {
+        d.feed(RawInput {
+            device: InputDevice::Keyboard,
+            byte,
+        })
+    }
+
+    fn mouse(d: &mut Ps2Decoder, flags: u8, dx: u8, dy: u8) -> EventBatch {
+        d.feed(RawInput {
+            device: InputDevice::Mouse,
+            byte: flags,
+        });
+        d.feed(RawInput {
+            device: InputDevice::Mouse,
+            byte: dx,
+        });
+        d.feed(RawInput {
+            device: InputDevice::Mouse,
+            byte: dy,
+        })
+    }
+
     #[test]
     fn set1_shift_keyup_enter_arrows_and_ascii_are_decoded() {
         let mut d = Ps2Decoder::new(Rect::new(0, 0, 640, 480));
@@ -431,7 +527,7 @@ mod tests {
         );
         d.feed(RawInput {
             device: InputDevice::Mouse,
-            byte: 0x09,
+            byte: 0x19,
         });
         d.feed(RawInput {
             device: InputDevice::Mouse,
@@ -489,5 +585,169 @@ mod tests {
         assert!(q.is_empty());
         assert!(q.push_from_irq(a));
         assert_eq!(q.pop(), Some(a));
+    }
+
+    #[test]
+    fn mouse_sign_flags_preserve_the_full_signed_packet_range() {
+        let mut positive = Ps2Decoder::new(Rect::new(0, 0, 800, 600));
+        assert_eq!(positive.pointer(), Point { x: 400, y: 300 });
+        assert_eq!(mouse(&mut positive, 0x08, 0, 0).len, 0);
+        assert_eq!(
+            mouse(&mut positive, 0x08, 0x80, 0).events[0],
+            Some(Event::PointerMove(Point { x: 528, y: 300 }))
+        );
+
+        let mut positive_max = Ps2Decoder::new(Rect::new(0, 0, 800, 600));
+        assert_eq!(
+            mouse(&mut positive_max, 0x08, 0xff, 0).events[0],
+            Some(Event::PointerMove(Point { x: 655, y: 300 }))
+        );
+
+        let mut negative = Ps2Decoder::new(Rect::new(0, 0, 800, 600));
+        assert_eq!(
+            mouse(&mut negative, 0x18, 0x80, 0).events[0],
+            Some(Event::PointerMove(Point { x: 272, y: 300 }))
+        );
+
+        let mut negative_max = Ps2Decoder::new(Rect::new(0, 0, 800, 600));
+        assert_eq!(
+            mouse(&mut negative_max, 0x18, 0, 0).events[0],
+            Some(Event::PointerMove(Point { x: 144, y: 300 }))
+        );
+    }
+
+    #[test]
+    fn mouse_vertical_direction_overflow_clamping_and_packet_reset_are_bounded() {
+        let mut d = Ps2Decoder::new(Rect::new(0, 0, 10, 8));
+        assert_eq!(d.pointer(), Point { x: 5, y: 4 });
+        assert_eq!(
+            mouse(&mut d, 0x08, 0, 1).events[0],
+            Some(Event::PointerMove(Point { x: 5, y: 3 }))
+        );
+        assert_eq!(
+            mouse(&mut d, 0x28, 0, 1).events[0],
+            Some(Event::PointerMove(Point { x: 5, y: 7 }))
+        );
+        assert_eq!(
+            mouse(&mut d, 0x08, 0xff, 0).events[0],
+            Some(Event::PointerMove(Point { x: 9, y: 7 }))
+        );
+        let overflow = mouse(&mut d, 0xc9, 0x40, 0x40);
+        assert_eq!(overflow.len, 1);
+        assert_eq!(
+            overflow.events[0],
+            Some(Event::PointerButton {
+                position: Point { x: 9, y: 7 },
+                pressed: true,
+            })
+        );
+        d.feed(RawInput {
+            device: InputDevice::Mouse,
+            byte: 0x08,
+        });
+        d.feed(RawInput {
+            device: InputDevice::Mouse,
+            byte: 0x08,
+        });
+        let reset = d.reset();
+        assert_eq!(
+            reset.events[0],
+            Some(Event::PointerButton {
+                position: Point { x: 9, y: 7 },
+                pressed: false,
+            })
+        );
+        assert_eq!(reset.events[1], Some(Event::InputReset));
+        assert_eq!(
+            mouse(&mut d, 0x18, 0xff, 2).events[0],
+            Some(Event::PointerMove(Point { x: 8, y: 5 }))
+        );
+    }
+
+    #[test]
+    fn left_and_right_modifiers_release_independently() {
+        let mut d = Ps2Decoder::new(Rect::new(0, 0, 640, 480));
+        assert_eq!(
+            key(&mut d, 0x1d).events[0],
+            Some(Event::Key {
+                key: Key::Control,
+                pressed: true,
+            })
+        );
+        key(&mut d, 0xe0);
+        assert_eq!(key(&mut d, 0x1d).len, 0);
+        assert_eq!(key(&mut d, 0x9d).len, 0);
+        key(&mut d, 0xe0);
+        assert_eq!(
+            key(&mut d, 0x9d).events[0],
+            Some(Event::Key {
+                key: Key::Control,
+                pressed: false,
+            })
+        );
+
+        assert_eq!(
+            key(&mut d, 0x38).events[0],
+            Some(Event::Key {
+                key: Key::Alt,
+                pressed: true,
+            })
+        );
+        key(&mut d, 0xe0);
+        assert_eq!(key(&mut d, 0x38).len, 0);
+        key(&mut d, 0xe0);
+        assert_eq!(key(&mut d, 0xb8).len, 0);
+        assert_eq!(
+            key(&mut d, 0xb8).events[0],
+            Some(Event::Key {
+                key: Key::Alt,
+                pressed: false,
+            })
+        );
+    }
+
+    #[test]
+    fn caps_lock_repeat_pause_and_malformed_prefix_recover() {
+        let mut d = Ps2Decoder::new(Rect::new(0, 0, 640, 480));
+        key(&mut d, 0x3a);
+        key(&mut d, 0x3a); // typematic repeat must not toggle again
+        key(&mut d, 0xba);
+        assert_eq!(
+            key(&mut d, 0x1e).events[0],
+            Some(Event::Key {
+                key: Key::Character('A'),
+                pressed: true,
+            })
+        );
+        key(&mut d, 0x9e);
+        key(&mut d, 0x3a);
+        key(&mut d, 0xba);
+        assert_eq!(
+            key(&mut d, 0x1e).events[0],
+            Some(Event::Key {
+                key: Key::Character('a'),
+                pressed: true,
+            })
+        );
+
+        for byte in [0xe1, 0x1d, 0x45, 0xe1, 0x9d, 0xc5] {
+            assert_eq!(key(&mut d, byte).len, 0);
+        }
+        key(&mut d, 0xe1);
+        assert_eq!(
+            key(&mut d, 0x1e).events[0],
+            Some(Event::Key {
+                key: Key::Character('a'),
+                pressed: true,
+            })
+        );
+        assert_eq!(key(&mut d, 0xe0).len, 0);
+        assert_eq!(
+            key(&mut d, 0x1e).events[0],
+            Some(Event::Key {
+                key: Key::Character('a'),
+                pressed: true,
+            })
+        );
     }
 }
