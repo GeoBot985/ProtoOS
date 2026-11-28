@@ -85,7 +85,9 @@ def wait_serial_after(path: Path, marker: str, offset: int, process: subprocess.
 
 
 def serial_offset(path: Path) -> int:
-    return path.stat().st_size if path.exists() else 0
+    # Use decoded character offsets because wait_serial_after searches the
+    # newline-normalized text returned by Path.read_text().
+    return len(path.read_text(encoding="utf-8", errors="replace")) if path.exists() else 0
 
 
 def qmp_read_line(sock: socket.socket, buffer: bytes) -> tuple[dict, bytes]:
