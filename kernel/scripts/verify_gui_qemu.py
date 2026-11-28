@@ -535,7 +535,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 22)
         text = wait_serial_after(serial, "GUI|WINDOW|MINIMIZED|", calc_minimize_offset, proc, timeout)
         require_window_marker(text, "MINIMIZED", 0x102)
-        taskbar_x = 112 + 3 * 116 + 56
+        # The first Counter was closed, so the newly launched Calculator reused
+        # its window-manager slot: shell windows occupy 0/1, Calculator slot 2.
+        taskbar_x = 112 + 2 * 116 + 56
         taskbar_y = height - 20
         for event_group in mouse_move_chunks(taskbar_x - calc_minimize_x, taskbar_y - calc_minimize_y):
             buffer = qmp_events(sock, buffer, event_group, 23)
