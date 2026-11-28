@@ -364,7 +364,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             buffer = qmp_events(sock, buffer, event_group, 25)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 26)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 27)
-        text = wait_serial(serial, "GUI|APP|OPENED|", proc, timeout)
+        text = wait_serial(serial, "GUI|APP|OPENED|0000000000000003", proc, timeout)
         if not re.search(r"GUI\|APP\|OPENED\|0*3\r?\n", text):
             raise RuntimeError("Start menu did not open the Calculator window")
         if "GUI|INPUT|KEYBOARD|PASS" not in text or "GUI|INPUT|MOUSE|PASS" not in text:
