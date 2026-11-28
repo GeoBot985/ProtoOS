@@ -23,6 +23,7 @@ static TICKS: AtomicU32 = AtomicU32::new(0);
 static KEYBOARD_SEEN: AtomicBool = AtomicBool::new(false);
 static MOUSE_SEEN: AtomicBool = AtomicBool::new(false);
 static DISPATCH_SEEN: AtomicBool = AtomicBool::new(false);
+static METRICS_REPORTED: AtomicBool = AtomicBool::new(false);
 
 #[repr(C, align(16))]
 struct FxState([u8; 512]);
@@ -197,6 +198,14 @@ pub fn run(_kernel_root: u64) -> ! {
     }
     crate::serial::line("GUI|INPUT|IRQ|READY|PASS");
     crate::serial::line("GUI|EVENT|DISPATCHER|READY|PASS");
+    crate::serial::hex(
+        "GUI|MEMORY|DESKTOP_STATE_BYTES|",
+        core::mem::size_of::<InteractiveDesktop>() as u64,
+    );
+    crate::serial::hex(
+        "GUI|MEMORY|IRQ_QUEUE_BYTES|",
+        core::mem::size_of::<InterruptQueue<IRQ_QUEUE_CAPACITY>>() as u64,
+    );
 
     loop {
         unsafe { asm!("cli", options(nomem, nostack)) };
@@ -279,8 +288,33 @@ fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Su
             Some(DesktopNotice::WindowFocused(id)) => {
                 crate::serial::hex("GUI|WINDOW|FOCUSED|", id.0 as u64)
             }
+            Some(DesktopNotice::WindowMinimized(id)) => {
+                crate::serial::hex("GUI|WINDOW|MINIMIZED|", id.0 as u64)
+            }
+            Some(DesktopNotice::WindowRestored(id)) => {
+                crate::serial::hex("GUI|WINDOW|RESTORED|", id.0 as u64)
+            }
             Some(DesktopNotice::WindowClosed(id)) => {
-                crate::serial::hex("GUI|WINDOW|CLOSED|", id.0 as u64)
+                crate::serial::hex("GUI|WINDOW|CLOSED|", id.0 as u64);
+                if !METRICS_REPORTED.swap(true, Ordering::AcqRel) {
+                    let stats = desktop.paint_stats();
+                    crate::serial::hex("GUI|METRIC|EVENTS_PROCESSED|", desktop.processed_events());
+                    crate::serial::hex("GUI|METRIC|QUEUE_HIGH_WATER|", INPUT.high_water() as u64);
+                    crate::serial::hex("GUI|METRIC|QUEUE_DROPPED|", INPUT.dropped() as u64);
+                    crate::serial::hex(
+                        "GUI|METRIC|FINAL_FULL_SCREEN_REPAINTS|",
+                        stats.full_screen_repaints as u64,
+                    );
+                    crate::serial::hex(
+                        "GUI|METRIC|FINAL_DAMAGE_REPAINTS|",
+                        stats.damage_repaints as u64,
+                    );
+                    crate::serial::hex(
+                        "GUI|METRIC|FINAL_IDLE_COMPOSE_CALLS|",
+                        stats.idle_repaints as u64,
+                    );
+                    crate::serial::hex("GUI|METRIC|FINAL_PIXELS_WRITTEN|", stats.pixels_written);
+                }
             }
             Some(DesktopNotice::ThemeChanged(theme)) => {
                 crate::serial::hex("GUI|THEME|CHANGED|", theme as u64)

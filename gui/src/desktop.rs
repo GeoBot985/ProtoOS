@@ -558,8 +558,8 @@ impl InteractiveDesktop {
         }
         None
     }
-    fn keyboard_controls(&self, window: Window) -> [Option<Control>; 12] {
-        let mut controls = [None; 12];
+    fn keyboard_controls(&self, window: Window) -> [Option<Control>; 13] {
+        let mut controls = [None; 13];
         match window.id {
             SETTINGS => {
                 controls[0] = Some(Control {
@@ -782,6 +782,21 @@ fn draw_managed_window(
     active: bool,
 ) {
     draw_window_frame(surface, w.bounds, w.title, theme, is_focused);
+    for (kind, bounds) in title_controls(w.bounds).into_iter().flatten() {
+        let label = match kind {
+            ControlKind::Minimize => "_",
+            ControlKind::Maximize => "[]",
+            ControlKind::Close => "X",
+            _ => continue,
+        };
+        draw_button(
+            surface,
+            bounds,
+            label,
+            theme,
+            control_state(capture, w.id, kind, false),
+        );
+    }
     let content = content_bounds(w.bounds, theme);
     match w.id {
         WELCOME => {
@@ -1045,12 +1060,12 @@ fn task_title(id: WindowId) -> &'static str {
         _ => "Window",
     }
 }
-fn calculator_controls(content: Rect) -> [Option<(ControlKind, Rect)>; 12] {
+fn calculator_controls(content: Rect) -> [Option<(ControlKind, Rect)>; 13] {
     let width = content.width.saturating_sub(20).min(240);
     let cell = (width / 4).max(40);
     let h = 28u32;
     let top = content.y + 44;
-    let mut out = [None; 12];
+    let mut out = [None; 13];
     for n in 0..10 {
         let row = n / 4;
         let col = n % 4;
@@ -1063,7 +1078,7 @@ fn calculator_controls(content: Rect) -> [Option<(ControlKind, Rect)>; 12] {
     out[10] = Some((
         ControlKind::CalcAdd,
         Rect::new(
-            content.x + 10 + 3 * cell as i32,
+            content.x + 10 + 2 * cell as i32,
             top + 2 * (h as i32 + 4),
             cell.saturating_sub(4),
             h,
@@ -1073,12 +1088,12 @@ fn calculator_controls(content: Rect) -> [Option<(ControlKind, Rect)>; 12] {
         ControlKind::CalcEquals,
         Rect::new(
             content.x + 10 + 3 * cell as i32,
-            top + 3 * (h as i32 + 4),
+            top + 2 * (h as i32 + 4),
             cell.saturating_sub(4),
             h,
         ),
     ));
-    out[9] = Some((
+    out[12] = Some((
         ControlKind::CalcClear,
         Rect::new(
             content.x + 10,
@@ -1187,6 +1202,76 @@ mod tests {
         assert_eq!(moved.y, before.y + 48);
         assert!(d.compose(&mut s));
         assert!(!d.compose(&mut s));
+        let minimize = title_controls(moved)[0].unwrap().1;
+        d.handle(Event::PointerButton {
+            position: Point {
+                x: minimize.x + 2,
+                y: minimize.y + 2,
+            },
+            pressed: true,
+        });
+        d.handle(Event::PointerButton {
+            position: Point {
+                x: minimize.x + 2,
+                y: minimize.y + 2,
+            },
+            pressed: false,
+        });
+        assert_eq!(
+            d.windows.get(WELCOME).unwrap().state,
+            WindowState::Minimized
+        );
+        let taskbar = Rect::new(112, 445, 112, 30);
+        d.handle(Event::PointerButton {
+            position: Point {
+                x: taskbar.x + 4,
+                y: taskbar.y + 4,
+            },
+            pressed: true,
+        });
+        d.handle(Event::PointerButton {
+            position: Point {
+                x: taskbar.x + 4,
+                y: taskbar.y + 4,
+            },
+            pressed: false,
+        });
+        assert_eq!(d.windows.get(WELCOME).unwrap().state, WindowState::Normal);
+        let maximize = title_controls(moved)[1].unwrap().1;
+        d.handle(Event::PointerButton {
+            position: Point {
+                x: maximize.x + 2,
+                y: maximize.y + 2,
+            },
+            pressed: true,
+        });
+        d.handle(Event::PointerButton {
+            position: Point {
+                x: maximize.x + 2,
+                y: maximize.y + 2,
+            },
+            pressed: false,
+        });
+        assert_eq!(
+            d.windows.get(WELCOME).unwrap().state,
+            WindowState::Maximized
+        );
+        let restore = title_controls(screen)[1].unwrap().1;
+        d.handle(Event::PointerButton {
+            position: Point {
+                x: restore.x + 2,
+                y: restore.y + 2,
+            },
+            pressed: true,
+        });
+        d.handle(Event::PointerButton {
+            position: Point {
+                x: restore.x + 2,
+                y: restore.y + 2,
+            },
+            pressed: false,
+        });
+        assert_eq!(d.windows.get(WELCOME).unwrap().bounds, moved);
         let close = title_controls(moved)[2].unwrap().1;
         d.handle(Event::PointerButton {
             position: Point {

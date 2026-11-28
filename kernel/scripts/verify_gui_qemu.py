@@ -142,6 +142,11 @@ def pixel_difference(left: bytes, right: bytes) -> int:
     return sum(a != b for a, b in zip(left, right)) // 3
 
 
+def pixel_at(pixels: bytes, width: int, x: int, y: int) -> tuple[int, int, int]:
+    offset = (y * width + x) * 3
+    return tuple(pixels[offset:offset + 3])
+
+
 def launch_gui(qemu: str, image: Path, serial: Path, stdout: Path, stderr: Path,
                qmp_port: int) -> tuple[list[str], subprocess.Popen]:
     command = [qemu, "-machine", "pc-i440fx-8.2", "-accel", "tcg,thread=single",
@@ -280,6 +285,12 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         drag_difference = pixel_difference(pixels, moved_pixels)
         if (moved_width, moved_height) != (width, height) or drag_difference < 100:
             raise RuntimeError(f"window drag did not change the expected framebuffer ({drag_difference} pixels)")
+        settings_x = 420 * width // 1024
+        settings_y = 220 * usable_height // 728
+        exposed = pixel_at(moved_pixels, width, settings_x + 50, settings_y + 10)
+        expected_exposed = (245, 248, 250)  # Blue theme's Welcome content surface.
+        if exposed != expected_exposed:
+            raise RuntimeError(f"drag did not repaint the exposed lower window: {exposed} != {expected_exposed}")
 
         # Tab + Enter activates the focused Settings theme control.
         buffer = qmp_events(sock, buffer, [key_event("tab", True)], 8)
@@ -315,22 +326,60 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         if "GUI|EVENT|DISPATCHED|PASS" not in text:
             raise RuntimeError("native event dispatcher did not process decoded input")
 
-        # Close the Calculator from its actual title-bar control and prove the
-        # window manager removes it rather than merely accepting the click.
+        # Minimize Calculator, restore it from its taskbar button, then close it.
+        # These checks prove the taskbar and lifecycle actions change WM state.
         calc_x = 90 + 2 * 24
         calc_window_y = 70 + 2 * 24
-        calc_close_x = calc_x + min(380, width - 32) - 15
-        calc_close_y = calc_window_y + 13
-        for event_group in mouse_move_chunks(calc_close_x - sx, calc_close_y - menu_calc_y):
+        calc_minimize_x = calc_x + min(380, width - 32) - 59
+        calc_minimize_y = calc_window_y + 13
+        for event_group in mouse_move_chunks(calc_minimize_x - sx, calc_minimize_y - menu_calc_y):
             buffer = qmp_events(sock, buffer, event_group, 20)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 21)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 22)
+        text = wait_serial(serial, "GUI|WINDOW|MINIMIZED|", proc, timeout)
+        if not re.search(r"GUI\|WINDOW\|MINIMIZED\|0*3\r?\n", text):
+            raise RuntimeError("Calculator title-bar minimize did not update window state")
+        taskbar_x = 112 + 2 * 116 + 56
+        taskbar_y = height - 20
+        for event_group in mouse_move_chunks(taskbar_x - calc_minimize_x, taskbar_y - calc_minimize_y):
+            buffer = qmp_events(sock, buffer, event_group, 23)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 24)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 25)
+        text = wait_serial(serial, "GUI|WINDOW|RESTORED|", proc, timeout)
+        if not re.search(r"GUI\|WINDOW\|RESTORED\|0*3\r?\n", text):
+            raise RuntimeError("Calculator taskbar button did not restore the minimized window")
+
+        calc_close_x = calc_x + min(380, width - 32) - 15
+        calc_close_y = calc_window_y + 13
+        for event_group in mouse_move_chunks(calc_close_x - taskbar_x, calc_close_y - taskbar_y):
+            buffer = qmp_events(sock, buffer, event_group, 26)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 27)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 28)
         text = wait_serial(serial, "GUI|WINDOW|CLOSED|", proc, timeout)
         if not re.search(r"GUI\|WINDOW\|CLOSED\|0*3\r?\n", text):
             raise RuntimeError("native title-bar close did not destroy the Calculator window")
+        final_paints = {
+            "full_screen": marker_hex(text, "GUI|METRIC|FINAL_FULL_SCREEN_REPAINTS|"),
+            "damage": marker_hex(text, "GUI|METRIC|FINAL_DAMAGE_REPAINTS|"),
+            "idle_compose_calls": marker_hex(text, "GUI|METRIC|FINAL_IDLE_COMPOSE_CALLS|"),
+            "pixels_written": marker_hex(text, "GUI|METRIC|FINAL_PIXELS_WRITTEN|"),
+        }
+        queue_metrics = {
+            "high_water": marker_hex(text, "GUI|METRIC|QUEUE_HIGH_WATER|"),
+            "dropped": marker_hex(text, "GUI|METRIC|QUEUE_DROPPED|"),
+            "events_processed": marker_hex(text, "GUI|METRIC|EVENTS_PROCESSED|"),
+        }
+        memory_metrics = {
+            "desktop_state_bytes": marker_hex(text, "GUI|MEMORY|DESKTOP_STATE_BYTES|"),
+            "irq_queue_bytes": marker_hex(text, "GUI|MEMORY|IRQ_QUEUE_BYTES|"),
+        }
+        if final_paints["full_screen"] != 1 or final_paints["damage"] == 0:
+            raise RuntimeError(f"expected one initial full paint and later damage paints: {final_paints}")
+        if queue_metrics["dropped"] != 0 or queue_metrics["events_processed"] == 0:
+            raise RuntimeError(f"native input queue metrics are invalid: {queue_metrics}")
 
         final_ppm = evidence / "gui-04-calculator-closed.ppm"
-        buffer = qmp_screendump(sock, buffer, final_ppm, 23)
+        buffer = qmp_screendump(sock, buffer, final_ppm, 29)
         sock.sendall(b'{"execute":"quit","id":3}\r\n')
         sock.close(); sock = None
         try:
@@ -356,7 +405,11 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                                  "ppm_sha256": initial_ppm_sha256, "ppm_bytes": initial_ppm_bytes,
                                  "sampled_unique_channel_values": unique_sample},
                 "interactions": {"drag_changed_pixels": drag_difference,
+                                 "drag_exposed_pixel_rgb": exposed,
                                  "theme_changed_pixels": theme_difference,
+                                 "final_paint_counts": final_paints,
+                                 "input_queue": queue_metrics,
+                                 "memory": memory_metrics,
                                  "screenshots": screenshot_hashes,
                                  "closed_screenshot": final_ppm.with_suffix(".png").name},
                 "final_screenshot": {"path": final_ppm.with_suffix(".png").name,
@@ -405,6 +458,15 @@ def main() -> None:
     result_path.write_text(json.dumps(result, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     commands = {"source_sha": source_sha,
                 "baseline_qemu": baseline["command"], "gui_qemu": gui["command"],
+                "qmp_interaction_sequence": [
+                    "Wait for GUI|INPUT|IRQ|READY|PASS after clearing prior serial/screenshots.",
+                    "Move the PS/2 pointer to the initial Settings title bar, press left, drag by (48, 36), release.",
+                    "Require GUI|WINDOW|MOVED|2 and compare the exposed Welcome-content pixel plus frame diff.",
+                    "Send Tab and Enter key-down/key-up to switch the focused Settings theme.",
+                    "Click Start, select Calculator, and require GUI|APP|OPENED|3.",
+                    "Minimize Calculator, restore it from its taskbar button, then close it; require matching guest markers.",
+                    "Validate final damage/input/memory counters; quit QEMU through QMP.",
+                ],
                 "builds": ["python kernel/scripts/build.py --mode baseline",
                            "python kernel/scripts/build.py --mode gui"]}
     (EVIDENCE / "commands.json").write_text(json.dumps(commands, sort_keys=True, indent=2) + "\n", encoding="utf-8")
