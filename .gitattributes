@@ -15,5 +15,7 @@ docs/retro/evidence/r8-ec7d49d/** -text whitespace=-blank-at-eol,-blank-at-eof,c
 docs/retro/evidence/r9-doom19s/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
 # R10's committed raw serial/QEMU evidence and specimen hashes are byte-sensitive.
 docs/retro/evidence/r10-le-loader/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+# GUI-04B evidence has byte-level SHA-256 entries; preserve captured bytes.
+docs/gui/evidence/gui-04b/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
 # Preserve upstream whitespace in the external DOSBox-X diagnostic patch artifact.
 docs/retro/evidence/e15-offset16-final/dosbox-x-e15-diagnostic.patch whitespace=-space-before-tab,-blank-at-eol,-blank-at-eof,cr-at-eol
