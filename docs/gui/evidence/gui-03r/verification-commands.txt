@@ -1,0 +1,17 @@
+Source: 86996d1174132b1132769ebe5af70bf033c40180
+Host: Windows 10.0.26300 x64
+Toolchain: nightly-2026-11-08; target x86_64-unknown-none; Python 3.13.17; QEMU 11.1.0
+
+PowerShell setup:
+$env:PROTOOS_NATIVE_WINDOWS='1'
+$env:Path="$env:USERPROFILE\.cargo\bin;$env:LOCALAPPDATA\Programs\LLVM\bin;C:\Program Files\qemu;$env:Path"
+$env:GUI_EVIDENCE_DIR=Join-Path $env:TEMP 'ProtoOS-GUI03R\final'
+
+Executed:
+python kernel/scripts/verify_gui_qemu.py
+cargo test --manifest-path gui/Cargo.toml
+cargo check --manifest-path gui/Cargo.toml --no-default-features
+python -m py_compile kernel/scripts/verify_gui_qemu.py
+git diff --check
+
+The verifier invokes `python kernel/scripts/build.py --mode baseline` and `python kernel/scripts/build.py --mode gui`, then launches native QEMU 11.1.0 for one headless baseline and the interactive GUI scenario.
