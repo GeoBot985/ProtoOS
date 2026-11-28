@@ -159,7 +159,9 @@ impl InteractiveDesktop {
     }
     pub fn set_task_active(&mut self, active: bool) {
         self.task_active = active;
-        self.invalidate_all();
+        if let Some(window) = self.windows.get(WELCOME) {
+            self.invalidate(window.bounds);
+        }
     }
 
     pub fn handle(&mut self, event: Event) -> Option<DesktopNotice> {
@@ -254,7 +256,8 @@ impl InteractiveDesktop {
         if start_button(self.screen).contains(p) {
             self.start_menu = !self.start_menu;
             self.capture = Capture::None;
-            self.invalidate_all();
+            self.invalidate(start_button(self.screen));
+            self.invalidate(start_menu_bounds(self.screen));
             return Some(if self.start_menu {
                 DesktopNotice::StartMenuOpened
             } else {
@@ -264,7 +267,7 @@ impl InteractiveDesktop {
         if self.start_menu {
             if let Some(index) = start_menu_item(self.screen, p) {
                 self.start_menu = false;
-                self.invalidate_all();
+                self.invalidate(start_menu_bounds(self.screen));
                 return Some(self.start_menu_action(index));
             }
             self.start_menu = false;
@@ -281,7 +284,7 @@ impl InteractiveDesktop {
                 };
                 if result.is_ok() {
                     self.capture = Capture::None;
-                    self.invalidate_all();
+                    self.invalidate(taskbar_bounds(self.screen));
                     return Some(if self.windows.get(id).is_some_and(|now| now.visible) {
                         DesktopNotice::WindowRestored(id)
                     } else {
@@ -291,11 +294,7 @@ impl InteractiveDesktop {
             }
         }
         if let Some(id) = self.windows.hit_test(p) {
-            let previous = self.windows.focused();
             let _ = self.windows.focus(id);
-            if previous != Some(id) {
-                self.invalidate_all();
-            }
             let Some(window) = self.windows.get(id) else {
                 return None;
             };
@@ -395,7 +394,7 @@ impl InteractiveDesktop {
             ControlKind::Close => self.close_window(control.window),
             ControlKind::Minimize => {
                 self.windows.minimize(control.window).ok()?;
-                self.invalidate_all();
+                self.invalidate(taskbar_bounds(self.screen));
                 Some(DesktopNotice::WindowMinimized(control.window))
             }
             ControlKind::Maximize => {
@@ -405,7 +404,6 @@ impl InteractiveDesktop {
                 } else {
                     self.windows.maximize(control.window).ok()?;
                 }
-                self.invalidate_all();
                 Some(DesktopNotice::WindowRestored(control.window))
             }
             ControlKind::Theme => {
@@ -428,13 +426,14 @@ impl InteractiveDesktop {
                     .calculator_value
                     .saturating_mul(10)
                     .saturating_add(digit as i32);
-                self.invalidate(control.bounds);
+                self.invalidate_focused();
                 Some(DesktopNotice::ButtonActivated(control.window, digit))
             }
             ControlKind::CalcAdd => {
                 self.calculator_pending = Some(self.calculator_value);
                 self.calculator_add_pending = true;
                 self.calculator_value = 0;
+                self.invalidate_focused();
                 Some(DesktopNotice::ButtonActivated(control.window, 10))
             }
             ControlKind::CalcEquals => {
@@ -446,14 +445,14 @@ impl InteractiveDesktop {
                 }
                 self.calculator_add_pending = false;
                 self.calculator_pending = None;
-                self.invalidate_all();
+                self.invalidate_focused();
                 Some(DesktopNotice::ButtonActivated(control.window, 11))
             }
             ControlKind::CalcClear => {
                 self.calculator_value = 0;
                 self.calculator_pending = None;
                 self.calculator_add_pending = false;
-                self.invalidate_all();
+                self.invalidate_focused();
                 Some(DesktopNotice::ButtonActivated(control.window, 12))
             }
         }
@@ -465,7 +464,7 @@ impl InteractiveDesktop {
             self.capture = Capture::None;
             self.left_down = false;
         }
-        self.invalidate_all();
+        self.invalidate(taskbar_bounds(self.screen));
         Some(DesktopNotice::WindowClosed(id))
     }
     fn capture_window(&self) -> Option<WindowId> {
@@ -486,7 +485,7 @@ impl InteractiveDesktop {
             let (title, bounds) = self.demo_spec(id);
             let _ = self.windows.open(id, title, bounds);
         }
-        self.invalidate_all();
+        self.invalidate(taskbar_bounds(self.screen));
         DesktopNotice::AppOpened(id)
     }
     fn demo_spec(&self, id: WindowId) -> (&'static str, Rect) {
@@ -517,7 +516,7 @@ impl InteractiveDesktop {
     fn key_down(&mut self, key: Key) -> Option<DesktopNotice> {
         if key == Key::Escape && self.start_menu {
             self.start_menu = false;
-            self.invalidate_all();
+            self.invalidate(start_menu_bounds(self.screen));
             return Some(DesktopNotice::StartMenuClosed);
         }
         if key == Key::Tab {
@@ -630,7 +629,9 @@ impl InteractiveDesktop {
         if self.task_progress >= 100 {
             self.task_active = false;
         }
-        self.invalidate_focused();
+        if let Some(window) = self.windows.get(WELCOME) {
+            self.invalidate(window.bounds);
+        }
         Some(DesktopNotice::WorkAdvanced(self.task_progress))
     }
 
@@ -998,6 +999,14 @@ fn start_button(screen: Rect) -> Rect {
         screen.y + screen.height.saturating_sub(TASKBAR_HEIGHT) as i32 + 5,
         92,
         30,
+    )
+}
+fn taskbar_bounds(screen: Rect) -> Rect {
+    Rect::new(
+        screen.x,
+        screen.y + screen.height.saturating_sub(TASKBAR_HEIGHT) as i32,
+        screen.width,
+        TASKBAR_HEIGHT.min(screen.height),
     )
 }
 fn start_menu_bounds(screen: Rect) -> Rect {

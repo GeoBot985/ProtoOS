@@ -358,6 +358,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         text = wait_serial(serial, "GUI|WINDOW|CLOSED|", proc, timeout)
         if not re.search(r"GUI\|WINDOW\|CLOSED\|0*3\r?\n", text):
             raise RuntimeError("native title-bar close did not destroy the Calculator window")
+        text = wait_serial(serial, "GUI|METRIC|FINAL_PIXELS_WRITTEN|", proc, timeout)
         final_paints = {
             "full_screen": marker_hex(text, "GUI|METRIC|FINAL_FULL_SCREEN_REPAINTS|"),
             "damage": marker_hex(text, "GUI|METRIC|FINAL_DAMAGE_REPAINTS|"),
@@ -373,8 +374,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             "desktop_state_bytes": marker_hex(text, "GUI|MEMORY|DESKTOP_STATE_BYTES|"),
             "irq_queue_bytes": marker_hex(text, "GUI|MEMORY|IRQ_QUEUE_BYTES|"),
         }
-        if final_paints["full_screen"] != 1 or final_paints["damage"] == 0:
-            raise RuntimeError(f"expected one initial full paint and later damage paints: {final_paints}")
+        if final_paints["full_screen"] != 2 or final_paints["damage"] == 0:
+            raise RuntimeError(f"expected initial and theme full paints plus damage paints: {final_paints}")
         if queue_metrics["dropped"] != 0 or queue_metrics["events_processed"] == 0:
             raise RuntimeError(f"native input queue metrics are invalid: {queue_metrics}")
 
