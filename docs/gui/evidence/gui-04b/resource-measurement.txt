@@ -1,0 +1,23 @@
+Source SHA: c4484ad5c5258808b76ac42df808de5ae072c071
+Command: $env:CARGO_TARGET_DIR='C:\Users\Geo\AppData\Local\Temp\protoos-gui04b-size-target'; cargo run --manifest-path docs/gui/evidence/gui-04b/size_probe/Cargo.toml --offline
+
+     Locking 1 package to highest Rust 1.99.1 compatible version
+   Compiling protoos-gui v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-04b-native-runtime\gui)
+   Compiling gui04b-size-probe v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-04b-native-runtime\docs\gui\evidence\gui-04b\size_probe)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.86s
+     Running `C:\Users\Geo\AppData\Local\Temp\protoos-gui04b-size-target\debug\gui04b-size-probe.exe`
+host_pointer_bytes=8
+event_bytes=20
+option_event_bytes=20
+window_bytes=64
+window_manager_24_bytes=1848
+counter_bytes=296
+calculator_model_bytes=16
+editor_model_bytes=72
+application_enum_bytes=296
+runtime_definition_bytes=72
+instance_id_bytes=16
+runtime_3_definitions_21_instances_8_events_bytes=11136
+current_interactive_desktop_bytes=2888
+
+Exit code: 0
