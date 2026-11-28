@@ -530,30 +530,30 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         calc_minimize_y = calc_window_y + 13
         for event_group in mouse_move_chunks(calc_minimize_x - sx, calc_minimize_y - menu_calc_y):
             buffer = qmp_events(sock, buffer, event_group, 20)
+        calc_minimize_offset = serial_offset(serial)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 21)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 22)
-        text = wait_serial(serial, "GUI|WINDOW|MINIMIZED|", proc, timeout)
-        if not re.search(r"GUI\|WINDOW\|MINIMIZED\|0*102\r?\n", text):
-            raise RuntimeError("Calculator title-bar minimize did not update window state")
+        text = wait_serial_after(serial, "GUI|WINDOW|MINIMIZED|", calc_minimize_offset, proc, timeout)
+        require_window_marker(text, "MINIMIZED", 0x102)
         taskbar_x = 112 + 3 * 116 + 56
         taskbar_y = height - 20
         for event_group in mouse_move_chunks(taskbar_x - calc_minimize_x, taskbar_y - calc_minimize_y):
             buffer = qmp_events(sock, buffer, event_group, 23)
+        calc_restore_offset = serial_offset(serial)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 24)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 25)
-        text = wait_serial(serial, "GUI|WINDOW|RESTORED|", proc, timeout)
-        if not re.search(r"GUI\|WINDOW\|RESTORED\|0*102\r?\n", text):
-            raise RuntimeError("Calculator taskbar button did not restore the minimized window")
+        text = wait_serial_after(serial, "GUI|WINDOW|RESTORED|", calc_restore_offset, proc, timeout)
+        require_window_marker(text, "RESTORED", 0x102)
 
         calc_close_x = calc_x + min(380, width - 32) - 15
         calc_close_y = calc_window_y + 13
         for event_group in mouse_move_chunks(calc_close_x - taskbar_x, calc_close_y - taskbar_y):
             buffer = qmp_events(sock, buffer, event_group, 26)
+        calc_close_offset = serial_offset(serial)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 27)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 28)
-        text = wait_serial(serial, "GUI|WINDOW|CLOSED|", proc, timeout)
-        if not re.search(r"GUI\|WINDOW\|CLOSED\|0*102\r?\n", text):
-            raise RuntimeError("native title-bar close did not destroy the Calculator window")
+        text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", calc_close_offset, proc, timeout)
+        require_window_marker(text, "CLOSED", 0x102)
         text = wait_serial(serial, "GUI|METRIC|FINAL_PIXELS_WRITTEN|", proc, timeout)
         final_paints = {
             "full_screen": marker_hex(text, "GUI|METRIC|FINAL_FULL_SCREEN_REPAINTS|"),
