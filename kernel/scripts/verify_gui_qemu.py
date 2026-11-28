@@ -513,6 +513,7 @@ def main() -> None:
                     "Move the PS/2 pointer to the initial Settings title bar, press left, drag by (48, 36), release.",
                     "Require GUI|WINDOW|MOVED|2 and compare the exposed Welcome-content pixel plus frame diff.",
                     "Send Tab and Enter key-down/key-up to switch the focused Settings theme.",
+                    "Open Start, select Counter, click Increment, and require exactly one GUI|APP|COUNTER|VALUE|1 marker.",
                     "Click Start, select Calculator, and require GUI|APP|OPENED|3.",
                     "Minimize Calculator, restore it from its taskbar button, then close it; require matching guest markers.",
                     "Validate final damage/input/memory counters; quit QEMU through QMP.",
