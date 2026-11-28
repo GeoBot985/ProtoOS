@@ -222,6 +222,14 @@ def qemu_baseline(qemu: str, image: Path, serial: Path, stdout: Path, stderr: Pa
 
 def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
              stdout: Path, stderr: Path, timeout: float) -> dict:
+    evidence.mkdir(parents=True, exist_ok=True)
+    # A ready marker from a prior run must never satisfy this run's wait.
+    for stale in (serial, stdout, stderr,
+                  evidence / "gui-01-initial.ppm",
+                  evidence / "gui-02-window-moved.ppm",
+                  evidence / "gui-03-theme-changed.ppm",
+                  evidence / "gui-04-calculator-closed.ppm"):
+        stale.unlink(missing_ok=True)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0)); port = listener.getsockname()[1]
     command, proc = launch_gui(qemu, image, serial, stdout, stderr, port)
