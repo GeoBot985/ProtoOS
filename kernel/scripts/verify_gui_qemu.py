@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
 CACHE = Path(os.environ.get("M01_CACHE_DIR", Path.home() / ".cache/protoos-gui"))
 ARTIFACTS = CACHE / "artifacts"
-EVIDENCE = Path(os.environ.get("GUI_EVIDENCE_DIR", CACHE / "evidence"))
+EVIDENCE = Path(os.environ.get("GUI_EVIDENCE_DIR", ROOT / "docs/gui/evidence/gui-03"))
 TIMEOUT = 35
 SUCCESS_EXIT = run_qemu.SUCCESS_EXIT
 
@@ -107,6 +107,17 @@ def mouse_relative(dx: int, dy: int) -> list[dict]:
     if dy:
         events.append({"type": "rel", "data": {"axis": "y", "value": dy}})
     return events
+
+
+def mouse_move_chunks(dx: int, dy: int) -> list[list[dict]]:
+    chunks = []
+    while dx or dy:
+        step_x = max(-80, min(80, dx))
+        step_y = max(-80, min(80, dy))
+        chunks.append(mouse_relative(step_x, step_y))
+        dx -= step_x
+        dy -= step_y
+    return chunks
 
 
 def mouse_button(down: bool) -> dict:
@@ -248,10 +259,11 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         title_x = (420 * width // 1024) + (360 * width // 1024) // 2
         title_y = (220 * usable_height // 728) + 10
         move_events = mouse_relative(title_x - width // 2, title_y - height // 2)
-        for event in move_events:
-            buffer = qmp_events(sock, buffer, [event], 3)
+        for event_group in mouse_move_chunks(title_x - width // 2, title_y - height // 2):
+            buffer = qmp_events(sock, buffer, event_group, 3)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 4)
-        buffer = qmp_events(sock, buffer, mouse_relative(48, 36), 5)
+        for event_group in mouse_move_chunks(48, 36):
+            buffer = qmp_events(sock, buffer, event_group, 5)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 6)
         text = wait_serial(serial, "GUI|WINDOW|MOVED|", proc, timeout)
         moved_ppm = evidence / "gui-02-window-moved.ppm"
@@ -276,15 +288,15 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
 
         # Open Start then Calculator using a second physical pointer click.
         sx, sy = 54, height - 20
-        for event in mouse_relative(sx - title_x - 48, sy - title_y - 36):
-            buffer = qmp_events(sock, buffer, [event], 13)
+        for event_group in mouse_move_chunks(sx - title_x - 48, sy - title_y - 36):
+            buffer = qmp_events(sock, buffer, event_group, 13)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 14)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 15)
         text = wait_serial(serial, "GUI|START_MENU|OPEN|PASS", proc, timeout)
         menu_y = height - 40 - 164
-        calc_y = menu_y + 6 + 30 + 14
-        for event in mouse_relative(0, calc_y - sy):
-            buffer = qmp_events(sock, buffer, [event], 16)
+        menu_calc_y = menu_y + 6 + 30 + 14
+        for event_group in mouse_move_chunks(0, menu_calc_y - sy):
+            buffer = qmp_events(sock, buffer, event_group, 16)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 17)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 18)
         text = wait_serial(serial, "GUI|APP|OPENED|", proc, timeout)
@@ -295,8 +307,22 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         if "GUI|EVENT|DISPATCHED|PASS" not in text:
             raise RuntimeError("native event dispatcher did not process decoded input")
 
-        final_ppm = evidence / "gui-04-calculator-open.ppm"
-        buffer = qmp_screendump(sock, buffer, final_ppm, 19)
+        # Close the Calculator from its actual title-bar control and prove the
+        # window manager removes it rather than merely accepting the click.
+        calc_x = 90 + 2 * 24
+        calc_window_y = 70 + 2 * 24
+        calc_close_x = calc_x + min(380, width - 32) - 15
+        calc_close_y = calc_window_y + 13
+        for event_group in mouse_move_chunks(calc_close_x - sx, calc_close_y - menu_calc_y):
+            buffer = qmp_events(sock, buffer, event_group, 20)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 21)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 22)
+        text = wait_serial(serial, "GUI|WINDOW|CLOSED|", proc, timeout)
+        if not re.search(r"GUI\|WINDOW\|CLOSED\|0*3\r?\n", text):
+            raise RuntimeError("native title-bar close did not destroy the Calculator window")
+
+        final_ppm = evidence / "gui-04-calculator-closed.ppm"
+        buffer = qmp_screendump(sock, buffer, final_ppm, 23)
         sock.sendall(b'{"execute":"quit","id":3}\r\n')
         sock.close(); sock = None
         try:
@@ -308,6 +334,13 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             raise RuntimeError(f"QEMU returned {code} after QMP quit")
         if code != 0:
             raise RuntimeError(f"QEMU returned {code} after QMP quit")
+        screenshot_hashes = {}
+        for ppm in (initial_ppm, moved_ppm, theme_ppm, final_ppm):
+            png = ppm.with_suffix(".png")
+            png_width, png_height, png_pixels = parse_ppm(ppm)
+            write_png(png, png_width, png_height, png_pixels)
+            screenshot_hashes[png.name] = sha256(png)
+            ppm.unlink()
         return {"command": command, "qmp_quit_exit_code": code, "timed_out": False,
                 "guest_framebuffer": {"width": width_guest, "height": height_guest,
                                       "stride_bytes": stride, "bytes_per_pixel": bpp},
@@ -316,8 +349,10 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                                  "sampled_unique_channel_values": unique_sample},
                 "interactions": {"drag_changed_pixels": drag_difference,
                                  "theme_changed_pixels": theme_difference,
-                                 "screenshots": {p.name: sha256(p) for p in
-                                                 (initial_ppm, moved_ppm, theme_ppm, final_ppm)}},
+                                 "screenshots": screenshot_hashes,
+                                 "closed_screenshot": final_ppm.with_suffix(".png").name},
+                "final_screenshot": {"path": final_ppm.with_suffix(".png").name,
+                                     "sha256": screenshot_hashes[final_ppm.with_suffix(".png").name]},
                 "marker_counts": counts, "serial_sha256": sha256(serial),
                 "serial_bytes": len(text), "exit_is_host_qmp_quit": True}
     finally:
@@ -348,10 +383,7 @@ def main() -> None:
     gui_build = run_build("gui", source_sha)
     gui = qemu_gui(qemu, Path(gui_build["artifact"]), EVIDENCE / "gui.serial.log", EVIDENCE,
                    EVIDENCE / "gui.qemu-stdout.log", EVIDENCE / "gui.qemu-stderr.log", args.timeout)
-    ppm_cache = EVIDENCE / "gui-04-calculator-open.ppm"
-    width, height, pixels = parse_ppm(ppm_cache)
-    screenshot = EVIDENCE / "gui-desktop.png"
-    write_png(screenshot, width, height, pixels)
+    screenshot = EVIDENCE / gui["final_screenshot"]["path"]
     result = {"schema": "protoos-gui-qemu-v1", "source_sha": source_sha,
               "qemu_version": observed_qemu,
               "environment": {"platform": sys.platform, "python": sys.version.split()[0],
