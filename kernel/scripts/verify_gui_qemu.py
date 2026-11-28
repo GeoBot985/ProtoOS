@@ -71,6 +71,23 @@ def wait_serial(path: Path, marker: str, process: subprocess.Popen, timeout: flo
     raise TimeoutError(f"timed out waiting for serial marker {marker!r}")
 
 
+def wait_serial_after(path: Path, marker: str, offset: int, process: subprocess.Popen,
+                      timeout: float) -> str:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+        if len(text) > offset and marker in text[offset:]:
+            return text
+        if process.poll() is not None:
+            raise RuntimeError(f"QEMU exited before new marker {marker!r} with status {process.returncode}")
+        time.sleep(0.05)
+    raise TimeoutError(f"timed out waiting for new serial marker {marker!r}")
+
+
+def serial_offset(path: Path) -> int:
+    return path.stat().st_size if path.exists() else 0
+
+
 def qmp_read_line(sock: socket.socket, buffer: bytes) -> tuple[dict, bytes]:
     while b"\n" not in buffer:
         chunk = sock.recv(65536)
@@ -204,6 +221,19 @@ def marker_hex(text: str, name: str) -> int:
     if len(matches) != 1:
         raise RuntimeError(f"expected one {name} marker, found {len(matches)}")
     return int(matches[0], 16)
+
+
+def app_signals(text: str) -> list[tuple[int, int, int, int]]:
+    pattern = (r"GUI\|APP\|SIGNAL\|WINDOW\|([0-9a-f]{16})\r?\n"
+               r"GUI\|APP\|SIGNAL\|APPLICATION\|([0-9a-f]{16})\r?\n"
+               r"GUI\|APP\|SIGNAL\|CODE\|([0-9a-f]{16})\r?\n"
+               r"GUI\|APP\|SIGNAL\|VALUE\|([0-9a-f]{16})\r?\n")
+    return [tuple(int(value, 16) for value in match) for match in re.findall(pattern, text)]
+
+
+def require_window_marker(text: str, event: str, window_id: int) -> None:
+    if not re.search(rf"GUI\|WINDOW\|{re.escape(event)}\|0*{window_id:x}\r?\n", text, re.IGNORECASE):
+        raise RuntimeError(f"expected {event} marker for window {window_id:#x}")
 
 
 def qemu_baseline(qemu: str, image: Path, serial: Path, stdout: Path, stderr: Path,
@@ -341,7 +371,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             buffer = qmp_events(sock, buffer, event_group, 16)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 17)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 18)
-        text = wait_serial(serial, "GUI|APP|OPENED|0000000000000006", proc, timeout)
+        text = wait_serial(serial, "GUI|APP|OPENED|0000000000000100", proc, timeout)
         counter_x = 138 + 2 + 10 + 90 + 26
         counter_button_y = 118 + 2 + 34 + 2 + 10 + 152 + 15
         for event_group in mouse_move_chunks(counter_x - 54, counter_button_y - counter_y):
@@ -350,26 +380,141 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 21)
         text = wait_serial(serial, "GUI|APP|COUNTER|VALUE|0000000000000001", proc, timeout)
         counter_acceptance = {"opened": True, "value": 1,
-                              "serial_marker": "GUI|APP|COUNTER|VALUE|0000000000000001"}
+                              "serial_marker": "GUI|APP|COUNTER|VALUE|0000000000000001",
+                              "window_id": "0x100"}
 
-        # Open Start then Calculator using a second physical pointer click.
+        # A second Counter must get a distinct runtime/window identity and state.
+        start2_offset = serial_offset(serial)
         for event_group in mouse_move_chunks(sx - counter_x, sy - counter_button_y):
             buffer = qmp_events(sock, buffer, event_group, 22)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 23)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 24)
-        text = wait_serial(serial, "GUI|START_MENU|OPEN|PASS", proc, timeout)
+        text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", start2_offset, proc, timeout)
+        menu_y = height - 40 - 194
+        counter_y = menu_y + 6 + 5 * 30 + 14
+        for event_group in mouse_move_chunks(54 - sx, counter_y - sy):
+            buffer = qmp_events(sock, buffer, event_group, 25)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 26)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 27)
+        text = wait_serial(serial, "GUI|APP|OPENED|0000000000000101", proc, timeout)
+        second_counter_x = 162 + 2 + 10 + 90 + 26
+        second_counter_y = 142 + 2 + 34 + 2 + 10 + 152 + 15
+        second_click_offset = serial_offset(serial)
+        for event_group in mouse_move_chunks(second_counter_x - 54, second_counter_y - counter_y):
+            buffer = qmp_events(sock, buffer, event_group, 28)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 29)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 30)
+        text = wait_serial_after(serial, "GUI|APP|COUNTER|VALUE|0000000000000001",
+                                 second_click_offset, proc, timeout)
+        signals = app_signals(text)
+        expected_initial_signals = [(0x100, 6, 2, 1), (0x101, 6, 2, 1)]
+        if signals != expected_initial_signals:
+            raise RuntimeError(f"Counter state was not isolated per window: {signals}")
+
+        # Focus the first taskbar entry, increment it, and observe its value 2.
+        first_taskbar_x = 112 + 2 * 116 + 56
+        taskbar_y = height - 20
+        for event_group in mouse_move_chunks(first_taskbar_x - second_counter_x, taskbar_y - second_counter_y):
+            buffer = qmp_events(sock, buffer, event_group, 31)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 32)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 33)
+        first_counter_x = 138 + 2 + 10 + 90 + 26
+        first_counter_y = 118 + 2 + 34 + 2 + 10 + 152 + 15
+        first_increment_offset = serial_offset(serial)
+        for event_group in mouse_move_chunks(first_counter_x - first_taskbar_x, first_counter_y - taskbar_y):
+            buffer = qmp_events(sock, buffer, event_group, 34)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 35)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 36)
+        text = wait_serial_after(serial, "GUI|APP|COUNTER|VALUE|0000000000000002",
+                                 first_increment_offset, proc, timeout)
+        signals = app_signals(text)
+        expected_signals = [(0x100, 6, 2, 1), (0x101, 6, 2, 1), (0x100, 6, 2, 2)]
+        if signals != expected_signals:
+            raise RuntimeError(f"focus did not route Counter input to the selected instance: {signals}")
+
+        # Move, minimize and restore the second Counter using guest input.
+        second_taskbar_x = 112 + 3 * 116 + 56
+        for event_group in mouse_move_chunks(second_taskbar_x - first_counter_x, taskbar_y - first_counter_y):
+            buffer = qmp_events(sock, buffer, event_group, 37)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 38)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 39)
+        drag_x, drag_y = 210, 153
+        for event_group in mouse_move_chunks(drag_x - second_taskbar_x, drag_y - taskbar_y):
+            buffer = qmp_events(sock, buffer, event_group, 40)
+        move_offset = serial_offset(serial)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 41)
+        for event_group in mouse_move_chunks(25, 15):
+            buffer = qmp_events(sock, buffer, event_group, 42)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 43)
+        text = wait_serial_after(serial, "GUI|WINDOW|MOVED|", move_offset, proc, timeout)
+        require_window_marker(text, "MOVED", 0x101)
+        second_window_x, second_window_y = 187, 157
+        second_minimize_x = second_window_x + min(380, width - 32) - 59
+        second_minimize_y = second_window_y + 13
+        for event_group in mouse_move_chunks(second_minimize_x - (drag_x + 25), second_minimize_y - (drag_y + 15)):
+            buffer = qmp_events(sock, buffer, event_group, 44)
+        minimize_offset = serial_offset(serial)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 45)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 46)
+        text = wait_serial_after(serial, "GUI|WINDOW|MINIMIZED|", minimize_offset, proc, timeout)
+        require_window_marker(text, "MINIMIZED", 0x101)
+        for event_group in mouse_move_chunks(second_taskbar_x - second_minimize_x, taskbar_y - second_minimize_y):
+            buffer = qmp_events(sock, buffer, event_group, 47)
+        restore_offset = serial_offset(serial)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 48)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 49)
+        text = wait_serial_after(serial, "GUI|WINDOW|RESTORED|", restore_offset, proc, timeout)
+        require_window_marker(text, "RESTORED", 0x101)
+
+        # Close only the first Counter, then increment the surviving instance.
+        for event_group in mouse_move_chunks(first_taskbar_x - second_taskbar_x, taskbar_y - taskbar_y):
+            buffer = qmp_events(sock, buffer, event_group, 50)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 51)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 52)
+        first_close_x = 138 + min(380, width - 32) - 15
+        first_close_y = 118 + 13
+        for event_group in mouse_move_chunks(first_close_x - first_taskbar_x, first_close_y - taskbar_y):
+            buffer = qmp_events(sock, buffer, event_group, 53)
+        close_counter_offset = serial_offset(serial)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 54)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 55)
+        text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", close_counter_offset, proc, timeout)
+        require_window_marker(text, "CLOSED", 0x100)
+        surviving_counter_x = second_window_x + 126
+        surviving_counter_y = second_window_y + 203
+        surviving_increment_offset = serial_offset(serial)
+        for event_group in mouse_move_chunks(surviving_counter_x - first_close_x, surviving_counter_y - first_close_y):
+            buffer = qmp_events(sock, buffer, event_group, 56)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 57)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 58)
+        text = wait_serial_after(serial, "GUI|APP|COUNTER|VALUE|0000000000000002",
+                                 surviving_increment_offset, proc, timeout)
+        signals = app_signals(text)
+        expected_signals.append((0x101, 6, 2, 2))
+        if signals != expected_signals:
+            raise RuntimeError(f"closing one Counter affected the surviving instance: {signals}")
+        counter_acceptance = {"instances": 2, "signals": signals,
+                              "closed_window": "0x100", "surviving_window": "0x101",
+                              "move_minimize_restore": True, "sibling_continued": True}
+
+        # Open Start then Calculator using a second physical pointer click.
+        start3_offset = serial_offset(serial)
+        for event_group in mouse_move_chunks(sx - surviving_counter_x, sy - surviving_counter_y):
+            buffer = qmp_events(sock, buffer, event_group, 22)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 23)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 24)
+        text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", start3_offset, proc, timeout)
         menu_y = height - 40 - 194
         menu_calc_y = menu_y + 6 + 30 + 14
         for event_group in mouse_move_chunks(0, menu_calc_y - sy):
             buffer = qmp_events(sock, buffer, event_group, 25)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 26)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 27)
-        text = wait_serial(serial, "GUI|APP|OPENED|0000000000000003", proc, timeout)
-        if not re.search(r"GUI\|APP\|OPENED\|0*3\r?\n", text):
+        text = wait_serial(serial, "GUI|APP|OPENED|0000000000000102", proc, timeout)
+        if not re.search(r"GUI\|APP\|OPENED\|0*102\r?\n", text):
             raise RuntimeError("Start menu did not open the Calculator window")
-        counter_values = re.findall(r"GUI\|APP\|COUNTER\|VALUE\|([0-9A-Fa-f]+)", text)
-        if counter_values != ["0000000000000001"]:
-            raise RuntimeError(f"native Counter must increment exactly once, observed {counter_values}")
+        if signals != expected_signals:
+            raise RuntimeError(f"native Counter instances did not retain independent values: {signals}")
         if "GUI|INPUT|KEYBOARD|PASS" not in text or "GUI|INPUT|MOUSE|PASS" not in text:
             raise RuntimeError("native keyboard and mouse IRQs were not both observed")
         if "GUI|EVENT|DISPATCHED|PASS" not in text:
@@ -386,7 +531,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 21)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 22)
         text = wait_serial(serial, "GUI|WINDOW|MINIMIZED|", proc, timeout)
-        if not re.search(r"GUI\|WINDOW\|MINIMIZED\|0*3\r?\n", text):
+        if not re.search(r"GUI\|WINDOW\|MINIMIZED\|0*102\r?\n", text):
             raise RuntimeError("Calculator title-bar minimize did not update window state")
         taskbar_x = 112 + 3 * 116 + 56
         taskbar_y = height - 20
@@ -395,7 +540,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 24)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 25)
         text = wait_serial(serial, "GUI|WINDOW|RESTORED|", proc, timeout)
-        if not re.search(r"GUI\|WINDOW\|RESTORED\|0*3\r?\n", text):
+        if not re.search(r"GUI\|WINDOW\|RESTORED\|0*102\r?\n", text):
             raise RuntimeError("Calculator taskbar button did not restore the minimized window")
 
         calc_close_x = calc_x + min(380, width - 32) - 15
@@ -405,7 +550,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 27)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 28)
         text = wait_serial(serial, "GUI|WINDOW|CLOSED|", proc, timeout)
-        if not re.search(r"GUI\|WINDOW\|CLOSED\|0*3\r?\n", text):
+        if not re.search(r"GUI\|WINDOW\|CLOSED\|0*102\r?\n", text):
             raise RuntimeError("native title-bar close did not destroy the Calculator window")
         text = wait_serial(serial, "GUI|METRIC|FINAL_PIXELS_WRITTEN|", proc, timeout)
         final_paints = {
