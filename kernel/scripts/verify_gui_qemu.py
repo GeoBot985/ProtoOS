@@ -876,7 +876,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 632)
         resize_marker = "GUI|WINDOW|RESIZED|0000000000000106"
         text = wait_marker_count_after(serial, resize_marker, notes_resize_offset, 3, proc, timeout)
-        notes_resize_marker_count = text[notes_resize_offset:].count(resize_marker)
+        notes_resize_marker_count = serial_marker_count_ready(text, resize_marker, notes_resize_offset)
         notes_resized_width = last_marker_hex(text, "GUI|WINDOW|RESIZE_WIDTH|")
         notes_resized_height = last_marker_hex(text, "GUI|WINDOW|RESIZE_HEIGHT|")
         if notes_resized_width >= 380 or notes_resized_height >= 280:
@@ -948,7 +948,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_screendump(sock, buffer, notes_theme_before, 681)
         _, _, notes_theme_before_pixels = parse_ppm(notes_theme_before)
         notes_theme_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, (54, notes_second_menu_y), (sx, sy), 682)
+        buffer = qmp_click_at(sock, buffer, notes_second_taskbar, (sx, sy), 682)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", notes_theme_offset, proc, timeout)
         menu_top = height - 40 - (14 + 7 * 30)
         appearance_y = menu_top + 6 + 3 * 30 + 14
