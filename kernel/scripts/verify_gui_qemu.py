@@ -576,6 +576,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         calc1_equals = (382, 296)
         buffer = qmp_click_at(sock, buffer, calc1_digit7, calc1_equals, 170)
         text = wait_app_signal_count(serial, 9, proc, timeout)
+        signals = app_signals(text)
         calculator_expected = [
             (0x103, 3, 1, 1), (0x102, 3, 5, 5), (0x102, 3, 10, 0),
             (0x102, 3, 7, 7), (0x102, 3, 11, 12),
