@@ -2,7 +2,7 @@ use crate::{
     app::{draw_button, draw_window_frame},
     applications::{
         NativeApplication, create_calculator_instance, create_counter_instance,
-        create_editor_instance, definition,
+        create_editor_instance, create_notes_instance, definition,
     },
     event::{Event, Key},
     geometry::{Point, Rect},
@@ -96,7 +96,7 @@ pub struct InteractiveDesktop {
     left_down: bool,
     focus_slot: u8,
     runtime:
-        ApplicationRuntime<NativeApplication, 3, APP_INSTANCE_CAPACITY, APP_EVENT_QUEUE_CAPACITY>,
+        ApplicationRuntime<NativeApplication, 4, APP_INSTANCE_CAPACITY, APP_EVENT_QUEUE_CAPACITY>,
     next_app_window_id: u32,
     task_progress: u8,
     task_active: bool,
@@ -132,6 +132,7 @@ impl InteractiveDesktop {
             (COUNTER_APP_ID, create_counter_instance as fn() -> _),
             (CALCULATOR_APP_ID, create_calculator_instance as fn() -> _),
             (EDITOR_APP_ID, create_editor_instance as fn() -> _),
+            (7, create_notes_instance as fn() -> _),
         ] {
             runtime
                 .register(RuntimeDefinition::new(
@@ -794,7 +795,7 @@ fn draw_interactive_scene(
     active: bool,
     runtime: &ApplicationRuntime<
         NativeApplication,
-        3,
+        4,
         APP_INSTANCE_CAPACITY,
         APP_EVENT_QUEUE_CAPACITY,
     >,
@@ -885,7 +886,7 @@ fn draw_managed_window(
     active: bool,
     runtime: &ApplicationRuntime<
         NativeApplication,
-        3,
+        4,
         APP_INSTANCE_CAPACITY,
         APP_EVENT_QUEUE_CAPACITY,
     >,
@@ -1073,11 +1074,16 @@ fn taskbar_bounds(screen: Rect) -> Rect {
     )
 }
 fn start_menu_bounds(screen: Rect) -> Rect {
+    let rows = crate::applications::BUILTIN_APPLICATIONS.len() as u32;
+    let height = rows
+        .saturating_mul(30)
+        .saturating_add(14)
+        .min(screen.height.saturating_sub(TASKBAR_HEIGHT));
     Rect::new(
         screen.x + 8,
-        screen.y + screen.height.saturating_sub(TASKBAR_HEIGHT) as i32 - 194,
+        screen.y + screen.height.saturating_sub(TASKBAR_HEIGHT) as i32 - height as i32,
         220,
-        194,
+        height,
     )
 }
 fn start_menu_item(screen: Rect, p: Point) -> Option<usize> {
@@ -1086,7 +1092,9 @@ fn start_menu_item(screen: Rect, p: Point) -> Option<usize> {
         return None;
     }
     let row = (p.y - menu.y - 6) / 30;
-    (0..6).contains(&row).then_some(row as usize)
+    (0..crate::applications::BUILTIN_APPLICATIONS.len() as i32)
+        .contains(&row)
+        .then_some(row as usize)
 }
 fn draw_start_menu(surface: &mut Surface<'_>, screen: Rect, theme: Theme) {
     let menu = start_menu_bounds(screen);
@@ -1335,6 +1343,43 @@ mod tests {
             pressed: false,
         });
         assert!(d.windows.get(SETTINGS).unwrap().visible);
+    }
+
+    #[test]
+    fn notes_viewer_launches_from_the_shared_registry_and_owns_independent_instances() {
+        let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 800, 600));
+        assert_eq!(
+            start_menu_item(
+                Rect::new(0, 0, 800, 600),
+                Point {
+                    x: 20,
+                    y: start_menu_bounds(Rect::new(0, 0, 800, 600)).y + 6 + 6 * 30 + 10,
+                },
+            ),
+            Some(6)
+        );
+        let first = match desktop.start_menu_action(6) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("Notes Viewer launch failed: {other:?}"),
+        };
+        let second = match desktop.start_menu_action(6) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("second Notes Viewer launch failed: {other:?}"),
+        };
+        assert_ne!(first, second);
+        assert_eq!(desktop.runtime.active_instances(), 2);
+        let first_instance = desktop.runtime.instance_for_window(first).unwrap();
+        let second_instance = desktop.runtime.instance_for_window(second).unwrap();
+        assert_eq!(desktop.runtime.application_id(first_instance), Ok(7));
+        assert_eq!(desktop.runtime.application_id(second_instance), Ok(7));
+        assert!(matches!(
+            desktop.runtime.application(first_instance),
+            Ok(NativeApplication::Notes(_))
+        ));
+        assert!(matches!(
+            desktop.runtime.application(second_instance),
+            Ok(NativeApplication::Notes(_))
+        ));
     }
 
     #[test]

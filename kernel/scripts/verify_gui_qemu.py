@@ -409,7 +409,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 14)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 15)
         text = wait_serial(serial, "GUI|START_MENU|OPEN|PASS", proc, timeout)
-        menu_y = height - 40 - 194
+        menu_y = height - 40 - (14 + 7 * 30)
         counter_y = menu_y + 6 + 5 * 30 + 14
         for event_group in mouse_move_chunks(54 - sx, counter_y - sy):
             buffer = qmp_events(sock, buffer, event_group, 16)
@@ -434,7 +434,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 23)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 24)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", start2_offset, proc, timeout)
-        menu_y = height - 40 - 194
+        menu_y = height - 40 - (14 + 7 * 30)
         counter_y = menu_y + 6 + 5 * 30 + 14
         for event_group in mouse_move_chunks(54 - sx, counter_y - sy):
             buffer = qmp_events(sock, buffer, event_group, 25)
@@ -545,7 +545,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 23)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 24)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", start3_offset, proc, timeout)
-        menu_y = height - 40 - 194
+        menu_y = height - 40 - (14 + 7 * 30)
         menu_calc_y = menu_y + 6 + 30 + 14
         for event_group in mouse_move_chunks(0, menu_calc_y - sy):
             buffer = qmp_events(sock, buffer, event_group, 25)
@@ -801,6 +801,95 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_click_at(sock, buffer, editor1_field, editor1_close, 560)
         text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", editor1_close_offset, proc, timeout)
         require_window_marker(text, "CLOSED", 0x104)
+
+        # The fourth application is discovered through the same registry and
+        # menu path. Exercise mouse selection, keyboard navigation, content
+        # scrolling, visual repaint, and two separately closable instances.
+        notes_start_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, editor1_close, (sx, sy), 570)
+        text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", notes_start_offset, proc, timeout)
+        notes_menu_y = height - 40 - (14 + 7 * 30) + 6 + 6 * 30 + 14
+        notes_open_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (sx, sy), (54, notes_menu_y), 580)
+        text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000106", notes_open_offset, proc, timeout)
+        notes_first = {"window_id": "0x106", "opened_from_registry": True}
+
+        notes_list_first = (218, 239)
+        notes_signal_count = len(app_signals(serial.read_text(encoding="utf-8", errors="replace")))
+        buffer = qmp_click_at(sock, buffer, (54, notes_menu_y), notes_list_first, 590)
+        text = wait_app_signal_count(serial, notes_signal_count + 1, proc, timeout)
+        current_notes_signals = app_signals(text)
+        if not current_notes_signals or current_notes_signals[-1] != (0x106, 7, 10, 1):
+            raise RuntimeError(f"mouse note selection was not delivered by Notes Viewer: {current_notes_signals[-3:]}")
+        notes_signal_count += 1
+        for key_id in ("down", "down"):
+            buffer = qmp_events(sock, buffer, [key_event(key_id, True)], 600)
+            buffer = qmp_events(sock, buffer, [key_event(key_id, False)], 601)
+        text = wait_app_signal_count(serial, notes_signal_count + 2, proc, timeout)
+        current_notes_signals = app_signals(text)
+        if current_notes_signals[-2:] != [(0x106, 7, 10, 2), (0x106, 7, 10, 3)]:
+            raise RuntimeError(f"keyboard note navigation selected the wrong notes: {current_notes_signals[-3:]}")
+        notes_signal_count += 2
+
+        # Select the long Architecture note, move focus to its viewport, and
+        # verify scrolling emits a new state signal and changes the framebuffer.
+        notes_resize_corner = (554, 434)
+        notes_resize_offset = serial_offset(serial)
+        buffer = qmp_move_pointer(sock, buffer, (218, 239), notes_resize_corner, 620)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 630)
+        for event_group in mouse_move_chunks(0, -184):
+            buffer = qmp_events(sock, buffer, event_group, 631)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 632)
+        text = wait_serial_after(serial, "GUI|WINDOW|RESIZED|0000000000000106", notes_resize_offset, proc, timeout)
+        notes_scroll_before = evidence / "gui-10-notes-before-scroll.ppm"
+        buffer = qmp_screendump(sock, buffer, notes_scroll_before, 620)
+        _, _, notes_before_pixels = parse_ppm(notes_scroll_before)
+        buffer = qmp_events(sock, buffer, [key_event("tab", True)], 640)
+        buffer = qmp_events(sock, buffer, [key_event("tab", False)], 641)
+        notes_scroll_offset = serial_offset(serial)
+        buffer = qmp_events(sock, buffer, [key_event("down", True)], 650)
+        buffer = qmp_events(sock, buffer, [key_event("down", False)], 651)
+        text = wait_app_signal_count(serial, notes_signal_count + 1, proc, timeout)
+        notes_signals = app_signals(text)
+        if notes_signals[-1][0:3] != (0x106, 7, 11) or notes_signals[-1][3] == 0:
+            raise RuntimeError(f"Notes Viewer content did not scroll: {notes_signals[-3:]}")
+        notes_scroll_after = evidence / "gui-11-notes-after-scroll.ppm"
+        buffer = qmp_screendump(sock, buffer, notes_scroll_after, 660)
+        _, _, notes_after_pixels = parse_ppm(notes_scroll_after)
+        notes_scroll_difference = pixel_difference(notes_before_pixels, notes_after_pixels)
+        if notes_scroll_difference < 100:
+            raise RuntimeError(f"Notes Viewer scrolling did not change the framebuffer ({notes_scroll_difference} pixels)")
+        additional_ppms.extend((notes_scroll_before, notes_scroll_after))
+
+        # Launch a second Notes Viewer from the registry and close each one
+        # independently. The first must remain available after the second closes.
+        notes_second_start = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, notes_scroll_after, (sx, sy), 670)
+        text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", notes_second_start, proc, timeout)
+        notes_second_menu_y = notes_menu_y
+        notes_second_open = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (sx, sy), (54, notes_second_menu_y), 680)
+        text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000107", notes_second_open, proc, timeout)
+        notes_second_close = (210 + min(380, width - 32) - 15, 190 + 13)
+        notes_first_close = (186 + min(380, width - 32) - 15, 166 + 13)
+        notes_close_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (54, notes_second_menu_y), notes_second_close, 690)
+        text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", notes_close_offset, proc, timeout)
+        notes_first_close_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, notes_second_close, notes_first_close, 700)
+        text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", notes_first_close_offset, proc, timeout)
+        if "GUI|APP|LAUNCH|FAILED|" in text:
+            raise RuntimeError("Notes Viewer launch unexpectedly failed")
+        notes_acceptance = {
+            "first_and_second_instances": True,
+            "mouse_selection": {"index": 1, "signal": "application 7, code 10"},
+            "keyboard_navigation": True,
+            "scroll_signal": notes_signals[-1][3],
+            "scroll_framebuffer_difference_pixels": notes_scroll_difference,
+            "both_instances_closed_independently": True,
+            "menu_registry_launch": True,
+        }
+
         text = wait_serial_after(serial, "GUI|METRIC|FINAL_PIXELS_WRITTEN|", editor1_close_offset,
                                  proc, timeout)
         final_paints = {
@@ -855,6 +944,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                                  "counter": counter_acceptance,
                                  "calculator": calculator_acceptance,
                                  "editor": editor_acceptance,
+                                 "notes_viewer": notes_acceptance,
                                  "final_paint_counts": final_paints,
                                  "cooperative_interleaving": cooperative_interleaving,
                                  "input_queue": queue_metrics,

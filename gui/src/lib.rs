@@ -16,6 +16,7 @@ pub mod renderer;
 pub mod runtime;
 pub mod shell;
 pub mod theme;
+pub mod widgets;
 pub mod window;
 
 pub use geometry::{Point, Rect, Size};

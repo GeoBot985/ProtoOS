@@ -7,6 +7,7 @@ use crate::{
     renderer::Surface,
     runtime::{ApplicationFailure, ApplicationOutcome, ApplicationSignal, RuntimeApplication},
     theme::{Theme, VisualState},
+    widgets::{ListView, TextViewport, WidgetEvent},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,8 +17,9 @@ pub struct ApplicationDefinition {
     pub title: &'static str,
     pub menu_label: &'static str,
 }
+pub const NOTES_VIEWER_APP_ID: u16 = 7;
 
-pub const BUILTIN_APPLICATIONS: [ApplicationDefinition; 6] = [
+pub const BUILTIN_APPLICATIONS: [ApplicationDefinition; 7] = [
     ApplicationDefinition {
         id: 1,
         identity: "org.protoos.welcome",
@@ -53,6 +55,12 @@ pub const BUILTIN_APPLICATIONS: [ApplicationDefinition; 6] = [
         identity: "org.protoos.counter",
         title: "ProtoOS Counter",
         menu_label: "Counter",
+    },
+    ApplicationDefinition {
+        id: NOTES_VIEWER_APP_ID,
+        identity: "org.protoos.notes",
+        title: "ProtoOS Notes Viewer",
+        menu_label: "Notes Viewer",
     },
 ];
 
@@ -252,6 +260,198 @@ pub enum NativeApplication {
     Counter(CounterApplication),
     Calculator(CalculatorInstance),
     Editor(EditorInstance),
+    Notes(NotesViewerInstance),
+}
+
+const NOTES: [(&str, &str); 4] = [
+    (
+        "Welcome",
+        "Welcome to ProtoOS.\n\nThis is a small, experimental desktop built around a shared GUI runtime.",
+    ),
+    (
+        "GUI framework",
+        "The GUI uses bounded application instances, reusable widgets, and damage-driven window composition.",
+    ),
+    (
+        "Shortcuts",
+        "Tab moves focus.\nArrow keys navigate the selected control.\nEscape closes the focused application.",
+    ),
+    (
+        "Architecture",
+        "ProtoOS is a new, portable operating system.\nThis desktop is an experimental graphical path.\nIt uses bounded in-process application instances.\nThe GUI runtime is not a permanent application ABI.\nNo process isolation or IPC is implemented here.\nWindow management remains owned by the desktop shell.\nApplications receive normalized input events.\nRendering uses the shared GUI toolkit.\nDamage tracking limits repaint to changed regions.\nClassic and Blue are the available visual themes.\nThe desktop can still boot without its GUI feature.\nThis note is read-only and exists in memory only.\nIt does not access a filesystem or save changes.\nFurther architecture choices remain open for review.",
+    ),
+];
+static NOTE_LABELS: [&str; 4] = [NOTES[0].0, NOTES[1].0, NOTES[2].0, NOTES[3].0];
+
+pub struct NotesViewerInstance {
+    bounds: Rect,
+    list: ListView<'static>,
+    viewport: TextViewport<'static>,
+    content_focused: bool,
+}
+
+impl NotesViewerInstance {
+    pub fn new() -> Self {
+        Self {
+            bounds: Rect::new(0, 0, 420, 300),
+            list: ListView::new(&NOTE_LABELS),
+            viewport: TextViewport::new(NOTES[0].1),
+            content_focused: false,
+        }
+    }
+
+    fn set_note(&mut self, index: usize) -> bool {
+        let Some((_, text)) = NOTES.get(index).copied() else {
+            return false;
+        };
+        self.viewport.set_text(text)
+    }
+
+    fn panes(&self, theme: Theme) -> (Rect, Rect) {
+        let content = app_content_bounds(self.bounds, theme);
+        let gap = theme.spacing as i32;
+        let list_width = (content.width / 3).clamp(92, 156);
+        let inner = Rect::new(
+            content.x + gap,
+            content.y + gap,
+            content.width.saturating_sub((gap * 2) as u32),
+            content.height.saturating_sub((gap * 2) as u32),
+        );
+        let list = Rect::new(inner.x, inner.y, list_width.min(inner.width), inner.height);
+        let text_x = list.x.saturating_add(list.width as i32).saturating_add(gap);
+        let text_width = inner
+            .x
+            .saturating_add(inner.width as i32)
+            .saturating_sub(text_x)
+            .max(0) as u32;
+        let text = Rect::new(text_x, inner.y, text_width, inner.height);
+        (list, text)
+    }
+
+    fn handle_event(&mut self, event: Event, theme: Theme) -> ApplicationOutcome {
+        match event {
+            Event::Key {
+                key: Key::Escape,
+                pressed: true,
+            }
+            | Event::Close { .. } => ApplicationOutcome::request_close(),
+            Event::Key {
+                key: Key::Tab,
+                pressed: true,
+            } => {
+                self.content_focused = !self.content_focused;
+                ApplicationOutcome {
+                    view_invalidated: true,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::Resize { bounds, .. } => {
+                let changed = self.bounds != bounds;
+                self.bounds = bounds;
+                ApplicationOutcome {
+                    view_invalidated: changed,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::PointerButton {
+                position,
+                pressed: true,
+            } => {
+                let (list_bounds, text_bounds) = self.panes(theme);
+                let next_focus = if text_bounds.contains(position) {
+                    Some(true)
+                } else if list_bounds.contains(position) {
+                    Some(false)
+                } else {
+                    None
+                };
+                let focus_changed = next_focus.is_some_and(|next| self.content_focused != next);
+                if let Some(next) = next_focus {
+                    self.content_focused = next;
+                }
+                let list_event = self.list.handle_event(event, list_bounds);
+                let selected = match list_event {
+                    WidgetEvent::Changed | WidgetEvent::Activated(_) => self.list.selected(),
+                    WidgetEvent::None => None,
+                };
+                let note_changed = selected.is_some_and(|index| self.set_note(index));
+                let selection = selected.unwrap_or(0) as u64;
+                ApplicationOutcome {
+                    state_changed: note_changed,
+                    view_invalidated: focus_changed || note_changed,
+                    signal: note_changed.then_some(ApplicationSignal {
+                        code: 10,
+                        value: selection,
+                    }),
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Up | Key::Down | Key::Enter,
+                pressed: true,
+            } => {
+                let (list_bounds, text_bounds) = self.panes(theme);
+                if self.content_focused {
+                    let changed = self.viewport.handle_event(event, text_bounds);
+                    ApplicationOutcome {
+                        state_changed: changed,
+                        view_invalidated: changed,
+                        signal: changed.then_some(ApplicationSignal {
+                            code: 11,
+                            value: self.viewport.first_line() as u64,
+                        }),
+                        ..ApplicationOutcome::no_action()
+                    }
+                } else {
+                    let result = self.list.handle_event(event, list_bounds);
+                    let selected = match result {
+                        WidgetEvent::Changed | WidgetEvent::Activated(_) => self.list.selected(),
+                        WidgetEvent::None => None,
+                    };
+                    let note_changed = selected.is_some_and(|index| self.set_note(index));
+                    ApplicationOutcome {
+                        state_changed: note_changed,
+                        view_invalidated: note_changed,
+                        signal: note_changed.then_some(ApplicationSignal {
+                            code: 10,
+                            value: selected.unwrap_or(0) as u64,
+                        }),
+                        ..ApplicationOutcome::no_action()
+                    }
+                }
+            }
+            Event::InputReset => {
+                self.list.handle_event(event, self.panes(theme).0);
+                ApplicationOutcome::no_action()
+            }
+            _ => ApplicationOutcome::no_action(),
+        }
+    }
+
+    fn render(&self, surface: &mut Surface<'_>, content: Rect, theme: Theme) {
+        surface.fill_rect(content, theme.window);
+        let (list, text) = self.panes(theme);
+        self.list.render(surface, list, theme);
+        self.viewport.render(surface, text, theme);
+        surface.text(list.x, list.y.saturating_sub(12), "Notes", theme.text);
+        surface.text(
+            text.x,
+            text.y.saturating_sub(12),
+            "Selected note",
+            theme.text,
+        );
+        if self.content_focused {
+            surface.stroke_rect(text, 2, theme.focus);
+        } else {
+            surface.stroke_rect(list, 2, theme.focus);
+        }
+    }
+}
+
+impl Default for NotesViewerInstance {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 pub struct CalculatorInstance {
@@ -555,6 +755,7 @@ impl RuntimeApplication for NativeApplication {
             }
             Self::Calculator(calculator) => calculator.handle_event(event, theme),
             Self::Editor(editor) => editor.handle_event(event, theme),
+            Self::Notes(notes) => notes.handle_event(event, theme),
         };
         if outcome.close_requested {
             outcome.action = Some(Action::CloseRequested);
@@ -567,6 +768,7 @@ impl RuntimeApplication for NativeApplication {
             Self::Counter(counter) => counter.set_bounds(bounds),
             Self::Calculator(calculator) => calculator.bounds = bounds,
             Self::Editor(editor) => editor.bounds = bounds,
+            Self::Notes(notes) => notes.bounds = bounds,
         }
     }
 
@@ -575,6 +777,7 @@ impl RuntimeApplication for NativeApplication {
             Self::Counter(counter) => counter.render_content(surface, bounds, theme),
             Self::Calculator(calculator) => calculator.render(surface, bounds, theme),
             Self::Editor(editor) => editor.render(surface, bounds, theme),
+            Self::Notes(notes) => notes.render(surface, bounds, theme),
         }
     }
 
@@ -583,6 +786,7 @@ impl RuntimeApplication for NativeApplication {
             Self::Counter(counter) => counter.bounds(),
             Self::Calculator(calculator) => calculator.bounds,
             Self::Editor(editor) => editor.bounds,
+            Self::Notes(notes) => notes.bounds,
         }
     }
 }
@@ -599,6 +803,10 @@ pub fn create_calculator_instance() -> Result<NativeApplication, ApplicationFail
 
 pub fn create_editor_instance() -> Result<NativeApplication, ApplicationFailure> {
     Ok(NativeApplication::Editor(EditorInstance::new()))
+}
+
+pub fn create_notes_instance() -> Result<NativeApplication, ApplicationFailure> {
+    Ok(NativeApplication::Notes(NotesViewerInstance::new()))
 }
 
 fn calculator_controls(bounds: Rect, theme: Theme) -> [(u8, Rect); 13] {
@@ -876,5 +1084,62 @@ mod tests {
         assert!(!overflow.state_changed);
         assert_eq!(first.model.text().len(), 64);
         assert_eq!(second.model.text(), "");
+    }
+
+    #[test]
+    fn notes_instances_select_scroll_and_keep_state_independent() {
+        let mut first = NotesViewerInstance::new();
+        let second = NotesViewerInstance::new();
+        let theme = Theme::BLUE;
+        assert_eq!(
+            definition(NOTES_VIEWER_APP_ID).unwrap().menu_label,
+            "Notes Viewer"
+        );
+
+        for _ in 0..3 {
+            first.handle_event(
+                Event::Key {
+                    key: Key::Down,
+                    pressed: true,
+                },
+                theme,
+            );
+        }
+        assert_eq!(first.list.selected(), Some(3));
+        assert_eq!(first.viewport.text(), NOTES[3].1);
+        assert_eq!(second.list.selected(), Some(0));
+        assert_eq!(second.viewport.first_line(), 0);
+
+        let mut bounds = first.bounds;
+        bounds.height = 110;
+        first.handle_event(Event::Resize { window: 1, bounds }, theme);
+        first.handle_event(
+            Event::Key {
+                key: Key::Tab,
+                pressed: true,
+            },
+            theme,
+        );
+        let scroll = first.handle_event(
+            Event::Key {
+                key: Key::Down,
+                pressed: true,
+            },
+            theme,
+        );
+        assert_eq!(scroll.signal.map(|signal| signal.code), Some(11));
+        assert!(first.viewport.first_line() > 0);
+        assert_eq!(second.viewport.first_line(), 0);
+        assert!(
+            first
+                .handle_event(
+                    Event::Key {
+                        key: Key::Escape,
+                        pressed: true
+                    },
+                    theme
+                )
+                .close_requested
+        );
     }
 }
