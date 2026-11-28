@@ -1,6 +1,6 @@
 use crate::{
     app::{draw_button, draw_window_frame},
-    applications::{CounterApplication, definition},
+    applications::{CalculatorApplication, CounterApplication, TextEditorApplication, definition},
     event::{Event, Key},
     geometry::{Point, Rect},
     renderer::{Color, Surface},
@@ -76,11 +76,8 @@ pub struct InteractiveDesktop {
     capture: Capture,
     left_down: bool,
     focus_slot: u8,
-    editor: [u8; 64],
-    editor_len: usize,
-    calculator_value: i32,
-    calculator_pending: Option<i32>,
-    calculator_add_pending: bool,
+    editor: TextEditorApplication,
+    calculator: CalculatorApplication,
     counter: CounterApplication,
     task_progress: u8,
     task_active: bool,
@@ -125,11 +122,8 @@ impl InteractiveDesktop {
             capture: Capture::None,
             left_down: false,
             focus_slot: 0,
-            editor: [0; 64],
-            editor_len: 0,
-            calculator_value: 0,
-            calculator_pending: None,
-            calculator_add_pending: false,
+            editor: TextEditorApplication::new(),
+            calculator: CalculatorApplication::new(),
             counter,
             task_progress: 0,
             task_active: false,
@@ -437,36 +431,22 @@ impl InteractiveDesktop {
                 Some(DesktopNotice::ButtonActivated(control.window, 2))
             }
             ControlKind::CalcDigit(digit) => {
-                self.calculator_value = self
-                    .calculator_value
-                    .saturating_mul(10)
-                    .saturating_add(digit as i32);
+                self.calculator.digit(digit);
                 self.invalidate_focused();
                 Some(DesktopNotice::ButtonActivated(control.window, digit))
             }
             ControlKind::CalcAdd => {
-                self.calculator_pending = Some(self.calculator_value);
-                self.calculator_add_pending = true;
-                self.calculator_value = 0;
+                self.calculator.add();
                 self.invalidate_focused();
                 Some(DesktopNotice::ButtonActivated(control.window, 10))
             }
             ControlKind::CalcEquals => {
-                if self.calculator_add_pending {
-                    self.calculator_value = self
-                        .calculator_pending
-                        .unwrap_or(0)
-                        .saturating_add(self.calculator_value);
-                }
-                self.calculator_add_pending = false;
-                self.calculator_pending = None;
+                self.calculator.equals();
                 self.invalidate_focused();
                 Some(DesktopNotice::ButtonActivated(control.window, 11))
             }
             ControlKind::CalcClear => {
-                self.calculator_value = 0;
-                self.calculator_pending = None;
-                self.calculator_add_pending = false;
+                self.calculator.clear();
                 self.invalidate_focused();
                 Some(DesktopNotice::ButtonActivated(control.window, 12))
             }
@@ -571,18 +551,13 @@ impl InteractiveDesktop {
             }
         }
         if self.windows.focused() == Some(EDITOR) {
-            match key {
-                Key::Backspace if self.editor_len > 0 => {
-                    self.editor_len -= 1;
-                    self.editor[self.editor_len] = 0;
-                    self.invalidate_focused();
-                }
-                Key::Character(c) if c.is_ascii() && self.editor_len < self.editor.len() => {
-                    self.editor[self.editor_len] = c as u8;
-                    self.editor_len += 1;
-                    self.invalidate_focused();
-                }
-                _ => {}
+            let changed = match key {
+                Key::Backspace => self.editor.backspace(),
+                Key::Character(c) => self.editor.type_ascii(c),
+                _ => false,
+            };
+            if changed {
+                self.invalidate_focused();
             }
         }
         None
@@ -686,9 +661,8 @@ impl InteractiveDesktop {
         let pointer = self.pointer;
         let capture = self.capture;
         let focus_slot = self.focus_slot;
-        let editor = self.editor;
-        let editor_len = self.editor_len;
-        let calc = self.calculator_value;
+        let editor = &self.editor;
+        let calc = &self.calculator;
         let progress = self.task_progress;
         let active = self.task_active;
         let counter = &self.counter;
@@ -708,7 +682,6 @@ impl InteractiveDesktop {
                 &visible[..len],
                 &taskbar,
                 editor,
-                editor_len,
                 calc,
                 progress,
                 active,
@@ -728,9 +701,8 @@ fn draw_interactive_scene(
     focused: Option<WindowId>,
     windows: &[Window],
     taskbar: &[Option<Window>; WINDOW_CAPACITY],
-    editor: [u8; 64],
-    editor_len: usize,
-    calc: i32,
+    editor: &TextEditorApplication,
+    calc: &CalculatorApplication,
     progress: u8,
     active: bool,
     counter: &CounterApplication,
@@ -800,7 +772,6 @@ fn draw_interactive_scene(
             capture,
             focused == Some(window.id),
             editor,
-            editor_len,
             calc,
             progress,
             active,
@@ -820,9 +791,8 @@ fn draw_managed_window(
     focus_slot: u8,
     capture: Capture,
     is_focused: bool,
-    editor: [u8; 64],
-    editor_len: usize,
-    calc: i32,
+    editor: &TextEditorApplication,
+    calc: &CalculatorApplication,
     progress: u8,
     active: bool,
     counter: &CounterApplication,
@@ -905,7 +875,7 @@ fn draw_managed_window(
                 ),
                 Color::WHITE,
             );
-            let (digits, len) = decimal_bytes(calc);
+            let (digits, len) = decimal_bytes(calc.value());
             let value = core::str::from_utf8(&digits[..len]).unwrap_or("0");
             surface.text(content.x + 16, content.y + 19, value, theme.text);
             let controls = calculator_controls(content);
@@ -941,8 +911,7 @@ fn draw_managed_window(
             );
             surface.fill_rect(field, Color::WHITE);
             surface.stroke_rect(field, 1, theme.frame);
-            let text = core::str::from_utf8(&editor[..editor_len]).unwrap_or("");
-            surface.text(field.x + 5, field.y + 10, text, theme.text);
+            surface.text(field.x + 5, field.y + 10, editor.text(), theme.text);
         }
         ABOUT => {
             surface.text(content.x + 14, content.y + 18, "PROTOOS GUI-03", theme.text);
@@ -1399,5 +1368,101 @@ mod tests {
             pressed: false,
         });
         assert!(d.windows.get(SETTINGS).unwrap().visible);
+    }
+
+    #[test]
+    fn twenty_window_desktop_stress_repaints_exposed_stacks_and_removes_lifecycle_state() {
+        let screen = Rect::new(0, 0, 800, 600);
+        let mut desktop = InteractiveDesktop::new(screen);
+        for raw in 100..118 {
+            desktop
+                .windows
+                .open(WindowId(raw), "Stress", Rect::new(80, 70, 360, 260))
+                .unwrap();
+        }
+        assert_eq!(desktop.windows.windows().count(), 20);
+        assert_eq!(
+            desktop.windows.hit_test(Point { x: 100, y: 100 }),
+            Some(WindowId(117))
+        );
+        let mut pixels = vec![0u8; screen.width as usize * screen.height as usize * 3];
+        let mut surface = Surface::new(
+            &mut pixels,
+            screen.width,
+            screen.height,
+            screen.width as usize * 3,
+            crate::renderer::PixelFormat::Rgb888,
+        )
+        .unwrap();
+        assert!(desktop.compose(&mut surface));
+        desktop.windows.move_to(WindowId(117), 500, 400).unwrap();
+        assert_eq!(
+            desktop.windows.hit_test(Point { x: 100, y: 100 }),
+            Some(WindowId(116))
+        );
+        assert!(desktop.compose(&mut surface));
+        desktop.windows.close(WindowId(117)).unwrap();
+        assert_eq!(desktop.windows.focused(), Some(WindowId(116)));
+        assert_eq!(desktop.windows.windows().count(), 19);
+        assert!(desktop.compose(&mut surface));
+        assert!(desktop.paint_stats().damage_repaints > 0);
+    }
+
+    #[test]
+    fn native_desktop_counter_uses_the_common_application_event_model() {
+        let screen = Rect::new(0, 0, 800, 600);
+        let mut desktop = InteractiveDesktop::new(screen);
+        let start = start_button(screen);
+        for pressed in [true, false] {
+            desktop.handle(Event::PointerButton {
+                position: Point {
+                    x: start.x + 10,
+                    y: start.y + 10,
+                },
+                pressed,
+            });
+        }
+        let item = Point {
+            x: 30,
+            y: start_menu_bounds(screen).y + 6 + 5 * 30 + 14,
+        };
+        assert_eq!(
+            desktop.handle(Event::PointerButton {
+                position: item,
+                pressed: true,
+            }),
+            Some(DesktopNotice::AppOpened(COUNTER))
+        );
+        desktop.handle(Event::PointerButton {
+            position: item,
+            pressed: false,
+        });
+        let bounds = desktop.counter.button_bounds(Theme::get(desktop.theme));
+        let point = Point {
+            x: bounds.x + bounds.width as i32 / 2,
+            y: bounds.y + bounds.height as i32 / 2,
+        };
+        desktop.handle(Event::PointerButton {
+            position: point,
+            pressed: true,
+        });
+        assert_eq!(
+            desktop.handle(Event::PointerButton {
+                position: point,
+                pressed: false
+            }),
+            Some(DesktopNotice::CounterIncremented(1))
+        );
+        desktop.handle(Event::PointerButton {
+            position: point,
+            pressed: true,
+        });
+        assert_eq!(
+            desktop.handle(Event::PointerButton {
+                position: point,
+                pressed: false
+            }),
+            Some(DesktopNotice::CounterIncremented(2))
+        );
     }
 }

@@ -62,6 +62,91 @@ pub fn definition(id: u16) -> Option<ApplicationDefinition> {
         .find(|app| app.id == id)
 }
 
+/// Small bounded editor model kept outside desktop/window-management logic.
+pub struct TextEditorApplication {
+    bytes: [u8; 64],
+    length: usize,
+}
+impl TextEditorApplication {
+    pub const fn new() -> Self {
+        Self {
+            bytes: [0; 64],
+            length: 0,
+        }
+    }
+    pub fn type_ascii(&mut self, character: char) -> bool {
+        if !character.is_ascii() || self.length == self.bytes.len() {
+            return false;
+        }
+        self.bytes[self.length] = character as u8;
+        self.length += 1;
+        true
+    }
+    pub fn backspace(&mut self) -> bool {
+        if self.length == 0 {
+            return false;
+        }
+        self.length -= 1;
+        self.bytes[self.length] = 0;
+        true
+    }
+    pub fn text(&self) -> &str {
+        core::str::from_utf8(&self.bytes[..self.length]).unwrap_or("")
+    }
+}
+impl Default for TextEditorApplication {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Calculator behavior is an application model; the desktop forwards semantic
+/// controls but owns no arithmetic state or rules.
+pub struct CalculatorApplication {
+    value: i32,
+    pending: Option<i32>,
+    add_pending: bool,
+}
+impl CalculatorApplication {
+    pub const fn new() -> Self {
+        Self {
+            value: 0,
+            pending: None,
+            add_pending: false,
+        }
+    }
+    pub const fn value(&self) -> i32 {
+        self.value
+    }
+    pub fn digit(&mut self, digit: u8) {
+        if digit <= 9 {
+            self.value = self.value.saturating_mul(10).saturating_add(digit as i32);
+        }
+    }
+    pub fn add(&mut self) {
+        self.pending = Some(self.value);
+        self.add_pending = true;
+        self.value = 0;
+    }
+    pub fn equals(&mut self) {
+        if self.add_pending {
+            self.value = self.pending.unwrap_or(0).saturating_add(self.value);
+        }
+        self.add_pending = false;
+        self.pending = None;
+    }
+    pub fn clear(&mut self) {
+        self.value = 0;
+        self.pending = None;
+        self.add_pending = false;
+    }
+}
+impl Default for CalculatorApplication {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Small shared model: hosted tests and the native desktop dispatch the same
 /// semantic button activation and use the same retained view/widget code.
 pub struct CounterApplication {
@@ -141,5 +226,30 @@ mod tests {
         );
         assert_eq!(counter.value(), 1);
         assert_eq!(definition(6).unwrap().identity, "org.protoos.counter");
+    }
+
+    #[test]
+    fn calculator_and_editor_own_their_behavior_and_bounds() {
+        let mut calculator = CalculatorApplication::new();
+        calculator.digit(4);
+        calculator.add();
+        calculator.digit(5);
+        calculator.equals();
+        assert_eq!(calculator.value(), 9);
+        calculator.clear();
+        assert_eq!(calculator.value(), 0);
+        calculator.digit(9);
+        calculator.digit(9);
+        calculator.digit(9);
+        calculator.digit(9);
+        assert_eq!(calculator.value(), 9999);
+
+        let mut editor = TextEditorApplication::new();
+        assert!(editor.type_ascii('A'));
+        assert!(!editor.type_ascii('λ'));
+        assert_eq!(editor.text(), "A");
+        assert!(editor.backspace());
+        assert!(!editor.backspace());
+        assert_eq!(editor.text(), "");
     }
 }
