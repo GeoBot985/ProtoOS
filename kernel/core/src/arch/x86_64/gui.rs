@@ -326,8 +326,26 @@ fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Su
             Some(DesktopNotice::AppOpened(id)) => {
                 crate::serial::hex("GUI|APP|OPENED|", id.0 as u64)
             }
-            Some(DesktopNotice::CounterIncremented(value)) => {
-                crate::serial::hex("GUI|APP|COUNTER|VALUE|", value as u64)
+            Some(DesktopNotice::AppLaunchFailed(application)) => {
+                crate::serial::hex("GUI|APP|LAUNCH|FAILED|", application as u64)
+            }
+            Some(DesktopNotice::AppEventRejected(window)) => {
+                crate::serial::hex("GUI|APP|EVENT|REJECTED|", window.0 as u64)
+            }
+            Some(DesktopNotice::ApplicationSignal {
+                window,
+                application,
+                code,
+                value,
+            }) => {
+                crate::serial::hex("GUI|APP|SIGNAL|WINDOW|", window.0 as u64);
+                crate::serial::hex("GUI|APP|SIGNAL|APPLICATION|", application as u64);
+                crate::serial::hex("GUI|APP|SIGNAL|CODE|", code as u64);
+                crate::serial::hex("GUI|APP|SIGNAL|VALUE|", value);
+                // Preserve GUI-03's established Counter marker for its unchanged verifier.
+                if application == 6 && code == 2 {
+                    crate::serial::hex("GUI|APP|COUNTER|VALUE|", value);
+                }
             }
             _ => {}
         }

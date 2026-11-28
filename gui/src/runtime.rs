@@ -86,6 +86,14 @@ pub struct ApplicationOutcome {
     pub title_changed: Option<&'static str>,
     pub close_requested: bool,
     pub action: Option<crate::app::Action>,
+    /// Private experiment telemetry for native acceptance; not an application ABI.
+    pub signal: Option<ApplicationSignal>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ApplicationSignal {
+    pub code: u16,
+    pub value: u64,
 }
 
 impl ApplicationOutcome {
@@ -96,6 +104,7 @@ impl ApplicationOutcome {
             title_changed: None,
             close_requested: false,
             action: None,
+            signal: None,
         }
     }
 
@@ -106,6 +115,7 @@ impl ApplicationOutcome {
             title_changed: None,
             close_requested: false,
             action: None,
+            signal: None,
         }
     }
 
@@ -368,6 +378,10 @@ impl<S: RuntimeApplication, const D: usize, const I: usize, const Q: usize>
             .ok_or(RuntimeError::UnknownApplication)
     }
 
+    pub fn application_id(&self, id: InstanceId) -> Result<u16, RuntimeError> {
+        Ok(self.instance(id)?.application_id)
+    }
+
     pub fn title(&self, id: InstanceId) -> Result<&'static str, RuntimeError> {
         Ok(self.instance(id)?.title)
     }
@@ -594,6 +608,7 @@ mod tests {
                 title_changed: None,
                 close_requested: false,
                 action: None,
+                signal: None,
             }
         );
         assert!(

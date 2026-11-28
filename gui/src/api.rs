@@ -44,6 +44,7 @@ impl RuntimeApplication for HostedApplication<'_> {
             title_changed: None,
             close_requested: action == Some(Action::CloseRequested),
             action,
+            signal: None,
         })
     }
 

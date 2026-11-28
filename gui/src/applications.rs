@@ -1,12 +1,12 @@
 //! Shared experimental application definitions and models used by hosted tests
 //! and the native GUI-03 shell. This is a toolkit-level registry, not an OS ABI.
 use crate::{
-    app::{Action, AppError, Application},
-    event::Event,
+    app::{Action, AppError, Application, draw_button},
+    event::{Event, Key},
     geometry::{Point, Rect},
     renderer::Surface,
-    runtime::{ApplicationFailure, ApplicationOutcome, RuntimeApplication},
-    theme::Theme,
+    runtime::{ApplicationFailure, ApplicationOutcome, ApplicationSignal, RuntimeApplication},
+    theme::{Theme, VisualState},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -229,6 +229,7 @@ impl RuntimeApplication for CounterApplication {
             title_changed: None,
             close_requested: false,
             action,
+            signal: None,
         })
     }
 
@@ -242,6 +243,478 @@ impl RuntimeApplication for CounterApplication {
 
     fn bounds(&self) -> Rect {
         self.view.bounds
+    }
+}
+
+/// Closed set of native GUI-04B application adapters. This enum belongs to
+/// the application layer; the desktop sees only RuntimeApplication outcomes.
+pub enum NativeApplication {
+    Counter(CounterApplication),
+    Calculator(CalculatorInstance),
+    Editor(EditorInstance),
+}
+
+pub struct CalculatorInstance {
+    model: CalculatorApplication,
+    bounds: Rect,
+    pressed: Option<u8>,
+    focused: Option<u8>,
+}
+
+impl CalculatorInstance {
+    pub const fn new() -> Self {
+        Self {
+            model: CalculatorApplication::new(),
+            bounds: Rect::new(0, 0, 380, 280),
+            pressed: None,
+            focused: None,
+        }
+    }
+
+    pub const fn value(&self) -> i32 {
+        self.model.value()
+    }
+
+    fn handle_event(&mut self, event: Event, theme: Theme) -> ApplicationOutcome {
+        match event {
+            Event::PointerButton {
+                position,
+                pressed: true,
+            } => {
+                let next = calculator_control_at(self.bounds, position, theme);
+                let changed = next != self.pressed || next != self.focused;
+                self.pressed = next;
+                self.focused = next;
+                ApplicationOutcome {
+                    view_invalidated: changed,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::PointerButton {
+                position,
+                pressed: false,
+            } => {
+                let pressed = self.pressed.take();
+                let activated = pressed.filter(|index| {
+                    calculator_control_at(self.bounds, position, theme) == Some(*index)
+                });
+                if let Some(index) = activated {
+                    self.activate(index, theme)
+                } else {
+                    ApplicationOutcome {
+                        view_invalidated: pressed.is_some(),
+                        ..ApplicationOutcome::no_action()
+                    }
+                }
+            }
+            Event::Key {
+                key: Key::Tab,
+                pressed: true,
+            } => {
+                let next = self.focused.map_or(0, |index| (index + 1) % 13);
+                let changed = self.focused != Some(next);
+                self.focused = Some(next);
+                ApplicationOutcome {
+                    view_invalidated: changed,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Enter,
+                pressed: true,
+            } => self
+                .focused
+                .map_or_else(ApplicationOutcome::no_action, |index| {
+                    self.activate(index, theme)
+                }),
+            Event::Key {
+                key: Key::Escape,
+                pressed: true,
+            }
+            | Event::Close { .. } => ApplicationOutcome::request_close(),
+            Event::Resize { bounds, .. } => {
+                let changed = self.bounds != bounds;
+                self.bounds = bounds;
+                ApplicationOutcome {
+                    view_invalidated: changed,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::InputReset => {
+                let changed = self.pressed.take().is_some();
+                ApplicationOutcome {
+                    view_invalidated: changed,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            _ => ApplicationOutcome::no_action(),
+        }
+    }
+
+    fn activate(&mut self, index: u8, theme: Theme) -> ApplicationOutcome {
+        let Some((code, _)) = calculator_controls(self.bounds, theme)
+            .get(index as usize)
+            .copied()
+        else {
+            return ApplicationOutcome::no_action();
+        };
+        let old_value = self.model.value();
+        match code {
+            0..=9 => self.model.digit(code),
+            10 => self.model.add(),
+            11 => self.model.equals(),
+            12 => self.model.clear(),
+            _ => return ApplicationOutcome::no_action(),
+        }
+        ApplicationOutcome {
+            state_changed: self.model.value() != old_value || matches!(code, 10..=12),
+            view_invalidated: true,
+            action: Some(Action::Activate(code as u16)),
+            signal: Some(ApplicationSignal {
+                code: code as u16,
+                value: self.model.value().max(0) as u64,
+            }),
+            ..ApplicationOutcome::no_action()
+        }
+    }
+
+    fn render(&self, surface: &mut Surface<'_>, content: Rect, theme: Theme) {
+        surface.fill_rect(content, theme.window);
+        let display = Rect::new(
+            content.x + 10,
+            content.y + 10,
+            content.width.saturating_sub(20),
+            28,
+        );
+        surface.fill_rect(display, crate::renderer::Color::WHITE);
+        let (digits, len) = decimal_bytes(self.model.value());
+        let text = core::str::from_utf8(&digits[..len]).unwrap_or("0");
+        surface.text(display.x + 6, display.y + 9, text, theme.text);
+        for (index, (code, bounds)) in calculator_controls(self.bounds, theme)
+            .into_iter()
+            .enumerate()
+        {
+            let label = match code {
+                0..=9 => digit_label(code),
+                10 => "+",
+                11 => "=",
+                12 => "C",
+                _ => "?",
+            };
+            let state = if self.pressed == Some(index as u8) {
+                VisualState::Pressed
+            } else if self.focused == Some(index as u8) {
+                VisualState::Focused
+            } else {
+                VisualState::Normal
+            };
+            draw_button(surface, bounds, label, theme, state);
+        }
+    }
+}
+
+impl Default for CalculatorInstance {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+pub struct EditorInstance {
+    model: TextEditorApplication,
+    bounds: Rect,
+    input_focused: bool,
+}
+
+impl EditorInstance {
+    pub const fn new() -> Self {
+        Self {
+            model: TextEditorApplication::new(),
+            bounds: Rect::new(0, 0, 380, 280),
+            input_focused: false,
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        self.model.text()
+    }
+
+    fn handle_event(&mut self, event: Event, theme: Theme) -> ApplicationOutcome {
+        match event {
+            Event::PointerButton {
+                position,
+                pressed: true,
+            } => {
+                let next = editor_input_bounds(self.bounds, theme).contains(position);
+                let changed = self.input_focused != next;
+                self.input_focused = next;
+                ApplicationOutcome {
+                    view_invalidated: changed,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Character(character),
+                pressed: true,
+            } if self.input_focused => {
+                if self.model.type_ascii(character) {
+                    self.edit_signal(1)
+                } else {
+                    ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Backspace,
+                pressed: true,
+            } if self.input_focused => {
+                if self.model.backspace() {
+                    self.edit_signal(2)
+                } else {
+                    ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Escape,
+                pressed: true,
+            }
+            | Event::Close { .. } => ApplicationOutcome::request_close(),
+            Event::Resize { bounds, .. } => {
+                let changed = self.bounds != bounds;
+                self.bounds = bounds;
+                ApplicationOutcome {
+                    view_invalidated: changed,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::InputReset => {
+                let changed = self.input_focused;
+                self.input_focused = false;
+                ApplicationOutcome {
+                    view_invalidated: changed,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            _ => ApplicationOutcome::no_action(),
+        }
+    }
+
+    fn edit_signal(&self, code: u16) -> ApplicationOutcome {
+        ApplicationOutcome {
+            state_changed: true,
+            view_invalidated: true,
+            signal: Some(ApplicationSignal {
+                code,
+                value: self.model.text().len() as u64,
+            }),
+            ..ApplicationOutcome::no_action()
+        }
+    }
+
+    fn render(&self, surface: &mut Surface<'_>, content: Rect, theme: Theme) {
+        surface.fill_rect(content, theme.window);
+        surface.text(
+            content.x + 12,
+            content.y + 12,
+            "Type here (ASCII demo)",
+            theme.text,
+        );
+        let field = editor_input_bounds(self.bounds, theme);
+        surface.fill_rect(field, crate::renderer::Color::WHITE);
+        surface.stroke_rect(field, 1, theme.frame);
+        surface.text(field.x + 5, field.y + 10, self.model.text(), theme.text);
+        if self.input_focused {
+            surface.stroke_rect(field, 2, theme.focus);
+        }
+    }
+}
+
+impl Default for EditorInstance {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RuntimeApplication for NativeApplication {
+    fn handle_event(
+        &mut self,
+        event: Event,
+        theme: Theme,
+    ) -> Result<ApplicationOutcome, ApplicationFailure> {
+        let mut outcome = match self {
+            Self::Counter(counter) => {
+                let mut outcome = counter.handle_event(event, theme)?;
+                if outcome
+                    .action
+                    .is_some_and(|action| action == Action::Activate(2) && outcome.state_changed)
+                {
+                    outcome.signal = Some(ApplicationSignal {
+                        code: 2,
+                        value: counter.value() as u64,
+                    });
+                }
+                outcome
+            }
+            Self::Calculator(calculator) => calculator.handle_event(event, theme),
+            Self::Editor(editor) => editor.handle_event(event, theme),
+        };
+        if outcome.close_requested {
+            outcome.action = Some(Action::CloseRequested);
+        }
+        Ok(outcome)
+    }
+
+    fn set_content_bounds(&mut self, bounds: Rect) {
+        match self {
+            Self::Counter(counter) => counter.set_bounds(bounds),
+            Self::Calculator(calculator) => calculator.bounds = bounds,
+            Self::Editor(editor) => editor.bounds = bounds,
+        }
+    }
+
+    fn render_content(&self, surface: &mut Surface<'_>, bounds: Rect, theme: Theme) {
+        match self {
+            Self::Counter(counter) => counter.render_content(surface, bounds, theme),
+            Self::Calculator(calculator) => calculator.render(surface, bounds, theme),
+            Self::Editor(editor) => editor.render(surface, bounds, theme),
+        }
+    }
+
+    fn bounds(&self) -> Rect {
+        match self {
+            Self::Counter(counter) => counter.bounds(),
+            Self::Calculator(calculator) => calculator.bounds,
+            Self::Editor(editor) => editor.bounds,
+        }
+    }
+}
+
+pub fn create_counter_instance() -> Result<NativeApplication, ApplicationFailure> {
+    CounterApplication::new(Rect::new(0, 0, 380, 280))
+        .map(NativeApplication::Counter)
+        .map_err(|_| ApplicationFailure::ConstructionRejected)
+}
+
+pub fn create_calculator_instance() -> Result<NativeApplication, ApplicationFailure> {
+    Ok(NativeApplication::Calculator(CalculatorInstance::new()))
+}
+
+pub fn create_editor_instance() -> Result<NativeApplication, ApplicationFailure> {
+    Ok(NativeApplication::Editor(EditorInstance::new()))
+}
+
+fn calculator_controls(bounds: Rect, theme: Theme) -> [(u8, Rect); 13] {
+    let content = app_content_bounds(bounds, theme);
+    let width = content.width.saturating_sub(20).min(240);
+    let cell = (width / 4).max(40);
+    let height = 28u32;
+    let top = content.y + 44;
+    let mut output = [(0, Rect::default()); 13];
+    for (index, entry) in output.iter_mut().enumerate().take(10) {
+        let row = index / 4;
+        let column = index % 4;
+        let digit = if index == 9 { 0 } else { (index + 1) as u8 };
+        *entry = (
+            digit,
+            Rect::new(
+                content.x + 10 + column as i32 * cell as i32,
+                top + row as i32 * (height as i32 + 4),
+                cell.saturating_sub(4),
+                height,
+            ),
+        );
+    }
+    output[10] = (
+        10,
+        Rect::new(
+            content.x + 10 + 2 * cell as i32,
+            top + 2 * (height as i32 + 4),
+            cell.saturating_sub(4),
+            height,
+        ),
+    );
+    output[11] = (
+        11,
+        Rect::new(
+            content.x + 10 + 3 * cell as i32,
+            top + 2 * (height as i32 + 4),
+            cell.saturating_sub(4),
+            height,
+        ),
+    );
+    output[12] = (
+        12,
+        Rect::new(
+            content.x + 10,
+            top + 3 * (height as i32 + 4),
+            cell.saturating_sub(4),
+            height,
+        ),
+    );
+    output
+}
+
+fn calculator_control_at(bounds: Rect, position: Point, theme: Theme) -> Option<u8> {
+    calculator_controls(bounds, theme)
+        .iter()
+        .position(|(_, button)| button.contains(position))
+        .map(|index| index as u8)
+}
+
+fn editor_input_bounds(bounds: Rect, theme: Theme) -> Rect {
+    let content = app_content_bounds(bounds, theme);
+    Rect::new(
+        content.x + 12,
+        content.y + 30,
+        content.width.saturating_sub(24),
+        30,
+    )
+}
+
+fn app_content_bounds(bounds: Rect, theme: Theme) -> Rect {
+    let border = theme.border_width as i32;
+    Rect::new(
+        bounds.x + border,
+        bounds.y + theme.title_height as i32 + border,
+        bounds.width.saturating_sub((border * 2) as u32),
+        bounds
+            .height
+            .saturating_sub(theme.title_height + border as u32),
+    )
+}
+
+fn decimal_bytes(value: i32) -> ([u8; 12], usize) {
+    let mut output = [0u8; 12];
+    let mut number = value.unsigned_abs();
+    let mut at = output.len();
+    if number == 0 {
+        at -= 1;
+        output[at] = b'0';
+    }
+    while number > 0 && at > 0 {
+        at -= 1;
+        output[at] = b'0' + (number % 10) as u8;
+        number /= 10;
+    }
+    if value < 0 && at > 0 {
+        at -= 1;
+        output[at] = b'-';
+    }
+    let len = output.len() - at;
+    output.copy_within(at.., 0);
+    (output, len)
+}
+
+fn digit_label(digit: u8) -> &'static str {
+    match digit {
+        0 => "0",
+        1 => "1",
+        2 => "2",
+        3 => "3",
+        4 => "4",
+        5 => "5",
+        6 => "6",
+        7 => "7",
+        8 => "8",
+        _ => "9",
     }
 }
 
@@ -289,5 +762,119 @@ mod tests {
         assert!(editor.backspace());
         assert!(!editor.backspace());
         assert_eq!(editor.text(), "");
+    }
+
+    #[test]
+    fn calculator_runtime_instances_keep_arithmetic_and_focus_independent() {
+        let mut first = CalculatorInstance::new();
+        let mut second = CalculatorInstance::new();
+        let theme = Theme::BLUE;
+        let tap = |app: &mut CalculatorInstance, index: usize| {
+            let (_, bounds) = calculator_controls(app.bounds, theme)[index];
+            let position = Point {
+                x: bounds.x + bounds.width as i32 / 2,
+                y: bounds.y + bounds.height as i32 / 2,
+            };
+            app.handle_event(
+                Event::PointerButton {
+                    position,
+                    pressed: true,
+                },
+                theme,
+            );
+            app.handle_event(
+                Event::PointerButton {
+                    position,
+                    pressed: false,
+                },
+                theme,
+            )
+        };
+        tap(&mut first, 0); // digit 1
+        tap(&mut first, 10); // add
+        tap(&mut first, 1); // digit 2
+        tap(&mut first, 11); // equals
+        assert_eq!(first.model.value(), 3);
+        assert_eq!(second.model.value(), 0);
+
+        let tab = Event::Key {
+            key: Key::Tab,
+            pressed: true,
+        };
+        second.handle_event(tab, theme);
+        let outcome = second.handle_event(
+            Event::Key {
+                key: Key::Enter,
+                pressed: true,
+            },
+            theme,
+        );
+        assert!(outcome.view_invalidated);
+        assert_eq!(first.model.value(), 3);
+        assert_eq!(second.model.value(), 1);
+    }
+
+    #[test]
+    fn editor_runtime_instances_route_text_and_enforce_the_fixed_buffer() {
+        let mut first = EditorInstance::new();
+        let second = EditorInstance::new();
+        let theme = Theme::BLUE;
+        let field = editor_input_bounds(first.bounds, theme);
+        let click = Point {
+            x: field.x + 4,
+            y: field.y + 4,
+        };
+        first.handle_event(
+            Event::PointerButton {
+                position: click,
+                pressed: true,
+            },
+            theme,
+        );
+        first.handle_event(
+            Event::Key {
+                key: Key::Character('A'),
+                pressed: true,
+            },
+            theme,
+        );
+        assert_eq!(first.model.text(), "A");
+        assert_eq!(second.model.text(), "");
+        first.handle_event(
+            Event::Key {
+                key: Key::Backspace,
+                pressed: true,
+            },
+            theme,
+        );
+        assert_eq!(first.model.text(), "");
+        let unsupported = first.handle_event(
+            Event::Key {
+                key: Key::Character('λ'),
+                pressed: true,
+            },
+            theme,
+        );
+        assert!(!unsupported.state_changed);
+        for _ in 0..64 {
+            first.handle_event(
+                Event::Key {
+                    key: Key::Character('x'),
+                    pressed: true,
+                },
+                theme,
+            );
+        }
+        assert_eq!(first.model.text().len(), 64);
+        let overflow = first.handle_event(
+            Event::Key {
+                key: Key::Character('y'),
+                pressed: true,
+            },
+            theme,
+        );
+        assert!(!overflow.state_changed);
+        assert_eq!(first.model.text().len(), 64);
+        assert_eq!(second.model.text(), "");
     }
 }
