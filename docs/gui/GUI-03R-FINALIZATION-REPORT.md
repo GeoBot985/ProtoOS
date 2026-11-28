@@ -8,7 +8,24 @@
 
 **Documentation updates:** documentation/evidence-only commits descend from the tested implementation; final HEAD is reported in the handoff.
 
-**Status:** **BLOCKED for acceptance/review readiness** — focused GUI validation and M-01–M-04 native regressions pass; S-01 FAT/Retro guest matrices remain untested.
+**Status:** **Verification complete — ready for owner acceptance**. The GUI-03R implementation remains isolated and unmerged; PR #18 remains draft. S-01 and applicable Retro guest baselines now pass under native Windows/QEMU 11.1 experimental verification. GitHub Actions were not run.
+
+## GUI-03R-ENV verification closure
+
+| Area | Result |
+|---|---|
+| GUI 40-test suite and GUI no_std check | PASS on implementation `7bd0f6b`; no product code changed since |
+| Native GUI QEMU | PASS on implementation `7bd0f6b`; prior QMP and headless evidence remains valid |
+| M-01–M-04 regressions | PASS as previously recorded; current source differs only in docs/evidence |
+| S-01 G0 | PASS, 3/3 cold boots |
+| S-01 complete FAT matrix | PASS, 21 fixture cases × 3 cold boots = 63/63; FAT host suite 8/8; no_std build PASS |
+| Retro baseline guests | PASS: R5 positive 3/3, R6 full input/failure suite, R7 graphics/input and clean unsupported-mode rejection |
+| Local documentation integrity | PASS |
+| Evidence/source validation | PASS; source SHA, all 22 generated fixture hashes, structured results, raw output and SHA-256 manifest checked |
+| Architecture boundary | Unchanged; AD-002, AD-008, AD-014, AD-015 respected; OQ-3/5/16/30 remain open |
+| GitHub Actions | NOT RUN per owner instruction |
+
+Results are **native Windows / QEMU 11.1 experimental acceptance evidence**. They do not claim Ubuntu/QEMU 8.2.2 equivalence. WSL stayed unavailable after the safe retry; no privileged host changes were made. No optional resource measurement was run. The implementation SHA remains `7bd0f6b323ef9979ecfeaf2183e11693389358a1`; GUI-03R remains on an open draft PR for owner review.
 
 ## Change
 
@@ -27,19 +44,19 @@ New tests cover focused and unfocused close behavior, focus/lifecycle transition
 | Native Windows/QEMU GUI acceptance | **PASS** — QMP exit 0, no timeout; Counter value 1 exactly once; PS/2 mouse and keyboard, drag/exposed repaint, theme, Calculator minimize/restore/close, cooperative input/work interleaving all validated | `gui.serial.log`, screenshots, `result.json`, `commands.json` |
 | Cross-milestone host validator controls | **PASS** — 62 tests, using a temporary empty S-01 fixture manifest solely to satisfy module import; tests exercise transcript validators, not fixture generation or guest boot | `cross-milestone-validator-tests.log` |
 | Kernel evidence/validator host tests | **PASS** — 34 tests | `kernel-validator-tests.log` |
-| GitHub Actions | **NOT RUN** — the owner previously instructed “No more GitHub Actions for us”; no workflow was triggered | `environment.json` |
+| GitHub Actions | **NOT RUN** — the owner previously instructed “No more GitHub Actions for us”; no workflow was triggered | `evidence/gui-03r-env/environment.json` |
 | M-01 / M-02 native QEMU regressions | **PASS** — three cold boots each; source-attributed build/evidence and strict validators | `m02/` |
 | M-03 native QEMU regression | **PASS** — standard, idle, fault modes: 3/3 each; lifecycle host tests 12/12 | `m03/` |
 | M-04 native regressions | **PASS** — 12/12 application boots; six rollback injections; `elf64` 33/33, `fwcfg` 13/13, M-04 validator controls 18/18; app specimens 3/3 | `m04/` |
 | S-01 standalone G0 / no_std | **PASS** — G0 3/3 cold boots; FAT no_std check passed; one fixture-independent FAT negative test passed | `s01/` |
-| S-01 FAT fixture-dependent host/QEMU matrix | **NOT TESTED** — `fat16-raw.img` and generated FAT16/FAT32/corruption fixtures are absent; WSL is unavailable | `s01/fat-host-tests.log` records fixture setup failure |
-| Retro guest baselines | **NOT TESTED** — QEMU-native availability exists, but NASM is not installed and local WSL is unavailable; transcript-validator unit tests are not guest execution evidence | No guest result claimed |
-| Local documentation-integrity equivalent | **PASS** — required documents nonempty; no conflict markers | `documentation-integrity-local.txt` |
-| GitHub Actions | **NOT RUN** — owner instruction prohibits Actions; CI documentation check remains unavailable | `environment.json` |
+| S-01 FAT host and QEMU matrix | **PASS** — 8 host tests; 21 fixture cases × 3 cold boots = 63/63; strict positive, corruption and MBR outcomes validated | `evidence/gui-03r-env/` (`s01-qemu-results.json`, raw serial/stdout/stderr logs) |
+| Applicable Retro guest baselines | **PASS** — R5 positive 3/3; R6 G0 plus A/B, unsupported-key and timeout cases; R7 graphics/input/Escape and unsupported-mode case | `evidence/gui-03r-env/r5/`, `r6/`, `r7/` |
+| Local documentation-integrity equivalent | **PASS** — required documents nonempty; no conflict markers | `evidence/gui-03r-env/documentation-integrity.log` |
+| GitHub Actions | **NOT RUN** — owner instruction prohibits Actions; hosted documentation CI was not re-run | `evidence/gui-03r-env/environment.json` |
 
-The documented Linux environment could not be used: `wsl.exe -d Ubuntu-24.04 ...` returned `Wsl/Service/CreateInstance/E_FAIL` (error code 6, failure step 2). No WSL configuration was changed. The native host used Windows 11 x64, Python 3.13.17, pinned build rustc `1.102.0-nightly (f5cedb83a, 2026-11-07)` / Cargo `1.102.0-nightly (c07ac2c4d, 2026-11-06)`, target `x86_64-unknown-none`, and QEMU `11.1.0 (v11.1.0-12130-ge470268ff4)`. This is native Windows/QEMU 11.1 experimental evidence and is not represented as Ubuntu/QEMU 8.2.2 equivalence. Full host details and exact QEMU arguments are in `environment.json` and `result.json`.
+A bounded, non-destructive WSL restart (`wsl --shutdown`, exit 0) did not recover Ubuntu. Launching `Ubuntu-24.04` returned `Wsl/Service/CreateInstance/E_FAIL` (error 6, failure step 2); the registered WSL2 distro remains stopped. No Windows feature, host service, boot setting, distro registration, VHDX or WSL installation was changed. Native verification used Windows 11 Pro x64 build 26300, Python 3.13.17, pinned Rust nightly-2026-11-08 (`rustc 1.102.0-nightly (f5cedb83a, 2026-11-07)`, Cargo `1.102.0-nightly (c07ac2c4d, 2026-11-06)`), target `x86_64-unknown-none`, QEMU 11.1.0, NASM 2.16.01, Clang/LLD 23.1.5 and temporary user-scoped MSYS2 FAT fixture utilities. This is native Windows/QEMU 11.1 experimental evidence and is not represented as Ubuntu/QEMU 8.2.2 equivalence. Paths, versions, hashes and package provenance are in `evidence/gui-03r-env/environment.json`.
 
-M-01 through M-04 guest regressions have now been exercised on this exact source with the locally supported native Windows toolchain and QEMU 11.1. These are valuable targeted regression results but are not Ubuntu/QEMU 8.2.2 evidence. S-01 G0 and no_std checks passed, while the full fixture-dependent FAT matrix and Retro guest baselines remain unverified because their required local dependencies are absent. The branch remains blocked for acceptance until those outstanding regressions are completed in an authorized environment.
+M-01–M-04 results remain valid from the previously tested implementation because the intervening and current changes are documentation/evidence-only; the non-documentation diff from implementation `7bd0f6b323ef9979ecfeaf2183e11693389358a1` to verification source `cb2407319db7efb054351b59f19302af2c480aee` is empty. Fresh verification now closes S-01: the fixture generator produced all 22 images outside the checkout, eight FAT host tests passed, the pinned no_std check passed, G0 passed 3/3, validator controls passed 9/9, and the complete 21-case FAT QEMU matrix passed 63/63. Directly relevant Retro console/display/input baselines passed: R5 positive 3/3; full R6; and R7 interactive plus unsupported-mode rejection. The full evidence package is `evidence/gui-03r-env/`; every retained file is SHA-256 indexed. The optional M-04 resource measurement was not rerun. GitHub Actions were not run per owner instruction. No architecture decisions or product source changed; the branch is ready for owner acceptance, not merged.
 
 ## Commands
 

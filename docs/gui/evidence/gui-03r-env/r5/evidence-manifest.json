@@ -1,0 +1,95 @@
+{
+  "source_sha": "cb2407319db7efb054351b59f19302af2c480aee",
+  "files": [
+    {
+      "path": "environment.json",
+      "size_bytes": 1706,
+      "sha256": "630636b3ed6e858299cd4095da3ee3c1e8f79d56e7a6fc1ec66e7d69e88fbd82"
+    },
+    {
+      "path": "host-tests.log",
+      "size_bytes": 1972,
+      "sha256": "d63f793aee01092fb474dd554934ea75ce24afb93307cf29dc7d4b6063a9f647"
+    },
+    {
+      "path": "kernel-build.log",
+      "size_bytes": 22393,
+      "sha256": "133ca7a3904a9b2d7b511be8b09015970705655a9a6788cccfee9f10daba10a3"
+    },
+    {
+      "path": "positive-1.json",
+      "size_bytes": 13490,
+      "sha256": "15a16279bab00e9221e0fe541b3591eadcef892fdb86144dc60846b128d1e1d8"
+    },
+    {
+      "path": "positive-1.serial.txt",
+      "size_bytes": 11313,
+      "sha256": "f30428e60be214cb1c7be568740ae654c810c2f9ddef8957c5b7f5c4088490c7"
+    },
+    {
+      "path": "positive-1.stderr.txt",
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "positive-1.stdout.bin",
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "positive-2.json",
+      "size_bytes": 13490,
+      "sha256": "06f5bd03f6ee63645f7fdb8329bc4c81bd0f107acaabafc213efad86d9e87bf3"
+    },
+    {
+      "path": "positive-2.serial.txt",
+      "size_bytes": 11313,
+      "sha256": "8481b6cfcc8c021697f413bab2225ed76603cf726429e04a6636fe050b27f2d2"
+    },
+    {
+      "path": "positive-2.stderr.txt",
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "positive-2.stdout.bin",
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "positive-3.json",
+      "size_bytes": 13490,
+      "sha256": "2045d9cd4278f7d2323d8d8b40f356ce47f4cf05290fe7d40b36dfd41fafa194"
+    },
+    {
+      "path": "positive-3.serial.txt",
+      "size_bytes": 11313,
+      "sha256": "8ac9d2ee7f087b1eba8c5d247740535f58a4354e87bfa53229f0c7ba87ed440a"
+    },
+    {
+      "path": "positive-3.stderr.txt",
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "positive-3.stdout.bin",
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "r5-positive-run.log",
+      "size_bytes": 448,
+      "sha256": "36bc8a64b65a69e57547fd95dabcce8739c1dab242f284c766b5a31afff5ec2f"
+    },
+    {
+      "path": "specimen-disassembly.txt",
+      "size_bytes": 1085,
+      "sha256": "f8f99da03659c10cb5419f39836c8e3f87130b98561d782145b70974a02607fa"
+    },
+    {
+      "path": "suite-result.json",
+      "size_bytes": 41347,
+      "sha256": "e03309f5a47778394213b24ebd0aea1850ddad2aa619c0e37b3069fb625355dc"
+    }
+  ]
+}
