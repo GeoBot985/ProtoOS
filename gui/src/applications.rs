@@ -151,7 +151,7 @@ impl Default for CalculatorApplication {
 /// semantic button activation and use the same retained view/widget code.
 pub struct CounterApplication {
     value: u32,
-    view: Application<'static, 3>,
+    view: Application<'static, 2>,
 }
 
 impl CounterApplication {
@@ -160,7 +160,6 @@ impl CounterApplication {
         let mut view = Application::new(definition.identity, definition.title, bounds)?;
         view.dynamic_label(1, "Count: 0")?;
         view.grid_button(2, "Increment", 1, 2)?;
-        view.label("Shared Counter demo")?;
         Ok(Self { value: 0, view })
     }
 
