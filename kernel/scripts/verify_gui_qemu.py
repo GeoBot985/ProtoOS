@@ -332,8 +332,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             raise TimeoutError("QEMU did not exit after QMP quit")
         if code != 0:
             raise RuntimeError(f"QEMU returned {code} after QMP quit")
-        if code != 0:
-            raise RuntimeError(f"QEMU returned {code} after QMP quit")
+        initial_ppm_sha256 = sha256(initial_ppm)
+        initial_ppm_bytes = initial_ppm.stat().st_size
         screenshot_hashes = {}
         for ppm in (initial_ppm, moved_ppm, theme_ppm, final_ppm):
             png = ppm.with_suffix(".png")
@@ -345,7 +345,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                 "guest_framebuffer": {"width": width_guest, "height": height_guest,
                                       "stride_bytes": stride, "bytes_per_pixel": bpp},
                 "qemu_capture": {"width": width, "height": height,
-                                 "ppm_sha256": sha256(initial_ppm), "ppm_bytes": initial_ppm.stat().st_size,
+                                 "ppm_sha256": initial_ppm_sha256, "ppm_bytes": initial_ppm_bytes,
                                  "sampled_unique_channel_values": unique_sample},
                 "interactions": {"drag_changed_pixels": drag_difference,
                                  "theme_changed_pixels": theme_difference,
