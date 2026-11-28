@@ -902,7 +902,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_screendump(sock, buffer, notes_before_resize, 615)
         _, _, notes_before_resize_pixels = parse_ppm(notes_before_resize)
         notes_resize_offset = serial_offset(serial)
-        buffer = qmp_move_pointer(sock, buffer, (218, 239), notes_resize_corner, 620)
+        buffer = qmp_move_pointer(sock, buffer, notes_list_first, notes_resize_corner, 620)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 630)
         for event_group in mouse_move_chunks(0, -184):
             buffer = qmp_events(sock, buffer, event_group, 631)
