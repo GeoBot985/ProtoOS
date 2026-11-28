@@ -1409,6 +1409,64 @@ mod tests {
     }
 
     #[test]
+    fn closing_focused_non_overlapping_window_repaints_promoted_title_bar_only() {
+        let screen = Rect::new(0, 0, 800, 600);
+        let mut desktop = InteractiveDesktop::new(screen);
+        desktop.windows.close(WELCOME).unwrap();
+        desktop.windows.close(SETTINGS).unwrap();
+        let mut pixels = vec![0u8; screen.width as usize * screen.height as usize * 3];
+        let mut surface = Surface::new(
+            &mut pixels,
+            screen.width,
+            screen.height,
+            screen.width as usize * 3,
+            PixelFormat::Rgb888,
+        )
+        .unwrap();
+        assert!(desktop.compose(&mut surface));
+        let initial_full_repaints = desktop.paint_stats().full_screen_repaints;
+
+        let first = Rect::new(40, 40, 220, 160);
+        let second = Rect::new(360, 40, 220, 160);
+        desktop.windows.open(WindowId(100), "First", first).unwrap();
+        desktop
+            .windows
+            .open(WindowId(101), "Second", second)
+            .unwrap();
+        assert!(desktop.compose(&mut surface));
+
+        // This title-bar pixel is clear of the label and window controls.
+        let first_title_pixel = (48usize * screen.width as usize + 170) * 3;
+        assert_eq!(
+            &surface.buffer()[first_title_pixel..first_title_pixel + 3],
+            &[
+                Theme::BLUE.title_inactive.r,
+                Theme::BLUE.title_inactive.g,
+                Theme::BLUE.title_inactive.b
+            ]
+        );
+        let before_close = desktop.paint_stats();
+        desktop.windows.close(WindowId(101)).unwrap();
+        assert_eq!(desktop.focused(), Some(WindowId(100)));
+        assert!(desktop.compose(&mut surface));
+        assert_eq!(
+            &surface.buffer()[first_title_pixel..first_title_pixel + 3],
+            &[
+                Theme::BLUE.title_active.r,
+                Theme::BLUE.title_active.g,
+                Theme::BLUE.title_active.b
+            ]
+        );
+        let after_close = desktop.paint_stats();
+        assert_eq!(after_close.full_screen_repaints, initial_full_repaints);
+        assert_eq!(
+            after_close.full_screen_repaints,
+            before_close.full_screen_repaints
+        );
+        assert!(after_close.damage_repaints > before_close.damage_repaints);
+    }
+
+    #[test]
     fn native_desktop_counter_uses_the_common_application_event_model() {
         let screen = Rect::new(0, 0, 800, 600);
         let mut desktop = InteractiveDesktop::new(screen);
