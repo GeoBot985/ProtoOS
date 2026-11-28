@@ -212,6 +212,24 @@ impl<'a, const N: usize> Application<'a, N> {
                 }
             }
             Event::Key {
+                key: Key::Backspace,
+                pressed: true,
+            } => {
+                let Some(id) = self.focused else { return None };
+                if self.widgets[..self.count]
+                    .iter()
+                    .any(|w| matches!(w, Widget::TextInput { id: input, .. } if *input == id))
+                    && self.input_len > 0
+                {
+                    self.input_len -= 1;
+                    self.input[self.input_len] = 0;
+                    self.dirty = true;
+                    Some(Action::TextChanged(id))
+                } else {
+                    None
+                }
+            }
+            Event::Key {
                 key: Key::Escape,
                 pressed: true,
             } => Some(Action::CloseRequested),

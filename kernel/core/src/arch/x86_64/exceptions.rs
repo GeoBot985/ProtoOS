@@ -183,6 +183,12 @@ unsafe extern "C" {
     fn m01_isr129();
     fn m01_isr130();
     fn m01_isr131();
+    #[cfg(feature = "gui")]
+    fn gui_irq0();
+    #[cfg(feature = "gui")]
+    fn gui_irq1();
+    #[cfg(feature = "gui")]
+    fn gui_irq12();
     fn m01_privileged_pf_probe();
     fn m01_privileged_pf_recover();
     fn s01_privileged_write_probe(address: u64);
@@ -822,6 +828,21 @@ pub unsafe fn install_m03_vectors() {
         let mut application_gate = Gate::interrupt(m01_isr131 as *const () as u64, 0);
         application_gate.attributes = 0xee;
         idt.add(131).write_unaligned(application_gate);
+    }
+}
+
+/// GUI-only replacement for the three legacy PIC IRQ gates used by the
+/// temporary PS/2/timer adapter. All other IDT entries remain untouched.
+#[cfg(feature = "gui")]
+pub unsafe fn install_gui_irq_vectors() {
+    let idt = core::ptr::addr_of_mut!(IDT).cast::<Gate>();
+    unsafe {
+        idt.add(32)
+            .write_unaligned(Gate::interrupt(gui_irq0 as *const () as u64, 0));
+        idt.add(33)
+            .write_unaligned(Gate::interrupt(gui_irq1 as *const () as u64, 0));
+        idt.add(44)
+            .write_unaligned(Gate::interrupt(gui_irq12 as *const () as u64, 0));
     }
 }
 

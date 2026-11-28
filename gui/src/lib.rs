@@ -2,10 +2,14 @@
 
 //! Experimental GUI APIs and rendering code. Nothing here is a permanent OS ABI.
 
+#[cfg(feature = "std")]
+pub mod api;
 pub mod app;
 pub mod damage;
+pub mod desktop;
 pub mod event;
 pub mod geometry;
+pub mod input;
 pub mod layout;
 pub mod renderer;
 pub mod shell;

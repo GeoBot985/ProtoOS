@@ -19,6 +19,20 @@ pub struct Window {
     pub state: WindowState,
     pub visible: bool,
     pub z: u32,
+    pub(crate) restore_bounds: Rect,
+    pub(crate) state_before_minimize: WindowState,
+}
+impl Window {
+    pub(crate) const EMPTY: Self = Self {
+        id: WindowId(0),
+        title: "",
+        bounds: Rect::new(0, 0, 0, 0),
+        state: WindowState::Minimized,
+        visible: false,
+        z: 0,
+        restore_bounds: Rect::new(0, 0, 0, 0),
+        state_before_minimize: WindowState::Normal,
+    };
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WindowError {
@@ -31,6 +45,7 @@ pub struct WindowManager<const N: usize> {
     next_z: u32,
     focused: Option<WindowId>,
     damage: DamageSet<16>,
+    screen: Rect,
 }
 impl<const N: usize> WindowManager<N> {
     pub const fn new(screen: Rect) -> Self {
@@ -39,6 +54,7 @@ impl<const N: usize> WindowManager<N> {
             next_z: 1,
             focused: None,
             damage: DamageSet::new(screen),
+            screen,
         }
     }
     pub fn open(
@@ -56,13 +72,15 @@ impl<const N: usize> WindowManager<N> {
         let w = Window {
             id,
             title,
-            bounds,
+            bounds: self.clamp_bounds(bounds, 120, 80),
             state: WindowState::Normal,
             visible: true,
             z: self.next_z,
+            restore_bounds: self.clamp_bounds(bounds, 120, 80),
+            state_before_minimize: WindowState::Normal,
         };
         self.next_z = self.next_z.saturating_add(1);
-        self.damage.add(bounds);
+        self.damage.add(w.bounds);
         self.windows[slot] = Some(w);
         self.focused = Some(id);
         Ok(())
@@ -84,6 +102,9 @@ impl<const N: usize> WindowManager<N> {
             return Err(WindowError::NotFound);
         }
         let old = self.focused;
+        if old == Some(id) {
+            return Ok(());
+        }
         self.focused = Some(id);
         w.z = self.next_z;
         self.next_z = self.next_z.saturating_add(1);
@@ -98,9 +119,16 @@ impl<const N: usize> WindowManager<N> {
     pub fn move_to(&mut self, id: WindowId, x: i32, y: i32) -> Result<(), WindowError> {
         let i = self.index(id).ok_or(WindowError::NotFound)?;
         let old = self.windows[i].unwrap();
+        let moved = self.clamp_bounds(
+            Rect::new(x, y, old.bounds.width, old.bounds.height),
+            120,
+            80,
+        );
         let w = self.windows[i].as_mut().unwrap();
-        w.bounds.x = x;
-        w.bounds.y = y;
+        w.bounds.x = moved.x;
+        w.bounds.y = moved.y;
+        w.restore_bounds.x = moved.x;
+        w.restore_bounds.y = moved.y;
         self.damage.add(old.bounds);
         self.damage.add(w.bounds);
         Ok(())
@@ -108,20 +136,73 @@ impl<const N: usize> WindowManager<N> {
     pub fn resize(&mut self, id: WindowId, width: u32, height: u32) -> Result<(), WindowError> {
         let i = self.index(id).ok_or(WindowError::NotFound)?;
         let old = self.windows[i].unwrap();
+        let resized = self.clamp_bounds(
+            Rect::new(old.bounds.x, old.bounds.y, width, height),
+            160,
+            96,
+        );
         let w = self.windows[i].as_mut().unwrap();
-        w.bounds.width = width.max(1);
-        w.bounds.height = height.max(1);
+        w.bounds = resized;
+        w.restore_bounds.width = resized.width;
+        w.restore_bounds.height = resized.height;
         self.damage.add(old.bounds);
         self.damage.add(w.bounds);
         Ok(())
     }
     pub fn set_state(&mut self, id: WindowId, state: WindowState) -> Result<(), WindowError> {
         let i = self.index(id).ok_or(WindowError::NotFound)?;
-        let w = self.windows[i].as_mut().unwrap();
-        w.state = state;
-        w.visible = state != WindowState::Minimized;
-        self.damage.add(w.bounds);
+        let old = self.windows[i].unwrap();
+        let (current, visible) = {
+            let w = self.windows[i].as_mut().unwrap();
+            let target = if state == WindowState::Normal && old.state == WindowState::Minimized {
+                old.state_before_minimize
+            } else {
+                state
+            };
+            if state == WindowState::Minimized && old.state != WindowState::Minimized {
+                w.state_before_minimize = if old.state == WindowState::Maximized {
+                    WindowState::Maximized
+                } else {
+                    WindowState::Normal
+                };
+            }
+            match (old.state, target) {
+                (WindowState::Normal, WindowState::Maximized) => {
+                    w.restore_bounds = old.bounds;
+                    w.bounds = self.screen;
+                }
+                (WindowState::Minimized, WindowState::Maximized) => w.bounds = self.screen,
+                (WindowState::Maximized, WindowState::Normal) => w.bounds = old.restore_bounds,
+                _ => {}
+            }
+            w.state = target;
+            w.visible = target != WindowState::Minimized;
+            (w.bounds, w.visible)
+        };
+        self.damage.add(old.bounds);
+        self.damage.add(current);
+        if !visible && self.focused == Some(id) {
+            self.focused = self.top_visible();
+            if let Some(next) = self.focused.and_then(|next| self.index(next)) {
+                self.damage.add(self.windows[next].unwrap().bounds);
+            }
+        }
+        if visible {
+            self.focus(id)?;
+        }
         Ok(())
+    }
+    pub fn get(&self, id: WindowId) -> Option<Window> {
+        self.find(id)
+    }
+    pub fn minimize(&mut self, id: WindowId) -> Result<(), WindowError> {
+        self.set_state(id, WindowState::Minimized)
+    }
+    pub fn maximize(&mut self, id: WindowId) -> Result<(), WindowError> {
+        self.set_state(id, WindowState::Maximized)
+    }
+    pub fn restore(&mut self, id: WindowId) -> Result<(), WindowError> {
+        self.set_state(id, WindowState::Normal)
     }
     pub fn hit_test(&self, p: Point) -> Option<WindowId> {
         let mut best: Option<Window> = None;
@@ -137,6 +218,25 @@ impl<const N: usize> WindowManager<N> {
     }
     pub fn windows(&self) -> impl Iterator<Item = Window> + '_ {
         self.windows.iter().flatten().copied()
+    }
+    pub fn screen(&self) -> Rect {
+        self.screen
+    }
+    pub fn ordered_visible(&self, output: &mut [Window]) -> usize {
+        let mut len = 0;
+        for window in self.windows.iter().flatten().copied().filter(|w| w.visible) {
+            if len == output.len() {
+                break;
+            }
+            let mut at = len;
+            while at > 0 && output[at - 1].z > window.z {
+                output[at] = output[at - 1];
+                at -= 1;
+            }
+            output[at] = window;
+            len += 1;
+        }
+        len
     }
     pub fn take_damage(&mut self) -> &mut DamageSet<16> {
         &mut self.damage
@@ -156,6 +256,26 @@ impl<const N: usize> WindowManager<N> {
             .filter(|w| w.visible)
             .max_by_key(|w| w.z)
             .map(|w| w.id)
+    }
+    fn clamp_bounds(&self, mut bounds: Rect, min_width: u32, min_height: u32) -> Rect {
+        bounds.width = bounds
+            .width
+            .max(min_width)
+            .min(self.screen.width.max(min_width));
+        bounds.height = bounds
+            .height
+            .max(min_height)
+            .min(self.screen.height.max(min_height));
+        let visible = 24i64.min(bounds.width as i64);
+        let screen_left = self.screen.x as i64;
+        let screen_top = self.screen.y as i64;
+        let left = screen_left + visible - bounds.width as i64;
+        let right = screen_left + self.screen.width as i64 - visible;
+        let top = screen_top;
+        let bottom = (screen_top + self.screen.height as i64 - 24).max(top);
+        bounds.x = (bounds.x as i64).clamp(left.min(right), left.max(right)) as i32;
+        bounds.y = (bounds.y as i64).clamp(top, bottom) as i32;
+        bounds
     }
 }
 
@@ -237,12 +357,15 @@ impl<const N: usize> GeometryStore<N> {
         if policy == GeometryPolicy::Disabled {
             return Some(correct(default, display, title_height));
         }
-        let stored = self
+        let Some(stored) = self
             .items
             .iter()
             .flatten()
-            .find(|e| e.key == key)?
-            .placement;
+            .find(|e| e.key == key)
+            .map(|item| item.placement)
+        else {
+            return Some(correct(default, display, title_height));
+        };
         let mut result = correct(stored, display, title_height);
         if policy == GeometryPolicy::RememberSizeOnly {
             result.bounds.x = default.bounds.x;
@@ -418,5 +541,59 @@ mod tests {
         assert!(!m.take_damage().is_empty());
         m.close(WindowId(1)).unwrap();
         assert_eq!(m.focused(), Some(WindowId(2)));
+    }
+    #[test]
+    fn default_geometry_and_window_state_transitions_stay_bounded() {
+        let screen = Rect::new(0, 0, 640, 480);
+        let store = GeometryStore::<2>::new();
+        let key = WindowKey {
+            application: "demo",
+            role: "main",
+        };
+        let default = WindowPlacement {
+            bounds: Rect::new(i32::MAX, i32::MAX, 900, 700),
+            state: WindowState::Minimized,
+            display_id: 1,
+        };
+        let restored = store
+            .restore(
+                key,
+                default,
+                DisplayBounds {
+                    id: 2,
+                    bounds: screen,
+                },
+                GeometryPolicy::RememberPositionAndSize,
+                30,
+            )
+            .unwrap();
+        assert_eq!(restored.bounds, Rect::new(616, 450, 640, 480));
+        assert_eq!(restored.state, WindowState::Normal);
+        assert_eq!(restored.display_id, 2);
+
+        let mut wm = WindowManager::<2>::new(screen);
+        wm.open(WindowId(1), "One", Rect::new(40, 50, 300, 200))
+            .unwrap();
+        wm.open(WindowId(2), "Two", Rect::new(80, 90, 250, 180))
+            .unwrap();
+        wm.maximize(WindowId(1)).unwrap();
+        assert_eq!(wm.get(WindowId(1)).unwrap().bounds, screen);
+        wm.minimize(WindowId(1)).unwrap();
+        assert_eq!(wm.focused(), Some(WindowId(2)));
+        wm.restore(WindowId(1)).unwrap();
+        assert_eq!(wm.get(WindowId(1)).unwrap().state, WindowState::Maximized);
+        wm.restore(WindowId(1)).unwrap();
+        assert_eq!(
+            wm.get(WindowId(1)).unwrap().bounds,
+            Rect::new(40, 50, 300, 200)
+        );
+        wm.move_to(WindowId(1), i32::MIN, i32::MAX).unwrap();
+        let moved = wm.get(WindowId(1)).unwrap().bounds;
+        assert_eq!(moved.x, -276);
+        assert_eq!(moved.y, 456);
+        wm.resize(WindowId(1), 1, 1).unwrap();
+        let resized = wm.get(WindowId(1)).unwrap().bounds;
+        assert!(resized.width >= 160 && resized.height >= 96);
+        assert!(wm.take_damage().is_full());
     }
 }

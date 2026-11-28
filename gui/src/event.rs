@@ -5,6 +5,10 @@ pub enum Key {
     Enter,
     Escape,
     Tab,
+    Backspace,
+    Shift,
+    Control,
+    Alt,
     Left,
     Right,
     Up,
@@ -14,12 +18,25 @@ pub enum Key {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
-    Key { key: Key, pressed: bool },
+    Key {
+        key: Key,
+        pressed: bool,
+    },
     PointerMove(Point),
-    PointerButton { position: Point, pressed: bool },
-    Resize { window: u16, bounds: Rect },
-    Close { window: u16 },
+    PointerButton {
+        position: Point,
+        pressed: bool,
+    },
+    Resize {
+        window: u16,
+        bounds: Rect,
+    },
+    Close {
+        window: u16,
+    },
     Task(TaskNotice),
+    /// The native producer overflowed and the consumer must clear held/captured state.
+    InputReset,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TaskNotice {

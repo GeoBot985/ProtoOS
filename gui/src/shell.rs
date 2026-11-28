@@ -63,6 +63,9 @@ impl<const N: usize> Compositor<N> {
     pub fn stats(&self) -> PaintStats {
         self.stats
     }
+    pub fn is_dirty(&self) -> bool {
+        !self.damage.is_empty()
+    }
     pub fn screen(&self) -> Rect {
         self.screen
     }

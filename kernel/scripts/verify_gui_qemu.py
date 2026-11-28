@@ -95,6 +95,42 @@ def qmp_execute(sock: socket.socket, buffer: bytes, command: str, arguments: dic
             return response, buffer
 
 
+def qmp_events(sock: socket.socket, buffer: bytes, events: list[dict], request_id: int) -> bytes:
+    _, buffer = qmp_execute(sock, buffer, "input-send-event", {"events": events}, request_id)
+    return buffer
+
+
+def mouse_relative(dx: int, dy: int) -> list[dict]:
+    events = []
+    if dx:
+        events.append({"type": "rel", "data": {"axis": "x", "value": dx}})
+    if dy:
+        events.append({"type": "rel", "data": {"axis": "y", "value": dy}})
+    return events
+
+
+def mouse_button(down: bool) -> dict:
+    return {"type": "btn", "data": {"button": "left", "down": down}}
+
+
+def key_event(qcode: str, down: bool) -> dict:
+    return {"type": "key", "data": {"key": {"type": "qcode", "data": qcode}, "down": down}}
+
+
+def qmp_screendump(sock: socket.socket, buffer: bytes, path: Path, request_id: int) -> bytes:
+    _, buffer = qmp_execute(sock, buffer, "human-monitor-command",
+                            {"command-line": f"screendump {qemu_path_arg(path)}"}, request_id)
+    if not path.is_file() or path.stat().st_size == 0:
+        raise RuntimeError(f"QEMU did not create requested capture {path.name}")
+    return buffer
+
+
+def pixel_difference(left: bytes, right: bytes) -> int:
+    if len(left) != len(right):
+        return max(len(left), len(right))
+    return sum(a != b for a, b in zip(left, right)) // 3
+
+
 def launch_gui(qemu: str, image: Path, serial: Path, stdout: Path, stderr: Path,
                qmp_port: int) -> tuple[list[str], subprocess.Popen]:
     command = [qemu, "-machine", "pc-i440fx-8.2", "-accel", "tcg,thread=single",
@@ -173,30 +209,28 @@ def qemu_baseline(qemu: str, image: Path, serial: Path, stdout: Path, stderr: Pa
             "serial_sha256": sha256(serial), "serial_bytes": len(text), "validation": result}
 
 
-def qemu_gui(qemu: str, image: Path, serial: Path, ppm: Path,
+def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
              stdout: Path, stderr: Path, timeout: float) -> dict:
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0)); port = listener.getsockname()[1]
     command, proc = launch_gui(qemu, image, serial, stdout, stderr, port)
     sock: socket.socket | None = None
     try:
-        text = wait_serial(serial, "GUI|DESKTOP|READY|PASS", proc, timeout)
+        text = wait_serial(serial, "GUI|INPUT|IRQ|READY|PASS", proc, timeout)
         sock = read_qmp(port)
         buffer = b""
         greeting, buffer = qmp_read_line(sock, buffer)
         if "QMP" not in greeting:
             raise RuntimeError(f"invalid QMP greeting: {greeting}")
         _, buffer = qmp_execute(sock, buffer, "qmp_capabilities", request_id=1)
-        _, buffer = qmp_execute(sock, buffer, "human-monitor-command",
-                                {"command-line": f"screendump {qemu_path_arg(ppm)}"}, request_id=2)
-        if not ppm.is_file() or ppm.stat().st_size == 0:
-            raise RuntimeError("QEMU did not create the requested framebuffer capture")
-        width, height, pixels = parse_ppm(ppm)
+        initial_ppm = evidence / "gui-01-initial.ppm"
+        buffer = qmp_screendump(sock, buffer, initial_ppm, 2)
+        width, height, pixels = parse_ppm(initial_ppm)
         unique_sample = len(set(pixels[::max(3, len(pixels) // 65536)]))
         if width < 320 or height < 240 or unique_sample < 16:
             raise RuntimeError(f"framebuffer capture is blank/too small ({width}x{height}, sample={unique_sample})")
         required = ["M01|BOOT|PASS", "GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS",
-                    "GUI|DESKTOP|READY|PASS"]
+                    "GUI|DESKTOP|READY|PASS", "GUI|INPUT|IRQ|READY|PASS"]
         counts = {marker: text.count(marker) for marker in required}
         if any(count != 1 for count in counts.values()):
             raise RuntimeError(f"native GUI serial marker counts invalid: {counts}")
@@ -204,13 +238,65 @@ def qemu_gui(qemu: str, image: Path, serial: Path, ppm: Path,
         height_guest = marker_hex(text, "GUI|DISPLAY|HEIGHT|")
         stride = marker_hex(text, "GUI|DISPLAY|STRIDE_BYTES|")
         bpp = marker_hex(text, "GUI|DISPLAY|BYTES_PER_PIXEL|")
-        full = marker_hex(text, "GUI|RENDER|FULL_SCREEN_REPAINTS|")
-        damage = marker_hex(text, "GUI|RENDER|DAMAGE_REPAINTS|")
-        idle = marker_hex(text, "GUI|RENDER|IDLE_REPAINTS|")
         if (width_guest, height_guest) != (width, height) or stride < width * bpp or bpp != 3:
             raise RuntimeError("guest framebuffer metadata does not match QEMU screenshot")
-        if (full, damage, idle) != (1, 0, 0):
-            raise RuntimeError(f"unexpected native paint counts {(full, damage, idle)}")
+
+        # Settings is the topmost initial window. Drag its title from its center
+        # with real PS/2 relative packets, then require the guest's WM marker and
+        # a changed framebuffer rather than trusting QMP command acceptance.
+        usable_height = height - 40
+        title_x = (420 * width // 1024) + (360 * width // 1024) // 2
+        title_y = (220 * usable_height // 728) + 10
+        move_events = mouse_relative(title_x - width // 2, title_y - height // 2)
+        for event in move_events:
+            buffer = qmp_events(sock, buffer, [event], 3)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 4)
+        buffer = qmp_events(sock, buffer, mouse_relative(48, 36), 5)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 6)
+        text = wait_serial(serial, "GUI|WINDOW|MOVED|", proc, timeout)
+        moved_ppm = evidence / "gui-02-window-moved.ppm"
+        buffer = qmp_screendump(sock, buffer, moved_ppm, 7)
+        moved_width, moved_height, moved_pixels = parse_ppm(moved_ppm)
+        drag_difference = pixel_difference(pixels, moved_pixels)
+        if (moved_width, moved_height) != (width, height) or drag_difference < 100:
+            raise RuntimeError(f"window drag did not change the expected framebuffer ({drag_difference} pixels)")
+
+        # Tab + Enter activates the focused Settings theme control.
+        buffer = qmp_events(sock, buffer, [key_event("tab", True)], 8)
+        buffer = qmp_events(sock, buffer, [key_event("tab", False)], 9)
+        buffer = qmp_events(sock, buffer, [key_event("ret", True)], 10)
+        buffer = qmp_events(sock, buffer, [key_event("ret", False)], 11)
+        text = wait_serial(serial, "GUI|THEME|CHANGED|", proc, timeout)
+        theme_ppm = evidence / "gui-03-theme-changed.ppm"
+        buffer = qmp_screendump(sock, buffer, theme_ppm, 12)
+        _, _, theme_pixels = parse_ppm(theme_ppm)
+        theme_difference = pixel_difference(moved_pixels, theme_pixels)
+        if theme_difference < 100:
+            raise RuntimeError(f"theme input did not change the framebuffer ({theme_difference} pixels)")
+
+        # Open Start then Calculator using a second physical pointer click.
+        sx, sy = 54, height - 20
+        for event in mouse_relative(sx - title_x - 48, sy - title_y - 36):
+            buffer = qmp_events(sock, buffer, [event], 13)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 14)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 15)
+        text = wait_serial(serial, "GUI|START_MENU|OPEN|PASS", proc, timeout)
+        menu_y = height - 40 - 164
+        calc_y = menu_y + 6 + 30 + 14
+        for event in mouse_relative(0, calc_y - sy):
+            buffer = qmp_events(sock, buffer, [event], 16)
+        buffer = qmp_events(sock, buffer, [mouse_button(True)], 17)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 18)
+        text = wait_serial(serial, "GUI|APP|OPENED|", proc, timeout)
+        if not re.search(r"GUI\|APP\|OPENED\|0*3\r?\n", text):
+            raise RuntimeError("Start menu did not open the Calculator window")
+        if "GUI|INPUT|KEYBOARD|PASS" not in text or "GUI|INPUT|MOUSE|PASS" not in text:
+            raise RuntimeError("native keyboard and mouse IRQs were not both observed")
+        if "GUI|EVENT|DISPATCHED|PASS" not in text:
+            raise RuntimeError("native event dispatcher did not process decoded input")
+
+        final_ppm = evidence / "gui-04-calculator-open.ppm"
+        buffer = qmp_screendump(sock, buffer, final_ppm, 19)
         sock.sendall(b'{"execute":"quit","id":3}\r\n')
         sock.close(); sock = None
         try:
@@ -220,13 +306,18 @@ def qemu_gui(qemu: str, image: Path, serial: Path, ppm: Path,
             raise TimeoutError("QEMU did not exit after QMP quit")
         if code != 0:
             raise RuntimeError(f"QEMU returned {code} after QMP quit")
+        if code != 0:
+            raise RuntimeError(f"QEMU returned {code} after QMP quit")
         return {"command": command, "qmp_quit_exit_code": code, "timed_out": False,
                 "guest_framebuffer": {"width": width_guest, "height": height_guest,
                                       "stride_bytes": stride, "bytes_per_pixel": bpp},
                 "qemu_capture": {"width": width, "height": height,
-                                 "ppm_sha256": sha256(ppm), "ppm_bytes": ppm.stat().st_size,
+                                 "ppm_sha256": sha256(initial_ppm), "ppm_bytes": initial_ppm.stat().st_size,
                                  "sampled_unique_channel_values": unique_sample},
-                "paint_counts": {"full_screen": full, "damage": damage, "idle": idle},
+                "interactions": {"drag_changed_pixels": drag_difference,
+                                 "theme_changed_pixels": theme_difference,
+                                 "screenshots": {p.name: sha256(p) for p in
+                                                 (initial_ppm, moved_ppm, theme_ppm, final_ppm)}},
                 "marker_counts": counts, "serial_sha256": sha256(serial),
                 "serial_bytes": len(text), "exit_is_host_qmp_quit": True}
     finally:
@@ -255,9 +346,9 @@ def main() -> None:
                              EVIDENCE / "headless.qemu-stdout.log", EVIDENCE / "headless.qemu-stderr.log",
                              args.timeout)
     gui_build = run_build("gui", source_sha)
-    ppm_cache = CACHE / "gui-native.ppm"
-    gui = qemu_gui(qemu, Path(gui_build["artifact"]), EVIDENCE / "gui.serial.log", ppm_cache,
+    gui = qemu_gui(qemu, Path(gui_build["artifact"]), EVIDENCE / "gui.serial.log", EVIDENCE,
                    EVIDENCE / "gui.qemu-stdout.log", EVIDENCE / "gui.qemu-stderr.log", args.timeout)
+    ppm_cache = EVIDENCE / "gui-04-calculator-open.ppm"
     width, height, pixels = parse_ppm(ppm_cache)
     screenshot = EVIDENCE / "gui-desktop.png"
     write_png(screenshot, width, height, pixels)

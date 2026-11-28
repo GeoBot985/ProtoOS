@@ -1,16 +1,97 @@
-//! Feature-gated R6-style framebuffer adapter for the GUI experiment.
-//! This module is not a permanent display interface or a scheduler/input service.
+//! Feature-gated native GUI framebuffer and legacy PS/2 input experiment.
+//! IRQ, PIC and controller setup here are GUI-mode-only, not system contracts.
 use bootloader_api::info::{FrameBufferInfo, PixelFormat as BootPixelFormat};
-use core::arch::asm;
+use core::{
+    arch::{asm, global_asm},
+    sync::atomic::{AtomicBool, AtomicU32, Ordering},
+};
 use protoos_gui::{
+    desktop::{DesktopNotice, InteractiveDesktop},
+    event::Event,
+    geometry::Rect,
+    input::{InputDevice, InterruptQueue, Ps2Decoder, RawInput},
     renderer::{PixelFormat, Surface},
-    shell::{DesktopState, render_desktop},
-    theme::ThemeId,
 };
 
 const PAGE: u64 = 4096;
 const MAX_FRAMEBUFFER_BYTES: usize = 64 * 1024 * 1024;
+const IRQ_QUEUE_CAPACITY: usize = 256;
+const PIT_DIVISOR: u16 = 11_932; // approximately 10 Hz at 1,193,182 Hz
 static mut FRAMEBUFFER: Option<(u64, FrameBufferInfo)> = None;
+static INPUT: InterruptQueue<IRQ_QUEUE_CAPACITY> = InterruptQueue::new();
+static TICKS: AtomicU32 = AtomicU32::new(0);
+static KEYBOARD_SEEN: AtomicBool = AtomicBool::new(false);
+static MOUSE_SEEN: AtomicBool = AtomicBool::new(false);
+static DISPATCH_SEEN: AtomicBool = AtomicBool::new(false);
+
+#[repr(C, align(16))]
+struct FxState([u8; 512]);
+#[unsafe(no_mangle)]
+static mut GUI_IRQ_FXSTATE: FxState = FxState([0; 512]);
+
+global_asm!(
+    r#"
+.macro GUI_IRQ_ENTRY name, vector
+.global \name
+\name:
+    push 0
+    push \vector
+    jmp gui_irq_common
+.endm
+GUI_IRQ_ENTRY gui_irq0, 32
+GUI_IRQ_ENTRY gui_irq1, 33
+GUI_IRQ_ENTRY gui_irq12, 44
+
+.global gui_irq_common
+gui_irq_common:
+    cld
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push rbp
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+    fxsave64 [rip + GUI_IRQ_FXSTATE]
+    mov r12, rsp
+    and rsp, -16
+    mov edi, dword ptr [r12 + 120]
+    call gui_irq_dispatch
+    mov rsp, r12
+    fxrstor64 [rip + GUI_IRQ_FXSTATE]
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rbp
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 16
+    iretq
+"#
+);
+
+unsafe extern "C" {
+    fn gui_irq0();
+    fn gui_irq1();
+    fn gui_irq12();
+}
 
 pub fn capture_framebuffer(start: u64, info: FrameBufferInfo) {
     unsafe {
@@ -74,8 +155,8 @@ pub fn run(_kernel_root: u64) -> ! {
             None => fail("FRAMEBUFFER_PAGE_OVERFLOW"),
         }
     }
-    // The bootloader pointer is used only after its whole range, ownership and
-    // post-CR3 permissions were validated by the existing page-table path.
+
+    let screen = Rect::new(0, 0, info.width as u32, info.height as u32);
     let bytes = unsafe { core::slice::from_raw_parts_mut(start as *mut u8, info.byte_len) };
     let mut surface = match Surface::new(
         bytes,
@@ -87,39 +168,315 @@ pub fn run(_kernel_root: u64) -> ! {
         Ok(value) => value,
         Err(_) => fail("SURFACE_REJECTED"),
     };
-    let theme = if info.width >= 1024 && info.height >= 768 {
-        ThemeId::Blue
-    } else {
-        ThemeId::Classic
-    };
-    let stats = render_desktop(
-        &mut surface,
-        DesktopState {
-            theme,
-            ..DesktopState::default()
-        },
-    );
+    let mut desktop = InteractiveDesktop::new(screen);
+    desktop.set_task_active(true);
+    let mut decoder = Ps2Decoder::new(screen);
+    let initial_pointer = decoder.pointer();
+    desktop.handle(Event::PointerMove(initial_pointer));
+    if !desktop.compose(&mut surface) {
+        fail("INITIAL_COMPOSE_MISSING")
+    }
+
     crate::serial::hex("GUI|DISPLAY|WIDTH|", info.width as u64);
     crate::serial::hex("GUI|DISPLAY|HEIGHT|", info.height as u64);
     crate::serial::hex("GUI|DISPLAY|STRIDE_BYTES|", stride_bytes as u64);
     crate::serial::hex("GUI|DISPLAY|BYTES_PER_PIXEL|", info.bytes_per_pixel as u64);
     crate::serial::hex("GUI|DISPLAY|BUFFER_BYTES|", info.byte_len as u64);
-    crate::serial::hex(
-        "GUI|RENDER|FULL_SCREEN_REPAINTS|",
-        stats.full_screen_repaints as u64,
-    );
-    crate::serial::hex("GUI|RENDER|DAMAGE_REPAINTS|", stats.damage_repaints as u64);
-    crate::serial::hex("GUI|RENDER|IDLE_REPAINTS|", stats.idle_repaints as u64);
     crate::serial::line("GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS");
     crate::serial::line("GUI|DESKTOP|READY|PASS");
-    // This milestone has no native blocking input wait/event scheduler. Park the
-    // vCPU after the one-shot paint; hosted tests exercise event dispatch.
+
+    unsafe {
+        asm!("cli", options(nomem, nostack));
+        crate::arch::x86_64::exceptions::install_gui_irq_vectors();
+        if !initialize_ps2() {
+            fail("PS2_INITIALIZATION_FAILED")
+        }
+        remap_pic_and_mask_gui();
+        program_pit();
+        asm!("sti", options(nomem, nostack));
+    }
+    crate::serial::line("GUI|INPUT|IRQ|READY|PASS");
+    crate::serial::line("GUI|EVENT|DISPATCHER|READY|PASS");
+
     loop {
-        unsafe {
-            asm!("cli; hlt", options(nomem, nostack));
+        unsafe { asm!("cli", options(nomem, nostack)) };
+        let work_pending =
+            !INPUT.is_empty() || INPUT.overflow_pending() || TICKS.load(Ordering::Acquire) != 0;
+        if !work_pending {
+            // STI's interrupt shadow covers the following HLT, closing the
+            // check-to-sleep race without spinning or losing a wakeup.
+            unsafe { asm!("sti; hlt", options(nomem, nostack)) };
+            continue;
+        }
+        unsafe { asm!("sti", options(nomem, nostack)) };
+
+        if INPUT.take_overflow() {
+            unsafe { asm!("cli", options(nomem, nostack)) };
+            INPUT.discard_pending();
+            unsafe { asm!("sti", options(nomem, nostack)) };
+            for event in decoder.reset().events.into_iter().flatten() {
+                handle_event(event, &mut desktop, &mut surface);
+            }
+            crate::serial::hex(
+                "GUI|INPUT|QUEUE_OVERFLOW_RECOVERED|",
+                INPUT.dropped() as u64,
+            );
+        }
+
+        for _ in 0..128 {
+            let Some(raw) = INPUT.pop() else { break };
+            match raw.device {
+                InputDevice::Keyboard if !KEYBOARD_SEEN.swap(true, Ordering::AcqRel) => {
+                    crate::serial::line("GUI|INPUT|KEYBOARD|PASS")
+                }
+                InputDevice::Mouse if !MOUSE_SEEN.swap(true, Ordering::AcqRel) => {
+                    crate::serial::line("GUI|INPUT|MOUSE|PASS")
+                }
+                _ => {}
+            }
+            let batch = decoder.feed(raw);
+            for event in batch.events.into_iter().take(batch.len).flatten() {
+                if !DISPATCH_SEEN.swap(true, Ordering::AcqRel) {
+                    crate::serial::line("GUI|EVENT|DISPATCHED|PASS");
+                }
+                handle_event(event, &mut desktop, &mut surface);
+            }
+        }
+
+        let ticks = TICKS.swap(0, Ordering::AcqRel).min(4);
+        for _ in 0..ticks {
+            if let Some(DesktopNotice::WorkAdvanced(progress)) = desktop.advance_task_chunk() {
+                if desktop.compose(&mut surface) {
+                    if progress % 20 == 0 || progress == 100 {
+                        crate::serial::hex("GUI|WORK|PROGRESS|", progress as u64);
+                    }
+                }
+            }
+            if !desktop.task_active() {
+                mask_timer_irq();
+                crate::serial::line("GUI|WORK|COOPERATIVE|COMPLETE|PASS");
+                let stats = desktop.paint_stats();
+                crate::serial::hex(
+                    "GUI|RENDER|FULL_SCREEN_REPAINTS|",
+                    stats.full_screen_repaints as u64,
+                );
+                crate::serial::hex("GUI|RENDER|DAMAGE_REPAINTS|", stats.damage_repaints as u64);
+                crate::serial::hex("GUI|RENDER|IDLE_REPAINTS|", stats.idle_repaints as u64);
+                crate::serial::hex("GUI|RENDER|PIXELS_WRITTEN|", stats.pixels_written);
+                break;
+            }
         }
     }
 }
+
+fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Surface<'_>) {
+    let notice = desktop.handle(event);
+    if desktop.compose(surface) {
+        match notice {
+            Some(DesktopNotice::WindowMoved(id)) => {
+                crate::serial::hex("GUI|WINDOW|MOVED|", id.0 as u64)
+            }
+            Some(DesktopNotice::WindowFocused(id)) => {
+                crate::serial::hex("GUI|WINDOW|FOCUSED|", id.0 as u64)
+            }
+            Some(DesktopNotice::WindowClosed(id)) => {
+                crate::serial::hex("GUI|WINDOW|CLOSED|", id.0 as u64)
+            }
+            Some(DesktopNotice::ThemeChanged(theme)) => {
+                crate::serial::hex("GUI|THEME|CHANGED|", theme as u64)
+            }
+            Some(DesktopNotice::StartMenuOpened) => crate::serial::line("GUI|START_MENU|OPEN|PASS"),
+            Some(DesktopNotice::StartMenuClosed) => {
+                crate::serial::line("GUI|START_MENU|CLOSED|PASS")
+            }
+            Some(DesktopNotice::AppOpened(id)) => {
+                crate::serial::hex("GUI|APP|OPENED|", id.0 as u64)
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Called from the three GUI-only assembly interrupt entries. This routine is
+/// bounded, allocation-free and never touches GUI/window/framebuffer state.
+#[unsafe(no_mangle)]
+pub extern "C" fn gui_irq_dispatch(vector: u32) {
+    match vector {
+        32 => {
+            TICKS.fetch_add(1, Ordering::Release);
+            outb(0x20, 0x20);
+        }
+        33 | 44 => {
+            let status = inb(0x64);
+            if status & 1 != 0 {
+                let byte = inb(0x60);
+                let device = if vector == 44 {
+                    InputDevice::Mouse
+                } else {
+                    InputDevice::Keyboard
+                };
+                INPUT.push_from_irq(RawInput { device, byte });
+            }
+            if vector == 44 {
+                outb(0xa0, 0x20);
+            }
+            outb(0x20, 0x20);
+        }
+        _ => {}
+    }
+}
+
+fn remap_pic_and_mask_gui() {
+    outb(0x20, 0x11);
+    io_wait();
+    outb(0xa0, 0x11);
+    io_wait();
+    outb(0x21, 0x20);
+    io_wait();
+    outb(0xa1, 0x28);
+    io_wait();
+    outb(0x21, 0x04);
+    io_wait();
+    outb(0xa1, 0x02);
+    io_wait();
+    outb(0x21, 0x01);
+    io_wait();
+    outb(0xa1, 0x01);
+    io_wait();
+    outb(0x21, 0xf8); // IRQ0 timer, IRQ1 keyboard, IRQ2 cascade
+    outb(0xa1, 0xef); // IRQ12 mouse through slave IRQ4
+}
+
+fn program_pit() {
+    outb(0x43, 0x36); // channel 0, lo/hi, mode 3, binary
+    outb(0x40, PIT_DIVISOR as u8);
+    outb(0x40, (PIT_DIVISOR >> 8) as u8);
+}
+
+fn mask_timer_irq() {
+    let mask = inb(0x21);
+    outb(0x21, mask | 1);
+}
+
+fn initialize_ps2() -> bool {
+    if !wait_input_empty() {
+        return false;
+    }
+    outb(0x64, 0xad); // disable first port
+    if !wait_input_empty() {
+        return false;
+    }
+    outb(0x64, 0xa7); // disable second port
+    if !wait_input_empty() {
+        return false;
+    }
+    for _ in 0..100_000 {
+        if inb(0x64) & 1 == 0 {
+            break;
+        }
+        let _ = inb(0x60);
+    }
+    if inb(0x64) & 1 != 0 {
+        return false;
+    }
+    outb(0x64, 0x20);
+    if !wait_output_full() {
+        return false;
+    }
+    let config = inb(0x60);
+    if !wait_input_empty() {
+        return false;
+    }
+    outb(0x64, 0x60);
+    if !wait_input_empty() {
+        return false;
+    }
+    outb(0x60, (config | 0x03) & !0x30); // IRQ enable; both clocks on
+    if !wait_input_empty() {
+        return false;
+    }
+    outb(0x64, 0xae);
+    if !wait_input_empty() {
+        return false;
+    }
+    outb(0x64, 0xa8);
+    if !wait_input_empty() {
+        return false;
+    }
+    if !device_command(false, 0xf4) {
+        return false;
+    } // keyboard scanning
+    if !device_command(true, 0xf6) {
+        return false;
+    } // mouse defaults
+    if !device_command(true, 0xf4) {
+        return false;
+    } // mouse reporting
+    true
+}
+
+fn device_command(mouse: bool, command: u8) -> bool {
+    for _ in 0..3 {
+        if mouse {
+            if !wait_input_empty() {
+                return false;
+            }
+            outb(0x64, 0xd4);
+        }
+        if !wait_input_empty() {
+            return false;
+        }
+        outb(0x60, command);
+        if !wait_output_full() {
+            return false;
+        }
+        match inb(0x60) {
+            0xfa => return true,
+            0xfe => continue,
+            _ => return false,
+        }
+    }
+    false
+}
+
+fn wait_input_empty() -> bool {
+    for _ in 0..100_000 {
+        if inb(0x64) & 2 == 0 {
+            return true;
+        }
+        core::hint::spin_loop();
+    }
+    false
+}
+
+fn wait_output_full() -> bool {
+    for _ in 0..100_000 {
+        if inb(0x64) & 1 != 0 {
+            return true;
+        }
+        core::hint::spin_loop();
+    }
+    false
+}
+
+fn inb(port: u16) -> u8 {
+    let value: u8;
+    unsafe {
+        asm!("in al, dx", in("dx") port, out("al") value, options(nomem, nostack, preserves_flags));
+    }
+    value
+}
+
+fn outb(port: u16, value: u8) {
+    unsafe {
+        asm!("out dx, al", in("dx") port, in("al") value, options(nomem, nostack, preserves_flags));
+    }
+}
+
+fn io_wait() {
+    outb(0x80, 0);
+}
+
 fn fail(reason: &str) -> ! {
     crate::serial::line("GUI|FAIL|BEGIN");
     crate::serial::line(reason);
