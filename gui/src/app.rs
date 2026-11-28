@@ -39,6 +39,7 @@ pub enum AppError {
     TooManyWidgets,
     InvalidBounds,
     GeometryCapacity,
+    UnknownApplication,
 }
 
 /// Experimental retained view for the hosted prototypes. Fixed capacity avoids
