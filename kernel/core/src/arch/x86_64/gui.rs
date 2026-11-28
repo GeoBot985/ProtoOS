@@ -284,6 +284,9 @@ fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Su
             Some(DesktopNotice::WindowMoved(id)) => {
                 crate::serial::hex("GUI|WINDOW|MOVED|", id.0 as u64)
             }
+            Some(DesktopNotice::WindowResized(id)) => {
+                crate::serial::hex("GUI|WINDOW|RESIZED|", id.0 as u64)
+            }
             Some(DesktopNotice::WindowFocused(id)) => {
                 crate::serial::hex("GUI|WINDOW|FOCUSED|", id.0 as u64)
             }

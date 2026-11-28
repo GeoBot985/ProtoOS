@@ -834,6 +834,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # Select the long Architecture note, move focus to its viewport, and
         # verify scrolling emits a new state signal and changes the framebuffer.
         notes_resize_corner = (554, 434)
+        notes_before_resize = evidence / "gui-10-notes-before-resize.ppm"
+        buffer = qmp_screendump(sock, buffer, notes_before_resize, 615)
+        _, _, notes_before_resize_pixels = parse_ppm(notes_before_resize)
         notes_resize_offset = serial_offset(serial)
         buffer = qmp_move_pointer(sock, buffer, (218, 239), notes_resize_corner, 620)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 630)
@@ -841,8 +844,14 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             buffer = qmp_events(sock, buffer, event_group, 631)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 632)
         text = wait_serial_after(serial, "GUI|WINDOW|RESIZED|0000000000000106", notes_resize_offset, proc, timeout)
+        notes_after_resize = evidence / "gui-11-notes-after-resize.ppm"
+        buffer = qmp_screendump(sock, buffer, notes_after_resize, 633)
+        _, _, notes_after_resize_pixels = parse_ppm(notes_after_resize)
+        notes_resize_difference = pixel_difference(notes_before_resize_pixels, notes_after_resize_pixels)
+        if notes_resize_difference < 100:
+            raise RuntimeError(f"Notes Viewer resize did not change the framebuffer ({notes_resize_difference} pixels)")
         notes_scroll_before = evidence / "gui-10-notes-before-scroll.ppm"
-        buffer = qmp_screendump(sock, buffer, notes_scroll_before, 620)
+        buffer = qmp_screendump(sock, buffer, notes_scroll_before, 634)
         _, _, notes_before_pixels = parse_ppm(notes_scroll_before)
         buffer = qmp_events(sock, buffer, [key_event("tab", True)], 640)
         buffer = qmp_events(sock, buffer, [key_event("tab", False)], 641)
@@ -859,7 +868,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         notes_scroll_difference = pixel_difference(notes_before_pixels, notes_after_pixels)
         if notes_scroll_difference < 100:
             raise RuntimeError(f"Notes Viewer scrolling did not change the framebuffer ({notes_scroll_difference} pixels)")
-        additional_ppms.extend((notes_scroll_before, notes_scroll_after))
+        additional_ppms.extend((notes_before_resize, notes_after_resize, notes_scroll_before, notes_scroll_after))
 
         # Launch a second Notes Viewer from the registry and close each one
         # independently. The first must remain available after the second closes.
@@ -884,6 +893,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             "first_and_second_instances": True,
             "mouse_selection": {"index": 1, "signal": "application 7, code 10"},
             "keyboard_navigation": True,
+            "resize_framebuffer_difference_pixels": notes_resize_difference,
             "scroll_signal": notes_signals[-1][3],
             "scroll_framebuffer_difference_pixels": notes_scroll_difference,
             "both_instances_closed_independently": True,
