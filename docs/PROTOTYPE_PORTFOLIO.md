@@ -24,8 +24,21 @@ Wine is a reference implementation and potential selective source-code donor. We
 | **Device Host** | How should discovery, events, interrupts, DMA and shutdown be represented, without premature kernel placement? | Simulated or selected physical device trace with lifecycle/failure checks | **PROPOSED** |
 | **Portability Host** (E-03) | What behaviours can remain platform-independent and what must remain hardware-specific? | Compare bounded logic/adapters on two real host/CPU targets; QEMU guest boot only if separately approved | **PROPOSED** |
 | **Power Host** (E-04) | Can event-driven behaviour reduce wakeups while meeting deadlines? | Repeatable baseline and intervention with wakeup counts and latency/deadline checks | **PROPOSED** |
+| **Engineering observability** (future DBG-01) | Can ProtoOS expose meaningful internal activity without compromising responsiveness, isolation or resource limits? | Later experiment: bounded structured trace events for GUI/input/window/runtime/rendering, an optional translucent desktop overlay, filtering/pause, and optional serial output; measure overhead and dropped events | **DEFERRED — idea recorded, not authorised** |
 
 The list is not exhaustive and the order is not fixed. **A candidate is not a commitment to implement a complete subsystem.** A prototype is finished once its architectural question is answered sufficiently, or a material blocker/failure is documented. Avoid adding features simply to make the demonstration more impressive.
+
+## Deferred concept — DBG-01 Engineer Overlay and Structured Trace
+
+**Status: deferred roadmap concept; not authorised for implementation.** Continue the active GUI-04 programme without incorporating instrumentation into its acceptance gates.
+
+Envision a small, optional, semi-transparent corner window offering a live engineering view into the system's internal operations. Start with concise, structured events for hardware input decoding, window focus and lifecycle, application-instance dispatch, widget actions, damage/repaint, scheduling and filesystem operations where those components actually exist. The same bounded event source could support serial output, diagnostics, replay analysis and future architecture visualisations.
+
+A future feasibility specification should evaluate: static trace-event schema and versioning without prematurely freezing an ABI; fixed-capacity ring buffering and drop counters; timestamping and event ordering; producer overhead, interrupt safety, privacy and access policy; an event-driven overlay that does not generate self-sustaining repaint/trace loops; filters, pause and compact/expanded modes; disabled-by-default release behavior and reproducible native QEMU measurement.
+
+**Instruction-level machine-code tracing is a separate later investigation.** It may require emulator/debugger facilities or hardware tracing; logging every CPU instruction is neither implied nor required by DBG-01. No promise of full instruction coverage or negligible overhead is made.
+
+**Activation gate:** Revisit after the GUI runtime, compositor, input pipeline and relevant resource/event contracts are stable and observable. Any code, interface or architecture decision requires a separate owner-approved spec. This entry does not change GUI-04 scope, current priorities, approved architectural decisions or open questions.
 
 ## Prototype dossier (copy for an authorised experiment)
 
