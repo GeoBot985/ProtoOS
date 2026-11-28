@@ -881,7 +881,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, notes_second_menu_y), 680)
         text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000107", notes_second_open, proc, timeout)
         notes_second_close = (210 + min(380, width - 32) - 15, 190 + 13)
-        notes_first_close = (186 + min(380, width - 32) - 15, 166 + 13)
+        # The resize drag's fixed x-coordinate leaves this first window 12 px
+        # narrower than its initial 380 px width.
+        notes_first_close = (186 + min(368, width - 32) - 15, 166 + 13)
         notes_close_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (54, notes_second_menu_y), notes_second_close, 690)
         text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", notes_close_offset, proc, timeout)
