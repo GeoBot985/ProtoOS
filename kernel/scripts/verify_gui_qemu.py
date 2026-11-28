@@ -1063,6 +1063,63 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         if queue_metrics["dropped"] != 0 or queue_metrics["events_processed"] == 0:
             raise RuntimeError(f"native input queue metrics are invalid: {queue_metrics}")
 
+        # Leave a reviewable multi-application desktop after the acceptance
+        # lifecycle checks: Calculator 0x103 is still open; add an Editor and
+        # Notes Viewer, then capture both built-in themes with Notes focused.
+        demo_start_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, notes_first_close, (sx, sy), 710)
+        text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", demo_start_offset, proc, timeout)
+        demo_menu_top = height - 40 - (14 + 7 * 30)
+        demo_editor_menu_y = demo_menu_top + 6 + 2 * 30 + 14
+        demo_editor_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (sx, sy), (54, demo_editor_menu_y), 720)
+        text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000108", demo_editor_offset, proc, timeout)
+        demo_editor_bounds = wait_app_bounds(serial, 0x108, proc, timeout)
+
+        demo_notes_start_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (54, demo_editor_menu_y), (sx, sy), 730)
+        text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", demo_notes_start_offset, proc, timeout)
+        demo_notes_menu_y = demo_menu_top + 6 + 6 * 30 + 14
+        demo_notes_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (sx, sy), (54, demo_notes_menu_y), 740)
+        text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000109", demo_notes_offset, proc, timeout)
+        demo_notes_bounds = wait_app_bounds(serial, 0x109, proc, timeout)
+        demo_blue_ppm = evidence / "gui-05-desktop-blue.ppm"
+        buffer = qmp_screendump(sock, buffer, demo_blue_ppm, 750)
+        additional_ppms.append(demo_blue_ppm)
+
+        demo_theme_start_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (54, demo_notes_menu_y), (sx, sy), 760)
+        text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", demo_theme_start_offset, proc, timeout)
+        demo_appearance_y = demo_menu_top + 6 + 3 * 30 + 14
+        demo_settings_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (sx, sy), (54, demo_appearance_y), 770)
+        text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000002", demo_settings_offset, proc, timeout)
+        demo_theme_offset = serial_offset(serial)
+        for key_id, request_id in (("tab", 780), ("ret", 782)):
+            buffer = qmp_events(sock, buffer, [key_event(key_id, True)], request_id)
+            buffer = qmp_events(sock, buffer, [key_event(key_id, False)], request_id + 1)
+        text = wait_serial_after(serial, "GUI|THEME|CHANGED|", demo_theme_offset, proc, timeout)
+        demo_alternate_theme_id = last_marker_hex(text, "GUI|THEME|CHANGED|")
+        if demo_alternate_theme_id != 0:
+            raise RuntimeError(f"GUI-05 alternate-theme sample expected Classic (0), got {demo_alternate_theme_id}")
+        demo_notes_title = (demo_notes_bounds[0] + 100, demo_notes_bounds[1] + 13)
+        demo_focus_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (54, demo_appearance_y), demo_notes_title, 790)
+        text = wait_serial_after(serial, "GUI|WINDOW|FOCUSED|0000000000000109", demo_focus_offset, proc, timeout)
+        demo_classic_ppm = evidence / "gui-05-desktop-classic.ppm"
+        buffer = qmp_screendump(sock, buffer, demo_classic_ppm, 800)
+        additional_ppms.append(demo_classic_ppm)
+        demo_acceptance = {
+            "open_windows": ["Calculator 0x103", "Text Editor 0x108", "Notes Viewer 0x109"],
+            "bounds": {"editor": demo_editor_bounds, "notes": demo_notes_bounds},
+            "focused_window": "0x109",
+            "blue_theme_id": notes_theme_id,
+            "alternate_theme_id": demo_alternate_theme_id,
+            "screenshots": [demo_blue_ppm.with_suffix(".png").name,
+                             demo_classic_ppm.with_suffix(".png").name],
+        }
+
         final_ppm = evidence / "gui-09-final-desktop.ppm"
         buffer = qmp_screendump(sock, buffer, final_ppm, 29)
         sock.sendall(b'{"execute":"quit","id":3}\r\n')
@@ -1100,6 +1157,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                                  "cooperative_interleaving": cooperative_interleaving,
                                  "input_queue": queue_metrics,
                                  "memory": memory_metrics,
+                                 "gui05_sample_scene": demo_acceptance,
                                  "screenshots": screenshot_hashes,
                                  "closed_screenshot": final_ppm.with_suffix(".png").name},
                 "final_screenshot": {"path": final_ppm.with_suffix(".png").name,
@@ -1157,6 +1215,7 @@ def main() -> None:
                     "Open Start, select Counter, click Increment, and require exactly one GUI|APP|COUNTER|VALUE|1 marker.",
                     "Click Start, select Calculator, and require GUI|APP|OPENED|3.",
                     "Minimize Calculator, restore it from its taskbar button, then close it; require matching guest markers.",
+                    "Open Calculator, Text Editor and Notes Viewer together; capture Blue and Classic scenes with Notes focused.",
                     "Validate final damage/input/memory counters; quit QEMU through QMP.",
                 ],
                 "builds": ["python kernel/scripts/build.py --mode baseline",
