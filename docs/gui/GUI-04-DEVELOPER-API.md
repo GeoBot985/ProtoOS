@@ -41,3 +41,7 @@ See `GUI-04-RUNTIME-DESIGN.md` for baseline analysis, `GUI-04B-INTEGRATION-DESIG
 ## GUI-04D stress coverage
 
 The 21 app-instance capacity is the remaining bounded window capacity after shell-owned windows. The GUI-04D host stress test fills every slot across all four registered app types, rejects one additional launch, and then runs 100 heterogeneous create/close cycles. Every cycle saturates the eight-event per-instance queue, checks overflow, closes with queued events pending, rejects stale generation handles, and verifies reused slots start with an empty queue and new generation. This is verification of the existing experimental runtime; it does not establish a permanent app ABI or plugin mechanism.
+
+## GUI-05 usability additions
+
+The reusable `TextViewport` now wraps at whitespace when practical, preserves hard line breaks (including blank trailing lines), and splits only overlong words at Unicode scalar boundaries. Its borrowed text, fixed-capacity state and scroll clamping remain bounded. The shell renders the focused taskbar item using the existing focused theme state. New application windows choose the least-overlapping position among a fixed candidate set, with deterministic tie-breaking; the window manager still owns final bounds, focus, stacking and clipping. These are implementation details of this GUI experiment, not new application API/ABI or architecture contracts. See `GUI-05-DESIGN.md` and `GUI-05-IMPLEMENTATION-REPORT.md`.

@@ -1,6 +1,6 @@
 # ProtoOS GUI-04 — Unified Application Runtime
 
-**Status:** GUI-04B and GUI-04C are preserved on their stacked review branches; GUI-04D acceptance passed at tested source `f7bdc9a52ff95f1fa4a6567f45169a722651ea44` on `codex/gui-04d-acceptance`. See [`GUI-04D-ACCEPTANCE-REPORT.md`](GUI-04D-ACCEPTANCE-REPORT.md) and its source-attributed evidence. All changes remain unmerged pending independent review.
+**Status:** GUI-04B through GUI-04D acceptance is complete on the preserved stacked review branches. GUI-04D passed at tested source `f7bdc9a52ff95f1fa4a6567f45169a722651ea44` on `codex/gui-04d-acceptance`. See [`GUI-04D-ACCEPTANCE-REPORT.md`](GUI-04D-ACCEPTANCE-REPORT.md) and its source-attributed evidence. All changes remain unmerged pending independent review.
 **Implementation branch:** `codex/gui-04b-native-runtime`
 **GUI-04A reviewed base:** `c4484ad5c5258808b76ac42df808de5ae072c071`
 **GUI-03 integration baseline:** `3202f593de7e75c926844bb9a925182b668bda8e`
@@ -74,3 +74,5 @@ This work respects AD-002, AD-003, AD-004, AD-008, AD-010, AD-014, and AD-015. O
 ## GUI-04D acceptance closeout
 
 The GUI-04B/04C reports above preserve their original tested commit attribution. GUI-04D adds only the heterogeneous 21-slot, 100-cycle stress-test strengthening in `gui/src/desktop.rs`; complete GUI, headless, shared regression, resource and local Windows/QEMU evidence is attributed to `f7bdc9a52ff95f1fa4a6567f45169a722651ea44` in [`GUI-04D-ACCEPTANCE-REPORT.md`](GUI-04D-ACCEPTANCE-REPORT.md). This native experiment does not claim Ubuntu/QEMU 8.2.2 equivalence. No architecture contract changed, and `main` remains untouched.
+
+GUI-04 is complete through GUI-04D. The follow-on bounded desktop usability work is recorded separately in [`GUI-05-IMPLEMENTATION-REPORT.md`](GUI-05-IMPLEMENTATION-REPORT.md), tested at `346595f00418a4232215c422ff89e87b1bb40c4c`; it does not change the historical GUI-04 source attributions above.
