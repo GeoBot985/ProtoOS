@@ -1,6 +1,6 @@
 import unittest
 
-from verify_gui_qemu import serial_marker_line_ready
+from verify_gui_qemu import serial_marker_count_ready, serial_marker_line_ready
 
 
 class SerialMarkerReadinessTests(unittest.TestCase):
@@ -28,6 +28,12 @@ class SerialMarkerReadinessTests(unittest.TestCase):
                 1,
             )
         )
+
+    def test_marker_count_ignores_partial_lines(self):
+        marker = "GUI|WINDOW|RESIZED|"
+        text = marker + "0000000000000106\n" + marker + "0000000000000106"
+        self.assertEqual(serial_marker_count_ready(text, marker, 0), 1)
+        self.assertEqual(serial_marker_count_ready(text + "\n", marker, 0), 2)
 
 
 if __name__ == "__main__":

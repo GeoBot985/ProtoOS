@@ -93,12 +93,21 @@ def serial_marker_line_ready(text: str, marker: str, offset: int) -> bool:
     return "\n" in tail[marker_start + len(marker):]
 
 
+def serial_marker_count_ready(text: str, marker: str, offset: int) -> int:
+    tail = text[offset:]
+    return sum(
+        1
+        for match in re.finditer(re.escape(marker), tail)
+        if "\n" in tail[match.end():]
+    )
+
+
 def wait_marker_count_after(path: Path, marker: str, offset: int, count: int,
                             process: subprocess.Popen, timeout: float) -> str:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
-        if text[offset:].count(marker) >= count:
+        if serial_marker_count_ready(text, marker, offset) >= count:
             return text
         if process.poll() is not None:
             raise RuntimeError(f"QEMU exited before {count} new {marker!r} markers with status {process.returncode}")
@@ -913,6 +922,26 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # narrower than its initial 380 px width.
         notes_first_close = (186 + min(368, width - 32) - 15, 166 + 13)
 
+        notes_second_taskbar = (112 + 5 * 116 + 56, height - 20)
+        notes_minimize = (210 + min(380, width - 32) - 59, 190 + 13)
+        notes_minimize_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (54, notes_second_menu_y), notes_minimize, 681)
+        text = wait_serial_after(
+            serial, "GUI|WINDOW|MINIMIZED|0000000000000107", notes_minimize_offset, proc, timeout
+        )
+        require_window_marker(text, "MINIMIZED", 0x107)
+        notes_minimized_ppm = evidence / "gui-14-notes-minimized.ppm"
+        buffer = qmp_screendump(sock, buffer, notes_minimized_ppm, 682)
+        notes_restore_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, notes_minimize, notes_second_taskbar, 683)
+        text = wait_serial_after(
+            serial, "GUI|WINDOW|RESTORED|0000000000000107", notes_restore_offset, proc, timeout
+        )
+        require_window_marker(text, "RESTORED", 0x107)
+        notes_restored_ppm = evidence / "gui-15-notes-restored.ppm"
+        buffer = qmp_screendump(sock, buffer, notes_restored_ppm, 684)
+        additional_ppms.extend((notes_minimized_ppm, notes_restored_ppm))
+
         # Switch the shared shell theme while both Notes instances are open,
         # then focus the second instance and compare its real framebuffer.
         notes_theme_before = evidence / "gui-12-notes-theme-before.ppm"
@@ -934,10 +963,11 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         notes_theme_id = last_marker_hex(text, "GUI|THEME|CHANGED|")
         if notes_theme_id != 1:
             raise RuntimeError(f"Notes Viewer alternate-theme check expected Blue (1), got {notes_theme_id}")
-        notes2_taskbar = (112 + 5 * 116 + 56, height - 20)
         notes_focus_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, (54, appearance_y), notes2_taskbar, 688)
-        text = wait_serial_after(serial, "GUI|WINDOW|RESTORED|0000000000000107", notes_focus_offset, proc, timeout)
+        notes_title = (310, 190 + 13)
+        buffer = qmp_click_at(sock, buffer, (54, appearance_y), notes_title, 688)
+        text = wait_serial_after(serial, "GUI|WINDOW|FOCUSED|0000000000000107", notes_focus_offset, proc, timeout)
+        require_window_marker(text, "FOCUSED", 0x107)
         notes_theme_after = evidence / "gui-13-notes-theme-after.ppm"
         buffer = qmp_screendump(sock, buffer, notes_theme_after, 689)
         _, _, notes_theme_after_pixels = parse_ppm(notes_theme_after)
@@ -947,7 +977,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         additional_ppms.extend((notes_theme_before, notes_theme_after))
 
         notes_close_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, notes2_taskbar, notes_second_close, 690)
+        buffer = qmp_click_at(sock, buffer, notes_title, notes_second_close, 690)
         text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", notes_close_offset, proc, timeout)
         notes_first_close_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, notes_second_close, notes_first_close, 700)
@@ -966,6 +996,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             "scroll_signal": notes_signals[-1][3],
             "scroll_framebuffer_difference_pixels": notes_scroll_difference,
             "both_instances_closed_independently": True,
+            "minimize_restore": True,
             "menu_registry_launch": True,
         }
 
