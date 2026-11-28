@@ -3,9 +3,14 @@
 //! events; it does not create a native Windows/Linux window or define an OS ABI.
 use crate::{
     app::{Action, AppError, Application, Widget},
+    applications::ApplicationDefinition,
     event::Event,
     geometry::Rect,
     renderer::{PixelFormat, Surface},
+    runtime::{
+        ApplicationCapabilities, ApplicationFailure, ApplicationOutcome, ApplicationRuntime,
+        RuntimeApplication, RuntimeDefinition, RuntimeError,
+    },
     theme::Theme,
     window::{
         DisplayBounds, GeometryPolicy, GeometryStore, WindowKey, WindowPlacement, WindowState,
@@ -13,6 +18,47 @@ use crate::{
 };
 
 const WIDGETS: usize = 8;
+const HOSTED_APPLICATION_ID: u16 = u16::MAX;
+const HOSTED_APPLICATION_DEFINITION: ApplicationDefinition = ApplicationDefinition {
+    id: HOSTED_APPLICATION_ID,
+    identity: "org.protoos.hosted-runner",
+    title: "ProtoOS Hosted Application",
+    menu_label: "Hosted Application",
+};
+
+struct HostedApplication<'a> {
+    view: Application<'a, WIDGETS>,
+}
+
+impl RuntimeApplication for HostedApplication<'_> {
+    fn handle_event(
+        &mut self,
+        event: Event,
+        theme: Theme,
+    ) -> Result<ApplicationOutcome, ApplicationFailure> {
+        let action = self.view.handle(event, theme);
+        let view_invalidated = self.view.take_redraw();
+        Ok(ApplicationOutcome {
+            state_changed: action.is_some(),
+            view_invalidated,
+            title_changed: None,
+            close_requested: action == Some(Action::CloseRequested),
+            action,
+        })
+    }
+
+    fn set_content_bounds(&mut self, bounds: Rect) {
+        self.view.set_bounds(bounds);
+    }
+
+    fn render_content(&self, surface: &mut Surface<'_>, _bounds: Rect, theme: Theme) {
+        self.view.render(surface, theme);
+    }
+
+    fn bounds(&self) -> Rect {
+        self.view.bounds
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AppAction {
@@ -196,6 +242,28 @@ impl<'a> App<'a> {
             }
         }
 
+        let runtime_definition = crate::applications::BUILTIN_APPLICATIONS
+            .iter()
+            .copied()
+            .find(|definition| definition.identity == self.identity)
+            .unwrap_or(HOSTED_APPLICATION_DEFINITION);
+        let runtime_application_id = runtime_definition.id;
+        let mut runtime = ApplicationRuntime::<HostedApplication<'a>, 1, 1, 1>::new();
+        runtime
+            .register(RuntimeDefinition::externally_constructed(
+                runtime_definition,
+                ApplicationCapabilities::INPUT
+                    .union(ApplicationCapabilities::RENDER_CONTENT)
+                    .union(ApplicationCapabilities::REQUEST_CLOSE),
+            ))
+            .map_err(map_runtime_error)?;
+        let instance = runtime
+            .create_instance_with(
+                runtime_application_id,
+                HostedApplication { view: application },
+            )
+            .map_err(map_runtime_error)?;
+
         let mut pixels = vec![0u8; bounds.width as usize * bounds.height as usize * 3];
         let mut actions = [None; WIDGETS];
         let mut action_count = 0;
@@ -211,11 +279,30 @@ impl<'a> App<'a> {
                 PixelFormat::Rgb888,
             )
             .map_err(|_| AppError::InvalidBounds)?;
-            application.render(&mut surface, Theme::CLASSIC);
+            runtime
+                .render_content(
+                    instance,
+                    &mut surface,
+                    runtime
+                        .application(instance)
+                        .map_err(map_runtime_error)?
+                        .bounds(),
+                    Theme::CLASSIC,
+                )
+                .map_err(map_runtime_error)?;
             redraws += 1;
             for event in events {
                 events_processed = events_processed.saturating_add(1);
-                if let Some(action) = application.handle(event, Theme::CLASSIC) {
+                runtime
+                    .post_event(instance, event)
+                    .map_err(map_runtime_error)?;
+                let Some(dispatch) = runtime
+                    .dispatch_next(instance, Theme::CLASSIC)
+                    .map_err(map_runtime_error)?
+                else {
+                    continue;
+                };
+                if let Some(action) = dispatch.outcome.action {
                     let semantic = match action {
                         Action::Activate(id) => self.actions.get(id as usize).copied().flatten(),
                         Action::CloseRequested => Some(AppAction::Quit),
@@ -228,13 +315,21 @@ impl<'a> App<'a> {
                         }
                     }
                 }
-                final_bounds = application.bounds;
-                if application.take_redraw() {
-                    application.render(&mut surface, Theme::CLASSIC);
+                final_bounds = runtime
+                    .application(instance)
+                    .map_err(map_runtime_error)?
+                    .bounds();
+                if dispatch.outcome.view_invalidated {
+                    runtime
+                        .render_content(instance, &mut surface, final_bounds, Theme::CLASSIC)
+                        .map_err(map_runtime_error)?;
                     redraws += 1;
                 }
             }
         }
+        runtime
+            .close_instance(instance)
+            .map_err(map_runtime_error)?;
         let frame_checksum = pixels.iter().fold(0xcbf29ce484222325u64, |hash, byte| {
             (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3)
         });
@@ -250,6 +345,10 @@ impl<'a> App<'a> {
             final_bounds,
         })
     }
+}
+
+fn map_runtime_error(_error: RuntimeError) -> AppError {
+    AppError::RuntimeFailure
 }
 
 /// Temporary in-memory hosted window state. It models application/role geometry

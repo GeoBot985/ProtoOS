@@ -40,6 +40,7 @@ pub enum AppError {
     InvalidBounds,
     GeometryCapacity,
     UnknownApplication,
+    RuntimeFailure,
 }
 
 /// Experimental retained view for the hosted prototypes. Fixed capacity avoids

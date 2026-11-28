@@ -5,6 +5,7 @@ use crate::{
     event::Event,
     geometry::{Point, Rect},
     renderer::Surface,
+    runtime::{ApplicationFailure, ApplicationOutcome, RuntimeApplication},
     theme::Theme,
 };
 
@@ -203,6 +204,44 @@ impl CounterApplication {
     }
     pub fn activate(&mut self, position: Point, pressed: bool, theme: Theme) -> Option<Action> {
         self.handle(Event::PointerButton { position, pressed }, theme)
+    }
+}
+
+impl RuntimeApplication for CounterApplication {
+    fn handle_event(
+        &mut self,
+        event: Event,
+        theme: Theme,
+    ) -> Result<ApplicationOutcome, ApplicationFailure> {
+        let value_before = self.value;
+        let action = self.handle(event, theme);
+        let view_invalidated = self.view.take_redraw();
+        if action == Some(Action::CloseRequested) {
+            return Ok(ApplicationOutcome {
+                view_invalidated,
+                action,
+                ..ApplicationOutcome::request_close()
+            });
+        }
+        Ok(ApplicationOutcome {
+            state_changed: value_before != self.value,
+            view_invalidated,
+            title_changed: None,
+            close_requested: false,
+            action,
+        })
+    }
+
+    fn set_content_bounds(&mut self, bounds: Rect) {
+        self.set_bounds(bounds);
+    }
+
+    fn render_content(&self, surface: &mut Surface<'_>, bounds: Rect, theme: Theme) {
+        CounterApplication::render_content(self, surface, bounds, theme);
+    }
+
+    fn bounds(&self) -> Rect {
+        self.view.bounds
     }
 }
 
