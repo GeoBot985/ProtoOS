@@ -1084,12 +1084,27 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, demo_notes_menu_y), 740)
         text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000109", demo_notes_offset, proc, timeout)
         demo_notes_bounds = wait_app_bounds(serial, 0x109, proc, timeout)
+        demo_notes_title = (demo_notes_bounds[0] + 100, demo_notes_bounds[1] + 13)
+
+        # Minimize the Welcome, Settings and leftover Counter demo windows so
+        # the sample frames keep their attention on the three target apps.
+        demo_pointer = (54, demo_notes_menu_y)
+        demo_taskbar_y = height - 20
+        for taskbar_x in (516, 168, 284):
+            target = (taskbar_x, demo_taskbar_y)
+            buffer = qmp_click_at(sock, buffer, demo_pointer, target, 750 + taskbar_x)
+            buffer = qmp_click_at(sock, buffer, target, target, 751 + taskbar_x)
+            demo_pointer = target
+        demo_focus_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, demo_pointer, demo_notes_title, 780)
+        text = wait_serial_after(serial, "GUI|WINDOW|FOCUSED|0000000000000109", demo_focus_offset, proc, timeout)
+
         demo_blue_ppm = evidence / "gui-05-desktop-blue.ppm"
         buffer = qmp_screendump(sock, buffer, demo_blue_ppm, 750)
         additional_ppms.append(demo_blue_ppm)
 
         demo_theme_start_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, (54, demo_notes_menu_y), (sx, sy), 760)
+        buffer = qmp_click_at(sock, buffer, demo_notes_title, (sx, sy), 760)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", demo_theme_start_offset, proc, timeout)
         demo_appearance_y = demo_menu_top + 6 + 3 * 30 + 14
         demo_settings_offset = serial_offset(serial)
@@ -1103,9 +1118,10 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         demo_alternate_theme_id = last_marker_hex(text, "GUI|THEME|CHANGED|")
         if demo_alternate_theme_id != 0:
             raise RuntimeError(f"GUI-05 alternate-theme sample expected Classic (0), got {demo_alternate_theme_id}")
-        demo_notes_title = (demo_notes_bounds[0] + 100, demo_notes_bounds[1] + 13)
+        demo_settings_taskbar = (284, height - 20)
+        buffer = qmp_click_at(sock, buffer, (54, demo_appearance_y), demo_settings_taskbar, 790)
         demo_focus_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, (54, demo_appearance_y), demo_notes_title, 790)
+        buffer = qmp_click_at(sock, buffer, demo_settings_taskbar, demo_notes_title, 792)
         text = wait_serial_after(serial, "GUI|WINDOW|FOCUSED|0000000000000109", demo_focus_offset, proc, timeout)
         demo_classic_ppm = evidence / "gui-05-desktop-classic.ppm"
         buffer = qmp_screendump(sock, buffer, demo_classic_ppm, 800)
