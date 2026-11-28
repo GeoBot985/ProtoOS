@@ -213,6 +213,16 @@ struct InstanceSlot<S, const Q: usize> {
     instance: Option<RunningInstance<S, Q>>,
 }
 
+impl<S, const Q: usize> InstanceSlot<S, Q> {
+    const fn empty() -> Self {
+        Self {
+            generation: 0,
+            retired: false,
+            instance: None,
+        }
+    }
+}
+
 /// Fixed-capacity application registration, instance ownership, association
 /// and event dispatch. `S` is application-defined state; the runtime has no
 /// knowledge of any specific application.
@@ -228,11 +238,7 @@ impl<S: RuntimeApplication, const D: usize, const I: usize, const Q: usize>
     pub fn new() -> Self {
         Self {
             definitions: [None; D],
-            slots: core::array::from_fn(|_| InstanceSlot {
-                generation: 0,
-                retired: false,
-                instance: None,
-            }),
+            slots: [const { InstanceSlot::empty() }; I],
         }
     }
 
