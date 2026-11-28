@@ -1161,6 +1161,7 @@ fn draw_cursor(surface: &mut Surface<'_>, p: Point, theme: Theme) {
 mod tests {
     use super::*;
     use crate::renderer::{PixelFormat, Surface};
+    use crate::runtime::RuntimeApplication;
     #[test]
     fn desktop_window_manager_drives_drag_focus_close_damage_and_theme() {
         let screen = Rect::new(0, 0, 640, 480);
@@ -1409,10 +1410,14 @@ mod tests {
         });
         let resized = desktop.windows.get(second).unwrap().bounds;
         assert!(resized.height < original.height);
-        match desktop.runtime.application(second_instance).unwrap() {
-            NativeApplication::Notes(notes) => assert_eq!(notes.bounds, resized),
-            _ => panic!("Notes Viewer instance changed type"),
-        }
+        assert_eq!(
+            desktop
+                .runtime
+                .application(second_instance)
+                .unwrap()
+                .bounds(),
+            resized
+        );
     }
 
     #[test]
