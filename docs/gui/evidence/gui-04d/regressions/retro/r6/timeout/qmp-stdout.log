@@ -1,0 +1,3 @@
+{"QMP": {"version": {"qemu": {"micro": 0, "minor": 1, "major": 11}, "package": "v11.1.0-12130-ge470268ff4"}, "capabilities": []}}
+{"return": {}, "id": 1}
+{"timestamp": {"seconds": 1795904037, "microseconds": 923147}, "event": "SHUTDOWN", "data": {"guest": true, "reason": "guest-shutdown"}}

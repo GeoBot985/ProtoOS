@@ -1,0 +1,779 @@
+{
+  "build_command": "python3 kernel/scripts/build.py (locked cargo -Z bindeps build)",
+  "build_exit_code": 0,
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "guest": {
+    "acceleration": "tcg,thread=single",
+    "cpu": "qemu64",
+    "cpus": 1,
+    "machine": "pc-i440fx-8.2",
+    "ram": "256M"
+  },
+  "host_test_command": "rustc --edition 2024 --test kernel/tests/m02_frames_host.rs; python3 -m unittest discover -s kernel/tests -v",
+  "host_test_result": "PASS",
+  "image_bytes": 2589696,
+  "image_sha256": "d5bb7bca6a9efd4c00d26d4f79a5167e03193a5ded394b8f596c7886d32e286a",
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "result": "PASS",
+  "runs": [
+    {
+      "allocated_frame_eligible": true,
+      "completion_ids": [
+        21,
+        23
+      ],
+      "completion_owners": [
+        "A",
+        "B"
+      ],
+      "exit_code": 33,
+      "fault_event_order": [
+        22,
+        24,
+        27,
+        25,
+        26
+      ],
+      "fault_provenance_valid": true,
+      "faults_by_test": {
+        "22": {
+          "cpl": 3,
+          "cr2": 549772619776,
+          "error": 4,
+          "vector": 14
+        },
+        "24": {
+          "cpl": 3,
+          "cr2": 549789396992,
+          "error": 4,
+          "vector": 14
+        },
+        "25": {
+          "cpl": 3,
+          "cr2": 549789396992,
+          "error": 7,
+          "vector": 14
+        },
+        "26": {
+          "cpl": 3,
+          "cr2": 549789396992,
+          "error": 21,
+          "vector": 14
+        },
+        "27": {
+          "cpl": 3,
+          "cr2": 549772619776,
+          "error": 4,
+          "vector": 14
+        }
+      },
+      "final_free": 63965,
+      "final_mapped": 0,
+      "final_owned": 0,
+      "frame_a": 256,
+      "frame_b": 256,
+      "generation_a": 1,
+      "generation_b": 2,
+      "high_water": 1,
+      "initial_free": 63965,
+      "marker_counts": {
+        "M01|BOOT|PASS": 1,
+        "M02|ALLOC|A|GENERATION|": 1,
+        "M02|ALLOC|A|OWNER|": 1,
+        "M02|ALLOC|A|PFN|": 1,
+        "M02|ALLOC|B|GENERATION|": 1,
+        "M02|ALLOC|B|OWNER|": 1,
+        "M02|ALLOC|B|PFN|": 1,
+        "M02|ALLOC|FINAL_FREE|": 1,
+        "M02|ALLOC|FINAL_MAPPED|": 1,
+        "M02|ALLOC|FINAL_OWNED|": 1,
+        "M02|ALLOC|HIGH_WATER|": 1,
+        "M02|ALLOC|INITIAL_FREE|": 1,
+        "M02|ALLOC|INITIAL_MAPPED|": 1,
+        "M02|ALLOC|INITIAL_OWNED|": 1,
+        "M02|BOOT|PASS": 1,
+        "M02|MAP|KIND|USABLE": 3,
+        "M02|METADATA|BYTES|": 1,
+        "M02|REUSE|A_GENERATION|": 1,
+        "M02|REUSE|A_PFN|": 1,
+        "M02|REUSE|B_GENERATION|": 1,
+        "M02|REUSE|B_PFN|": 1,
+        "M02|START": 1,
+        "M02|TEST|CROSS_CONTEXT|": 1,
+        "M02|TEST|DOUBLE_RELEASE|": 1,
+        "M02|TEST|INVALID_MAPPING_ADDRESS|": 1,
+        "M02|TEST|INVALID_PROTECTION|": 1,
+        "M02|TEST|NX_EXECUTION|": 1,
+        "M02|TEST|OCCUPIED_MAPPING|": 1,
+        "M02|TEST|OLD_ADDRESS_FAULT|": 1,
+        "M02|TEST|POST_REUSE_OLD_ADDRESS|": 1,
+        "M02|TEST|PREMATURE_RELEASE|": 1,
+        "M02|TEST|READ_ONLY_WRITE|": 1,
+        "M02|TEST|RELEASE_A|": 1,
+        "M02|TEST|RELEASE_B|": 1,
+        "M02|TEST|STALE_LEASE|": 1,
+        "M02|TEST|USER_WRITE_READBACK|": 1,
+        "M02|TEST|WRONG_OWNER|": 1,
+        "M02|TEST|ZERO_BEFORE_REUSE|": 1
+      },
+      "marker_counts_valid": true,
+      "markers_in_order": true,
+      "memory_map_regions": [
+        {
+          "end": 654336,
+          "kind": "USABLE",
+          "start": 0
+        },
+        {
+          "end": 655360,
+          "kind": "UNKNOWN",
+          "start": 654336
+        },
+        {
+          "end": 1048576,
+          "kind": "UNKNOWN",
+          "start": 983040
+        },
+        {
+          "end": 16777216,
+          "kind": "USABLE",
+          "start": 1048576
+        },
+        {
+          "end": 16973824,
+          "kind": "RESERVED",
+          "start": 16777216
+        },
+        {
+          "end": 22032384,
+          "kind": "RESERVED",
+          "start": 16973824
+        },
+        {
+          "end": 268304384,
+          "kind": "USABLE",
+          "start": 22032384
+        },
+        {
+          "end": 268435456,
+          "kind": "UNKNOWN",
+          "start": 268304384
+        },
+        {
+          "end": 4294967296,
+          "kind": "UNKNOWN",
+          "start": 4294705152
+        },
+        {
+          "end": 1099511627776,
+          "kind": "UNKNOWN",
+          "start": 1086626725888
+        }
+      ],
+      "metadata_bytes": 344104,
+      "owner_a": 1,
+      "owner_b": 2,
+      "pass": true,
+      "performance_samples": {
+        "ALLOC": {
+          "max_tsc_cycles": 10920,
+          "median_tsc_cycles": 3720,
+          "samples_tsc_cycles": [
+            10920,
+            4440,
+            3720,
+            3600,
+            3680
+          ]
+        },
+        "MAP": {
+          "max_tsc_cycles": 109040,
+          "median_tsc_cycles": 14400,
+          "samples_tsc_cycles": [
+            109040,
+            14400,
+            12040,
+            15080,
+            11520
+          ]
+        },
+        "RELEASE": {
+          "max_tsc_cycles": 108760,
+          "median_tsc_cycles": 5360,
+          "samples_tsc_cycles": [
+            108760,
+            4280,
+            7200,
+            5360,
+            4960
+          ]
+        },
+        "UNMAP_INVALIDATE": {
+          "max_tsc_cycles": 124840,
+          "median_tsc_cycles": 40000,
+          "samples_tsc_cycles": [
+            124840,
+            35000,
+            34760,
+            40200,
+            40000
+          ]
+        },
+        "ZERO": {
+          "max_tsc_cycles": 26840,
+          "median_tsc_cycles": 9720,
+          "samples_tsc_cycles": [
+            26840,
+            10920,
+            8120,
+            9720,
+            8440
+          ]
+        }
+      },
+      "performance_samples_valid": true,
+      "qemu_command": [
+        "qemu-system-x86_64",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\evidence\\g4-run-1.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\artifacts\\m01-bios.img,if=ide"
+      ],
+      "qemu_stderr_log": "g4-run-1.qemu-stderr.log",
+      "qemu_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "qemu_stdout_log": "g4-run-1.qemu-stdout.log",
+      "qemu_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "run": 1,
+      "serial_log": "g4-run-1.serial.log",
+      "serial_sha256": "aa4d5334bb8092ddbca126ac6a461461c73d1b0abf9d67e6a421e2ea8507918e",
+      "timed_out": false
+    },
+    {
+      "allocated_frame_eligible": true,
+      "completion_ids": [
+        21,
+        23
+      ],
+      "completion_owners": [
+        "A",
+        "B"
+      ],
+      "exit_code": 33,
+      "fault_event_order": [
+        22,
+        24,
+        27,
+        25,
+        26
+      ],
+      "fault_provenance_valid": true,
+      "faults_by_test": {
+        "22": {
+          "cpl": 3,
+          "cr2": 549772619776,
+          "error": 4,
+          "vector": 14
+        },
+        "24": {
+          "cpl": 3,
+          "cr2": 549789396992,
+          "error": 4,
+          "vector": 14
+        },
+        "25": {
+          "cpl": 3,
+          "cr2": 549789396992,
+          "error": 7,
+          "vector": 14
+        },
+        "26": {
+          "cpl": 3,
+          "cr2": 549789396992,
+          "error": 21,
+          "vector": 14
+        },
+        "27": {
+          "cpl": 3,
+          "cr2": 549772619776,
+          "error": 4,
+          "vector": 14
+        }
+      },
+      "final_free": 63965,
+      "final_mapped": 0,
+      "final_owned": 0,
+      "frame_a": 256,
+      "frame_b": 256,
+      "generation_a": 1,
+      "generation_b": 2,
+      "high_water": 1,
+      "initial_free": 63965,
+      "marker_counts": {
+        "M01|BOOT|PASS": 1,
+        "M02|ALLOC|A|GENERATION|": 1,
+        "M02|ALLOC|A|OWNER|": 1,
+        "M02|ALLOC|A|PFN|": 1,
+        "M02|ALLOC|B|GENERATION|": 1,
+        "M02|ALLOC|B|OWNER|": 1,
+        "M02|ALLOC|B|PFN|": 1,
+        "M02|ALLOC|FINAL_FREE|": 1,
+        "M02|ALLOC|FINAL_MAPPED|": 1,
+        "M02|ALLOC|FINAL_OWNED|": 1,
+        "M02|ALLOC|HIGH_WATER|": 1,
+        "M02|ALLOC|INITIAL_FREE|": 1,
+        "M02|ALLOC|INITIAL_MAPPED|": 1,
+        "M02|ALLOC|INITIAL_OWNED|": 1,
+        "M02|BOOT|PASS": 1,
+        "M02|MAP|KIND|USABLE": 3,
+        "M02|METADATA|BYTES|": 1,
+        "M02|REUSE|A_GENERATION|": 1,
+        "M02|REUSE|A_PFN|": 1,
+        "M02|REUSE|B_GENERATION|": 1,
+        "M02|REUSE|B_PFN|": 1,
+        "M02|START": 1,
+        "M02|TEST|CROSS_CONTEXT|": 1,
+        "M02|TEST|DOUBLE_RELEASE|": 1,
+        "M02|TEST|INVALID_MAPPING_ADDRESS|": 1,
+        "M02|TEST|INVALID_PROTECTION|": 1,
+        "M02|TEST|NX_EXECUTION|": 1,
+        "M02|TEST|OCCUPIED_MAPPING|": 1,
+        "M02|TEST|OLD_ADDRESS_FAULT|": 1,
+        "M02|TEST|POST_REUSE_OLD_ADDRESS|": 1,
+        "M02|TEST|PREMATURE_RELEASE|": 1,
+        "M02|TEST|READ_ONLY_WRITE|": 1,
+        "M02|TEST|RELEASE_A|": 1,
+        "M02|TEST|RELEASE_B|": 1,
+        "M02|TEST|STALE_LEASE|": 1,
+        "M02|TEST|USER_WRITE_READBACK|": 1,
+        "M02|TEST|WRONG_OWNER|": 1,
+        "M02|TEST|ZERO_BEFORE_REUSE|": 1
+      },
+      "marker_counts_valid": true,
+      "markers_in_order": true,
+      "memory_map_regions": [
+        {
+          "end": 654336,
+          "kind": "USABLE",
+          "start": 0
+        },
+        {
+          "end": 655360,
+          "kind": "UNKNOWN",
+          "start": 654336
+        },
+        {
+          "end": 1048576,
+          "kind": "UNKNOWN",
+          "start": 983040
+        },
+        {
+          "end": 16777216,
+          "kind": "USABLE",
+          "start": 1048576
+        },
+        {
+          "end": 16973824,
+          "kind": "RESERVED",
+          "start": 16777216
+        },
+        {
+          "end": 22032384,
+          "kind": "RESERVED",
+          "start": 16973824
+        },
+        {
+          "end": 268304384,
+          "kind": "USABLE",
+          "start": 22032384
+        },
+        {
+          "end": 268435456,
+          "kind": "UNKNOWN",
+          "start": 268304384
+        },
+        {
+          "end": 4294967296,
+          "kind": "UNKNOWN",
+          "start": 4294705152
+        },
+        {
+          "end": 1099511627776,
+          "kind": "UNKNOWN",
+          "start": 1086626725888
+        }
+      ],
+      "metadata_bytes": 344104,
+      "owner_a": 1,
+      "owner_b": 2,
+      "pass": true,
+      "performance_samples": {
+        "ALLOC": {
+          "max_tsc_cycles": 31440,
+          "median_tsc_cycles": 4200,
+          "samples_tsc_cycles": [
+            31440,
+            6720,
+            4200,
+            3760,
+            3360
+          ]
+        },
+        "MAP": {
+          "max_tsc_cycles": 123520,
+          "median_tsc_cycles": 11800,
+          "samples_tsc_cycles": [
+            123520,
+            14280,
+            11800,
+            10720,
+            10800
+          ]
+        },
+        "RELEASE": {
+          "max_tsc_cycles": 104840,
+          "median_tsc_cycles": 5160,
+          "samples_tsc_cycles": [
+            104840,
+            5600,
+            5160,
+            4000,
+            4400
+          ]
+        },
+        "UNMAP_INVALIDATE": {
+          "max_tsc_cycles": 135040,
+          "median_tsc_cycles": 36360,
+          "samples_tsc_cycles": [
+            135040,
+            36760,
+            33640,
+            32880,
+            36360
+          ]
+        },
+        "ZERO": {
+          "max_tsc_cycles": 39280,
+          "median_tsc_cycles": 9120,
+          "samples_tsc_cycles": [
+            39280,
+            10360,
+            8280,
+            9120,
+            8400
+          ]
+        }
+      },
+      "performance_samples_valid": true,
+      "qemu_command": [
+        "qemu-system-x86_64",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\evidence\\g4-run-2.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\artifacts\\m01-bios.img,if=ide"
+      ],
+      "qemu_stderr_log": "g4-run-2.qemu-stderr.log",
+      "qemu_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "qemu_stdout_log": "g4-run-2.qemu-stdout.log",
+      "qemu_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "run": 2,
+      "serial_log": "g4-run-2.serial.log",
+      "serial_sha256": "8b0c5ac372ba636f4cae3c3383472f83e66ef51eb461857e758c465c5cb10444",
+      "timed_out": false
+    },
+    {
+      "allocated_frame_eligible": true,
+      "completion_ids": [
+        21,
+        23
+      ],
+      "completion_owners": [
+        "A",
+        "B"
+      ],
+      "exit_code": 33,
+      "fault_event_order": [
+        22,
+        24,
+        27,
+        25,
+        26
+      ],
+      "fault_provenance_valid": true,
+      "faults_by_test": {
+        "22": {
+          "cpl": 3,
+          "cr2": 549772619776,
+          "error": 4,
+          "vector": 14
+        },
+        "24": {
+          "cpl": 3,
+          "cr2": 549789396992,
+          "error": 4,
+          "vector": 14
+        },
+        "25": {
+          "cpl": 3,
+          "cr2": 549789396992,
+          "error": 7,
+          "vector": 14
+        },
+        "26": {
+          "cpl": 3,
+          "cr2": 549789396992,
+          "error": 21,
+          "vector": 14
+        },
+        "27": {
+          "cpl": 3,
+          "cr2": 549772619776,
+          "error": 4,
+          "vector": 14
+        }
+      },
+      "final_free": 63965,
+      "final_mapped": 0,
+      "final_owned": 0,
+      "frame_a": 256,
+      "frame_b": 256,
+      "generation_a": 1,
+      "generation_b": 2,
+      "high_water": 1,
+      "initial_free": 63965,
+      "marker_counts": {
+        "M01|BOOT|PASS": 1,
+        "M02|ALLOC|A|GENERATION|": 1,
+        "M02|ALLOC|A|OWNER|": 1,
+        "M02|ALLOC|A|PFN|": 1,
+        "M02|ALLOC|B|GENERATION|": 1,
+        "M02|ALLOC|B|OWNER|": 1,
+        "M02|ALLOC|B|PFN|": 1,
+        "M02|ALLOC|FINAL_FREE|": 1,
+        "M02|ALLOC|FINAL_MAPPED|": 1,
+        "M02|ALLOC|FINAL_OWNED|": 1,
+        "M02|ALLOC|HIGH_WATER|": 1,
+        "M02|ALLOC|INITIAL_FREE|": 1,
+        "M02|ALLOC|INITIAL_MAPPED|": 1,
+        "M02|ALLOC|INITIAL_OWNED|": 1,
+        "M02|BOOT|PASS": 1,
+        "M02|MAP|KIND|USABLE": 3,
+        "M02|METADATA|BYTES|": 1,
+        "M02|REUSE|A_GENERATION|": 1,
+        "M02|REUSE|A_PFN|": 1,
+        "M02|REUSE|B_GENERATION|": 1,
+        "M02|REUSE|B_PFN|": 1,
+        "M02|START": 1,
+        "M02|TEST|CROSS_CONTEXT|": 1,
+        "M02|TEST|DOUBLE_RELEASE|": 1,
+        "M02|TEST|INVALID_MAPPING_ADDRESS|": 1,
+        "M02|TEST|INVALID_PROTECTION|": 1,
+        "M02|TEST|NX_EXECUTION|": 1,
+        "M02|TEST|OCCUPIED_MAPPING|": 1,
+        "M02|TEST|OLD_ADDRESS_FAULT|": 1,
+        "M02|TEST|POST_REUSE_OLD_ADDRESS|": 1,
+        "M02|TEST|PREMATURE_RELEASE|": 1,
+        "M02|TEST|READ_ONLY_WRITE|": 1,
+        "M02|TEST|RELEASE_A|": 1,
+        "M02|TEST|RELEASE_B|": 1,
+        "M02|TEST|STALE_LEASE|": 1,
+        "M02|TEST|USER_WRITE_READBACK|": 1,
+        "M02|TEST|WRONG_OWNER|": 1,
+        "M02|TEST|ZERO_BEFORE_REUSE|": 1
+      },
+      "marker_counts_valid": true,
+      "markers_in_order": true,
+      "memory_map_regions": [
+        {
+          "end": 654336,
+          "kind": "USABLE",
+          "start": 0
+        },
+        {
+          "end": 655360,
+          "kind": "UNKNOWN",
+          "start": 654336
+        },
+        {
+          "end": 1048576,
+          "kind": "UNKNOWN",
+          "start": 983040
+        },
+        {
+          "end": 16777216,
+          "kind": "USABLE",
+          "start": 1048576
+        },
+        {
+          "end": 16973824,
+          "kind": "RESERVED",
+          "start": 16777216
+        },
+        {
+          "end": 22032384,
+          "kind": "RESERVED",
+          "start": 16973824
+        },
+        {
+          "end": 268304384,
+          "kind": "USABLE",
+          "start": 22032384
+        },
+        {
+          "end": 268435456,
+          "kind": "UNKNOWN",
+          "start": 268304384
+        },
+        {
+          "end": 4294967296,
+          "kind": "UNKNOWN",
+          "start": 4294705152
+        },
+        {
+          "end": 1099511627776,
+          "kind": "UNKNOWN",
+          "start": 1086626725888
+        }
+      ],
+      "metadata_bytes": 344104,
+      "owner_a": 1,
+      "owner_b": 2,
+      "pass": true,
+      "performance_samples": {
+        "ALLOC": {
+          "max_tsc_cycles": 25440,
+          "median_tsc_cycles": 7080,
+          "samples_tsc_cycles": [
+            25440,
+            9080,
+            4520,
+            7080,
+            5400
+          ]
+        },
+        "MAP": {
+          "max_tsc_cycles": 149080,
+          "median_tsc_cycles": 23160,
+          "samples_tsc_cycles": [
+            149080,
+            22760,
+            23160,
+            21080,
+            25680
+          ]
+        },
+        "RELEASE": {
+          "max_tsc_cycles": 112760,
+          "median_tsc_cycles": 8480,
+          "samples_tsc_cycles": [
+            112760,
+            5800,
+            8480,
+            10360,
+            6280
+          ]
+        },
+        "UNMAP_INVALIDATE": {
+          "max_tsc_cycles": 188640,
+          "median_tsc_cycles": 51760,
+          "samples_tsc_cycles": [
+            188640,
+            47400,
+            56320,
+            47160,
+            51760
+          ]
+        },
+        "ZERO": {
+          "max_tsc_cycles": 45880,
+          "median_tsc_cycles": 12400,
+          "samples_tsc_cycles": [
+            45880,
+            16480,
+            8680,
+            12200,
+            12400
+          ]
+        }
+      },
+      "performance_samples_valid": true,
+      "qemu_command": [
+        "qemu-system-x86_64",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\evidence\\g4-run-3.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\artifacts\\m01-bios.img,if=ide"
+      ],
+      "qemu_stderr_log": "g4-run-3.qemu-stderr.log",
+      "qemu_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "qemu_stdout_log": "g4-run-3.qemu-stdout.log",
+      "qemu_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "run": 3,
+      "serial_log": "g4-run-3.serial.log",
+      "serial_sha256": "9d6b18a2366fd38b28827560dc7ea52b494563199a884166f92beff91acd8802",
+      "timed_out": false
+    }
+  ],
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-m02-evidence-v1",
+  "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-11-28T21:29:42.409549+00:00",
+  "timing_note": "TSC cycles are QEMU TCG observations, not calibrated hardware latency, power or energy measurements."
+}

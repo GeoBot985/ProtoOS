@@ -37,3 +37,7 @@ The `NativeApplication` enum, definition registry, and capacities are experiment
 The hosted builder API and the native Counter/Calculator/Editor instances use this runtime. Window creation, stacking, global focus, hit testing, input decoding, compositor scheduling, OS resource authority, and process isolation remain outside it. Capability values are documentation metadata and do not grant or enforce authority.
 
 See `GUI-04-RUNTIME-DESIGN.md` for baseline analysis, `GUI-04B-INTEGRATION-DESIGN.md` for native integration and capacity analysis, `GUI-04C-EXTENSIBILITY-REPORT.md` for the Notes Viewer extensibility proof, and `GUI-04-IMPLEMENTATION-REPORT.md` for GUI-04B results and shared limitations.
+
+## GUI-04D stress coverage
+
+The 21 app-instance capacity is the remaining bounded window capacity after shell-owned windows. The GUI-04D host stress test fills every slot across all four registered app types, rejects one additional launch, and then runs 100 heterogeneous create/close cycles. Every cycle saturates the eight-event per-instance queue, checks overflow, closes with queued events pending, rejects stale generation handles, and verifies reused slots start with an empty queue and new generation. This is verification of the existing experimental runtime; it does not establish a permanent app ABI or plugin mechanism.

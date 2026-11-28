@@ -1,6 +1,6 @@
 # ProtoOS GUI-04 — Unified Application Runtime
 
-**Status:** GUI-04B implementation and required native regressions are complete on PR #21. GUI-04C Notes Viewer is complete on descendant branch `codex/gui-04c-extensibility` at tested source `4922c59062cb7081032129675f968a5b1062fed1`; see [`GUI-04C-EXTENSIBILITY-REPORT.md`](GUI-04C-EXTENSIBILITY-REPORT.md). GUI-04D integration acceptance remains pending.
+**Status:** GUI-04B and GUI-04C are preserved on their stacked review branches; GUI-04D acceptance passed at tested source `f7bdc9a52ff95f1fa4a6567f45169a722651ea44` on `codex/gui-04d-acceptance`. See [`GUI-04D-ACCEPTANCE-REPORT.md`](GUI-04D-ACCEPTANCE-REPORT.md) and its source-attributed evidence. All changes remain unmerged pending independent review.
 **Implementation branch:** `codex/gui-04b-native-runtime`
 **GUI-04A reviewed base:** `c4484ad5c5258808b76ac42df808de5ae072c071`
 **GUI-03 integration baseline:** `3202f593de7e75c926844bb9a925182b668bda8e`
@@ -70,3 +70,7 @@ Raw commands, environment, structured results, serial logs, QEMU stdout/stderr, 
 This work respects AD-002, AD-003, AD-004, AD-008, AD-010, AD-014, and AD-015. OQ-3, OQ-5, OQ-16, and OQ-30 remain open. No architecture decision or open-question register was changed. There is no process isolation, executable loading, IPC, persistence, plugin loading, new kernel service, or permanent GUI ABI. QEMU evidence is experimental native Windows/QEMU 11.1 evidence only. No GitHub Actions were run, PR #19 was not merged, and `main` was not modified.
 
 **QEMU boot path:** PASS for both the native GUI acceptance image and the unchanged headless M-01/M-02 baseline. This remains an experimental feature-gated kernel GUI path, not a production desktop OS.
+
+## GUI-04D acceptance closeout
+
+The GUI-04B/04C reports above preserve their original tested commit attribution. GUI-04D adds only the heterogeneous 21-slot, 100-cycle stress-test strengthening in `gui/src/desktop.rs`; complete GUI, headless, shared regression, resource and local Windows/QEMU evidence is attributed to `f7bdc9a52ff95f1fa4a6567f45169a722651ea44` in [`GUI-04D-ACCEPTANCE-REPORT.md`](GUI-04D-ACCEPTANCE-REPORT.md). This native experiment does not claim Ubuntu/QEMU 8.2.2 equivalence. No architecture contract changed, and `main` remains untouched.

@@ -1,0 +1,3 @@
+COMMAND: C:\Users\Geo\AppData\Local\ProtoOS\tools\nasm-2.16.01\nasm.exe -f bin C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-04d-acceptance\specimens\retro-r6\interactive.asm -o C:\Users\Geo\AppData\Local\ProtoOS\cache\r6\specimens\interactive.com
+
+EXIT_CODE: 0
