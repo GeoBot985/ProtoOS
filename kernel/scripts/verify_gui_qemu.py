@@ -367,6 +367,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000003", proc, timeout)
         if not re.search(r"GUI\|APP\|OPENED\|0*3\r?\n", text):
             raise RuntimeError("Start menu did not open the Calculator window")
+        counter_values = re.findall(r"GUI\|APP\|COUNTER\|VALUE\|([0-9A-Fa-f]+)", text)
+        if counter_values != ["0000000000000001"]:
+            raise RuntimeError(f"native Counter must increment exactly once, observed {counter_values}")
         if "GUI|INPUT|KEYBOARD|PASS" not in text or "GUI|INPUT|MOUSE|PASS" not in text:
             raise RuntimeError("native keyboard and mouse IRQs were not both observed")
         if "GUI|EVENT|DISPATCHED|PASS" not in text:
