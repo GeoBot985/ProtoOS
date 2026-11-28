@@ -741,7 +741,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, editor_menu_y), 330)
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000104", proc, timeout)
         editor1_bounds = wait_app_bounds(serial, 0x104, proc, timeout)
-        editor1_field = (editor1_bounds[0] + 166, editor1_bounds[1] + 53)
+        editor1_field = (editor1_bounds[0] + 14, editor1_bounds[1] + 62)
         editor_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (54, editor_menu_y), editor1_field, 340)
         for index, key in enumerate(("a", "b")):
@@ -761,7 +761,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, editor_menu_y), 370)
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000105", proc, timeout)
         editor2_bounds = wait_app_bounds(serial, 0x105, proc, timeout)
-        editor2_field = (editor2_bounds[0] + 166, editor2_bounds[1] + 53)
+        editor2_field = (editor2_bounds[0] + 14, editor2_bounds[1] + 62)
         editor2_taskbar = (112 + 5 * 116 + 56, taskbar_y)
         editor_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (54, editor_menu_y), editor2_field, 380)
@@ -837,7 +837,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", editor2_close_offset, proc, timeout)
         require_window_marker(text, "CLOSED", 0x105)
 
-        editor1_field = (editor1_bounds[0] + 166, editor1_bounds[1] + 53)
+        editor1_field = (editor1_bounds[0] + 14, editor1_bounds[1] + 62)
         editor1_close = (editor1_bounds[0] + editor1_bounds[2] - 15, editor1_bounds[1] + 13)
         editor1_sibling_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, editor2_close, editor1_field, 520)
