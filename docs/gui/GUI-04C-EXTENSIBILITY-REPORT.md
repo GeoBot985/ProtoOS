@@ -1,6 +1,6 @@
 # ProtoOS GUI-04C — Application Extensibility
 
-**Status:** PASS — Notes Viewer implementation and focused native acceptance complete; isolated for independent review.
+**Status:** PASS — Notes Viewer implementation and focused native acceptance complete; PR #22 is open and unmerged for independent review.
 **Branch:** `codex/gui-04c-extensibility`
 **GUI-04B base:** `codex/gui-04b-native-runtime` at `9c14ab7bdf5674176bba4c723fa817f5e1056097`
 **Tested source SHA:** `4922c59062cb7081032129675f968a5b1062fed1`
