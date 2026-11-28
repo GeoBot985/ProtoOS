@@ -858,6 +858,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 632)
         resize_marker = "GUI|WINDOW|RESIZED|0000000000000106"
         text = wait_marker_count_after(serial, resize_marker, notes_resize_offset, 3, proc, timeout)
+        notes_resize_marker_count = text[notes_resize_offset:].count(resize_marker)
         notes_resized_width = last_marker_hex(text, "GUI|WINDOW|RESIZE_WIDTH|")
         notes_resized_height = last_marker_hex(text, "GUI|WINDOW|RESIZE_HEIGHT|")
         if notes_resized_width >= 380 or notes_resized_height >= 280:
@@ -902,8 +903,41 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # The resize drag's fixed x-coordinate leaves this first window 12 px
         # narrower than its initial 380 px width.
         notes_first_close = (186 + min(368, width - 32) - 15, 166 + 13)
+
+        # Switch the shared shell theme while both Notes instances are open,
+        # then focus the second instance and compare its real framebuffer.
+        notes_theme_before = evidence / "gui-12-notes-theme-before.ppm"
+        buffer = qmp_screendump(sock, buffer, notes_theme_before, 681)
+        _, _, notes_theme_before_pixels = parse_ppm(notes_theme_before)
+        notes_theme_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (54, notes_second_menu_y), (sx, sy), 682)
+        text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", notes_theme_offset, proc, timeout)
+        appearance_y = notes_menu_y + 6 + 3 * 30 + 14
+        appearance_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (sx, sy), (54, appearance_y), 683)
+        text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000002", appearance_offset, proc, timeout)
+        theme_change_offset = serial_offset(serial)
+        for key_id, request_id in (("tab", 684), ("ret", 686)):
+            buffer = qmp_events(sock, buffer, [key_event(key_id, True)], request_id)
+            buffer = qmp_events(sock, buffer, [key_event(key_id, False)], request_id + 1)
+        text = wait_serial_after(serial, "GUI|THEME|CHANGED|", theme_change_offset, proc, timeout)
+        notes_theme_id = last_marker_hex(text, "GUI|THEME|CHANGED|")
+        if notes_theme_id != 1:
+            raise RuntimeError(f"Notes Viewer alternate-theme check expected Blue (1), got {notes_theme_id}")
+        notes2_taskbar = (112 + 5 * 116 + 56, height - 20)
+        notes_focus_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (54, appearance_y), notes2_taskbar, 688)
+        text = wait_serial_after(serial, "GUI|WINDOW|RESTORED|0000000000000107", notes_focus_offset, proc, timeout)
+        notes_theme_after = evidence / "gui-13-notes-theme-after.ppm"
+        buffer = qmp_screendump(sock, buffer, notes_theme_after, 689)
+        _, _, notes_theme_after_pixels = parse_ppm(notes_theme_after)
+        notes_theme_difference = pixel_difference(notes_theme_before_pixels, notes_theme_after_pixels)
+        if notes_theme_difference < 100:
+            raise RuntimeError(f"Notes Viewer theme change did not alter its framebuffer ({notes_theme_difference} pixels)")
+        additional_ppms.extend((notes_theme_before, notes_theme_after))
+
         notes_close_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, (54, notes_second_menu_y), notes_second_close, 690)
+        buffer = qmp_click_at(sock, buffer, notes2_taskbar, notes_second_close, 690)
         text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", notes_close_offset, proc, timeout)
         notes_first_close_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, notes_second_close, notes_first_close, 700)
@@ -916,7 +950,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             "keyboard_navigation": True,
             "resize_framebuffer_difference_pixels": notes_resize_difference,
             "resized_bounds": {"width": notes_resized_width, "height": notes_resized_height},
-            "resize_markers": text[notes_resize_offset:].count(resize_marker),
+            "resize_markers": notes_resize_marker_count,
+            "theme_id": notes_theme_id,
+            "theme_framebuffer_difference_pixels": notes_theme_difference,
             "scroll_signal": notes_signals[-1][3],
             "scroll_framebuffer_difference_pixels": notes_scroll_difference,
             "both_instances_closed_independently": True,
