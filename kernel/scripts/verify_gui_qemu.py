@@ -1095,16 +1095,23 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             buffer = qmp_click_at(sock, buffer, demo_pointer, target, 750 + taskbar_x)
             buffer = qmp_click_at(sock, buffer, target, target, 751 + taskbar_x)
             demo_pointer = target
+        # Ensure the Editor is visible in the sample even if an earlier
+        # taskbar action minimized it; this single click restores or focuses.
+        demo_editor_taskbar = (400, demo_taskbar_y)
+        buffer = qmp_click_at(sock, buffer, demo_pointer, demo_editor_taskbar, 770)
+        demo_pointer = demo_editor_taskbar
         demo_focus_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, demo_pointer, demo_notes_title, 780)
         text = wait_serial_after(serial, "GUI|WINDOW|FOCUSED|0000000000000109", demo_focus_offset, proc, timeout)
+        demo_clear_pointer = (1100, 100)
+        buffer = qmp_move_pointer(sock, buffer, demo_notes_title, demo_clear_pointer, 785)
 
         demo_blue_ppm = evidence / "gui-05-desktop-blue.ppm"
         buffer = qmp_screendump(sock, buffer, demo_blue_ppm, 750)
         additional_ppms.append(demo_blue_ppm)
 
         demo_theme_start_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, demo_notes_title, (sx, sy), 760)
+        buffer = qmp_click_at(sock, buffer, demo_clear_pointer, (sx, sy), 760)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", demo_theme_start_offset, proc, timeout)
         demo_appearance_y = demo_menu_top + 6 + 3 * 30 + 14
         demo_settings_offset = serial_offset(serial)
@@ -1123,6 +1130,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         demo_focus_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, demo_settings_taskbar, demo_notes_title, 792)
         text = wait_serial_after(serial, "GUI|WINDOW|FOCUSED|0000000000000109", demo_focus_offset, proc, timeout)
+        buffer = qmp_move_pointer(sock, buffer, demo_notes_title, demo_clear_pointer, 795)
         demo_classic_ppm = evidence / "gui-05-desktop-classic.ppm"
         buffer = qmp_screendump(sock, buffer, demo_classic_ppm, 800)
         additional_ppms.append(demo_classic_ppm)
