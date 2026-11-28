@@ -8,7 +8,7 @@
 
 **Documentation updates:** documentation/evidence-only commits descend from the tested implementation; final HEAD is reported in the handoff.
 
-**Status:** **Verification complete — ready for owner acceptance**. The GUI-03R implementation remains isolated and unmerged; PR #18 remains draft. S-01 and applicable Retro guest baselines now pass under native Windows/QEMU 11.1 experimental verification. GitHub Actions were not run.
+**Status:** **Technically approved; documentation status corrected, awaiting independent review**. The GUI-03R implementation remains isolated and unmerged; PR #18 remains draft. S-01 and applicable Retro guest baselines passed under native Windows/QEMU 11.1 experimental verification. GitHub Actions were not run.
 
 ## GUI-03R-ENV verification closure
 
@@ -25,7 +25,7 @@
 | Architecture boundary | Unchanged; AD-002, AD-008, AD-014, AD-015 respected; OQ-3/5/16/30 remain open |
 | GitHub Actions | NOT RUN per owner instruction |
 
-Results are **native Windows / QEMU 11.1 experimental acceptance evidence**. They do not claim Ubuntu/QEMU 8.2.2 equivalence. WSL stayed unavailable after the safe retry; no privileged host changes were made. No optional resource measurement was run. The implementation SHA remains `7bd0f6b323ef9979ecfeaf2183e11693389358a1`; GUI-03R remains on an open draft PR for owner review.
+Results are **native Windows / QEMU 11.1 experimental acceptance evidence**. They do not claim Ubuntu/QEMU 8.2.2 equivalence. WSL stayed unavailable after the safe retry; no privileged host changes were made. No optional resource measurement was run. The implementation SHA remains `7bd0f6b323ef9979ecfeaf2183e11693389358a1`; GUI-03R is technically approved; PR #18 remains draft pending review, and any merge requires explicit owner authorization.
 
 ## Change
 
@@ -56,7 +56,7 @@ New tests cover focused and unfocused close behavior, focus/lifecycle transition
 
 A bounded, non-destructive WSL restart (`wsl --shutdown`, exit 0) did not recover Ubuntu. Launching `Ubuntu-24.04` returned `Wsl/Service/CreateInstance/E_FAIL` (error 6, failure step 2); the registered WSL2 distro remains stopped. No Windows feature, host service, boot setting, distro registration, VHDX or WSL installation was changed. Native verification used Windows 11 Pro x64 build 26300, Python 3.13.17, pinned Rust nightly-2026-11-08 (`rustc 1.102.0-nightly (f5cedb83a, 2026-11-07)`, Cargo `1.102.0-nightly (c07ac2c4d, 2026-11-06)`), target `x86_64-unknown-none`, QEMU 11.1.0, NASM 2.16.01, Clang/LLD 23.1.5 and temporary user-scoped MSYS2 FAT fixture utilities. This is native Windows/QEMU 11.1 experimental evidence and is not represented as Ubuntu/QEMU 8.2.2 equivalence. Paths, versions, hashes and package provenance are in `evidence/gui-03r-env/environment.json`.
 
-M-01–M-04 results remain valid from the previously tested implementation because the intervening and current changes are documentation/evidence-only; the non-documentation diff from implementation `7bd0f6b323ef9979ecfeaf2183e11693389358a1` to verification source `cb2407319db7efb054351b59f19302af2c480aee` is empty. Fresh verification now closes S-01: the fixture generator produced all 22 images outside the checkout, eight FAT host tests passed, the pinned no_std check passed, G0 passed 3/3, validator controls passed 9/9, and the complete 21-case FAT QEMU matrix passed 63/63. Directly relevant Retro console/display/input baselines passed: R5 positive 3/3; full R6; and R7 interactive plus unsupported-mode rejection. The full evidence package is `evidence/gui-03r-env/`; every retained file is SHA-256 indexed. The optional M-04 resource measurement was not rerun. GitHub Actions were not run per owner instruction. No architecture decisions or product source changed; the branch is ready for owner acceptance, not merged.
+M-01–M-04 results remain valid from the previously tested implementation because the intervening and current changes are documentation/evidence-only; the non-documentation diff from implementation `7bd0f6b323ef9979ecfeaf2183e11693389358a1` to verification source `cb2407319db7efb054351b59f19302af2c480aee` is empty. Fresh verification now closes S-01: the fixture generator produced all 22 images outside the checkout, eight FAT host tests passed, the pinned no_std check passed, G0 passed 3/3, validator controls passed 9/9, and the complete 21-case FAT QEMU matrix passed 63/63. Directly relevant Retro console/display/input baselines passed: R5 positive 3/3; full R6; and R7 interactive plus unsupported-mode rejection. The full evidence package is `evidence/gui-03r-env/`; every retained file is SHA-256 indexed. The optional M-04 resource measurement was not rerun. GitHub Actions were not run per owner instruction. No architecture decisions or product source changed. GUI-03R is technically approved; PR #18 remains draft pending independent review, and no merge has been performed.
 
 ## Commands
 
@@ -91,6 +91,6 @@ Raw serial/stdout/stderr logs, screenshots, the structured verifier result, comm
 
 AD-002, AD-008, AD-014 and AD-015 remain unchanged. OQ-3, OQ-5, OQ-16 and OQ-30 remain open. No GUI ABI, process model, app loader, kernel/service placement, IPC or scheduler decision was introduced. Main, `codex/gui-03-interactive`, and `codex/gui-03r-consolidation` were not edited.
 
-The original GUI-03R base is `codex/gui-03-interactive` at `37881f0309c017154ea8244fa0a3b01e918679f5`; GUI-03R itself was based on that branch. It is therefore the justified PR target: it carries the GUI-03R ancestry and avoids `main` and unrelated development. The PR is prepared as **draft/blocked** until the unrun regression matrix is completed. No merge is authorized.
+The original GUI-03R base is `codex/gui-03-interactive` at `37881f0309c017154ea8244fa0a3b01e918679f5`; GUI-03R itself was based on that branch. It is therefore the justified PR target: it carries the GUI-03R ancestry and avoids `main` and unrelated development. PR #18 remains **draft** pending independent review of this documentation correction. The previously outstanding regression matrix has since passed as recorded above. Merge into `codex/gui-03-interactive` requires separate explicit owner authorization; no merge has been performed.
 
 No RAM/power/performance claims are made. The QEMU structured metrics are run-specific observations, not device power measurements. **OS boot path:** native QEMU headless and GUI paths passed as above; broader boot regressions remain NOT TESTED.
