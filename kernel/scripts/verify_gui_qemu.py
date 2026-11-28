@@ -76,12 +76,21 @@ def wait_serial_after(path: Path, marker: str, offset: int, process: subprocess.
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
-        if len(text) > offset and marker in text[offset:]:
+        if serial_marker_line_ready(text, marker, offset):
             return text
         if process.poll() is not None:
             raise RuntimeError(f"QEMU exited before new marker {marker!r} with status {process.returncode}")
         time.sleep(0.05)
     raise TimeoutError(f"timed out waiting for new serial marker {marker!r}")
+
+
+def serial_marker_line_ready(text: str, marker: str, offset: int) -> bool:
+    """Wait for a complete serial line so a partial marker prefix cannot race validation."""
+    tail = text[offset:]
+    marker_start = tail.find(marker)
+    if marker_start < 0:
+        return False
+    return "\n" in tail[marker_start + len(marker):]
 
 
 def wait_marker_count_after(path: Path, marker: str, offset: int, count: int,
