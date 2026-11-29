@@ -348,7 +348,7 @@ def main() -> None:
             {
                 "GUI|FILESYSTEM|PATH|DOCUMENTS": 4,
                 "GUI|FILESYSTEM|PATH|DOCUMENTS/PROJECTS": 1,
-                "GUI|FILESYSTEM|PATH|EXAMPLES": 1,
+                "GUI|FILESYSTEM|PATH|EXAMPLES": 2,
                 "GUI|FILESYSTEM|PATH|MANYFILES": 3,
                 "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS": 2,
                 "GUI|FILESYSTEM|DOCUMENT|UNSUPPORTED_TYPE": 1,
