@@ -235,6 +235,28 @@ pub struct ApplicationRuntime<S: RuntimeApplication, const D: usize, const I: us
 impl<S: RuntimeApplication, const D: usize, const I: usize, const Q: usize>
     ApplicationRuntime<S, D, I, Q>
 {
+    /// Initialize fixed-capacity runtime storage directly at its destination.
+    /// This avoids a large temporary when the kernel embeds many application
+    /// instances in a bounded GUI session.
+    ///
+    /// Initialize fixed-capacity runtime storage directly at its destination.
+    pub fn initialize_at(destination: &mut core::mem::MaybeUninit<Self>) -> &mut Self {
+        let destination = destination.as_mut_ptr();
+        unsafe {
+            let definitions = core::ptr::addr_of_mut!((*destination).definitions);
+            let definitions = definitions.cast::<Option<RuntimeDefinition<S>>>();
+            for index in 0..D {
+                definitions.add(index).write(None);
+            }
+            let slots = core::ptr::addr_of_mut!((*destination).slots);
+            let slots = slots.cast::<InstanceSlot<S, Q>>();
+            for index in 0..I {
+                slots.add(index).write(InstanceSlot::empty());
+            }
+            &mut *destination
+        }
+    }
+
     pub fn new() -> Self {
         Self {
             definitions: [None; D],
@@ -535,7 +557,7 @@ impl<S: RuntimeApplication, const D: usize, const I: usize, const Q: usize> Defa
 mod tests {
     use super::*;
     use crate::{
-        applications::{CounterApplication, definition},
+        applications::{definition, CounterApplication},
         geometry::Point,
         theme::Theme,
     };
@@ -549,8 +571,8 @@ mod tests {
             .map_err(|_| ApplicationFailure::ConstructionRejected)
     }
 
-    fn counter_runtime<const D: usize, const I: usize, const Q: usize>()
-    -> ApplicationRuntime<CounterApplication, D, I, Q> {
+    fn counter_runtime<const D: usize, const I: usize, const Q: usize>(
+    ) -> ApplicationRuntime<CounterApplication, D, I, Q> {
         let mut runtime = ApplicationRuntime::new();
         runtime
             .register(RuntimeDefinition::new(
@@ -572,12 +594,10 @@ mod tests {
         assert_eq!(runtime.instance_for_window(WindowId(41)), Some(first));
         assert_eq!(runtime.instance_for_window(WindowId(42)), Some(second));
         assert_eq!(runtime.window_for_instance(first), Ok(Some(WindowId(41))));
-        assert!(
-            runtime
-                .capabilities(first)
-                .unwrap()
-                .contains(ApplicationCapabilities::INPUT)
-        );
+        assert!(runtime
+            .capabilities(first)
+            .unwrap()
+            .contains(ApplicationCapabilities::INPUT));
 
         let bounds = runtime
             .application(first)

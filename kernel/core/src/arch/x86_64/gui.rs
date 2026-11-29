@@ -3,6 +3,7 @@
 use bootloader_api::info::{FrameBufferInfo, PixelFormat as BootPixelFormat};
 use core::{
     arch::{asm, global_asm},
+    mem::MaybeUninit,
     sync::atomic::{AtomicBool, AtomicU32, Ordering},
 };
 use protoos_gui::{
@@ -18,6 +19,10 @@ const MAX_FRAMEBUFFER_BYTES: usize = 64 * 1024 * 1024;
 const IRQ_QUEUE_CAPACITY: usize = 256;
 const PIT_DIVISOR: u16 = 11_932; // approximately 10 Hz at 1,193,182 Hz
 static mut FRAMEBUFFER: Option<(u64, FrameBufferInfo)> = None;
+// The fixed-capacity application runtime includes several bounded document
+// and directory models. Keep this single GUI session state out of the small
+// boot stack; the GUI run loop is entered once and never returns.
+static mut GUI_DESKTOP: MaybeUninit<InteractiveDesktop> = MaybeUninit::uninit();
 static INPUT: InterruptQueue<IRQ_QUEUE_CAPACITY> = InterruptQueue::new();
 static TICKS: AtomicU32 = AtomicU32::new(0);
 static KEYBOARD_SEEN: AtomicBool = AtomicBool::new(false);
@@ -173,15 +178,19 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
         PixelFormat::Bgr888 => "BGR888",
         PixelFormat::Xrgb8888 => "XRGB8888",
     };
-    let mut desktop = InteractiveDesktop::new_with_display(
-        screen,
-        DisplayMetadata {
-            width: info.width as u32,
-            height: info.height as u32,
-            stride_bytes: stride_bytes as u32,
-            pixel_format,
-        },
-    );
+    let mut desktop = unsafe {
+        let storage = &mut *core::ptr::addr_of_mut!(GUI_DESKTOP);
+        InteractiveDesktop::initialize_at(
+            storage,
+            screen,
+            DisplayMetadata {
+                width: info.width as u32,
+                height: info.height as u32,
+                stride_bytes: stride_bytes as u32,
+                pixel_format,
+            },
+        )
+    };
     desktop.set_task_active(true);
     let mut decoder = Ps2Decoder::new(screen);
     let initial_pointer = decoder.pointer();
@@ -212,6 +221,10 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
     crate::serial::line("GUI|EVENT|DISPATCHER|READY|PASS");
     crate::serial::hex(
         "GUI|MEMORY|DESKTOP_STATE_BYTES|",
+        core::mem::size_of::<InteractiveDesktop>() as u64,
+    );
+    crate::serial::hex(
+        "GUI|MEMORY|DESKTOP_STORAGE_BYTES|",
         core::mem::size_of::<InteractiveDesktop>() as u64,
     );
     crate::serial::hex(

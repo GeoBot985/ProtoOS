@@ -1,9 +1,9 @@
 use crate::{
     app::{draw_button, draw_window_frame},
     applications::{
-        NativeApplication, create_calculator_instance, create_counter_instance,
-        create_document_viewer_instance, create_editor_instance, create_file_explorer_instance,
-        create_notes_instance, definition,
+        create_calculator_instance, create_counter_instance, create_document_viewer_instance,
+        create_editor_instance, create_file_explorer_instance, create_notes_instance, definition,
+        NativeApplication,
     },
     dialog::{Dialog, DialogKind, DialogResult, DialogSlot},
     event::{Event, Key},
@@ -160,6 +160,23 @@ impl InteractiveDesktop {
     }
 
     pub fn new_with_display(screen: Rect, display: DisplayMetadata) -> Self {
+        let mut storage = core::mem::MaybeUninit::<Self>::uninit();
+        unsafe { Self::initialize_at(&mut storage, screen, display) };
+        unsafe { storage.assume_init() }
+    }
+
+    /// Initialize a desktop at its final address so the fixed-capacity
+    /// application runtime is not copied through a large temporary stack
+    /// value by the native kernel entry path.
+    ///
+    /// # Safety
+    /// `storage` must be an uninitialized, exclusively borrowed desktop slot.
+    pub unsafe fn initialize_at(
+        storage: &mut core::mem::MaybeUninit<Self>,
+        screen: Rect,
+        display: DisplayMetadata,
+    ) -> &mut Self {
+        let destination = storage.as_mut_ptr();
         let mut windows = WindowManager::<WINDOW_CAPACITY>::new(screen);
         let usable_h = screen.height.saturating_sub(TASKBAR_HEIGHT);
         let scale_x = screen.width as u64;
@@ -178,7 +195,50 @@ impl InteractiveDesktop {
         );
         let _ = windows.open(WELCOME, "ProtoOS Welcome", welcome);
         let _ = windows.open(SETTINGS, "Quick Settings", settings);
-        let mut runtime = ApplicationRuntime::new();
+        let mut compositor = crate::shell::Compositor::<32>::new(screen);
+        compositor.invalidate_all();
+        unsafe {
+            core::ptr::addr_of_mut!((*destination).screen).write(screen);
+            core::ptr::addr_of_mut!((*destination).windows).write(windows);
+            core::ptr::addr_of_mut!((*destination).compositor).write(compositor);
+            core::ptr::addr_of_mut!((*destination).theme).write(ThemeId::Blue);
+            core::ptr::addr_of_mut!((*destination).start_menu).write(false);
+            core::ptr::addr_of_mut!((*destination).menu).write(MenuModel::new());
+            core::ptr::addr_of_mut!((*destination).menu_kind).write(None);
+            core::ptr::addr_of_mut!((*destination).menu_origin).write(Point {
+                x: screen.x,
+                y: screen.y,
+            });
+            core::ptr::addr_of_mut!((*destination).selected_icon).write(None);
+            core::ptr::addr_of_mut!((*destination).desktop_focus).write(false);
+            core::ptr::addr_of_mut!((*destination).pending_icon).write(None);
+            core::ptr::addr_of_mut!((*destination).dialog).write(DialogSlot::new());
+            core::ptr::addr_of_mut!((*destination).display).write(display);
+            core::ptr::addr_of_mut!((*destination).shift_down).write(false);
+            core::ptr::addr_of_mut!((*destination).pointer).write(Point {
+                x: screen.x.saturating_add((screen.width / 2) as i32),
+                y: screen.y.saturating_add((screen.height / 2) as i32),
+            });
+            core::ptr::addr_of_mut!((*destination).capture).write(Capture::None);
+            core::ptr::addr_of_mut!((*destination).left_down).write(false);
+            core::ptr::addr_of_mut!((*destination).focus_slot).write(0);
+            let runtime_storage = core::ptr::addr_of_mut!((*destination).runtime)
+                .cast::<core::mem::MaybeUninit<
+                ApplicationRuntime<
+                    NativeApplication,
+                    6,
+                    APP_INSTANCE_CAPACITY,
+                    APP_EVENT_QUEUE_CAPACITY,
+                >,
+            >>();
+            ApplicationRuntime::initialize_at(&mut *runtime_storage);
+            core::ptr::addr_of_mut!((*destination).next_app_window_id).write(FIRST_APP_WINDOW_ID);
+            core::ptr::addr_of_mut!((*destination).task_progress).write(0);
+            core::ptr::addr_of_mut!((*destination).task_active).write(false);
+            core::ptr::addr_of_mut!((*destination).processed_events).write(0);
+            core::ptr::addr_of_mut!((*destination).changed_events).write(0);
+        }
+        let desktop = unsafe { &mut *destination };
         let capabilities = ApplicationCapabilities::INPUT
             .union(ApplicationCapabilities::RENDER_CONTENT)
             .union(ApplicationCapabilities::REQUEST_CLOSE);
@@ -190,7 +250,8 @@ impl InteractiveDesktop {
             (8, create_file_explorer_instance as fn() -> _),
             (9, create_document_viewer_instance as fn() -> _),
         ] {
-            runtime
+            desktop
+                .runtime
                 .register(RuntimeDefinition::new(
                     definition(id).unwrap(),
                     capabilities,
@@ -198,40 +259,7 @@ impl InteractiveDesktop {
                 ))
                 .expect("GUI application registry capacity matches definitions");
         }
-        let mut compositor = crate::shell::Compositor::<32>::new(screen);
-        compositor.invalidate_all();
-        Self {
-            screen,
-            windows,
-            compositor,
-            theme: ThemeId::Blue,
-            start_menu: false,
-            menu: MenuModel::new(),
-            menu_kind: None,
-            menu_origin: Point {
-                x: screen.x,
-                y: screen.y,
-            },
-            selected_icon: None,
-            desktop_focus: false,
-            pending_icon: None,
-            dialog: DialogSlot::new(),
-            display,
-            shift_down: false,
-            pointer: Point {
-                x: screen.x.saturating_add((screen.width / 2) as i32),
-                y: screen.y.saturating_add((screen.height / 2) as i32),
-            },
-            capture: Capture::None,
-            left_down: false,
-            focus_slot: 0,
-            runtime,
-            next_app_window_id: FIRST_APP_WINDOW_ID,
-            task_progress: 0,
-            task_active: false,
-            processed_events: 0,
-            changed_events: 0,
-        }
+        desktop
     }
 
     pub fn theme(&self) -> ThemeId {
