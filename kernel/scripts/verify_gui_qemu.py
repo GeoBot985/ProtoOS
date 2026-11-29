@@ -1154,13 +1154,26 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # GUI-06: exercise desktop shortcuts, the PS/2 secondary-button
         # context menu, and bounded modal dialogs in the actual guest.
         icon = (width - 57, 47)  # Center of the right-edge Counter shortcut.
+        # The GUI-05 sample scene leaves its Text Editor at the top-right on
+        # wide displays, covering the shortcut column. Close that sample
+        # window before testing the desktop icons; the sample screenshot and
+        # its interaction assertions have already been captured.
+        demo_editor_close = (demo_editor_bounds[0] + demo_editor_bounds[2] - 15,
+                             demo_editor_bounds[1] + 13)
+        editor_close_offset = serial_offset(serial)
+        buffer = qmp_move_pointer(sock, buffer, (0, 0), (-width - 16, -height - 16), 2000)
+        time.sleep(0.2)
+        buffer = qmp_click_at(sock, buffer, (0, 0), demo_editor_close, 2100)
+        text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|0000000000000108",
+                                 editor_close_offset, proc, timeout)
+
         # Rebase the relative PS/2 cursor against the screen clamp before the
-        # high-resolution shortcut check. This keeps the probe independent of
-        # cursor-origin drift accumulated by earlier scripted interactions.
-        buffer = qmp_move_pointer(sock, buffer, (0, 0), (-width - 16, -height - 16), 805)
+        # shortcut check. This is resolution-independent even after earlier
+        # scripted pointer movement.
+        buffer = qmp_move_pointer(sock, buffer, (0, 0), (-width - 16, -height - 16), 2200)
         time.sleep(0.2)
         icon_select_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, (0, 0), icon, 810)
+        buffer = qmp_click_at(sock, buffer, (0, 0), icon, 2300)
         text = wait_serial_after(serial, "GUI|DESKTOP|ICON|SELECTED|0000000000000000",
                                  icon_select_offset, proc, timeout)
         icons_selected_ppm = evidence / "gui-06-icons-selected.ppm"
