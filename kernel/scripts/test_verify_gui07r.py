@@ -29,6 +29,32 @@ class Gui07rVerifierTests(unittest.TestCase):
         self.assertEqual(verifier.marker_values(text, "GUI|FILESYSTEM|DOCUMENT|CHUNK_OFFSET|"), [4096])
         self.assertEqual(verifier.count_line(text, "GUI|FILESYSTEM|DOCUMENT|CHUNK|PASS"), 0)
 
+    def test_qemu_boots_build_artifact_not_fat_fixture(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            boot_image = Path(directory) / "m01-bios.img"
+            fixture_image = Path(directory) / "gui07-fat16.img"
+            boot_image.write_bytes(b"bootable build artifact")
+            fixture_image.write_bytes(b"FAT16 data fixture")
+            build = {
+                "artifact": str(boot_image),
+                "artifact_sha256": verifier.sha(boot_image),
+            }
+
+            actual = verifier.validated_boot_image(build)
+
+            self.assertEqual(actual, boot_image)
+            self.assertNotEqual(actual, fixture_image)
+
+    def test_boot_image_hash_mismatch_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            boot_image = Path(directory) / "m01-bios.img"
+            boot_image.write_bytes(b"boot image")
+            with self.assertRaisesRegex(RuntimeError, "boot image hash mismatch"):
+                verifier.validated_boot_image({
+                    "artifact": str(boot_image),
+                    "artifact_sha256": "0" * 64,
+                })
+
 
 if __name__ == "__main__":
     unittest.main()

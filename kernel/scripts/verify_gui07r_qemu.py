@@ -35,6 +35,19 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def validated_boot_image(build: dict) -> Path:
+    """Return the bootable BIOS image, not the separate FAT16 source fixture."""
+    image = Path(build["artifact"])
+    if not image.is_file():
+        raise RuntimeError(f"build artifact is missing: {image}")
+    actual_sha = sha(image)
+    if actual_sha != build.get("artifact_sha256"):
+        raise RuntimeError(
+            f"boot image hash mismatch: expected {build.get('artifact_sha256')}, got {actual_sha}"
+        )
+    return image
+
+
 def fnv(data: bytes) -> int:
     value = FNV_OFFSET
     for byte in data:
@@ -368,11 +381,12 @@ def manifest_sha_readme() -> str:
 def main() -> None:
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     source, manifest, content, disk, build = prepare()
+    boot_image = validated_boot_image(build)
     qemu_version = verify_qemu_version()
     results = []
     for name, run in (
-        ("double-click timing and immediate keyboard activation", lambda: scenario_a(disk)),
-        ("bidirectional FAT document streaming", lambda: scenario_b(disk, content)),
+        ("double-click timing and immediate keyboard activation", lambda: scenario_a(boot_image)),
+        ("bidirectional FAT document streaming", lambda: scenario_b(boot_image, content)),
     ):
         try:
             results.append(run())
@@ -383,6 +397,7 @@ def main() -> None:
     summary = {
         "schema": "protoos-gui07r-qemu-v1", "result": "PASS" if all(item["pass"] for item in results) else "FAIL",
         "source_sha": source, "qemu_version": qemu_version, "build": build,
+        "boot_image": {"path": str(boot_image), "sha256": sha(boot_image), "bytes": boot_image.stat().st_size},
         "fixture": {"image": str(disk), "image_sha256": manifest["image_sha256"], "image_bytes": disk.stat().st_size,
                     "document": str(FIXTURES / "payloads/LARGE.TXT"), "document_sha256": manifest["large_document_sha256"],
                     "document_bytes": len(content)},
