@@ -1,0 +1,8 @@
+Source SHA=252b2da3af3c68e9a427439aa1c4bc072b663ac5
+fmt: EXIT_CODE=0; log=C:\Users\Geo\Documents\Codex\.cache\protoos-gui05r\host\fmt.txt
+gui-tests: EXIT_CODE=0; log=C:\Users\Geo\Documents\Codex\.cache\protoos-gui05r\host\gui-tests.txt
+host-no-std: EXIT_CODE=0; log=C:\Users\Geo\Documents\Codex\.cache\protoos-gui05r\host\host-no-std.txt
+target-no-std: EXIT_CODE=0; log=C:\Users\Geo\Documents\Codex\.cache\protoos-gui05r\host\target-no-std.txt
+qemu-verifier-tests: EXIT_CODE=0; log=C:\Users\Geo\Documents\Codex\.cache\protoos-gui05r\host\qemu-verifier-tests.txt
+pycompile: EXIT_CODE=0; log=C:\Users\Geo\Documents\Codex\.cache\protoos-gui05r\host\pycompile.txt
+diff-check: EXIT_CODE=0; log=C:\Users\Geo\Documents\Codex\.cache\protoos-gui05r\host\diff-check.txt

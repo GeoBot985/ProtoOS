@@ -1,0 +1,4 @@
+> cargo +nightly-2026-11-08 check --manifest-path gui/Cargo.toml --locked --no-default-features --target x86_64-unknown-none
+    Checking protoos-gui v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-05-usability\gui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.39s
+EXIT_CODE=0

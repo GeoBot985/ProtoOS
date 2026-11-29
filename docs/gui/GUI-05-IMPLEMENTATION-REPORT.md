@@ -59,3 +59,36 @@ Several early QEMU attempts exposed hardcoded coordinates in the verifier after 
 - Broad M-01–M-04/S-01/Retro regressions were not repeated at GUI-05 source because the changes are confined to GUI behavior and its verifier. GUI-05's own GUI tests and same-source headless baseline passed.
 
 **QEMU boot path:** PASS — native GUI boot and same-source headless M-01 baseline. **Independent review:** requested via the unmerged stacked PR; no branch was merged, `main` was not modified, and no GitHub Actions were run.
+
+## GUI-05R Audit Corrections
+
+**Status:** PASS. Corrected implementation source: `252b2da3af3c68e9a427439aa1c4bc072b663ac5` on `codex/gui-05-usability`; documentation/evidence closeout follows this tested source. The PR head is recorded in the PR and final handoff.
+
+### Finding and correction
+
+The defect was confirmed before changing the iterator. The new logical-output regression failed at source base `6d3157fa32a05abe47485ed8c9c854cea033da6c`: input `"abcd \n\nnext"` at width four produced `["abcd", "next"]`, dropping the intentional blank line. Raw test output and exit 101 are preserved in `evidence/gui-05r/pre-fix-regression.txt`.
+
+Cause: the soft-wrap separator scan used `char::is_whitespace`, then trimmed and skipped every whitespace character. LF is whitespace, so a wrap at the preceding space could consume one or more hard line breaks. `WrappedLines` now tracks when the prior output segment ended in a soft wrap, selects/trims/skips only soft whitespace (excluding CR and LF), and processes a following LF or CRLF as the terminator of that continuation. Additional consecutive newlines still produce empty logical lines. The iterator remains borrowed, fixed-state and allocation-free; no app, scroll, clipping, or architecture interface changed.
+
+The added `text_wrapping_preserves_explicit_newlines_at_soft_wrap_boundaries` test asserts output lines for exact-width text, trailing separators before LF, the reported blank-line case, CRLF, repeated/leading/trailing newlines, long words, Unicode, whitespace-only content, tab separators, widths zero and one, and exact-width word boundaries.
+
+### Verification at corrected source
+
+| Command / activity | Result |
+|---|---|
+| Pre-fix `cargo test --manifest-path gui/Cargo.toml --locked text_wrapping_preserves_explicit_newlines_at_soft_wrap_boundaries -- --nocapture` | FAIL as expected — reproduced lost blank line; exit 101 |
+| Focused corrected regression | PASS — 1 test |
+| `cargo fmt --manifest-path gui/Cargo.toml -- --check` | PASS |
+| `cargo test --manifest-path gui/Cargo.toml --locked` | PASS — 64 passed |
+| `cargo check --manifest-path gui/Cargo.toml --locked --no-default-features` | PASS |
+| `cargo +nightly-2026-11-08 check --manifest-path gui/Cargo.toml --locked --no-default-features --target x86_64-unknown-none` | PASS |
+| `python -m unittest discover -s kernel/scripts -p 'test_verify_gui_qemu.py' -v` | PASS — 7 tests |
+| `python -m py_compile kernel/scripts/verify_gui_qemu.py kernel/scripts/test_verify_gui_qemu.py` | PASS |
+| `git diff --check` | PASS |
+| Native `python kernel/scripts/verify_gui_qemu.py` | PASS — Windows/QEMU 11.1.0, 1280×720, QMP exit 0, headless expected exit 33, no timeout |
+
+Native verification was rerun because the correction changes how the actual `TextViewport` renders a boundary case. Structured results, screenshots, command data, serial logs, QEMU stdout/stderr, console output and toolchain provenance are in `evidence/gui-05r/native-qemu/`. The new QEMU run is attributed to `252b2da3af3c68e9a427439aa1c4bc072b663ac5`; earlier GUI-05 screenshots/results remain intact and attributed to `346595f00418a4232215c422ff89e87b1bb40c4c`. The broader M-01–M-04/S-01/Retro matrix remains attributed to GUI-04D source `f7bdc9a52ff95f1fa4a6567f45169a722651ea44` and was not repeated because this change is confined to the GUI text iterator and its tests.
+
+### PR evidence-count correction
+
+The existing GUI-05 manifest has 39 unique entries; the verification script confirmed all referenced files exist and match their SHA-256 values. PR #24's description was updated from 37 to 39. The new GUI-05R evidence is separate under `evidence/gui-05r/` and has its own checksum manifest.
