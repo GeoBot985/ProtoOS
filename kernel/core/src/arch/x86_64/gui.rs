@@ -168,7 +168,11 @@ pub fn run(_kernel_root: u64) -> ! {
         Ok(value) => value,
         Err(_) => fail("SURFACE_REJECTED"),
     };
-    let pixel_format = match format { PixelFormat::Rgb888 => "RGB888", PixelFormat::Bgr888 => "BGR888" };
+    let pixel_format = match format {
+        PixelFormat::Rgb888 => "RGB888",
+        PixelFormat::Bgr888 => "BGR888",
+        PixelFormat::Xrgb8888 => "XRGB8888",
+    };
     let mut desktop = InteractiveDesktop::new_with_display(screen, DisplayMetadata {
         width: info.width as u32, height: info.height as u32,
         stride_bytes: stride_bytes as u32, pixel_format,
