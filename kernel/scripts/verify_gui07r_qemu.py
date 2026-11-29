@@ -27,6 +27,10 @@ import verify_gui07_large_document as legacy  # noqa: E402
 from protoos_native_toolchain import qemu_path, verify_qemu_version  # noqa: E402
 
 TIMEOUT = 45
+# A full 4096-byte document repaint takes about 0.6 s on the native QEMU 11.1
+# TCG configuration. Pace navigation so guest input is handled between paints
+# instead of queueing keys faster than the guest can consume them.
+INPUT_RENDER_SETTLE_SECONDS = 0.75
 FNV_OFFSET = 0xCBF29CE484222325
 FNV_PRIME = 0x100000001B3
 
@@ -277,7 +281,7 @@ def advance_until_chunk(session: Session, direction: str, serial_before: str, wi
     key = "down" if direction == "FORWARD" else "up"
     for _ in range(160):
         session.press(key)
-        time.sleep(0.025)
+        time.sleep(INPUT_RENDER_SETTLE_SECONDS)
         text = session.serial.read_text(encoding="utf-8", errors="replace")
         if count_line(text, "GUI|FILESYSTEM|DOCUMENT|CHUNK|PASS") > before_count:
             lines = text.splitlines()
