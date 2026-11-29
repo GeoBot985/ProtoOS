@@ -6,7 +6,7 @@ use core::{
     sync::atomic::{AtomicBool, AtomicU32, Ordering},
 };
 use protoos_gui::{
-    desktop::{DesktopNotice, InteractiveDesktop},
+    desktop::{DesktopNotice, DisplayMetadata, InteractiveDesktop},
     event::Event,
     geometry::Rect,
     input::{InputDevice, InterruptQueue, Ps2Decoder, RawInput},
@@ -168,7 +168,11 @@ pub fn run(_kernel_root: u64) -> ! {
         Ok(value) => value,
         Err(_) => fail("SURFACE_REJECTED"),
     };
-    let mut desktop = InteractiveDesktop::new(screen);
+    let pixel_format = match format { PixelFormat::Rgb888 => "RGB888", PixelFormat::Bgr888 => "BGR888" };
+    let mut desktop = InteractiveDesktop::new_with_display(screen, DisplayMetadata {
+        width: info.width as u32, height: info.height as u32,
+        stride_bytes: stride_bytes as u32, pixel_format,
+    });
     desktop.set_task_active(true);
     let mut decoder = Ps2Decoder::new(screen);
     let initial_pointer = decoder.pointer();
@@ -253,6 +257,7 @@ pub fn run(_kernel_root: u64) -> ! {
 
         let ticks = TICKS.swap(0, Ordering::AcqRel).min(4);
         for _ in 0..ticks {
+            desktop.advance_double_click_tick();
             if let Some(DesktopNotice::WorkAdvanced(progress)) = desktop.advance_task_chunk() {
                 if desktop.compose(&mut surface) {
                     if progress % 20 == 0 || progress == 100 {
@@ -260,8 +265,10 @@ pub fn run(_kernel_root: u64) -> ! {
                     }
                 }
             }
-            if !desktop.task_active() {
+            if !desktop.task_active() && !desktop.double_click_pending() {
                 mask_timer_irq();
+            }
+            if !desktop.task_active() {
                 crate::serial::line("GUI|WORK|COOPERATIVE|COMPLETE|PASS");
                 let stats = desktop.paint_stats();
                 crate::serial::hex(
@@ -279,6 +286,7 @@ pub fn run(_kernel_root: u64) -> ! {
 
 fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Surface<'_>) {
     let notice = desktop.handle(event);
+    if desktop.double_click_pending() { unmask_timer_irq(); }
     if desktop.compose(surface) {
         match notice {
             Some(DesktopNotice::WindowMoved(id)) => {
@@ -327,6 +335,17 @@ fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Su
             Some(DesktopNotice::StartMenuClosed) => {
                 crate::serial::line("GUI|START_MENU|CLOSED|PASS")
             }
+            Some(DesktopNotice::IconSelected(icon)) => {
+                crate::serial::hex("GUI|DESKTOP|ICON|SELECTED|", icon.index() as u64)
+            }
+            Some(DesktopNotice::IconActivated(icon)) => {
+                crate::serial::hex("GUI|DESKTOP|ICON|ACTIVATED|", icon.index() as u64)
+            }
+            Some(DesktopNotice::MenuOpened) => crate::serial::line("GUI|MENU|OPEN|PASS"),
+            Some(DesktopNotice::MenuClosed) => crate::serial::line("GUI|MENU|CLOSED|PASS"),
+            Some(DesktopNotice::DialogOpened) => crate::serial::line("GUI|DIALOG|OPEN|PASS"),
+            Some(DesktopNotice::DialogClosed(result)) => crate::serial::hex("GUI|DIALOG|CLOSED|", result as u64),
+            Some(DesktopNotice::DesktopRefreshed) => crate::serial::line("GUI|DESKTOP|REFRESHED|PASS"),
             Some(DesktopNotice::AppOpened(id)) => {
                 crate::serial::hex("GUI|APP|OPENED|", id.0 as u64);
                 if let Some(window) = desktop.windows().find(|window| window.id == id) {
@@ -422,6 +441,11 @@ fn program_pit() {
 fn mask_timer_irq() {
     let mask = inb(0x21);
     outb(0x21, mask | 1);
+}
+
+fn unmask_timer_irq() {
+    let mask = inb(0x21);
+    outb(0x21, mask & !1);
 }
 
 fn initialize_ps2() -> bool {

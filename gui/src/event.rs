@@ -27,6 +27,10 @@ pub enum Event {
         position: Point,
         pressed: bool,
     },
+    /// Secondary-button press, used for bounded shell context menus.
+    PointerContext {
+        position: Point,
+    },
     Resize {
         window: u16,
         bounds: Rect,

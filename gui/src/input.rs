@@ -127,19 +127,19 @@ struct KeyboardState {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EventBatch {
-    pub events: [Option<Event>; 2],
+    pub events: [Option<Event>; 4],
     pub len: usize,
 }
 impl EventBatch {
     fn empty() -> Self {
         Self {
-            events: [None; 2],
+            events: [None; 4],
             len: 0,
         }
     }
     fn one(event: Event) -> Self {
         Self {
-            events: [Some(event), None],
+            events: [Some(event), None, None, None],
             len: 1,
         }
     }
@@ -159,6 +159,7 @@ pub struct Ps2Decoder {
     mouse_packet: [u8; 3],
     mouse_len: usize,
     left_down: bool,
+    right_down: bool,
 }
 impl Ps2Decoder {
     pub fn new(screen: Rect) -> Self {
@@ -176,6 +177,7 @@ impl Ps2Decoder {
             mouse_packet: [0; 3],
             mouse_len: 0,
             left_down: false,
+            right_down: false,
         }
     }
     pub fn pointer(&self) -> Point {
@@ -184,6 +186,7 @@ impl Ps2Decoder {
     pub fn reset(&mut self) -> EventBatch {
         self.keyboard = KeyboardState::default();
         self.mouse_len = 0;
+        self.right_down = false;
         let mut result = EventBatch::empty();
         if self.left_down {
             self.left_down = false;
@@ -347,6 +350,13 @@ impl Ps2Decoder {
                 pressed: left,
             });
         }
+        let right = flags & 2 != 0;
+        if right && !self.right_down {
+            result.push(Event::PointerContext {
+                position: self.pointer,
+            });
+        }
+        self.right_down = right;
         result
     }
 }
@@ -567,6 +577,23 @@ mod tests {
                 pressed: false
             })
         );
+    }
+
+    #[test]
+    fn secondary_button_emits_one_context_press_until_release() {
+        let mut decoder = Ps2Decoder::new(Rect::new(0, 0, 640, 480));
+        let events = mouse(&mut decoder, 0x0a, 0, 0);
+        assert_eq!(events.len, 1);
+        assert!(matches!(
+            events.events[0],
+            Some(Event::PointerContext { .. })
+        ));
+        assert_eq!(mouse(&mut decoder, 0x0a, 0, 0).len, 0);
+        assert_eq!(mouse(&mut decoder, 0x08, 0, 0).len, 0);
+        assert!(matches!(
+            mouse(&mut decoder, 0x0a, 0, 0).events[0],
+            Some(Event::PointerContext { .. })
+        ));
     }
     #[test]
     fn queue_overflow_is_counted_and_recoverable() {

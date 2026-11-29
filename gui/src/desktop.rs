@@ -4,8 +4,11 @@ use crate::{
         NativeApplication, create_calculator_instance, create_counter_instance,
         create_editor_instance, create_notes_instance, definition,
     },
+    dialog::{Dialog, DialogKind, DialogResult, DialogSlot},
     event::{Event, Key},
     geometry::{Point, Rect},
+    icon::DesktopIcon,
+    menu::{MenuItem, MenuItemKind, MenuModel},
     renderer::{Color, Surface},
     runtime::{ApplicationCapabilities, ApplicationRuntime, InstanceId, RuntimeDefinition},
     theme::{Theme, ThemeId, VisualState},
@@ -24,6 +27,28 @@ const APP_INSTANCE_CAPACITY: usize = WINDOW_CAPACITY - SHELL_WINDOW_CAPACITY;
 const APP_EVENT_QUEUE_CAPACITY: usize = 8;
 const TASKBAR_HEIGHT: u32 = 40;
 const FIRST_APP_WINDOW_ID: u32 = 0x100;
+const MENU_CAPACITY: usize = 8;
+const DOUBLE_CLICK_TICKS: u8 = 5; // Existing GUI PIT is 10 Hz: approximately 500 ms.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DisplayMetadata {
+    pub width: u32,
+    pub height: u32,
+    pub stride_bytes: u32,
+    pub pixel_format: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MenuKind {
+    Start,
+    Context,
+}
+const CONTEXT_ITEMS: [MenuItem; 4] = [
+    MenuItem::action("Refresh Desktop", 0),
+    MenuItem::action("About ProtoOS", 1),
+    MenuItem::action("Display Information", 2),
+    MenuItem::action("Confirm Action", 3),
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DesktopNotice {
@@ -37,6 +62,13 @@ pub enum DesktopNotice {
     WindowRestored(WindowId),
     StartMenuOpened,
     StartMenuClosed,
+    IconSelected(DesktopIcon),
+    IconActivated(DesktopIcon),
+    MenuOpened,
+    MenuClosed,
+    DialogOpened,
+    DialogClosed(DialogResult),
+    DesktopRefreshed,
     AppOpened(WindowId),
     AppLaunchFailed(u16),
     AppEventRejected(WindowId),
@@ -91,6 +123,15 @@ pub struct InteractiveDesktop {
     compositor: crate::shell::Compositor<32>,
     theme: ThemeId,
     start_menu: bool,
+    menu: MenuModel<MENU_CAPACITY>,
+    menu_kind: Option<MenuKind>,
+    menu_origin: Point,
+    selected_icon: Option<DesktopIcon>,
+    desktop_focus: bool,
+    pending_icon: Option<(DesktopIcon, u8)>,
+    dialog: DialogSlot,
+    display: DisplayMetadata,
+    shift_down: bool,
     pointer: Point,
     capture: Capture,
     left_down: bool,
@@ -106,6 +147,18 @@ pub struct InteractiveDesktop {
 
 impl InteractiveDesktop {
     pub fn new(screen: Rect) -> Self {
+        Self::new_with_display(
+            screen,
+            DisplayMetadata {
+                width: screen.width,
+                height: screen.height,
+                stride_bytes: 0,
+                pixel_format: "Unknown",
+            },
+        )
+    }
+
+    pub fn new_with_display(screen: Rect, display: DisplayMetadata) -> Self {
         let mut windows = WindowManager::<WINDOW_CAPACITY>::new(screen);
         let usable_h = screen.height.saturating_sub(TASKBAR_HEIGHT);
         let scale_x = screen.width as u64;
@@ -150,6 +203,18 @@ impl InteractiveDesktop {
             compositor,
             theme: ThemeId::Blue,
             start_menu: false,
+            menu: MenuModel::new(),
+            menu_kind: None,
+            menu_origin: Point {
+                x: screen.x,
+                y: screen.y,
+            },
+            selected_icon: None,
+            desktop_focus: false,
+            pending_icon: None,
+            dialog: DialogSlot::new(),
+            display,
+            shift_down: false,
             pointer: Point {
                 x: screen.x.saturating_add((screen.width / 2) as i32),
                 y: screen.y.saturating_add((screen.height / 2) as i32),
@@ -190,6 +255,24 @@ impl InteractiveDesktop {
     pub fn task_active(&self) -> bool {
         self.task_active
     }
+    pub fn selected_icon(&self) -> Option<DesktopIcon> {
+        self.selected_icon
+    }
+    pub fn modal_dialog(&self) -> Option<Dialog> {
+        self.dialog.get()
+    }
+    pub fn double_click_pending(&self) -> bool {
+        self.pending_icon.is_some()
+    }
+    pub fn advance_double_click_tick(&mut self) {
+        if let Some((icon, remaining)) = self.pending_icon {
+            if remaining <= 1 {
+                self.pending_icon = None;
+            } else {
+                self.pending_icon = Some((icon, remaining - 1));
+            }
+        }
+    }
     pub fn paint_stats(&self) -> crate::shell::PaintStats {
         self.compositor.stats()
     }
@@ -213,6 +296,7 @@ impl InteractiveDesktop {
                 Some(DesktopNotice::InputReset)
             }
             Event::PointerMove(position) => self.pointer_move(position),
+            Event::PointerContext { position } => self.pointer_context(position),
             Event::PointerButton {
                 position,
                 pressed: true,
@@ -257,6 +341,15 @@ impl InteractiveDesktop {
         let next = clamp_point(requested, self.screen);
         let old = self.pointer;
         self.pointer = next;
+        if self.menu_kind.is_some() {
+            let old_selection = self.menu.selected();
+            if let Some(index) = self.menu_hit(next) {
+                self.menu.hover(index);
+            }
+            if old_selection != self.menu.selected() {
+                self.invalidate(self.menu_bounds());
+            }
+        }
         if old != next {
             self.invalidate(cursor_bounds(old));
             self.invalidate(cursor_bounds(next));
@@ -305,8 +398,25 @@ impl InteractiveDesktop {
     }
 
     fn pointer_down(&mut self, p: Point) -> Option<DesktopNotice> {
+        if self.dialog.get().is_some() {
+            return self.dialog_pointer_down(p);
+        }
+        if self.menu_kind.is_some() {
+            if let Some(index) = self.menu_hit(p) {
+                self.menu.hover(index);
+                let action = self.menu.activate();
+                let kind = self.menu_kind.unwrap_or(MenuKind::Start);
+                self.dismiss_menu();
+                return action.map(|id| self.activate_menu_action(kind, id));
+            }
+            self.dismiss_menu();
+        }
         if start_button(self.screen).contains(p) {
-            self.start_menu = !self.start_menu;
+            if self.start_menu {
+                self.dismiss_menu();
+            } else {
+                self.open_start_menu();
+            }
             self.capture = Capture::None;
             self.invalidate(start_button(self.screen));
             self.invalidate(start_menu_bounds(self.screen));
@@ -315,15 +425,6 @@ impl InteractiveDesktop {
             } else {
                 DesktopNotice::StartMenuClosed
             });
-        }
-        if self.start_menu {
-            if let Some(index) = start_menu_item(self.screen, p) {
-                self.start_menu = false;
-                self.invalidate(start_menu_bounds(self.screen));
-                return Some(self.start_menu_action(index));
-            }
-            self.start_menu = false;
-            self.invalidate(start_menu_bounds(self.screen));
         }
         if let Some(id) = taskbar_window(self.screen, p, self.windows.windows()) {
             if let Some(w) = self.windows.get(id) {
@@ -346,6 +447,8 @@ impl InteractiveDesktop {
             }
         }
         if let Some(id) = self.windows.hit_test(p) {
+            self.desktop_focus = false;
+            self.pending_icon = None;
             let _ = self.windows.focus(id);
             let Some(window) = self.windows.get(id) else {
                 return None;
@@ -387,7 +490,244 @@ impl InteractiveDesktop {
         }
         self.capture = Capture::None;
         self.focus_slot = 0;
+        self.desktop_focus = true;
+        if let Some(icon) = DesktopIcon::hit_test(self.screen, p) {
+            if self
+                .pending_icon
+                .is_some_and(|(pending, ticks)| pending == icon && ticks > 0)
+            {
+                self.pending_icon = None;
+                self.selected_icon = Some(icon);
+                self.desktop_focus = true;
+                self.invalidate(icon.bounds(self.screen));
+                return Some(self.activate_icon(icon));
+            }
+            if self.selected_icon != Some(icon) {
+                if let Some(old) = self.selected_icon {
+                    self.invalidate(old.bounds(self.screen));
+                }
+                self.selected_icon = Some(icon);
+                self.invalidate(icon.bounds(self.screen));
+            }
+            self.pending_icon = Some((icon, DOUBLE_CLICK_TICKS));
+            return Some(DesktopNotice::IconSelected(icon));
+        }
+        if let Some(old) = self.selected_icon.take() {
+            self.invalidate(old.bounds(self.screen));
+        }
+        self.pending_icon = None;
         None
+    }
+
+    fn pointer_context(&mut self, p: Point) -> Option<DesktopNotice> {
+        self.pointer = clamp_point(p, self.screen);
+        self.invalidate(cursor_bounds(self.pointer));
+        if self.dialog.get().is_some() {
+            return None;
+        }
+        if self.windows.hit_test(p).is_some() || DesktopIcon::hit_test(self.screen, p).is_some() {
+            self.dismiss_menu();
+            return None;
+        }
+        if self.menu_kind.is_some() {
+            self.dismiss_menu();
+        }
+        self.menu_kind = Some(MenuKind::Context);
+        self.menu_origin = self.pointer;
+        let _ = self.menu.open(&CONTEXT_ITEMS);
+        self.invalidate(self.menu_bounds());
+        Some(DesktopNotice::MenuOpened)
+    }
+
+    fn activate_icon(&mut self, icon: DesktopIcon) -> DesktopNotice {
+        if let Some(id) = icon.application_id() {
+            self.launch_application(id)
+        } else {
+            self.open_dialog(Dialog::new(
+                DialogKind::Information,
+                "About ProtoOS",
+                "A small, portable operating system desktop experiment.",
+                self.windows.focused(),
+                self.windows.focused(),
+            ));
+            DesktopNotice::IconActivated(icon)
+        }
+    }
+
+    fn open_start_menu(&mut self) {
+        let items: [MenuItem; 7] = core::array::from_fn(|index| {
+            crate::applications::BUILTIN_APPLICATIONS
+                .get(index)
+                .map(|app| MenuItem::action(app.menu_label, index as u8))
+                .unwrap_or(MenuItem::EMPTY)
+        });
+        let _ = self.menu.open(&items);
+        self.menu_kind = Some(MenuKind::Start);
+        self.start_menu = true;
+        let menu = self.menu_bounds();
+        self.invalidate(menu);
+    }
+
+    fn dismiss_menu(&mut self) {
+        if self.menu_kind.is_some() {
+            let old = self.menu_bounds();
+            self.menu_kind = None;
+            self.menu.close();
+            self.start_menu = false;
+            self.invalidate(old);
+            self.invalidate(start_button(self.screen));
+        }
+    }
+
+    fn menu_items(&self) -> &[MenuItem] {
+        self.menu.items()
+    }
+
+    fn menu_bounds(&self) -> Rect {
+        let count = self.menu_items().len() as u32;
+        let height = count
+            .saturating_mul(30)
+            .saturating_add(14)
+            .min(self.screen.height.saturating_sub(TASKBAR_HEIGHT));
+        match self.menu_kind {
+            Some(MenuKind::Start) => Rect::new(
+                self.screen.x.saturating_add(8),
+                self.screen.y.saturating_add(
+                    self.screen
+                        .height
+                        .saturating_sub(TASKBAR_HEIGHT)
+                        .saturating_sub(height) as i32,
+                ),
+                220.min(self.screen.width),
+                height,
+            ),
+            Some(MenuKind::Context) => {
+                let x = self.menu_origin.x.clamp(
+                    self.screen.x,
+                    self.screen
+                        .x
+                        .saturating_add(self.screen.width.saturating_sub(220) as i32),
+                );
+                let y = self.menu_origin.y.clamp(
+                    self.screen.y,
+                    self.screen
+                        .y
+                        .saturating_add(self.screen.height.saturating_sub(height) as i32),
+                );
+                Rect::new(x, y, 220.min(self.screen.width), height)
+            }
+            None => Rect::new(0, 0, 0, 0),
+        }
+    }
+
+    fn menu_hit(&self, p: Point) -> Option<usize> {
+        let bounds = self.menu_bounds();
+        if !bounds.contains(p) {
+            return None;
+        }
+        let row = (p.y as i64 - bounds.y as i64 - 7) / 30;
+        (row >= 0 && (row as usize) < self.menu_items().len()).then_some(row as usize)
+    }
+
+    fn activate_menu_action(&mut self, kind: MenuKind, action: u8) -> DesktopNotice {
+        match kind {
+            MenuKind::Start => self.start_menu_action(action as usize),
+            MenuKind::Context => match action {
+                0 => {
+                    self.invalidate_all();
+                    DesktopNotice::DesktopRefreshed
+                }
+                1 => {
+                    self.open_dialog(Dialog::new(
+                        DialogKind::Information,
+                        "About ProtoOS",
+                        "A small, portable operating system desktop experiment.",
+                        None,
+                        self.windows.focused(),
+                    ));
+                    DesktopNotice::DialogOpened
+                }
+                2 => {
+                    self.open_dialog(Dialog::new(
+                        DialogKind::Information,
+                        "Display Information",
+                        "Current framebuffer details",
+                        None,
+                        self.windows.focused(),
+                    ));
+                    DesktopNotice::DialogOpened
+                }
+                _ => {
+                    self.open_dialog(Dialog::new(
+                        DialogKind::Confirmation,
+                        "Confirm Action",
+                        "Demonstration only: continue?",
+                        None,
+                        self.windows.focused(),
+                    ));
+                    DesktopNotice::DialogOpened
+                }
+            },
+        }
+    }
+
+    fn open_dialog(&mut self, dialog: Dialog) -> bool {
+        self.dismiss_menu();
+        self.capture = Capture::None;
+        if self.dialog.open(dialog).is_ok() {
+            self.invalidate_all();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn close_dialog(&mut self, result: DialogResult) -> DesktopNotice {
+        if let Some(dialog) = self.dialog.close() {
+            if let Some(id) = dialog
+                .restore_focus
+                .filter(|id| self.windows.get(*id).is_some_and(|window| window.visible))
+            {
+                let _ = self.windows.focus(id);
+            }
+            self.invalidate_all();
+        }
+        DesktopNotice::DialogClosed(result)
+    }
+
+    fn dialog_pointer_down(&mut self, p: Point) -> Option<DesktopNotice> {
+        let bounds = dialog_bounds(self.screen);
+        if !bounds.contains(p) {
+            return None;
+        }
+        if let Some(dialog) = self.dialog.get() {
+            let (first, second) = dialog_buttons(bounds);
+            if first.contains(p) {
+                return Some(self.close_dialog(DialogResult::Accepted));
+            }
+            if dialog.kind == DialogKind::Confirmation && second.contains(p) {
+                return Some(self.close_dialog(DialogResult::Rejected));
+            }
+        }
+        None
+    }
+
+    fn key_dialog(&mut self, key: Key) -> Option<DesktopNotice> {
+        let mut dialog = self.dialog.get()?;
+        match key {
+            Key::Tab | Key::Left | Key::Right => {
+                dialog.toggle_button();
+                self.dialog = DialogSlot::new();
+                let _ = self.dialog.open(dialog);
+                self.invalidate(dialog_bounds(self.screen));
+                None
+            }
+            Key::Enter => Some(self.close_dialog(dialog.result())),
+            Key::Escape if dialog.kind != DialogKind::Error => {
+                Some(self.close_dialog(DialogResult::Rejected))
+            }
+            _ => None,
+        }
     }
 
     fn pointer_up(&mut self, p: Point) -> Option<DesktopNotice> {
@@ -482,6 +822,9 @@ impl InteractiveDesktop {
     }
 
     fn close_window(&mut self, id: WindowId) -> Option<DesktopNotice> {
+        if self.dialog.close_owned_by(id).is_some() {
+            self.invalidate_all();
+        }
         let instance = self.runtime.instance_for_window(id);
         let manager_result = self.windows.close(id);
         if let Some(instance) = instance {
@@ -613,12 +956,101 @@ impl InteractiveDesktop {
         }
     }
     fn key_event(&mut self, key: Key, pressed: bool) -> Option<DesktopNotice> {
-        if pressed && key == Key::Escape && self.start_menu {
-            self.start_menu = false;
-            self.invalidate(start_menu_bounds(self.screen));
-            return Some(DesktopNotice::StartMenuClosed);
+        if key == Key::Shift {
+            self.shift_down = pressed;
         }
-        let focused = self.windows.focused()?;
+        if self.dialog.get().is_some() {
+            return if pressed { self.key_dialog(key) } else { None };
+        }
+        if let Some(kind) = self.menu_kind {
+            if !pressed {
+                return None;
+            }
+            match key {
+                Key::Escape => {
+                    self.dismiss_menu();
+                    return Some(if kind == MenuKind::Start {
+                        DesktopNotice::StartMenuClosed
+                    } else {
+                        DesktopNotice::MenuClosed
+                    });
+                }
+                Key::Up => {
+                    let old = self.menu.selected();
+                    self.menu.move_selection(-1);
+                    if old != self.menu.selected() {
+                        self.invalidate(self.menu_bounds());
+                    }
+                    return None;
+                }
+                Key::Down => {
+                    let old = self.menu.selected();
+                    self.menu.move_selection(1);
+                    if old != self.menu.selected() {
+                        self.invalidate(self.menu_bounds());
+                    }
+                    return None;
+                }
+                Key::Enter => {
+                    let action = self.menu.activate();
+                    self.dismiss_menu();
+                    return action.map(|id| self.activate_menu_action(kind, id));
+                }
+                _ => return None,
+            }
+        }
+        if self.desktop_focus {
+            if !pressed {
+                return None;
+            }
+            match key {
+                Key::Escape => {
+                    self.pending_icon = None;
+                    if let Some(old) = self.selected_icon.take() {
+                        self.invalidate(old.bounds(self.screen));
+                    }
+                    return None;
+                }
+                Key::Up | Key::Left | Key::Down | Key::Right => {
+                    let old = self.selected_icon;
+                    let current = old.map_or(0, DesktopIcon::index);
+                    let next = if matches!(key, Key::Up | Key::Left) {
+                        (current + 4) % 5
+                    } else {
+                        (current + 1) % 5
+                    };
+                    self.pending_icon = None;
+                    self.selected_icon = DesktopIcon::from_index(next);
+                    if old != self.selected_icon {
+                        if let Some(icon) = old {
+                            self.invalidate(icon.bounds(self.screen));
+                        }
+                        if let Some(icon) = self.selected_icon {
+                            self.invalidate(icon.bounds(self.screen));
+                        }
+                    }
+                    return None;
+                }
+                Key::Enter => return self.selected_icon.map(|icon| self.activate_icon(icon)),
+                Key::Tab => {
+                    self.desktop_focus = false;
+                    if let Some(window) = self.windows.focused() {
+                        let _ = self.windows.focus(window);
+                        self.invalidate(taskbar_bounds(self.screen));
+                    }
+                    return None;
+                }
+                _ => return None,
+            }
+        }
+        let Some(focused) = self.windows.focused() else {
+            if pressed && matches!(key, Key::Up | Key::Down | Key::Left | Key::Right) {
+                self.desktop_focus = true;
+                self.selected_icon = Some(DesktopIcon::Counter);
+                self.invalidate(DesktopIcon::Counter.bounds(self.screen));
+            }
+            return None;
+        };
         if let Some(instance) = self.runtime.instance_for_window(focused) {
             return self.dispatch_application_event(focused, instance, Event::Key { key, pressed });
         }
@@ -756,6 +1188,16 @@ impl InteractiveDesktop {
         let theme = self.theme;
         let screen = self.screen;
         let start = self.start_menu;
+        let menu_kind = self.menu_kind;
+        let menu_len = self.menu.items().len();
+        let mut menu_items = [MenuItem::EMPTY; MENU_CAPACITY];
+        menu_items[..menu_len].copy_from_slice(self.menu.items());
+        let menu_selected = self.menu.selected();
+        let menu_origin = self.menu_origin;
+        let selected_icon = self.selected_icon;
+        let desktop_focus = self.desktop_focus;
+        let dialog = self.dialog.get();
+        let display = self.display;
         let pointer = self.pointer;
         let capture = self.capture;
         let focus_slot = self.focus_slot;
@@ -771,6 +1213,14 @@ impl InteractiveDesktop {
                 screen,
                 theme,
                 start,
+                menu_kind,
+                &menu_items[..menu_len],
+                menu_selected,
+                menu_origin,
+                selected_icon,
+                desktop_focus,
+                dialog,
+                display,
                 pointer,
                 capture,
                 focus_slot,
@@ -789,6 +1239,14 @@ fn draw_interactive_scene(
     screen: Rect,
     theme_id: ThemeId,
     start: bool,
+    menu_kind: Option<MenuKind>,
+    menu_items: &[MenuItem],
+    menu_selected: Option<usize>,
+    menu_origin: Point,
+    selected_icon: Option<DesktopIcon>,
+    desktop_focus: bool,
+    dialog: Option<Dialog>,
+    display: DisplayMetadata,
     pointer: Point,
     capture: Capture,
     focus_slot: u8,
@@ -820,6 +1278,16 @@ fn draw_interactive_scene(
                 ),
             );
         }
+    }
+    for icon in DesktopIcon::ALL {
+        draw_desktop_icon(
+            surface,
+            icon,
+            icon.bounds(screen),
+            selected_icon == Some(icon),
+            desktop_focus,
+            theme,
+        );
     }
     let task_y = screen
         .y
@@ -867,10 +1335,309 @@ fn draw_interactive_scene(
             runtime,
         );
     }
-    if start {
+    if let Some(kind) = menu_kind {
+        let bounds = menu_bounds_for(screen, kind, menu_origin, menu_items.len());
+        draw_menu(surface, bounds, menu_items, menu_selected, theme);
+    } else if start {
         draw_start_menu(surface, screen, theme);
     }
+    if let Some(dialog) = dialog {
+        draw_dialog(surface, screen, dialog, display, theme);
+    }
     draw_cursor(surface, pointer, theme);
+}
+
+fn draw_desktop_icon(
+    surface: &mut Surface<'_>,
+    icon: DesktopIcon,
+    bounds: Rect,
+    selected: bool,
+    focused: bool,
+    theme: Theme,
+) {
+    if selected {
+        surface.fill_rect(bounds, theme.button_pressed);
+        surface.stroke_rect(bounds, 1, theme.focus);
+    } else if focused {
+        surface.stroke_rect(bounds, 1, theme.button_hover);
+    }
+    let center_x = bounds.x + bounds.width as i32 / 2;
+    let symbol = Rect::new(center_x - 13, bounds.y + 4, 26, 26);
+    let color = match icon {
+        DesktopIcon::Counter => theme.focus,
+        DesktopIcon::Calculator => theme.title_active,
+        DesktopIcon::TextEditor => theme.frame,
+        DesktopIcon::NotesViewer => theme.title_inactive,
+        DesktopIcon::About => theme.button_hover,
+    };
+    match icon {
+        DesktopIcon::Counter => {
+            surface.fill_rect(symbol, color);
+            surface.hline(symbol.x + 5, symbol.y + 12, 16, theme.window);
+            surface.vline(symbol.x + 12, symbol.y + 5, 16, theme.window);
+        }
+        DesktopIcon::Calculator => {
+            surface.fill_rect(symbol, color);
+            for i in 0..2 {
+                for j in 0..2 {
+                    surface.fill_rect(
+                        Rect::new(symbol.x + 5 + j * 8, symbol.y + 5 + i * 8, 4, 4),
+                        theme.window,
+                    );
+                }
+            }
+        }
+        DesktopIcon::TextEditor | DesktopIcon::NotesViewer => {
+            surface.fill_rect(symbol, color);
+            for line in 0..3 {
+                surface.hline(symbol.x + 5, symbol.y + 7 + line * 6, 16, theme.window);
+            }
+        }
+        DesktopIcon::About => {
+            surface.fill_rect(symbol, color);
+            surface.text(symbol.x + 10, symbol.y + 5, "i", theme.window);
+        }
+    }
+    surface.text(bounds.x + 1, bounds.y + 36, icon.label(), theme.text);
+}
+
+fn menu_bounds_for(screen: Rect, kind: MenuKind, origin: Point, count: usize) -> Rect {
+    let task_height = TASKBAR_HEIGHT.min(screen.height);
+    let height = (count as u32)
+        .saturating_mul(30)
+        .saturating_add(14)
+        .min(screen.height.saturating_sub(task_height));
+    match kind {
+        MenuKind::Start => Rect::new(
+            screen.x.saturating_add(8),
+            screen.y.saturating_add(
+                screen
+                    .height
+                    .saturating_sub(task_height)
+                    .saturating_sub(height) as i32,
+            ),
+            220.min(screen.width),
+            height,
+        ),
+        MenuKind::Context => {
+            let max_x = screen
+                .x
+                .saturating_add(screen.width.saturating_sub(220) as i32);
+            let max_y = screen
+                .y
+                .saturating_add(screen.height.saturating_sub(height) as i32);
+            Rect::new(
+                origin.x.clamp(screen.x, max_x),
+                origin.y.clamp(screen.y, max_y),
+                220.min(screen.width),
+                height,
+            )
+        }
+    }
+}
+
+fn draw_menu(
+    surface: &mut Surface<'_>,
+    bounds: Rect,
+    items: &[MenuItem],
+    selected: Option<usize>,
+    theme: Theme,
+) {
+    surface.fill_rect(bounds, theme.window);
+    surface.stroke_rect(bounds, 2, theme.frame);
+    for (index, item) in items.iter().enumerate() {
+        let row = Rect::new(
+            bounds.x + 6,
+            bounds.y + 7 + index as i32 * 30,
+            bounds.width.saturating_sub(12),
+            28,
+        );
+        match item.kind {
+            MenuItemKind::Separator => surface.hline(
+                row.x + 2,
+                row.y + 13,
+                row.width.saturating_sub(4),
+                theme.frame,
+            ),
+            MenuItemKind::Action(_) => draw_button(
+                surface,
+                row,
+                item.label,
+                theme,
+                if !item.enabled {
+                    VisualState::Disabled
+                } else if selected == Some(index) {
+                    VisualState::Hovered
+                } else {
+                    VisualState::Normal
+                },
+            ),
+        }
+    }
+}
+
+fn dialog_bounds(screen: Rect) -> Rect {
+    let width = 420.min(screen.width);
+    let height = 190.min(
+        screen
+            .height
+            .saturating_sub(TASKBAR_HEIGHT.min(screen.height)),
+    );
+    Rect::new(
+        screen
+            .x
+            .saturating_add(screen.width.saturating_sub(width) as i32 / 2),
+        screen
+            .y
+            .saturating_add(screen.height.saturating_sub(height) as i32 / 2),
+        width,
+        height,
+    )
+}
+
+fn dialog_buttons(bounds: Rect) -> (Rect, Rect) {
+    let y = bounds
+        .y
+        .saturating_add(bounds.height as i32)
+        .saturating_sub(42);
+    let width = 88.min(bounds.width.saturating_sub(12) / 2);
+    (
+        Rect::new(bounds.x.saturating_add(6), y, width, 28),
+        Rect::new(
+            bounds
+                .x
+                .saturating_add(bounds.width as i32)
+                .saturating_sub(width as i32 + 6),
+            y,
+            width,
+            28,
+        ),
+    )
+}
+
+fn draw_dialog(
+    surface: &mut Surface<'_>,
+    screen: Rect,
+    dialog: Dialog,
+    display: DisplayMetadata,
+    theme: Theme,
+) {
+    let bounds = dialog_bounds(screen);
+    surface.fill_rect(
+        Rect::new(bounds.x + 4, bounds.y + 4, bounds.width, bounds.height),
+        Color::rgb(16, 20, 25),
+    );
+    draw_window_frame(surface, bounds, dialog.title, theme, true);
+    let content = content_bounds(bounds, theme);
+    surface.text(content.x + 12, content.y + 16, dialog.message, theme.text);
+    if dialog.title == "Display Information" {
+        draw_number_line(
+            surface,
+            content.x + 12,
+            content.y + 40,
+            "Resolution: ",
+            display.width,
+            " x ",
+            display.height,
+            theme.text,
+        );
+        draw_number_line(
+            surface,
+            content.x + 12,
+            content.y + 58,
+            "Stride bytes: ",
+            display.stride_bytes,
+            "",
+            0,
+            theme.text,
+        );
+        surface.text(
+            content.x + 12,
+            content.y + 76,
+            display.pixel_format,
+            theme.text,
+        );
+    }
+    let (first, second) = dialog_buttons(bounds);
+    draw_button(
+        surface,
+        first,
+        if dialog.kind == DialogKind::Confirmation {
+            "Yes"
+        } else {
+            "OK"
+        },
+        theme,
+        if dialog.selected_button() == 0 {
+            VisualState::Focused
+        } else {
+            VisualState::Normal
+        },
+    );
+    if dialog.kind == DialogKind::Confirmation {
+        draw_button(
+            surface,
+            second,
+            "No",
+            theme,
+            if dialog.selected_button() == 1 {
+                VisualState::Focused
+            } else {
+                VisualState::Normal
+            },
+        );
+    }
+}
+
+fn draw_number_line(
+    surface: &mut Surface<'_>,
+    x: i32,
+    y: i32,
+    prefix: &str,
+    first: u32,
+    middle: &str,
+    second: u32,
+    color: Color,
+) {
+    let mut bytes = [0u8; 64];
+    let mut len = 0;
+    append_text(&mut bytes, &mut len, prefix);
+    append_decimal(&mut bytes, &mut len, first);
+    append_text(&mut bytes, &mut len, middle);
+    if second != 0 {
+        append_decimal(&mut bytes, &mut len, second);
+    }
+    let text = core::str::from_utf8(&bytes[..len]).unwrap_or("");
+    surface.text(x, y, text, color);
+}
+
+fn append_text(output: &mut [u8], len: &mut usize, text: &str) {
+    for byte in text.bytes() {
+        if *len < output.len() {
+            output[*len] = byte;
+            *len += 1;
+        }
+    }
+}
+
+fn append_decimal(output: &mut [u8], len: &mut usize, value: u32) {
+    let mut digits = [0u8; 10];
+    let mut value = value;
+    let mut index = digits.len();
+    loop {
+        index -= 1;
+        digits[index] = b'0' + (value % 10) as u8;
+        value /= 10;
+        if value == 0 {
+            break;
+        }
+    }
+    for digit in &digits[index..] {
+        if *len < output.len() {
+            output[*len] = *digit;
+            *len += 1;
+        }
+    }
 }
 
 fn draw_managed_window(
@@ -1084,6 +1851,7 @@ fn start_menu_bounds(screen: Rect) -> Rect {
         height,
     )
 }
+#[cfg(test)]
 fn start_menu_item(screen: Rect, p: Point) -> Option<usize> {
     let menu = start_menu_bounds(screen);
     if !menu.contains(p) {
@@ -1904,5 +2672,230 @@ mod tests {
             }),
             Some(DesktopNotice::ApplicationSignal { value: 2, .. })
         ));
+    }
+
+    fn click(desktop: &mut InteractiveDesktop, position: Point) -> Option<DesktopNotice> {
+        let pressed = desktop.handle(Event::PointerButton {
+            position,
+            pressed: true,
+        });
+        let released = desktop.handle(Event::PointerButton {
+            position,
+            pressed: false,
+        });
+        pressed.or(released)
+    }
+
+    #[test]
+    fn icon_click_selects_second_click_launches_and_keyboard_enter_activates() {
+        let screen = Rect::new(0, 0, 1280, 720);
+        let mut desktop = InteractiveDesktop::new(screen);
+        let counter = DesktopIcon::Counter.bounds(screen);
+        let point = Point {
+            x: counter.x + 8,
+            y: counter.y + 8,
+        };
+        assert!(matches!(
+            click(&mut desktop, point),
+            Some(DesktopNotice::IconSelected(DesktopIcon::Counter))
+        ));
+        assert_eq!(desktop.selected_icon(), Some(DesktopIcon::Counter));
+        assert!(desktop.double_click_pending());
+        assert!(matches!(
+            click(&mut desktop, point),
+            Some(DesktopNotice::AppOpened(_))
+        ));
+        assert!(!desktop.double_click_pending());
+        assert_eq!(desktop.runtime.active_instances(), 1);
+
+        let mut keyboard = InteractiveDesktop::new(screen);
+        keyboard.handle(Event::PointerButton {
+            position: point,
+            pressed: true,
+        });
+        keyboard.handle(Event::Key {
+            key: Key::Enter,
+            pressed: true,
+        });
+        assert_eq!(keyboard.runtime.active_instances(), 1);
+        assert_eq!(
+            keyboard.runtime.application_id(
+                keyboard
+                    .runtime
+                    .instance_for_window(keyboard.focused().unwrap())
+                    .unwrap()
+            ),
+            Ok(COUNTER_APP_ID)
+        );
+    }
+
+    #[test]
+    fn icon_timeout_is_bounded_and_empty_desktop_clears_selection() {
+        let screen = Rect::new(0, 0, 1280, 720);
+        let mut desktop = InteractiveDesktop::new(screen);
+        let bounds = DesktopIcon::Calculator.bounds(screen);
+        let point = Point {
+            x: bounds.x + 4,
+            y: bounds.y + 4,
+        };
+        click(&mut desktop, point);
+        for _ in 0..DOUBLE_CLICK_TICKS {
+            desktop.advance_double_click_tick();
+        }
+        assert!(!desktop.double_click_pending());
+        assert_eq!(desktop.runtime.active_instances(), 0);
+        assert_eq!(click(&mut desktop, Point { x: 1000, y: 600 }), None);
+        assert_eq!(desktop.selected_icon(), None);
+    }
+
+    #[test]
+    fn reusable_start_and_context_menus_route_mouse_keyboard_and_clamp_to_edges() {
+        let screen = Rect::new(0, 0, 800, 600);
+        let mut desktop = InteractiveDesktop::new(screen);
+        let start = start_button(screen);
+        click(
+            &mut desktop,
+            Point {
+                x: start.x + 10,
+                y: start.y + 10,
+            },
+        );
+        assert!(desktop.start_menu);
+        desktop.handle(Event::Key {
+            key: Key::Down,
+            pressed: true,
+        });
+        desktop.handle(Event::Key {
+            key: Key::Down,
+            pressed: true,
+        });
+        desktop.handle(Event::Key {
+            key: Key::Enter,
+            pressed: true,
+        });
+        assert_eq!(desktop.runtime.active_instances(), 1);
+        assert!(!desktop.start_menu);
+
+        let edge = Point { x: 799, y: 559 };
+        assert!(matches!(
+            desktop.handle(Event::PointerContext { position: edge }),
+            Some(DesktopNotice::MenuOpened)
+        ));
+        let bounds = desktop.menu_bounds();
+        assert!(bounds.x >= screen.x && bounds.y >= screen.y);
+        assert!(bounds.x as i64 + bounds.width as i64 <= screen.width as i64);
+        assert!(bounds.y as i64 + bounds.height as i64 <= screen.height as i64);
+        desktop.handle(Event::Key {
+            key: Key::Down,
+            pressed: true,
+        });
+        desktop.handle(Event::Key {
+            key: Key::Down,
+            pressed: true,
+        });
+        desktop.handle(Event::Key {
+            key: Key::Down,
+            pressed: true,
+        });
+        assert!(matches!(
+            desktop.handle(Event::Key {
+                key: Key::Enter,
+                pressed: true
+            }),
+            Some(DesktopNotice::DialogOpened)
+        ));
+        assert!(desktop.modal_dialog().is_some());
+    }
+
+    #[test]
+    fn modal_dialog_blocks_owner_input_restores_live_focus_and_closes_with_owner() {
+        let screen = Rect::new(0, 0, 800, 600);
+        let mut desktop = InteractiveDesktop::new(screen);
+        let window = match desktop.launch_application(CALCULATOR_APP_ID) {
+            DesktopNotice::AppOpened(id) => id,
+            other => panic!("{other:?}"),
+        };
+        let instance = desktop.runtime.instance_for_window(window).unwrap();
+        assert!(desktop.open_dialog(Dialog::new(
+            DialogKind::Information,
+            "About ProtoOS",
+            "Modal test",
+            Some(window),
+            Some(window)
+        )));
+        assert_eq!(
+            desktop.handle(Event::Key {
+                key: Key::Character('7'),
+                pressed: true
+            }),
+            None
+        );
+        assert_eq!(desktop.runtime.pending_events(instance), Ok(0));
+        assert_eq!(
+            desktop.handle(Event::Key {
+                key: Key::Enter,
+                pressed: true
+            }),
+            Some(DesktopNotice::DialogClosed(DialogResult::Accepted))
+        );
+        assert_eq!(desktop.focused(), Some(window));
+
+        assert!(desktop.open_dialog(Dialog::new(
+            DialogKind::Information,
+            "About ProtoOS",
+            "Owner test",
+            Some(window),
+            Some(window)
+        )));
+        desktop.close_window(window);
+        assert!(desktop.modal_dialog().is_none());
+        assert_ne!(desktop.focused(), Some(window));
+    }
+
+    #[test]
+    fn display_dialog_renders_in_both_themes_and_exposes_measured_metadata() {
+        let screen = Rect::new(0, 0, 640, 480);
+        let display = DisplayMetadata {
+            width: 640,
+            height: 480,
+            stride_bytes: 1920,
+            pixel_format: "RGB888",
+        };
+        let dialog = Dialog::new(
+            DialogKind::Information,
+            "Display Information",
+            "Current framebuffer details",
+            None,
+            None,
+        );
+        let mut blue = vec![0u8; 640 * 480 * 3];
+        let mut classic = vec![0u8; 640 * 480 * 3];
+        let mut b = Surface::new(
+            &mut blue,
+            640,
+            480,
+            1920,
+            crate::renderer::PixelFormat::Rgb888,
+        )
+        .unwrap();
+        let mut c = Surface::new(
+            &mut classic,
+            640,
+            480,
+            1920,
+            crate::renderer::PixelFormat::Rgb888,
+        )
+        .unwrap();
+        draw_dialog(&mut b, screen, dialog, display, Theme::get(ThemeId::Blue));
+        draw_dialog(
+            &mut c,
+            screen,
+            dialog,
+            display,
+            Theme::get(ThemeId::Classic),
+        );
+        assert_ne!(b.buffer(), c.buffer());
+        assert_eq!(display.width, 640);
+        assert_eq!(display.stride_bytes, 1920);
     }
 }
