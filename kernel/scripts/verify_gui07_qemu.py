@@ -51,8 +51,12 @@ def wait_path(path: Path, expected: str, process: subprocess.Popen, timeout: flo
     raise TimeoutError(f"timed out waiting for {expected!r}")
 
 
-def wait_filesystem_render(serial: Path, window_id: int, process: subprocess.Popen) -> str:
-    return wait_path(serial, f"GUI|FILESYSTEM|RENDERED|{window_id:016x}", process)
+def wait_filesystem_render(
+    serial: Path, window_id: int, offset: int, process: subprocess.Popen
+) -> str:
+    return gui.wait_serial_after(
+        serial, f"GUI|FILESYSTEM|RENDERED|{window_id:016x}", offset, process, TIMEOUT
+    )
 
 
 def screenshot(sock: socket.socket, buffer: bytes, name: str, request_id: int) -> tuple[bytes, dict]:
@@ -137,26 +141,29 @@ def main() -> None:
         buffer = gui.qmp_click_at(qmp, buffer, (54, height - 20), (54, explorer_y), 20)
         text = wait_path(serial, "GUI|APP|OPENED|0000000000000100", process)
         text = wait_path(serial, "GUI|FILESYSTEM|DIRECTORY|PASS", process)
-        text = wait_filesystem_render(serial, 0x100, process)
+        text = wait_filesystem_render(serial, 0x100, 0, process)
         if "GUI|FILESYSTEM|PATH|/\r\n" not in text and "GUI|FILESYSTEM|PATH|/\n" not in text:
             raise RuntimeError("Explorer did not enumerate the FAT root")
         buffer, screenshots["explorer-root"] = screenshot(qmp, buffer, "explorer-root", 30)
 
         # DOCUMENTS is the first deterministic root entry; use real guest keys.
+        documents_offset = gui.serial_offset(serial)
         buffer = key(qmp, buffer, "down", 40)
         buffer = key(qmp, buffer, "ret", 42)
         text = wait_path(serial, "GUI|FILESYSTEM|PATH|DOCUMENTS", process)
-        text = wait_filesystem_render(serial, 0x100, process)
+        text = wait_filesystem_render(serial, 0x100, documents_offset, process)
         buffer, screenshots["documents"] = screenshot(qmp, buffer, "explorer-documents", 50)
+        projects_offset = gui.serial_offset(serial)
         buffer = key(qmp, buffer, "down", 60)
         buffer = key(qmp, buffer, "ret", 62)
         text = wait_path(serial, "GUI|FILESYSTEM|PATH|DOCUMENTS/PROJECTS", process)
-        text = wait_filesystem_render(serial, 0x100, process)
+        text = wait_filesystem_render(serial, 0x100, projects_offset, process)
         buffer, screenshots["projects"] = screenshot(qmp, buffer, "explorer-projects", 70)
+        document_offset = gui.serial_offset(serial)
         buffer = key(qmp, buffer, "down", 80)
         buffer = key(qmp, buffer, "ret", 82)
         text = wait_path(serial, "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS", process)
-        text = wait_filesystem_render(serial, 0x100, process)
+        text = wait_filesystem_render(serial, 0x100, document_offset, process)
         expected_fnv = 0xcbf29ce484222325
         for byte in (FIXTURES / "payloads/PROTOOS.TXT").read_bytes():
             expected_fnv = ((expected_fnv ^ byte) * 0x100000001b3) & 0xffffffffffffffff
