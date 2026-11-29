@@ -374,9 +374,10 @@ def scenario_b(image: Path, content: bytes) -> dict:
         wait_serial(session.serial, "GUI|START_MENU|OPEN|PASS", session.process)
         menu_y = 720 - 40 - (14 + 8 * 30)
         explorer_y = menu_y + 6 + 7 * 30 + 14
+        second_explorer_offset = len(session.serial.read_text(encoding="utf-8", errors="replace"))
         session.click((54, explorer_y))
-        second_explorer = wait_serial(session.serial, "GUI|APP|OPENED|0000000000000102", session.process)
-        wait_serial(session.serial, "GUI|FILESYSTEM|RENDERED|0000000000000102", session.process, len(second_explorer))
+        wait_serial(session.serial, "GUI|FILESYSTEM|RENDERED|0000000000000102", session.process, second_explorer_offset)
+        second_explorer = wait_serial(session.serial, "GUI|APP|OPENED|0000000000000102", session.process, second_explorer_offset)
         for _ in range(5):
             session.press("down")
         second_open_at = len(session.serial.read_text(encoding="utf-8", errors="replace"))
