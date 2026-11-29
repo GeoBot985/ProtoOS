@@ -476,6 +476,11 @@ fn handle_event(
                     crate::serial::hex("GUI|APP|COUNTER|VALUE|", value);
                 }
             }
+            Some(DesktopNotice::ApplicationSignal {
+                window,
+                application: 9,
+                ..
+            }) => crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|RENDERED|", window.0 as u64),
             _ => {}
         }
     }
@@ -547,6 +552,7 @@ fn service_file_explorer(
                 crate::serial::line("GUI|FILESYSTEM|DOCUMENT|OPENED|PASS");
                 crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|BYTES|", file_len);
                 crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_BYTES|", length as u64);
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_OFFSET|", 0);
                 crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|FNV64|", hash);
             } else {
                 desktop.fail_file_explorer_request(window);
@@ -597,6 +603,12 @@ fn service_document_chunk(
                 crate::serial::line("GUI|FILESYSTEM|DOCUMENT|CHUNK|PASS");
                 crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_OFFSET|", request.offset);
                 crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_BYTES|", length as u64);
+                let hash = text[..length]
+                    .iter()
+                    .fold(0xcbf2_9ce4_8422_2325u64, |hash, byte| {
+                        (hash ^ *byte as u64).wrapping_mul(0x0000_0100_0000_01b3)
+                    });
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_FNV64|", hash);
             } else {
                 desktop.fail_document_read(window);
                 crate::serial::line("GUI|FILESYSTEM|DOCUMENT|CHUNK_REJECTED");
