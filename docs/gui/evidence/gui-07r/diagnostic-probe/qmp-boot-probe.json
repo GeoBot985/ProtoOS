@@ -1,0 +1,15 @@
+{
+  "source_under_test_sha": "2ae868c6a0a3c3aac928e60e93908b14f2627763",
+  "current_gui_image_sha256": "2f610b610c147286742eb186c5eab3b6073c9c7e366e8569bebb3ce1d6ec4477",
+  "reference_image_source_sha": "7eedb1731cff0867884b9f6167100f7802ea9995",
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "qmp_status": {"status": "running", "running": true},
+  "cpu_register_observation": {"cs": "f000", "eip": "00008913", "cr0": "00000010", "efer": "0000000000000000", "cpl": 0},
+  "serial_bytes_after_startup_timeout": 0,
+  "screen_capture": "screen.png",
+  "screen_observation": "SeaBIOS and ProtoOS boot stages 2-4 appeared; display remained at the 'loading kernel...' message.",
+  "debug_trace": "qemu-debug.log",
+  "debug_trace_observation": "Serviced periodic INT=0x08 events; no kernel serial output before harness termination.",
+  "reference_image_probe": "The previously successful GUI-07 image was also launched with the same installed QEMU and QMP probe; its serial output remained empty during the bounded diagnostic interval.",
+  "interpretation": "Kernel did not reach kernel_main/serial initialization during this local QEMU launch. GUI behavior was not exercised. This is not a GUI-07R PASS."
+}

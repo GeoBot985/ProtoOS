@@ -97,13 +97,19 @@ class Session:
         self.buffer = b""
         self.request_id = 10
         self.pointer = (640, 360)
-        gui.wait_serial(self.serial, "GUI|INPUT|IRQ|READY|PASS", self.process, TIMEOUT)
-        gui.wait_serial(self.serial, "GUI|WORK|COOPERATIVE|COMPLETE|PASS", self.process, TIMEOUT)
-        self.qmp = gui.read_qmp(port)
-        greeting, self.buffer = gui.qmp_read_line(self.qmp, self.buffer)
-        if "QMP" not in greeting:
-            raise RuntimeError("invalid QMP greeting")
-        _, self.buffer = gui.qmp_execute(self.qmp, self.buffer, "qmp_capabilities", request_id=1)
+        try:
+            gui.wait_serial(self.serial, "GUI|INPUT|IRQ|READY|PASS", self.process, TIMEOUT)
+            gui.wait_serial(self.serial, "GUI|WORK|COOPERATIVE|COMPLETE|PASS", self.process, TIMEOUT)
+            self.qmp = gui.read_qmp(port)
+            greeting, self.buffer = gui.qmp_read_line(self.qmp, self.buffer)
+            if "QMP" not in greeting:
+                raise RuntimeError("invalid QMP greeting")
+            _, self.buffer = gui.qmp_execute(self.qmp, self.buffer, "qmp_capabilities", request_id=1)
+        except Exception as error:
+            failure = {"stage": "guest-boot-before-interaction", "error": repr(error),
+                       "qemu_version": verify_qemu_version(), **self.stop()}
+            (self.dir / "boot-failure.json").write_text(json.dumps(failure, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            raise
 
     def click(self, point: tuple[int, int]) -> None:
         self.buffer = gui.qmp_click_at(self.qmp, self.buffer, self.pointer, point, self.request_id)
@@ -363,7 +369,17 @@ def main() -> None:
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     source, manifest, content, disk, build = prepare()
     qemu_version = verify_qemu_version()
-    results = [scenario_a(disk), scenario_b(disk, content)]
+    results = []
+    for name, run in (
+        ("double-click timing and immediate keyboard activation", lambda: scenario_a(disk)),
+        ("bidirectional FAT document streaming", lambda: scenario_b(disk, content)),
+    ):
+        try:
+            results.append(run())
+        except Exception as error:
+            failure_files = sorted(str(path.relative_to(EVIDENCE)) for path in EVIDENCE.rglob("boot-failure.json"))
+            results.append({"scenario": name, "pass": False, "stage": "QEMU boot or scenario execution", "error": repr(error),
+                            "failure_records": failure_files})
     summary = {
         "schema": "protoos-gui07r-qemu-v1", "result": "PASS" if all(item["pass"] for item in results) else "FAIL",
         "source_sha": source, "qemu_version": qemu_version, "build": build,
