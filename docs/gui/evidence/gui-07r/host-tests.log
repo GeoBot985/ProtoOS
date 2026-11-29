@@ -1,0 +1,35 @@
+
+COMMAND: cargo test --manifest-path gui/Cargo.toml --lib -q
+
+running 95 tests
+....................................................................................... 87/95
+........
+test result: ok. 95 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+EXIT_CODE: 0
+
+COMMAND: cargo check --manifest-path gui/Cargo.toml --no-default-features
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s
+EXIT_CODE: 0
+
+COMMAND: rustfmt --check --edition 2024 gui/src/desktop.rs gui/src/file_explorer.rs kernel/core/src/arch/x86_64/gui.rs kernel/core/src/arch/x86_64/s01_fs.rs
+EXIT_CODE: 0
+
+COMMAND: python -m unittest discover -s kernel/scripts -p test_verify_gui07r.py
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.013s
+
+OK
+EXIT_CODE: 0
+
+COMMAND: python -m unittest discover -s kernel/scripts -p test_verify_gui07*.py
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.015s
+
+OK
+EXIT_CODE: 0
+
+COMMAND: python -m py_compile kernel/scripts/verify_gui07r_qemu.py kernel/scripts/generate_gui07_fixture.py
+EXIT_CODE: 0

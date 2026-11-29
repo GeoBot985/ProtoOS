@@ -1,0 +1,32 @@
+GUI-07R reproducible commands and outcomes
+
+Source commit: fa7582653459898ea2190e03349f69253785657c
+Worktree: C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-07-file-explorer
+
+Focused verification commands:
+  cargo test --manifest-path gui/Cargo.toml --lib -q
+  cargo check --manifest-path gui/Cargo.toml --no-default-features
+  rustfmt --check --edition 2024 gui/src/desktop.rs gui/src/file_explorer.rs kernel/core/src/arch/x86_64/gui.rs kernel/core/src/arch/x86_64/s01_fs.rs
+  python -m unittest discover -s kernel/scripts -p test_verify_gui07r.py
+  python -m unittest discover -s kernel/scripts -p test_verify_gui07*.py
+  python -m py_compile kernel/scripts/verify_gui07r_qemu.py kernel/scripts/generate_gui07_fixture.py
+  git diff --check
+
+Native build command executed by the verifier:
+  python kernel/scripts/build.py --mode gui
+  PROTOOS_NATIVE_WINDOWS=1
+  S01_RAMDISK_PATH=C:\Users\Geo\AppData\Local\ProtoOS\gui07r-fixtures\gui07-fat16.img
+  M01_CACHE_DIR=C:\Users\Geo\AppData\Local\ProtoOS\gui07r-build
+
+Two required QEMU scenario invocation:
+  python kernel/scripts/verify_gui07r_qemu.py
+  result: FAIL before GUI/kernel serial-ready marker in both scenario boots. Each QEMU process timed out at 45 seconds and was terminated by the verifier. No UI assertions were run; do not count either scenario as PASS.
+
+Fixture command executed by the verifier:
+  python kernel/scripts/generate_gui07_fixture.py
+  GUI07_LARGE_DOCUMENT_SOURCE=C:\Users\Geo\AppData\Local\ProtoOS\gui07r-fixtures\payloads\LARGE.TXT
+  S01_FAT_TOOLS=C:\Users\Geo\.cache\protoos-fat-tools\root
+
+The exact QEMU argument vectors and per-attempt exit codes are in scenario-a-double-click/boot-failure.json and scenario-b-bidirectional-streaming/boot-failure.json. QEMU exit code 1 is the harness termination status, not a guest exit status. The QMP diagnostic was a separate bounded probe; see diagnostic-probe/qmp-boot-probe.json and screen.png.
+
+No GitHub Actions or broad regression suites ran.

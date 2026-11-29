@@ -114,3 +114,46 @@ python kernel/scripts/verify_gui07_unavailable.py
 ```
 
 The scripts verify the pinned QEMU version and exact clean source SHA, generate/cross-check the external FAT fixture, preserve raw run evidence, and validate the observed guest results. S-01 host tests require `S01_FIXTURE_DIR` to point to the generated S-01 fixture directory. See `docs/gui/GUI-07-TEST-MATRIX.md` for focused test commands and outcome classification.
+
+## GUI-07R — Explorer timing and bidirectional document corrections
+
+**Correction status: PARTIAL / BLOCKED on native guest startup**
+
+**Correction source:** `fa7582653459898ea2190e03349f69253785657c`
+
+**Prior GUI-07 implementation evidence remains attributed to:** `7eedb1731cff0867884b9f6167100f7802ea9995`
+
+### Corrections implemented
+
+- Explorer mouse activation now starts with selection only. A matching second press activates only after a release and within the existing five PIT-tick interval. A late press starts a new interval; other rows replace the pending row. Listing changes, refresh/navigation, toolbar interactions, close, `InputReset`, outside-list presses and desktop focus loss cancel pending activation. Enter continues to activate immediately.
+- Explorer instances participate in the existing bounded desktop double-click timer. The timer remains active only while an icon or visible Explorer has pending work; ticking does not invalidate the view or create a polling/redraw loop.
+- Document viewers now issue forward and backward chunk requests against their own runtime window and path. The private GUI/S-01 adapter uses bounded FAT seek/read operations to select a UTF-8-safe preceding chunk; each response is validated against the live viewer request before replacing its visible buffer. The fixed 4,096-byte document buffer remains in place.
+- A chunk boundary split across CRLF is retained in source bytes and avoids rendering the next chunk's leading LF as a separate blank line. Failed reads invalidate the current viewer content and stop further requests; reopening the file is the safe recovery path.
+
+No charter, architecture decision, permanent ABI, FAT parser, application-runtime architecture, or other contract changed. The adapter remains GUI-feature-gated and uses the existing read-only FAT implementation.
+
+### GUI-07R verification
+
+| Activity | Result |
+| --- | --- |
+| GUI host tests | **PASS** — 95 tests, including Explorer timing/cancellation/focus and bidirectional chunk-model cases |
+| GUI no-default-feature check | **PASS** |
+| Rust formatting for the four changed Rust files | **PASS** |
+| GUI-07R verifier unit tests | **PASS** — 3 |
+| Existing GUI-07 verifier unit tests | **PASS** — 5; shared GUI verifier tests **PASS** — 8 |
+| Python syntax compilation and `git diff --check` | **PASS** |
+| Native Windows GUI kernel build | **PASS** — pinned nightly-2026-11-08; artifact/image and kernel ELF hashes are recorded in `evidence/gui-07r/result.json` and the build log |
+| QEMU scenario A — click timing and keyboard activation | **NOT TESTED** — QEMU timed out before the kernel emitted its GUI-ready serial marker; no UI assertion ran |
+| QEMU scenario B — bidirectional FAT streaming and independent viewers | **NOT TESTED** — same pre-kernel startup stall; no document request or UI assertion ran |
+
+Both required scenario launches used the actual generated FAT16 image. Each QEMU process was bounded to 45 seconds and terminated by the harness. Its process exit code `1` is the harness termination result, not a guest exit status. Serial, stdout and stderr were empty. The verifier records the complete command and hashes for each attempt. Therefore GUI-07R is not accepted as functionally demonstrated despite the passing host tests and successful native build.
+
+The separate QMP diagnostic showed QEMU status `running`, but the CPU remained in BIOS real mode (`CS=0xf000`, `CR0=0x10`, `EFER=0`) and the screen stayed at “loading kernel…”. A previously successful GUI-07 image from source `7eedb1731cff0867884b9f6167100f7802ea9995` exhibited the same local QEMU startup stall during a bounded diagnostic probe. This points to a local boot/runtime issue before the GUI code executes; it does not prove the correction works or identify a permanent root cause. Diagnostic artifacts are in `docs/gui/evidence/gui-07r/diagnostic-probe/`.
+
+### State size and evidence
+
+Native Rust `size_of` measurements for `Explorer` (4,516 B), `DocumentViewer` (4,464 B) and `InteractiveDesktop` (102,880 B) match the earlier GUI-07 report, for a measured delta of 0 B in those structures. `DocumentReadRequest` is 336 B; the earlier report did not record a directly comparable value. These are host structure sizes, not guest peak-memory or stack measurements.
+
+The correction's commands, focused host results, toolchain provenance, fixture source/manifest, build outputs, failed QEMU startup records, screenshots, raw logs and checksums are under `docs/gui/evidence/gui-07r/`. The custom 20,200-byte text specimen contains CRLF at a 4,096-byte boundary, a UTF-8 scalar at another chunk boundary, distinct region tags, and a long line. Its hashes and the actual 8 MiB FAT16 image hash are recorded in the fixture manifest and QEMU result. The FAT image is reproducibly generated outside the tracked source tree; the small source payload is committed as evidence.
+
+The focused GUI tests were rerun; the S-01 matrix, M-01–M-04, Retro R5–R11, full GUI-07, and DISP-01 matrices were deliberately not rerun. GitHub Actions were not run. `main` was not modified; no branch was merged. PR #27 remains open for independent review, with the QEMU startup blocker disclosed.

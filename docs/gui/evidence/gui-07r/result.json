@@ -1,0 +1,50 @@
+{
+  "build": {
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-build\\artifacts\\m01-bios.img",
+    "artifact_bytes": 12026880,
+    "artifact_sha256": "397fb9f374224f8f414e3168433cb36e6e69ed7950b5f6f5ea20f397a7ae3bd1",
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-build\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "cacc68aefcd7d278a939c37e7409c7beb79cd702394254cfa8b7d4a86fb42ae4",
+    "mode": "gui",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui-build-v1",
+    "source_sha": "fa7582653459898ea2190e03349f69253785657c",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-11-29T16:22:58.538720+00:00"
+  },
+  "fixture": {
+    "document": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-fixtures\\payloads\\LARGE.TXT",
+    "document_bytes": 20200,
+    "document_sha256": "ac32dd6e27e37a6c0861ffd17f13f0801c96e22f60b67ff45c858687d8906eba",
+    "image": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-fixtures\\gui07-fat16.img",
+    "image_bytes": 8388608,
+    "image_sha256": "c3280426d48a5848f6f8280c8800923cb03796f15f45edb8c4a5d1c90f6c442a"
+  },
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "result": "FAIL",
+  "scenarios": [
+    {
+      "error": "TimeoutError(\"timed out waiting for serial marker 'GUI|INPUT|IRQ|READY|PASS'\")",
+      "failure_records": [
+        "scenario-a-double-click\\boot-failure.json"
+      ],
+      "pass": false,
+      "scenario": "double-click timing and immediate keyboard activation",
+      "stage": "QEMU boot or scenario execution"
+    },
+    {
+      "error": "TimeoutError(\"timed out waiting for serial marker 'GUI|INPUT|IRQ|READY|PASS'\")",
+      "failure_records": [
+        "scenario-a-double-click\\boot-failure.json",
+        "scenario-b-bidirectional-streaming\\boot-failure.json"
+      ],
+      "pass": false,
+      "scenario": "bidirectional FAT document streaming",
+      "stage": "QEMU boot or scenario execution"
+    }
+  ],
+  "schema": "protoos-gui07r-qemu-v1",
+  "source_sha": "fa7582653459898ea2190e03349f69253785657c"
+}
