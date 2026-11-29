@@ -443,11 +443,15 @@ def main() -> None:
         calc_digit3 = (calculator_bounds[0] + 159, calculator_bounds[1] + 92)
         calc_add = (calculator_bounds[0] + 159, calculator_bounds[1] + 156)
         calc_equals = (calculator_bounds[0] + 219, calculator_bounds[1] + 156)
+        prior_signal_count = len(gui.app_signals(serial.read_text(encoding="utf-8", errors="replace")))
         click(calc_digit2)
         click(calc_add)
         click(calc_digit3)
         click(calc_equals)
-        calculator_signals = gui.app_signals(serial.read_text(encoding="utf-8", errors="replace"))
+        calculator_text = gui.wait_app_signal_count(
+            serial, prior_signal_count + 4, process, TIMEOUT
+        )
+        calculator_signals = gui.app_signals(calculator_text)
         if (0x105, 3, 11, 5) not in calculator_signals:
             raise RuntimeError(f"Calculator did not produce 2 + 3 = 5: {calculator_signals}")
         take("calculator-result")
@@ -455,13 +459,33 @@ def main() -> None:
         calc_close_offset = gui.serial_offset(serial)
         click(calc_close)
         wait_after("GUI|WINDOW|CLOSED|0000000000000105", calc_close_offset)
+        idle_before = take("idle-before", keep_ppm=True)
+        time.sleep(0.2)
+        idle_after = take("idle-after", keep_ppm=True)
+        _, _, idle_before_pixels = gui.parse_ppm(EVIDENCE / "idle-before.ppm")
+        _, _, idle_after_pixels = gui.parse_ppm(EVIDENCE / "idle-after.ppm")
+        idle_difference = gui.pixel_difference(idle_before_pixels, idle_after_pixels)
+        if idle_difference != 0:
+            raise RuntimeError(f"idle desktop changed without input ({idle_difference} pixels)")
 
         captures.extend([
             {"scenario": "FAT navigation, two independent documents and document scrolling", "pass": True},
             {"scenario": "unsupported binary rejection and 20-entry pagination", "pass": True},
             {"scenario": "two native Explorer instances retain independent paths and lifecycles", "pass": True},
+            {"scenario": "Explorer move, resize, minimize, restore, close and reopen", "pass": True},
+            {"scenario": "theme switch and Calculator 2 + 3 = 5", "pass": True},
+            {"scenario": "idle framebuffer remains unchanged without input", "pass": True},
         ])
         final_text = serial.read_text(encoding="utf-8", errors="replace")
+        for marker in (
+            "GUI|WINDOW|MOVED|0000000000000103",
+            "GUI|WINDOW|RESIZED|0000000000000103",
+            "GUI|WINDOW|MINIMIZED|0000000000000103",
+            "GUI|WINDOW|RESTORED|0000000000000103",
+            "GUI|THEME|CHANGED|",
+        ):
+            if marker not in final_text:
+                raise RuntimeError(f"required desktop interaction marker missing: {marker}")
         require_exact_line_counts(
             final_text,
             {
@@ -494,6 +518,15 @@ def main() -> None:
                 "read_operations": gui.last_marker_hex(final_text, "GUI|FILESYSTEM|READ_OPERATIONS|"),
                 "bytes_read": gui.last_marker_hex(final_text, "GUI|FILESYSTEM|READ_BYTES|"),
                 "latency": "not measured: native QEMU TSC frequency is not calibrated",
+            },
+            "desktop_interactions": {
+                "explorer_move_pixel_difference": move_pixels,
+                "explorer_resized_width": resized_width,
+                "explorer_resized_height": resized_height,
+                "theme_id": theme_id,
+                "theme_pixel_difference": theme_pixels,
+                "calculator_result": 5,
+                "idle_pixel_difference": idle_difference,
             },
             "screenshots": screenshots,
             "serial_sha256": sha256(serial),
