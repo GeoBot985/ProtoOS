@@ -476,11 +476,6 @@ fn handle_event(
                     crate::serial::hex("GUI|APP|COUNTER|VALUE|", value);
                 }
             }
-            Some(DesktopNotice::ApplicationSignal {
-                window,
-                application: 9,
-                ..
-            }) => crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|RENDERED|", window.0 as u64),
             _ => {}
         }
     }

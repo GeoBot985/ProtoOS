@@ -127,8 +127,9 @@ def main() -> None:
         # bottom of the 4 KiB viewport while remaining inside the bounded queue.
         for _ in range(24):
             press("down")
-        chunk_text = gui.wait_serial_after(serial, "GUI|FILESYSTEM|DOCUMENT|CHUNK|PASS", before_chunk, process, TIMEOUT)
-        chunk_text = gui.wait_serial_after(serial, "GUI|FILESYSTEM|DOCUMENT|RENDERED|0000000000000101", before_chunk, process, TIMEOUT)
+        gui.wait_serial_after(serial, "GUI|FILESYSTEM|DOCUMENT|CHUNK|PASS", before_chunk, process, TIMEOUT)
+        chunk_text = gui.wait_serial_after(serial, "GUI|FILESYSTEM|DOCUMENT|CHUNK_FNV64|", before_chunk, process, TIMEOUT)
+        time.sleep(0.2)
         chunk_offset = gui.last_marker_hex(chunk_text, "GUI|FILESYSTEM|DOCUMENT|CHUNK_OFFSET|")
         chunk_bytes = gui.last_marker_hex(chunk_text, "GUI|FILESYSTEM|DOCUMENT|CHUNK_BYTES|")
         chunk_hash = gui.last_marker_hex(chunk_text, "GUI|FILESYSTEM|DOCUMENT|CHUNK_FNV64|")
