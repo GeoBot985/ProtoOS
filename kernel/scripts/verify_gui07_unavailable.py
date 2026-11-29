@@ -16,6 +16,7 @@ from protoos_native_toolchain import qemu_path, verify_qemu_version
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
 EVIDENCE = Path(os.environ.get("GUI07_NEGATIVE_EVIDENCE_DIR", Path.home() / ".cache/protoos-gui07/negative-evidence"))
+BUILD_CACHE = Path(os.environ.get("GUI07_NEGATIVE_BUILD_CACHE", Path.home() / ".cache/protoos-gui07/negative-build-cache"))
 TIMEOUT = 45
 
 
@@ -50,10 +51,9 @@ def build_case(source_sha: str, cache: Path, ramdisk: Path | None, build_log: Pa
 
 def run_case(name: str, expected_marker: str, expected_error: str | None, ramdisk: Path | None, source_sha: str, qemu_ver: str) -> dict:
     directory = EVIDENCE / name
-    cache = directory / "cache"
     directory.mkdir(parents=True, exist_ok=True)
-    build = build_case(source_sha, cache, ramdisk, directory / "build.log")
-    image = cache / "artifacts/m01-bios.img"
+    build = build_case(source_sha, BUILD_CACHE, ramdisk, directory / "build.log")
+    image = BUILD_CACHE / "artifacts/m01-bios.img"
     serial, stdout, stderr = (directory / filename for filename in ("serial.log", "qemu-stdout.log", "qemu-stderr.log"))
     for path in (serial, stdout, stderr):
         path.unlink(missing_ok=True)
