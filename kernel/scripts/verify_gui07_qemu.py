@@ -30,6 +30,15 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def require_single_exact_lines(text: str, markers: list[str]) -> None:
+    """Require each complete serial marker exactly once, independent of CRLF/LF."""
+    lines = text.splitlines()
+    for marker in markers:
+        count = lines.count(marker)
+        if count != 1:
+            raise RuntimeError(f"expected exactly one serial line {marker!r}, found {count}")
+
+
 def wait_path(path: Path, expected: str, process: subprocess.Popen, timeout: float = TIMEOUT) -> str:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -169,13 +178,14 @@ def main() -> None:
         text = wait_path(serial, "GUI|FILESYSTEM|PATH|DOCUMENTS", process)
         captures.append({"scenario": "FAT-to-GUI directory navigation and document scroll", "pass": True})
         final_text = serial.read_text(encoding="utf-8", errors="replace")
-        exact_markers = [
-            "GUI|FILESYSTEM|PATH|DOCUMENTS\r\n",
-            "GUI|FILESYSTEM|PATH|DOCUMENTS/PROJECTS\r\n",
-            "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS\r\n",
-        ]
-        if any(marker not in final_text for marker in exact_markers):
-            raise RuntimeError("required exact filesystem path/content markers are absent")
+        require_single_exact_lines(
+            final_text,
+            [
+                "GUI|FILESYSTEM|PATH|DOCUMENTS",
+                "GUI|FILESYSTEM|PATH|DOCUMENTS/PROJECTS",
+                "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS",
+            ],
+        )
         result = {
             "schema": "protoos-gui07-native-v1",
             "source_sha": source_sha,
