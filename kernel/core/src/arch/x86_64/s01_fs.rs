@@ -323,9 +323,14 @@ pub fn gui_list(length: u64, path: &[u8], requested_page: u16) -> Result<GuiPage
     Ok(page)
 }
 
-/// Read one small text-document window. This early bounded implementation
-/// rejects files larger than the caller's fixed buffer instead of truncating.
-pub fn gui_read_file(length: u64, path: &[u8], output: &mut [u8]) -> Result<usize, Error> {
+/// Read one bounded UTF-8 chunk from a read-only file. A trailing incomplete
+/// UTF-8 code point is left for the next request by returning its valid prefix.
+pub fn gui_read_file_chunk(
+    length: u64,
+    path: &[u8],
+    offset: u64,
+    output: &mut [u8],
+) -> Result<(usize, u64), Error> {
     let path = core::str::from_utf8(path).map_err(|_| Error::UnsupportedNameEncoding)?;
     if !path.is_ascii() {
         return Err(Error::UnsupportedNameEncoding);
@@ -334,11 +339,23 @@ pub fn gui_read_file(length: u64, path: &[u8], output: &mut [u8]) -> Result<usiz
     let mut volume = Volume::mount(&mut disk, Selection::Raw)?;
     let mut scratch = [0u16; 260];
     let mut file = volume.open_file(path, &mut scratch)?;
-    if file.len() > output.len() as u64 {
+    let file_len = file.len();
+    file.seek(offset)?;
+    let read = file.read(output)?;
+    let valid = match core::str::from_utf8(&output[..read]) {
+        Ok(_) => read,
+        Err(error) if error.error_len().is_none() => error.valid_up_to(),
+        Err(_) => return Err(Error::UnsupportedNameEncoding),
+    };
+    log_gui_read_metrics();
+    Ok((valid, file_len))
+}
+
+pub fn gui_read_file(length: u64, path: &[u8], output: &mut [u8]) -> Result<usize, Error> {
+    let (read, file_len) = gui_read_file_chunk(length, path, 0, output)?;
+    if file_len > output.len() as u64 {
         return Err(Error::FileTooLarge);
     }
-    let read = file.read(output)?;
-    log_gui_read_metrics();
     Ok(read)
 }
 

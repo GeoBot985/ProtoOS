@@ -12,6 +12,7 @@ pub const PAGE_CAPACITY: usize = 8;
 pub const NAME_CAPACITY: usize = 260;
 pub const PATH_CAPACITY: usize = 260;
 pub const DOCUMENT_CAPACITY: usize = 4096;
+pub const SIGNAL_DOCUMENT_NEXT_CHUNK: u16 = 80;
 pub const SIGNAL_NAVIGATE: u16 = 70;
 pub const SIGNAL_PARENT: u16 = 71;
 pub const SIGNAL_REFRESH: u16 = 72;
@@ -630,10 +631,23 @@ pub struct DocumentViewer {
     bounds: Rect,
     name: [u8; 64],
     name_len: u8,
+    path: [u8; PATH_CAPACITY],
+    path_len: u16,
     text: [u8; DOCUMENT_CAPACITY],
     text_len: u16,
+    file_len: u64,
+    file_offset: u64,
     scroll: u16,
     valid: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DocumentReadRequest {
+    pub name: [u8; 64],
+    pub name_len: u8,
+    pub path: [u8; PATH_CAPACITY],
+    pub path_len: u16,
+    pub offset: u64,
 }
 
 impl DocumentViewer {
@@ -642,15 +656,33 @@ impl DocumentViewer {
             bounds: Rect::new(0, 0, 560, 420),
             name: [0; 64],
             name_len: 0,
+            path: [0; PATH_CAPACITY],
+            path_len: 0,
             text: [0; DOCUMENT_CAPACITY],
             text_len: 0,
+            file_len: 0,
+            file_offset: 0,
             scroll: 0,
             valid: false,
         }
     }
     pub fn set_document(&mut self, name: &str, text: &[u8]) -> bool {
+        self.set_file_chunk(name, b"", text, text.len() as u64, 0)
+    }
+
+    pub fn set_file_chunk(
+        &mut self,
+        name: &str,
+        path: &[u8],
+        text: &[u8],
+        file_len: u64,
+        file_offset: u64,
+    ) -> bool {
         if name.len() > self.name.len()
+            || path.len() >= PATH_CAPACITY
+            || !path.is_ascii()
             || text.len() > self.text.len()
+            || file_offset.checked_add(text.len() as u64).is_none_or(|end| end > file_len)
             || core::str::from_utf8(text).is_err()
             || text
                 .iter()
@@ -662,12 +694,49 @@ impl DocumentViewer {
         self.name = [0; 64];
         self.name[..name.len()].copy_from_slice(name.as_bytes());
         self.name_len = name.len() as u8;
+        self.path = [0; PATH_CAPACITY];
+        self.path[..path.len()].copy_from_slice(path);
+        self.path_len = path.len() as u16;
         self.text = [0; DOCUMENT_CAPACITY];
         self.text[..text.len()].copy_from_slice(text);
         self.text_len = text.len() as u16;
+        self.file_len = file_len;
+        self.file_offset = file_offset;
         self.scroll = 0;
         self.valid = true;
         true
+    }
+
+    pub fn read_request(&self, code: u16, value: u64) -> Option<DocumentReadRequest> {
+        if code != SIGNAL_DOCUMENT_NEXT_CHUNK
+            || self.path_len == 0
+            || value != self.file_offset.checked_add(self.text_len as u64)?
+            || value >= self.file_len
+        {
+            return None;
+        }
+        Some(DocumentReadRequest {
+            name: self.name,
+            name_len: self.name_len,
+            path: self.path,
+            path_len: self.path_len,
+            offset: value,
+        })
+    }
+
+    pub fn show_read_error(&mut self) {
+        self.valid = false;
+    }
+
+    fn request(&self, code: u16, value: u64) -> ApplicationOutcome {
+        ApplicationOutcome {
+            state_changed: false,
+            view_invalidated: false,
+            title_changed: None,
+            close_requested: false,
+            action: None,
+            signal: Some(ApplicationSignal { code, value }),
+        }
     }
     pub fn handle_event(&mut self, event: Event) -> ApplicationOutcome {
         match event {
@@ -707,6 +776,14 @@ impl DocumentViewer {
                     .scroll
                     .saturating_add(1)
                     .min(lines.saturating_sub(visible) as u16);
+                if self.scroll == previous
+                    && self.file_offset.saturating_add(self.text_len as u64) < self.file_len
+                {
+                    return self.request(
+                        SIGNAL_DOCUMENT_NEXT_CHUNK,
+                        self.file_offset.saturating_add(self.text_len as u64),
+                    );
+                }
                 ApplicationOutcome {
                     state_changed: previous != self.scroll,
                     view_invalidated: previous != self.scroll,
@@ -874,5 +951,50 @@ mod tests {
                 .view_invalidated
         );
         assert!(!viewer.set_document("huge.txt", &[b'x'; DOCUMENT_CAPACITY + 1]));
+    }
+
+    #[test]
+    fn document_viewer_requests_next_bounded_chunk_only_at_viewport_end() {
+        let mut viewer = DocumentViewer::new();
+        let mut first = [b'X'; DOCUMENT_CAPACITY];
+        for index in (79..DOCUMENT_CAPACITY).step_by(80) {
+            first[index] = b'\n';
+        }
+        assert!(viewer.set_file_chunk(
+            "large.txt",
+            b"EXAMPLES/LARGE.TXT",
+            &first,
+            (DOCUMENT_CAPACITY * 2) as u64,
+            0,
+        ));
+        for _ in 0..256 {
+            let outcome = viewer.handle_event(
+                Event::Key {
+                    key: Key::Down,
+                    pressed: true,
+                },
+            );
+            if let Some(signal) = outcome.signal {
+                assert_eq!(signal.code, SIGNAL_DOCUMENT_NEXT_CHUNK);
+                assert_eq!(signal.value, DOCUMENT_CAPACITY as u64);
+                let request = viewer
+                    .read_request(signal.code, signal.value)
+                    .expect("document request must remain bound to its viewer path");
+                assert_eq!(&request.path[..request.path_len as usize], b"EXAMPLES/LARGE.TXT");
+                assert!(viewer.set_file_chunk(
+                    "large.txt",
+                    &request.path[..request.path_len as usize],
+                    &[b'Y'; DOCUMENT_CAPACITY],
+                    (DOCUMENT_CAPACITY * 2) as u64,
+                    request.offset,
+                ));
+                assert_eq!(viewer.scroll, 0);
+                assert!(viewer
+                    .read_request(SIGNAL_DOCUMENT_NEXT_CHUNK, (DOCUMENT_CAPACITY * 2) as u64)
+                    .is_none());
+                return;
+            }
+        }
+        panic!("viewer did not request the next file chunk at EOF of its buffer");
     }
 }

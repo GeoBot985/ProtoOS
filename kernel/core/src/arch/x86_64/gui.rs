@@ -344,6 +344,14 @@ fn handle_event(
     }) = notice
     {
         service_file_explorer(desktop, window, code, value, ramdisk_len);
+    } else if let Some(DesktopNotice::ApplicationSignal {
+        window,
+        application: 9,
+        code,
+        value,
+    }) = notice
+    {
+        service_document_chunk(desktop, window, code, value, ramdisk_len);
     } else if let Some(DesktopNotice::AppOpened(window)) = notice {
         if let Some(request) =
             desktop.file_explorer_request(window, protoos_gui::file_explorer::SIGNAL_REFRESH, 0)
@@ -524,8 +532,8 @@ fn service_file_explorer(
         return;
     }
     let mut text = [0u8; protoos_gui::file_explorer::DOCUMENT_CAPACITY];
-    match crate::arch::x86_64::s01_fs::gui_read_file(ramdisk_len, path, &mut text) {
-        Ok(length) => {
+    match crate::arch::x86_64::s01_fs::gui_read_file_chunk(ramdisk_len, path, 0, &mut text) {
+        Ok((length, file_len)) => {
             let name = core::str::from_utf8(filename).unwrap_or("Document");
             let hash = text[..length]
                 .iter()
@@ -533,11 +541,12 @@ fn service_file_explorer(
                     (hash ^ *byte as u64).wrapping_mul(0x0000_0100_0000_01b3)
                 });
             if desktop
-                .open_readonly_document(name, &text[..length])
+                .open_readonly_file(name, path, &text[..length], file_len, 0)
                 .is_some()
             {
                 crate::serial::line("GUI|FILESYSTEM|DOCUMENT|OPENED|PASS");
-                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|BYTES|", length as u64);
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|BYTES|", file_len);
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_BYTES|", length as u64);
                 crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|FNV64|", hash);
             } else {
                 desktop.fail_file_explorer_request(window);
@@ -546,6 +555,55 @@ fn service_file_explorer(
         }
         Err(error) => {
             desktop.fail_file_explorer_request(window);
+            crate::serial::line("GUI|FILESYSTEM|DOCUMENT|READ_FAILED");
+            crate::serial::line(error.code());
+        }
+    }
+}
+
+fn service_document_chunk(
+    desktop: &mut InteractiveDesktop,
+    window: protoos_gui::window::WindowId,
+    code: u16,
+    value: u64,
+    ramdisk_len: u64,
+) {
+    use protoos_gui::file_explorer::SIGNAL_DOCUMENT_NEXT_CHUNK;
+    let Some(request) = desktop.document_read_request(window, code, value) else {
+        desktop.fail_document_read(window);
+        crate::serial::line("GUI|FILESYSTEM|DOCUMENT|CHUNK_REJECTED");
+        return;
+    };
+    if code != SIGNAL_DOCUMENT_NEXT_CHUNK {
+        desktop.fail_document_read(window);
+        crate::serial::line("GUI|FILESYSTEM|DOCUMENT|CHUNK_REJECTED");
+        return;
+    }
+    let mut text = [0u8; protoos_gui::file_explorer::DOCUMENT_CAPACITY];
+    match crate::arch::x86_64::s01_fs::gui_read_file_chunk(
+        ramdisk_len,
+        &request.path[..request.path_len as usize],
+        request.offset,
+        &mut text,
+    ) {
+        Ok((length, file_len)) => {
+            if desktop.apply_document_chunk(
+                window,
+                request,
+                &text[..length],
+                file_len,
+                request.offset,
+            ) {
+                crate::serial::line("GUI|FILESYSTEM|DOCUMENT|CHUNK|PASS");
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_OFFSET|", request.offset);
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_BYTES|", length as u64);
+            } else {
+                desktop.fail_document_read(window);
+                crate::serial::line("GUI|FILESYSTEM|DOCUMENT|CHUNK_REJECTED");
+            }
+        }
+        Err(error) => {
+            desktop.fail_document_read(window);
             crate::serial::line("GUI|FILESYSTEM|DOCUMENT|READ_FAILED");
             crate::serial::line(error.code());
         }

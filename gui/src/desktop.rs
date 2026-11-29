@@ -352,6 +352,91 @@ impl InteractiveDesktop {
         }
         Some(window)
     }
+
+    pub fn open_readonly_file(
+        &mut self,
+        name: &str,
+        path: &[u8],
+        first_chunk: &[u8],
+        file_len: u64,
+        file_offset: u64,
+    ) -> Option<WindowId> {
+        let DesktopNotice::AppOpened(window) = self.launch_application(9) else {
+            return None;
+        };
+        let instance = self.runtime.instance_for_window(window)?;
+        let Ok(NativeApplication::DocumentViewer(viewer)) = self.runtime.application_mut(instance)
+        else {
+            return None;
+        };
+        if !viewer.set_file_chunk(name, path, first_chunk, file_len, file_offset) {
+            let _ = self.close_window(window);
+            return None;
+        }
+        Some(window)
+    }
+
+    pub fn document_read_request(
+        &self,
+        window: WindowId,
+        code: u16,
+        value: u64,
+    ) -> Option<crate::file_explorer::DocumentReadRequest> {
+        let instance = self.runtime.instance_for_window(window)?;
+        let NativeApplication::DocumentViewer(viewer) =
+            self.runtime.application(instance).ok()?
+        else {
+            return None;
+        };
+        viewer.read_request(code, value)
+    }
+
+    pub fn apply_document_chunk(
+        &mut self,
+        window: WindowId,
+        request: crate::file_explorer::DocumentReadRequest,
+        bytes: &[u8],
+        file_len: u64,
+        file_offset: u64,
+    ) -> bool {
+        let Some(instance) = self.runtime.instance_for_window(window) else {
+            return false;
+        };
+        let Ok(NativeApplication::DocumentViewer(viewer)) = self.runtime.application_mut(instance)
+        else {
+            return false;
+        };
+        if viewer.read_request(
+            crate::file_explorer::SIGNAL_DOCUMENT_NEXT_CHUNK,
+            file_offset,
+        ) != Some(request)
+            || !viewer.set_file_chunk(
+                core::str::from_utf8(&request.name[..request.name_len as usize]).unwrap_or("Document"),
+                &request.path[..request.path_len as usize],
+                bytes,
+                file_len,
+                file_offset,
+            )
+        {
+            return false;
+        }
+        if let Some(window_state) = self.windows.get(window) {
+            self.invalidate(content_bounds(window_state.bounds, Theme::get(self.theme)));
+        }
+        true
+    }
+
+    pub fn fail_document_read(&mut self, window: WindowId) {
+        let Some(instance) = self.runtime.instance_for_window(window) else {
+            return;
+        };
+        if let Ok(NativeApplication::DocumentViewer(viewer)) = self.runtime.application_mut(instance) {
+            viewer.show_read_error();
+            if let Some(window_state) = self.windows.get(window) {
+                self.invalidate(content_bounds(window_state.bounds, Theme::get(self.theme)));
+            }
+        }
+    }
     pub fn focused(&self) -> Option<WindowId> {
         self.windows.focused()
     }

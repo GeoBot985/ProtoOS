@@ -29,7 +29,12 @@ def main() -> None:
         f"ProtoOS GUI-07 document line {index:02d}: read-only FAT data is visible in the desktop viewer.\r\n"
         for index in range(1, 41)
     ).encode("ascii")
+    large_content = "".join(
+        f"LARGE GUI-07 STREAMING LINE {index:04d}: bounded FAT reads remain demand driven and read only as the viewer scrolls.\r\n"
+        for index in range(1, 121)
+    ).encode("ascii")
     (payloads / "PROTOOS.TXT").write_bytes(content)
+    (payloads / "LARGE.TXT").write_bytes(large_content)
     (payloads / "ABOUT.TXT").write_bytes(b"Actual document bytes from the guest FAT16 volume.\r\nSecond line.\r\n")
     (payloads / "EMPTY.TXT").write_bytes(b"")
     (payloads / "BINARY.BIN").write_bytes(bytes(range(256)) * 4)
@@ -54,6 +59,7 @@ def main() -> None:
         ("ABOUT.TXT", "::DOCUMENTS/ABOUT.TXT"),
         ("EMPTY.TXT", "::EXAMPLES/EMPTY.TXT"),
         ("BINARY.BIN", "::EXAMPLES/BINARY.BIN"),
+        ("LARGE.TXT", "::EXAMPLES/LARGE.TXT"),
         ("SMALL.TXT", "::README.TXT"),
     ):
         run([str(mcopy), "-i", disk, str(payloads / source), destination])
@@ -70,6 +76,9 @@ def main() -> None:
         "document": "DOCUMENTS/PROJECTS/PROTOOS.TXT",
         "document_bytes": len(content),
         "document_sha256": hashlib.sha256(content).hexdigest(),
+        "large_document": "EXAMPLES/LARGE.TXT",
+        "large_document_bytes": len(large_content),
+        "large_document_sha256": hashlib.sha256(large_content).hexdigest(),
         "pagination_directory": "MANYFILES",
         "pagination_entries": 20,
         "generator_tools": {"mkfs.fat": str(MKFS), "mmd": str(mmd), "mcopy": str(mcopy)},
