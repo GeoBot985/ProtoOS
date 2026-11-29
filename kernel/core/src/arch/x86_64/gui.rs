@@ -320,6 +320,11 @@ fn handle_event(
     surface: &mut Surface<'_>,
     ramdisk_len: u64,
 ) {
+    let input_marker = match &event {
+        Event::Key { .. } => Some("GUI|INPUT|KEY_EVENT|HANDLED|PASS"),
+        Event::PointerButton { .. } => Some("GUI|INPUT|POINTER_EVENT|HANDLED|PASS"),
+        _ => None,
+    };
     let notice = desktop.handle(event);
     let filesystem_window = match notice {
         Some(DesktopNotice::ApplicationSignal {
@@ -482,6 +487,9 @@ fn handle_event(
             }
             _ => {}
         }
+    }
+    if let Some(marker) = input_marker {
+        crate::serial::line(marker);
     }
 }
 

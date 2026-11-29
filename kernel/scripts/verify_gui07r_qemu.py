@@ -27,10 +27,6 @@ import verify_gui07_large_document as legacy  # noqa: E402
 from protoos_native_toolchain import qemu_path, verify_qemu_version  # noqa: E402
 
 TIMEOUT = 45
-# A full 4096-byte document repaint takes about 0.6 s on the native QEMU 11.1
-# TCG configuration. Pace navigation so guest input is handled between paints
-# instead of queueing keys faster than the guest can consume them.
-INPUT_RENDER_SETTLE_SECONDS = 0.75
 FNV_OFFSET = 0xCBF29CE484222325
 FNV_PRIME = 0x100000001B3
 
@@ -89,6 +85,18 @@ def wait_serial(path: Path, marker: str, process: subprocess.Popen, after: int =
     return gui.wait_serial_after(path, marker, after, process, TIMEOUT)
 
 
+def wait_serial_count(path: Path, marker: str, process: subprocess.Popen, count: int) -> str:
+    deadline = time.monotonic() + TIMEOUT
+    while time.monotonic() < deadline:
+        text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+        if count_line(text, marker) >= count:
+            return text
+        if process.poll() is not None:
+            raise RuntimeError(f"QEMU exited before {count} copies of {marker!r}: {process.returncode}")
+        time.sleep(0.05)
+    raise TimeoutError(f"timed out waiting for {count} serial lines {marker!r}")
+
+
 def marker_values(text: str, name: str) -> list[int]:
     return [int(value, 16) for value in re.findall(rf"^{re.escape(name)}([0-9a-f]{{16}})\r?$", text, re.MULTILINE)]
 
@@ -128,19 +136,27 @@ class Session:
             (self.dir / "boot-failure.json").write_text(json.dumps(failure, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             raise
 
-    def click(self, point: tuple[int, int]) -> None:
+    def click(self, point: tuple[int, int], *, wait: bool = True) -> None:
+        marker = "GUI|INPUT|POINTER_EVENT|HANDLED|PASS"
+        before = count_line(self.serial.read_text(encoding="utf-8", errors="replace"), marker)
         self.buffer = gui.qmp_click_at(self.qmp, self.buffer, self.pointer, point, self.request_id)
         self.pointer = point
         self.request_id += 64
+        if wait:
+            wait_serial_count(self.serial, marker, self.process, before + 2)
 
     def press(self, key: str) -> None:
+        marker = "GUI|INPUT|KEY_EVENT|HANDLED|PASS"
+        before = count_line(self.serial.read_text(encoding="utf-8", errors="replace"), marker)
         self.buffer = gui.qmp_events(
             self.qmp, self.buffer, [gui.key_event(key, True)], self.request_id
         )
+        wait_serial_count(self.serial, marker, self.process, before + 1)
         self.buffer = gui.qmp_events(
             self.qmp, self.buffer, [gui.key_event(key, False)], self.request_id + 1
         )
         self.request_id += 4
+        wait_serial_count(self.serial, marker, self.process, before + 2)
 
     def screenshot(self, name: str) -> dict:
         self.buffer, info = legacy.acceptance.screenshot(self.qmp, self.buffer, name, self.request_id)
@@ -250,8 +266,11 @@ def scenario_a(image: Path) -> dict:
             raise RuntimeError("second click after timeout activated the selected file")
         screenshots["late-second-click-still-selected"] = session.screenshot("scenario-a-late-second-click")
 
-        session.click(row)
-        session.click(row)
+        pointer_marker = "GUI|INPUT|POINTER_EVENT|HANDLED|PASS"
+        pointer_count = count_line(session.serial.read_text(encoding="utf-8", errors="replace"), pointer_marker)
+        session.click(row, wait=False)
+        session.click(row, wait=False)
+        wait_serial_count(session.serial, pointer_marker, session.process, pointer_count + 4)
         opened = wait_serial(session.serial, "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS", session.process, len(after_late))
         if count_line(opened, "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS") != 1:
             raise RuntimeError("valid double-click did not open exactly one document")
@@ -281,7 +300,6 @@ def advance_until_chunk(session: Session, direction: str, serial_before: str, wi
     key = "down" if direction == "FORWARD" else "up"
     for _ in range(160):
         session.press(key)
-        time.sleep(INPUT_RENDER_SETTLE_SECONDS)
         text = session.serial.read_text(encoding="utf-8", errors="replace")
         if count_line(text, "GUI|FILESYSTEM|DOCUMENT|CHUNK|PASS") > before_count:
             lines = text.splitlines()
