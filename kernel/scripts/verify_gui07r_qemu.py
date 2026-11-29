@@ -144,8 +144,8 @@ class Session:
         menu_y = 720 - 40 - (14 + 8 * 30)
         explorer_y = menu_y + 6 + 7 * 30 + 14
         self.click((54, explorer_y))
-        text = wait_serial(self.serial, "GUI|FILESYSTEM|RENDERED|0000000000000100", self.process)
-        return wait_serial(self.serial, "GUI|APP|OPENED|0000000000000100", self.process, len(text))
+        wait_serial(self.serial, "GUI|FILESYSTEM|RENDERED|0000000000000100", self.process)
+        return wait_serial(self.serial, "GUI|APP|OPENED|0000000000000100", self.process)
 
     def navigate_examples(self) -> str:
         start = len(self.serial.read_text(encoding="utf-8", errors="replace"))
