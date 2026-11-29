@@ -1,7 +1,9 @@
 # GUI-07 Test Matrix
 
-**Tested source:** `7eedb1731cff0867884b9f6167100f7802ea9995`  
-**Target:** Native Windows 11 / QEMU 11.1.0, x86-64  
+**Tested source:** `7eedb1731cff0867884b9f6167100f7802ea9995`
+
+**Target:** Native Windows 11 / QEMU 11.1.0, x86-64
+
 **Classification:** Experimental acceptance evidence; not Ubuntu/QEMU 8.2.2 or physical-hardware evidence.
 
 | Gate / area | Result | Evidence |
