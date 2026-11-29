@@ -130,7 +130,12 @@ class Session:
         self.request_id += 64
 
     def press(self, key: str) -> None:
-        self.buffer = legacy.key(self.qmp, self.buffer, key, self.request_id)
+        self.buffer = gui.qmp_events(
+            self.qmp, self.buffer, [gui.key_event(key, True)], self.request_id
+        )
+        self.buffer = gui.qmp_events(
+            self.qmp, self.buffer, [gui.key_event(key, False)], self.request_id + 1
+        )
         self.request_id += 4
 
     def screenshot(self, name: str) -> dict:

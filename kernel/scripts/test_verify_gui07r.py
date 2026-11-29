@@ -86,6 +86,30 @@ class Gui07rVerifierTests(unittest.TestCase):
             ))
             click.assert_has_calls([call((54, 700)), call((54, 656))])
 
+    def test_session_press_sends_qmp_key_down_and_release(self) -> None:
+        session = verifier.Session.__new__(verifier.Session)
+        session.qmp = object()
+        session.buffer = b"initial"
+        session.request_id = 20
+        with patch.object(verifier.gui, "key_event", side_effect=[
+            {"type": "key", "down": True},
+            {"type": "key", "down": False},
+        ]) as key_event, patch.object(
+            verifier.gui, "qmp_events", side_effect=[b"pressed", b"released"]
+        ) as qmp_events:
+            session.press("down")
+
+        self.assertEqual(session.buffer, b"released")
+        self.assertEqual(session.request_id, 24)
+        self.assertEqual(key_event.call_args_list, [call("down", True), call("down", False)])
+        self.assertEqual(
+            qmp_events.call_args_list,
+            [
+                call(session.qmp, b"initial", [{"type": "key", "down": True}], 20),
+                call(session.qmp, b"pressed", [{"type": "key", "down": False}], 21),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
