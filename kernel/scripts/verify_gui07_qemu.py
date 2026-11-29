@@ -314,9 +314,11 @@ def main() -> None:
         wait_fs(0x103, second_documents)
 
         first_bounds = gui.app_bounds_from_serial(serial.read_text(encoding="utf-8", errors="replace"), 0x100)
-        first_title = (first_bounds[0] + 150, first_bounds[1] + 12)
+        first_taskbar = (112 + 2 * 116 + 56, height - 20)
         first_focus = gui.serial_offset(serial)
-        click(first_title)
+        # The second Explorer may overlap the first exactly. Use the taskbar
+        # restore/focus path instead of clicking an obscured title bar.
+        click(first_taskbar)
         wait_after("GUI|WINDOW|FOCUSED|0000000000000100", first_focus)
         first_examples = gui.serial_offset(serial)
         press("down")
@@ -329,9 +331,9 @@ def main() -> None:
         first_close = (first_bounds[0] + first_bounds[2] - 14, first_bounds[1] + 12)
         click(first_close)
         wait_after("GUI|WINDOW|CLOSED|0000000000000100", close_first_explorer)
-        second_title = (second_bounds[0] + 150, second_bounds[1] + 12)
+        second_taskbar = (112 + 2 * 116 + 56, height - 20)
         second_focus = gui.serial_offset(serial)
-        click(second_title)
+        click(second_taskbar)
         wait_after("GUI|WINDOW|FOCUSED|0000000000000103", second_focus)
         second_refresh = gui.serial_offset(serial)
         click((second_bounds[0] + 92, second_bounds[1] + 50))
