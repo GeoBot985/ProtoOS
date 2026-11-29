@@ -1191,15 +1191,16 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # open across the lower half of the desktop. Use an actually uncovered
         # point above them, rather than a coordinate that may target an app.
         context = (850, 300)
+        context_refresh_item = (context[0] + 15, context[1] + 21)
         context_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, context_origin, context, 820, button="right")
         text = wait_serial_after(serial, "GUI|MENU|OPEN|PASS", context_offset, proc, timeout)
         menu_refresh_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, context, (1015, 521), 821)
+        buffer = qmp_click_at(sock, buffer, context, context_refresh_item, 821)
         text = wait_serial_after(serial, "GUI|DESKTOP|REFRESHED|PASS",
                                  menu_refresh_offset, proc, timeout)
         context_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, (1015, 521), context, 822, button="right")
+        buffer = qmp_click_at(sock, buffer, context_refresh_item, context, 822, button="right")
         text = wait_serial_after(serial, "GUI|MENU|OPEN|PASS", context_offset, proc, timeout)
         for index in range(4):
             request = 826 + index * 2
