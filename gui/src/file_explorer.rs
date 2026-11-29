@@ -219,6 +219,10 @@ impl Explorer {
         self.status = ExplorerStatus::Error;
     }
 
+    pub fn show_unavailable(&mut self) {
+        self.status = ExplorerStatus::Unavailable;
+    }
+
     pub fn show_unsupported_name_encoding(&mut self) {
         self.status = ExplorerStatus::UnsupportedNameEncoding;
     }
@@ -894,6 +898,16 @@ mod tests {
         assert_eq!(request.path[0], 0);
         explorer.show_unsupported_name_encoding();
         assert_eq!(explorer.status, ExplorerStatus::UnsupportedNameEncoding);
+    }
+
+    #[test]
+    fn unavailable_filesystem_state_is_restored_after_a_failed_refresh() {
+        let mut explorer = Explorer::new();
+        assert_eq!(explorer.status, ExplorerStatus::Unavailable);
+        explorer.show_error();
+        assert_eq!(explorer.status, ExplorerStatus::Error);
+        explorer.show_unavailable();
+        assert_eq!(explorer.status, ExplorerStatus::Unavailable);
     }
     #[test]
     fn independent_explorer_instances_keep_paths_and_selection_separate() {

@@ -323,6 +323,20 @@ impl InteractiveDesktop {
         }
     }
 
+    pub fn mark_file_explorer_unavailable(&mut self, window: WindowId) {
+        let Some(instance) = self.runtime.instance_for_window(window) else {
+            return;
+        };
+        if let Ok(NativeApplication::FileExplorer(explorer)) =
+            self.runtime.application_mut(instance)
+        {
+            explorer.show_unavailable();
+            if let Some(window_state) = self.windows.get(window) {
+                self.invalidate(content_bounds(window_state.bounds, Theme::get(self.theme)));
+            }
+        }
+    }
+
     pub fn reject_unsupported_filename_encoding(&mut self, window: WindowId) {
         let Some(instance) = self.runtime.instance_for_window(window) else {
             return;

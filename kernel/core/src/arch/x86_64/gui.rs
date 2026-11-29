@@ -494,6 +494,11 @@ fn service_file_explorer(
         crate::serial::line("GUI|FILESYSTEM|REQUEST|REJECTED");
         return;
     };
+    if ramdisk_len == 0 {
+        desktop.mark_file_explorer_unavailable(window);
+        crate::serial::line("GUI|FILESYSTEM|EXPLORER|UNAVAILABLE");
+        return;
+    }
     let path = &request.path[..request.path_len as usize];
     if request.action == FsAction::UnsupportedNameEncoding {
         desktop.reject_unsupported_filename_encoding(window);
