@@ -1187,7 +1187,10 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # must be discarded, then that same window must still accept it after
         # the dialog closes.
         context_origin = icon
-        context = (1000, 500)
+        # The earlier GUI-05 sample scene intentionally leaves three windows
+        # open across the lower half of the desktop. Use an actually uncovered
+        # point above them, rather than a coordinate that may target an app.
+        context = (850, 300)
         context_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, context_origin, context, 820, button="right")
         text = wait_serial_after(serial, "GUI|MENU|OPEN|PASS", context_offset, proc, timeout)
