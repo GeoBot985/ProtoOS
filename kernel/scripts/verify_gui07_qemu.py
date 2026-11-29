@@ -413,10 +413,9 @@ def main() -> None:
 
         # Closing and reopening creates a fresh root state and a new runtime
         # instance; the second window above remains independent until closed.
-        second_close = (minimize_bounds[0] + resized_width - 14, minimize_bounds[1] + 12)
-        click((minimize_bounds[0] + minimize_bounds[2] - 80, minimize_bounds[1] + minimize_bounds[3] - 70))
         close_second = gui.serial_offset(serial)
-        click(second_close)
+        click((minimize_bounds[0] + minimize_bounds[2] - 80, minimize_bounds[1] + minimize_bounds[3] - 70))
+        press("esc")
         wait_after("GUI|WINDOW|CLOSED|0000000000000103", close_second)
         reopen_start = gui.serial_offset(serial)
         click((54, height - 20))
