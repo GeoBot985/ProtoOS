@@ -61,3 +61,30 @@ At tested GUI-06 source, `InteractiveDesktop` was 14,032 bytes, an increase of 3
 The native display path could not validate 800×600, 1024×768, 1920×1080, or 2560×1440. The pinned BIOS bootloader source caps its VESA search at 1280×720. GUI-06 did not modify that third-party bootloader, kernel memory mappings, or display architecture. A small follow-up could parameterize the bootloader VESA mode ceiling in an isolated build experiment and verify the actual returned mode list/framebuffer, before considering any permanent boot/display change.
 
 GUI-06 demonstrates desktop interactions within the currently available 1280×720 experiment. It is not a production GUI, a permanent widget/shell API, or evidence of high-resolution native selection. Main remains unchanged, no PR has been merged, no GitHub Actions ran, and GUI-07 has not begun.
+
+## GUI-06R — Outside-click dismissal correction (2026-11-29)
+
+**GUI-06R verdict: PASS.** This correction addresses the independent-review finding that an outside click could dismiss an open menu and then continue into the underlying desktop/window handler. The pointer handler now dismisses and invalidates the menu, clears pointer capture, returns the appropriate close notice, and stops processing that click. Valid menu-item activation remains unchanged.
+
+**Corrected source and native-test SHA:** `5ba47cf8a39d57229a41e866fb07f564ee4de6f1` on `codex/gui-06-desktop-infrastructure` (PR #25). The earlier GUI-06 evidence above remains attributed to `c02f72f8b3496bdf91bcdd94f09c1de08c648db7`; it is not relabeled as GUI-06R evidence.
+
+The added hosted regression exercises outside clicks over empty desktop space, the Counter shortcut, the Counter button, the taskbar Start button, and another window. It checks that the menu-close event is the only response, capture is cleared, window focus/count and application-instance count remain stable, the Counter value does not change, and pointer release is not forwarded. It then verifies an independent click activates the Counter. It also covers Escape dismissal. Existing tests continue to cover valid Start-menu activation, menu navigation, and disabled-row behavior.
+
+The native Windows/QEMU acceptance was rerun at the exact SHA above using the existing GUI scenario plus a new real QMP interaction: open the context menu, click the Counter control beneath it, verify no application signal, then click independently and verify Counter value 1. The subsequent modal-owner input-blocking test still passes and Counter resumes at value 2.
+
+| Verification | Result at `5ba47cf8a39d57229a41e866fb07f564ee4de6f1` |
+|---|---|
+| `cargo test --manifest-path gui/Cargo.toml --locked` | PASS — 78 passed, 0 failed |
+| Hosted no-default-feature GUI check | PASS |
+| `x86_64-unknown-none` no-default-feature GUI check | PASS |
+| Pinned nightly formatting | PASS |
+| QEMU verifier Python unit tests | PASS — 8 passed |
+| Python byte-compilation of GUI verifier/tests/probe | PASS |
+| Native Windows headless baseline, QEMU 11.1.0 | PASS — expected debug-exit status 33, timeout false, M-01 transcript validated |
+| Native Windows GUI acceptance, QEMU 11.1.0 | PASS — QMP quit status 0, timeout false, 1280×720 RGB888, input queue drops 0; outside-click and next-click assertions true |
+| GitHub Actions | NOT RUN, as instructed |
+| Broad M-01–M-04 / S-01 / Retro regressions | NOT RERUN; this is a bounded GUI input correction |
+
+Raw final-source evidence, including QEMU commands/result JSON, guest serial logs, screenshot files, tool output, host checks, and per-file SHA-256 manifest is committed under [`docs/gui/evidence/gui-06r/`](evidence/gui/evidence/gui-06r/). The native run used the documented pinned local Windows toolchain and does not claim Ubuntu/QEMU 8.2.2 equivalence. The initial GUI-06 resolution limitation remains unchanged and is investigated separately by DISP-01.
+
+No architecture decision, kernel behavior, or permanent display contract changed. `main` is untouched; PR #25 remains unmerged; GitHub Actions were not run; GUI-07 has not begun.
