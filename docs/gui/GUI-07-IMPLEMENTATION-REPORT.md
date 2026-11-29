@@ -3,7 +3,8 @@
 **Result:** PASS for the bounded GUI-07 specification
 **Branch:** `codex/gui-07-file-explorer`
 **Base:** GUI-06R `d66a1baf33496cff6d0af83b9a55b96b6b8c0ba7`
-**Native tested implementation:** `711559f550e45b137c22a8020a1ce5dbe967a47e`
+**Native tested implementation:** `7eedb1731cff0867884b9f6167100f7802ea9995`
+**Code baseline used by earlier regression matrix:** `711559f550e45b137c22a8020a1ce5dbe967a47e`
 **Execution environment:** Native Windows 11, pinned Rust nightly, native LLVM 23.1.5 and QEMU 11.1.0. This is not Ubuntu/QEMU 8.2.2 evidence.
 
 ## Outcome
@@ -20,7 +21,7 @@ The viewer's 4096-byte buffer also opened a 13,320-byte FAT text file, verified 
 - `kernel/core/src/arch/x86_64/s01_fs.rs`: implement GUI-gated calls into the existing S-01 parser. GUI-specific symbols are feature-gated so non-GUI S-01 builds remain independent.
 - `kernel/scripts/generate_gui07_fixture.py`, `verify_gui07_qemu.py`, `verify_gui07_large_document.py`, `verify_gui07_unavailable.py`, and `measure_gui07_state.py`: deterministic external fixture, strict native guest scenarios and resource measurement.
 
-The exact changed-path list is available from the branch commit history. The persistent evidence package is `docs/gui/evidence/gui-07/` and includes raw serial/QEMU outputs, screenshots, manifests and checksums.
+The exact changed-path list is available from the branch commit history. The persistent evidence package is `docs/gui/evidence/gui-07/` and includes raw serial/QEMU outputs, screenshots, manifests and SHA-256 checksums. The final GUI, large-document and unavailable-media runs are all attributed to `7eedb1731cff0867884b9f6167100f7802ea9995`.
 
 ## Verification
 
@@ -31,7 +32,7 @@ The exact changed-path list is available from the branch commit history. The per
 | Shared GUI QEMU validator tests | PASS — 8 tests |
 | S-01 QEMU validator tests | PASS — 9 tests |
 | FAT host integration suite | PASS — 8 tests (6 fixture tests, 2 bounded mutation tests) |
-| Combined GUI + mounted FAT16 scenario | PASS — QMP interaction ended after the acceptance flow; strict serial assertions and framebuffer checks passed; no timeout |
+| Combined GUI + mounted FAT16 scenario | PASS — exact-line serial assertions and framebuffer checks passed; no timeout. QEMU was intentionally terminated after the interaction loop, so a guest shutdown/exit status is not claimed |
 | Large text streaming scenario | PASS — 13,320-byte file; second 4096-byte chunk verified at offset 4096 |
 | Missing ramdisk / invalid FAT guest cases | PASS — both cases retained a working desktop and visible error state |
 | S-01 QEMU suite | PASS — 21 cases × 3 cold boots (63 runs); full-matrix source attribution is explained in the evidence package, followed by a 3-cold-boot FAT16 smoke on the exact committed implementation SHA |
@@ -42,7 +43,7 @@ The exact changed-path list is available from the branch commit history. The per
 | GitHub Actions | NOT RUN — prohibited by the GUI-07 specification |
 | Retro R5–R11 | NOT RUN — GUI-07 changed no retro loader/host code and the GUI-07 specification requires only relevant regressions |
 
-The code-changing S-01 feature-gating correction is commit `711559f550e45b137c22a8020a1ce5dbe967a47e`. The complete S-01 matrix was launched from its immediate parent with that one uncommitted change present; the change was committed unchanged as `711559f`. Its runner-recorded parent SHA and the commit/diff hash are preserved in `regressions/s01-full/attribution.json`. The exact `711559f` source then passed the unchanged FAT16-raw case for three cold boots.
+The final focused rerun at tested source `7eedb1731cff0867884b9f6167100f7802ea9995` passed 88 GUI host tests, 8 FAT host tests, 22 combined GUI/S-01 validator controls and Python syntax compilation. The reproduction commands and two corrected ad-hoc invocation mistakes are transparently recorded in `evidence/gui-07/host/final/commands-and-results.txt`. The code-changing S-01 feature-gating correction is commit `711559f550e45b137c22a8020a1ce5dbe967a47e`. The complete S-01 matrix was launched from its immediate parent with that one uncommitted change present; the change was committed unchanged as `711559f`. Its runner-recorded parent SHA and the commit/diff hash are preserved in `regressions/s01-full/attribution.json`. The exact `711559f` source then passed the unchanged FAT16-raw case for three cold boots.
 
 The preceding S-01 build failures are also retained. They exposed the GUI crate being imported by a non-GUI S-01 build and GUI counters being referenced without the GUI feature. Both were fixed by gating those symbols on the already approved GUI feature; the complete existing S-01 matrix then passed without validator changes.
 
@@ -72,7 +73,7 @@ Using the pinned Rust nightly on the native host, `InteractiveDesktop` measures 
 
 The two active-document scenario retains up to 8,192 bytes of actual text across its two viewers. The runtime's 21 reserved enum slots are separate from the 8 MiB FAT image/ramdisk; that image is not counted as Explorer application memory. The guest framebuffer was 1280×720 RGB888 (2,764,800 bytes).
 
-The combined run reported 127 filesystem read operations and 65,024 bytes read. The input queue high-water mark was 81 events with zero drops; the finite scenario recorded 2 full-screen repaints, 465 damage repaints, 66 idle compose calls, and 47,150,096 pixels written. Before adding latency instrumentation, elapsed time was not reported because the QEMU guest TSC was uncalibrated. A final host-clock measurement is being captured in the verified result JSON; it represents host QMP-to-guest response under QEMU TCG and is not device latency.
+The combined run reported 127 filesystem read operations and 65,024 bytes read. The input queue high-water mark was 81 events with zero drops; the finite scenario recorded 2 full-screen repaints, 465 damage repaints, 66 idle compose calls, and 47,150,096 pixels written. The final flow result contains 49 host-clock samples. Measured from the verifier timestamp immediately before the associated QMP event sequence to the selected guest serial response, median was 748.721 ms, p95 2,465.969 ms and maximum 6,308.613 ms (closing viewer `0x101`). This interval includes host QEMU TCG, event delivery, guest GUI work, serial reporting and host polling; it is not filesystem-device latency or a calibrated hardware responsiveness measurement. The largest sample is retained and reported rather than filtered. The 13,320-byte document scenario separately reports the verified chunk offset/size and image-derived content hash.
 
 No calibrated hardware, physical power, ARM64, storage-device performance or hostile-app isolation measurements are implied. Peak kernel stack use was not instrumented.
 
@@ -93,4 +94,23 @@ The implementation reuses the approved FAT parser and existing GUI runtime and c
 
 ## Review status
 
-GUI-07 is isolated for review on `codex/gui-07-file-explorer`, based on GUI-06R. No PR has been merged and `main` remains unchanged. The final source SHA, GitHub PR URL and final QEMU latency sample will be filled in after the final verifier run and push.
+GUI-07 is isolated for review on `codex/gui-07-file-explorer`, based on GUI-06R. No PR has been merged and `main` remains unchanged. Final tested source is `7eedb1731cff0867884b9f6167100f7802ea9995`; the final-flow JSON, QEMU serial log, stdout/stderr, screenshots and build result identify this SHA. The documentation/evidence closeout commit may be newer but does not change executable source. The review PR will target `codex/gui-06-desktop-infrastructure`; no merge or Actions run is authorized.
+
+## Reproduction commands
+
+From the repository root in PowerShell, with the pinned native toolchain already installed:
+
+```powershell
+$env:PROTOOS_NATIVE_WINDOWS = "1"
+$env:M01_CACHE_DIR = "$env:LOCALAPPDATA\ProtoOS\gui07-build-stream"
+$env:GUI07_FIXTURE_DIR = "$env:LOCALAPPDATA\ProtoOS\gui07-fixtures-stream"
+$env:GUI07_EVIDENCE_DIR = "$env:LOCALAPPDATA\ProtoOS\gui07-evidence\final-ui-latency"
+python kernel/scripts/verify_gui07_qemu.py
+$env:GUI07_LARGE_EVIDENCE_DIR = "$env:LOCALAPPDATA\ProtoOS\gui07-evidence\final-large-document"
+python kernel/scripts/verify_gui07_large_document.py
+$env:GUI07_NEGATIVE_EVIDENCE_DIR = "$env:LOCALAPPDATA\ProtoOS\gui07-evidence\final-negative"
+$env:GUI07_NEGATIVE_BUILD_CACHE = $env:M01_CACHE_DIR
+python kernel/scripts/verify_gui07_unavailable.py
+```
+
+The scripts verify the pinned QEMU version and exact clean source SHA, generate/cross-check the external FAT fixture, preserve raw run evidence, and validate the observed guest results. S-01 host tests require `S01_FIXTURE_DIR` to point to the generated S-01 fixture directory. See `docs/gui/GUI-07-TEST-MATRIX.md` for focused test commands and outcome classification.

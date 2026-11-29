@@ -658,7 +658,7 @@ warning: m01-image@0.1.0: M-01 BIOS image: C:\Users\Geo\AppData\Local\ProtoOS\gu
   "mode": "gui",
   "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
   "schema": "protoos-gui-build-v1",
-  "source_sha": "711559f550e45b137c22a8020a1ce5dbe967a47e",
+  "source_sha": "7eedb1731cff0867884b9f6167100f7802ea9995",
   "target": "x86_64-unknown-none",
-  "timestamp_utc": "2026-11-29T12:15:38.384122+00:00"
+  "timestamp_utc": "2026-11-29T12:38:41.291731+00:00"
 }

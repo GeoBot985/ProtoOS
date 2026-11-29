@@ -10,9 +10,9 @@
     "mode": "gui",
     "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
     "schema": "protoos-gui-build-v1",
-    "source_sha": "711559f550e45b137c22a8020a1ce5dbe967a47e",
+    "source_sha": "7eedb1731cff0867884b9f6167100f7802ea9995",
     "target": "x86_64-unknown-none",
-    "timestamp_utc": "2026-11-29T12:15:38.384122+00:00"
+    "timestamp_utc": "2026-11-29T12:38:41.291731+00:00"
   },
   "document": {
     "bytes": 13320,
@@ -48,9 +48,9 @@
     "-monitor",
     "none",
     "-qmp",
-    "tcp:127.0.0.1:54114,server=on,wait=off",
+    "tcp:127.0.0.1:50489,server=on,wait=off",
     "-serial",
-    "file:C:/Users/Geo/AppData/Local/ProtoOS/gui07-evidence/large-commit/serial.log",
+    "file:C:/Users/Geo/AppData/Local/ProtoOS/gui07-evidence/final-large-document/serial.log",
     "-nic",
     "none",
     "-no-reboot",
@@ -80,10 +80,10 @@
     "large-document-next-chunk": {
       "height": 720,
       "path": "large-document-next-chunk.png",
-      "sha256": "8cd4714004c90779addb181b6c8ddab810b8578e36d8963d2c51e1b9b16f3d92",
+      "sha256": "8c273614e73f4827340d40ba1cc29abbb12a8b5c5b5f4f0f7981bf2b4a26b9f2",
       "width": 1280
     }
   },
-  "serial_sha256": "8b8315ace7777151868055bbba275dabb4169adc3425d8b5df1c08705718508c",
-  "source_sha": "711559f550e45b137c22a8020a1ce5dbe967a47e"
+  "serial_sha256": "059ec5042f8ddee027886576dc3e2dba8ad81aa04f390c3d1a23e1ec4fe05496",
+  "source_sha": "7eedb1731cff0867884b9f6167100f7802ea9995"
 }

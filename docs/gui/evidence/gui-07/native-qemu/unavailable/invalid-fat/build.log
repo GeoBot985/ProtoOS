@@ -646,20 +646,20 @@ warning: methods `initialize`, `generation`, and `validate` are never used
 
 warning: `kernel` (bin "kernel") generated 101 warnings (run `cargo fix --bin "kernel" -p kernel` to apply 1 suggestion)
    Compiling m01-image v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-07-file-explorer\kernel\image)
-warning: m01-image@0.1.0: M-01 BIOS image: C:\Users\Geo\AppData\Local\ProtoOS\gui07-negative-build-commit\artifacts\gui\m01-bios.img
+warning: m01-image@0.1.0: M-01 BIOS image: C:\Users\Geo\AppData\Local\ProtoOS\gui07-build-stream\artifacts\gui\m01-bios.img
     Finished `release` profile [optimized] target(s) in 0.48s
 {
-  "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-negative-build-commit\\artifacts\\m01-bios.img",
+  "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-build-stream\\artifacts\\m01-bios.img",
   "artifact_bytes": 12026880,
   "artifact_sha256": "17978a0e4af6f5e507b0514adee017015d3f87ed7e657cfdb0152cae19d88f4f",
   "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
   "exit_code": 0,
-  "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-negative-build-commit\\artifacts\\kernel.elf",
+  "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-build-stream\\artifacts\\kernel.elf",
   "kernel_elf_sha256": "7a1a9899d4dd391fe476239fb5f9cfc444f78fb2acdaad439ba9718f7f6426f3",
   "mode": "gui",
   "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
   "schema": "protoos-gui-build-v1",
-  "source_sha": "711559f550e45b137c22a8020a1ce5dbe967a47e",
+  "source_sha": "7eedb1731cff0867884b9f6167100f7802ea9995",
   "target": "x86_64-unknown-none",
-  "timestamp_utc": "2026-11-29T12:17:37.619866+00:00"
+  "timestamp_utc": "2026-11-29T12:39:27.848117+00:00"
 }

@@ -1,0 +1,15 @@
+GUI-07 final focused host verification
+Source SHA: 7eedb1731cff0867884b9f6167100f7802ea9995
+Host: native Windows 11; pinned Rust nightly 1.102.0-nightly; Python 3.13.17
+Commands (from repository root):
+  cargo test --manifest-path gui/Cargo.toml --lib
+  $env:S01_FIXTURE_DIR="$env:LOCALAPPDATA\ProtoOS\cache\r4-windows\s01-fixtures"
+  cargo test --manifest-path fat/Cargo.toml
+  Push-Location kernel/scripts
+  python -m unittest test_verify_gui07_qemu test_verify_gui_qemu test_verify_s01_qemu -v
+  Pop-Location
+  python -m py_compile kernel/scripts/verify_gui07_qemu.py kernel/scripts/verify_gui07_large_document.py kernel/scripts/verify_gui07_unavailable.py kernel/scripts/measure_gui07_state.py kernel/scripts/generate_gui07_fixture.py
+Results: GUI 88/88 passed; FAT 8/8 passed; validator controls 22/22 passed; py_compile passed.
+The first ad-hoc FAT run omitted S01_FIXTURE_DIR and failed before test execution at fixture lookup. Re-running with the existing generated S-01 fixture directory above passed; no source or acceptance criterion was changed.
+The first ad-hoc Python unittest invocation used package-qualified module names from the repository root and failed to resolve local imports. Running from kernel/scripts, as shown above, passed all 22 tests. These were command-context corrections, not source changes.
+Local documentation-integrity equivalent: PASS (six required project documents nonempty; no conflict markers in AGENTS.md or top-level docs/*.md). GitHub Actions were NOT RUN.

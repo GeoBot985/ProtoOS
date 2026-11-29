@@ -1,0 +1,455 @@
+{
+  "boot_requirements": {
+    "GUI|FILESYSTEM|MOUNTED": true,
+    "GUI|FILESYSTEM|ROOT_COUNT|": true,
+    "GUI|FILESYSTEM|S01_PARSER|PASS": true,
+    "GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS": true,
+    "GUI|INPUT|IRQ|READY|PASS": true,
+    "S01|G0|ALLOCATOR|NO_ALLOCATE_OR_RELEASE|PASS": true,
+    "S01|G0|POST_CR3_BOUNDARY_READS|PASS": true
+  },
+  "build": {
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-build-stream\\artifacts\\m01-bios.img",
+    "artifact_bytes": 12026880,
+    "artifact_sha256": "5c927cc6728cdb996423ce0e3b26f86c6d9b386f560063e9fcff5437769ba105",
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-build-stream\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "7a1a9899d4dd391fe476239fb5f9cfc444f78fb2acdaad439ba9718f7f6426f3",
+    "mode": "gui",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui-build-v1",
+    "source_sha": "7eedb1731cff0867884b9f6167100f7802ea9995",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-11-29T12:37:12.665298+00:00"
+  },
+  "desktop_interactions": {
+    "calculator_result": 5,
+    "explorer_move_pixel_difference": 111376,
+    "explorer_resized_height": 421,
+    "explorer_resized_width": 677,
+    "idle_pixel_difference": 0,
+    "theme_id": 0,
+    "theme_pixel_difference": 915357
+  },
+  "document": {
+    "bytes": 3480,
+    "guest_fnv64": "cf7cafbfa76130c5",
+    "path": "DOCUMENTS/PROJECTS/PROTOOS.TXT",
+    "sha256": "f652cc6ed35e2239515ac805c7f053026906d3ce45edb5ce184f0586b3104271"
+  },
+  "filesystem_io": {
+    "bytes_read": 65024,
+    "latency": "measured with host time.perf_counter_ns from QMP input issue to guest serial marker; includes host QEMU TCG and GUI work",
+    "read_operations": 127
+  },
+  "fixture": {
+    "bytes": 8388608,
+    "path": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-fixtures-stream\\gui07-fat16.img",
+    "sha256": "8ed090119889aeebe903cc02381522d07c5afbba985bee99218f08d1918087a6"
+  },
+  "operation_latency": {
+    "clock": "Python time.perf_counter_ns on native Windows host",
+    "maximum_ms": 6308.6128,
+    "maximum_ns": 6308612800,
+    "sample_count": 49,
+    "samples": [
+      {
+        "elapsed_ns": 431951000,
+        "marker": "GUI|FILESYSTEM|PATH|DOCUMENTS"
+      },
+      {
+        "elapsed_ns": 369325500,
+        "marker": "GUI|FILESYSTEM|PATH|DOCUMENTS/PROJECTS"
+      },
+      {
+        "elapsed_ns": 420379700,
+        "marker": "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS"
+      },
+      {
+        "elapsed_ns": 6308612800,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000101"
+      },
+      {
+        "elapsed_ns": 66037400,
+        "marker": "GUI|FILESYSTEM|PATH|DOCUMENTS"
+      },
+      {
+        "elapsed_ns": 381056900,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 779288400,
+        "marker": "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS"
+      },
+      {
+        "elapsed_ns": 2568088600,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 826582900,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000102"
+      },
+      {
+        "elapsed_ns": 11606800,
+        "marker": "GUI|FILESYSTEM|PATH|/"
+      },
+      {
+        "elapsed_ns": 377460300,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 730951200,
+        "marker": "GUI|FILESYSTEM|PATH|EXAMPLES"
+      },
+      {
+        "elapsed_ns": 1098021300,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 726933400,
+        "marker": "GUI|FILESYSTEM|DOCUMENT|UNSUPPORTED_TYPE"
+      },
+      {
+        "elapsed_ns": 1093710600,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 11892200,
+        "marker": "GUI|FILESYSTEM|PATH|/"
+      },
+      {
+        "elapsed_ns": 385531700,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 1442543500,
+        "marker": "GUI|FILESYSTEM|PATH|MANYFILES"
+      },
+      {
+        "elapsed_ns": 1809551300,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 12858500,
+        "marker": "GUI|FILESYSTEM|PATH|MANYFILES"
+      },
+      {
+        "elapsed_ns": 389511900,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 67478300,
+        "marker": "GUI|FILESYSTEM|PATH|MANYFILES"
+      },
+      {
+        "elapsed_ns": 381870500,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 9183100,
+        "marker": "GUI|FILESYSTEM|PATH|/"
+      },
+      {
+        "elapsed_ns": 378064100,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 116744400,
+        "marker": "GUI|START_MENU|OPEN|PASS"
+      },
+      {
+        "elapsed_ns": 2465088700,
+        "marker": "GUI|APP|OPENED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 2465969300,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 572936400,
+        "marker": "GUI|FILESYSTEM|PATH|DOCUMENTS"
+      },
+      {
+        "elapsed_ns": 1143431900,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 1291932600,
+        "marker": "GUI|WINDOW|RESTORED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 1135658200,
+        "marker": "GUI|FILESYSTEM|PATH|EXAMPLES"
+      },
+      {
+        "elapsed_ns": 1653949600,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 1456259600,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 70354800,
+        "marker": "GUI|FILESYSTEM|PATH|DOCUMENTS"
+      },
+      {
+        "elapsed_ns": 790820900,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 1147343500,
+        "marker": "GUI|WINDOW|MOVED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 1104110400,
+        "marker": "GUI|WINDOW|RESIZED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 891086200,
+        "marker": "GUI|WINDOW|MINIMIZED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 1088827100,
+        "marker": "GUI|WINDOW|RESTORED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 1093837300,
+        "marker": "GUI|THEME|CHANGED|"
+      },
+      {
+        "elapsed_ns": 1003423800,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 127759400,
+        "marker": "GUI|START_MENU|OPEN|PASS"
+      },
+      {
+        "elapsed_ns": 1343003900,
+        "marker": "GUI|APP|OPENED|0000000000000104"
+      },
+      {
+        "elapsed_ns": 1343860400,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000104"
+      },
+      {
+        "elapsed_ns": 748720500,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000104"
+      },
+      {
+        "elapsed_ns": 129467000,
+        "marker": "GUI|START_MENU|OPEN|PASS"
+      },
+      {
+        "elapsed_ns": 607836200,
+        "marker": "GUI|APP|OPENED|0000000000000105"
+      },
+      {
+        "elapsed_ns": 279020200,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000105"
+      }
+    ]
+  },
+  "pass": true,
+  "process_exit": "terminated_after_interaction_loop",
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:61642,server=on,wait=off",
+    "-serial",
+    "file:C:/Users/Geo/AppData/Local/ProtoOS/gui07-evidence/final-ui-latency/serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-device",
+    "isa-debug-exit,iobase=0xf4,iosize=0x04",
+    "-drive",
+    "format=raw,file=C:/Users/Geo/AppData/Local/ProtoOS/gui07-build-stream/artifacts/m01-bios.img,if=ide"
+  ],
+  "qemu_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "qemu_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "scenarios": [
+    {
+      "pass": true,
+      "scenario": "FAT navigation, two independent documents and document scrolling"
+    },
+    {
+      "pass": true,
+      "scenario": "unsupported binary rejection and 20-entry pagination"
+    },
+    {
+      "pass": true,
+      "scenario": "two native Explorer instances retain independent paths and lifecycles"
+    },
+    {
+      "pass": true,
+      "scenario": "Explorer move, resize, minimize, restore, close and reopen"
+    },
+    {
+      "pass": true,
+      "scenario": "theme switch and Calculator 2 + 3 = 5"
+    },
+    {
+      "pass": true,
+      "scenario": "idle framebuffer remains unchanged without input"
+    }
+  ],
+  "schema": "protoos-gui07-native-v1",
+  "screenshots": {
+    "after-theme-switch": {
+      "height": 720,
+      "path": "after-theme-switch.png",
+      "sha256": "abe46fb41c35adc390a12c3e9b33abd7edc204276020f7e459ff722157afa6af",
+      "width": 1280
+    },
+    "before-theme-switch": {
+      "height": 720,
+      "path": "before-theme-switch.png",
+      "sha256": "22b74a29a90847481dd6ca4948b71ca034f434caba909a8b6265eda37def17c3",
+      "width": 1280
+    },
+    "calculator-result": {
+      "height": 720,
+      "path": "calculator-result.png",
+      "sha256": "bb817e926099ca66bfe705c23cfbd56996c12596b70bde2e5e3be15ec68a4267",
+      "width": 1280
+    },
+    "desktop": {
+      "height": 720,
+      "path": "desktop.png",
+      "sha256": "9c6741b090ebe0df94449acaa06b1538116e8fa24ada89984014d9492052596b",
+      "width": 1280
+    },
+    "document-about": {
+      "height": 720,
+      "path": "document-about.png",
+      "sha256": "84cfc78d6313eeb318cda03ca0549cdef1a707635aa7e957d6179d131a0c3b29",
+      "width": 1280
+    },
+    "document-scrolled": {
+      "height": 720,
+      "path": "document-scrolled.png",
+      "sha256": "323683bd966bcd7a2af9858912e53b77f10e3bc01c9eed09148154d7d26e0e95",
+      "width": 1280
+    },
+    "document-top": {
+      "height": 720,
+      "path": "document-top.png",
+      "sha256": "b2061e0662f6b93a215a7843d78eaf48cb1f46929a86fa5b0a658abf882c4f4f",
+      "width": 1280
+    },
+    "explorer-after-move": {
+      "height": 720,
+      "path": "explorer-after-move.png",
+      "sha256": "e5e7989fae2b65258498c8d1575467c0a1a73a712a4f768c97434f13d0ea285f",
+      "width": 1280
+    },
+    "explorer-after-resize": {
+      "height": 720,
+      "path": "explorer-after-resize.png",
+      "sha256": "7b9191db1052e5c19553f4ab0ec8d53e9593405422aa8bbea22eb5fffb4ebfc6",
+      "width": 1280
+    },
+    "explorer-before-move": {
+      "height": 720,
+      "path": "explorer-before-move.png",
+      "sha256": "5d97a4cd00fe24560bab5399e8ea1ac32148f0014c9b97390b00cf84eaa0b644",
+      "width": 1280
+    },
+    "explorer-documents": {
+      "height": 720,
+      "path": "explorer-documents.png",
+      "sha256": "e2d7e8441ef08a76dbba8afbef5b9e9d1ec5d2b8e508edec63d1b416dfa21ca5",
+      "width": 1280
+    },
+    "explorer-projects": {
+      "height": 720,
+      "path": "explorer-projects.png",
+      "sha256": "aa424caa09fbe2ea4cd84c4d30d02c20d225f0d81d9ee541eb29238f83480b05",
+      "width": 1280
+    },
+    "explorer-reopened-root": {
+      "height": 720,
+      "path": "explorer-reopened-root.png",
+      "sha256": "0dce3abce4afad047132f2ff9a6159ef7fa8b8505bf3ad5a7cf9bf04b9452276",
+      "width": 1280
+    },
+    "explorer-restored": {
+      "height": 720,
+      "path": "explorer-restored.png",
+      "sha256": "2e867994d587b007ee037366f5c15648c66e7f06ce36ea0fcfc7a739496525aa",
+      "width": 1280
+    },
+    "explorer-root": {
+      "height": 720,
+      "path": "explorer-root.png",
+      "sha256": "ae084cf3b489f6e7646f78685e8c1b8ccf2568e9279553d33d2be05c5eaf5b56",
+      "width": 1280
+    },
+    "explorer-root-selection": {
+      "height": 720,
+      "path": "explorer-root-selection.png",
+      "sha256": "2734974354ed4b57f389b8216b3e54c55b05bd32cea12337a5353c98cd1a28f0",
+      "width": 1280
+    },
+    "idle-after": {
+      "height": 720,
+      "path": "idle-after.png",
+      "sha256": "f8870ffe7c9327e6fa748b5a8f0771ff792fa4bce1d7e1f9a0326694e1d2bd1e",
+      "width": 1280
+    },
+    "idle-before": {
+      "height": 720,
+      "path": "idle-before.png",
+      "sha256": "f8870ffe7c9327e6fa748b5a8f0771ff792fa4bce1d7e1f9a0326694e1d2bd1e",
+      "width": 1280
+    },
+    "many-files-page-1": {
+      "height": 720,
+      "path": "many-files-page-1.png",
+      "sha256": "d5fcc825b0592deac2212be175579a76775e83a0c38089b4192fb3b796f74b56",
+      "width": 1280
+    },
+    "many-files-page-2": {
+      "height": 720,
+      "path": "many-files-page-2.png",
+      "sha256": "0713e10dabbaf6232e3ab880523d0539e96edaf78ebd5e517b2688b3721be478",
+      "width": 1280
+    },
+    "second-explorer-after-first-close": {
+      "height": 720,
+      "path": "second-explorer-after-first-close.png",
+      "sha256": "5d97a4cd00fe24560bab5399e8ea1ac32148f0014c9b97390b00cf84eaa0b644",
+      "width": 1280
+    },
+    "unsupported-binary": {
+      "height": 720,
+      "path": "unsupported-binary.png",
+      "sha256": "af7d8a7c0e4082af10c1f3e4b1ace90a14a58162103545f18782971420f491e0",
+      "width": 1280
+    }
+  },
+  "serial_sha256": "e731da76109cc99ae5b967d0a72fe33eb91bbea2e4f876a8d6f681138ec1b218",
+  "source_sha": "7eedb1731cff0867884b9f6167100f7802ea9995",
+  "timed_out": false
+}

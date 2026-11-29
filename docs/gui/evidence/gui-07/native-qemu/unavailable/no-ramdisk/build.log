@@ -1,41 +1,4 @@
 COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-07-file-explorer\kernel\Cargo.toml --locked --release -p m01-image --features kernel/gui
-   Compiling proc-macro2 v1.0.107
-   Compiling unicode-ident v1.0.27
-   Compiling quote v1.0.47
-   Compiling serde_core v1.0.229
-   Compiling serde v1.0.229
-   Compiling radium v0.7.0
-   Compiling tap v1.0.1
-   Compiling getrandom v0.4.3
-   Compiling zmij v1.0.23
-   Compiling thiserror v1.0.69
-   Compiling windows-link v0.2.1
-   Compiling serde_json v1.0.154
-   Compiling cfg-if v1.0.5
-   Compiling llvm-tools v0.1.1
-   Compiling anyhow v1.0.104
-   Compiling funty v2.0.0
-   Compiling wyz v0.5.1
-   Compiling windows-sys v0.61.2
-   Compiling bootloader_api v0.11.17
-   Compiling once_cell v1.21.4
-   Compiling bootloader v0.11.17
-   Compiling itoa v1.0.19
-   Compiling memchr v2.8.3
-   Compiling bitflags v1.3.2
-   Compiling fastrand v2.5.0
-   Compiling log v0.4.35
-   Compiling byteorder v1.5.0
-   Compiling protoos-fat-ro v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-07-file-explorer\fat)
-   Compiling protoos-elf64 v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-07-file-explorer\elf64)
-   Compiling protoos-gui v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-07-file-explorer\gui)
-   Compiling protoos-fwcfg v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-07-file-explorer\fwcfg)
-   Compiling tempfile v3.27.0
-   Compiling fatfs v0.3.6
-   Compiling bitvec v1.1.1
-   Compiling syn v3.0.10
-   Compiling syn v2.0.119
-   Compiling kernel v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-07-file-explorer\kernel\core)
 warning: unnecessary `unsafe` block
    --> core\src\arch\x86_64\m03.rs:240:17
     |
@@ -682,27 +645,21 @@ warning: methods `initialize`, `generation`, and `validate` are never used
     |            ^^^^^^^^
 
 warning: `kernel` (bin "kernel") generated 101 warnings (run `cargo fix --bin "kernel" -p kernel` to apply 1 suggestion)
-   Compiling thiserror-impl v1.0.69
-   Compiling serde_derive v1.0.229
-   Compiling serde-big-array v0.5.1
-   Compiling bincode v1.3.3
-   Compiling bootloader-boot-config v0.11.17
-   Compiling mbrman v0.5.4
    Compiling m01-image v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-07-file-explorer\kernel\image)
-warning: m01-image@0.1.0: M-01 BIOS image: C:\Users\Geo\AppData\Local\ProtoOS\gui07-negative-build-commit\artifacts\gui\m01-bios.img
-    Finished `release` profile [optimized] target(s) in 1m 11s
+warning: m01-image@0.1.0: M-01 BIOS image: C:\Users\Geo\AppData\Local\ProtoOS\gui07-build-stream\artifacts\gui\m01-bios.img
+    Finished `release` profile [optimized] target(s) in 0.32s
 {
-  "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-negative-build-commit\\artifacts\\m01-bios.img",
+  "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-build-stream\\artifacts\\m01-bios.img",
   "artifact_bytes": 3638272,
   "artifact_sha256": "f48eace40aee5b0a95ee4e8dfbe3c5d4ac5f339d85408b688f8b8885243a6b09",
   "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
   "exit_code": 0,
-  "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-negative-build-commit\\artifacts\\kernel.elf",
+  "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-build-stream\\artifacts\\kernel.elf",
   "kernel_elf_sha256": "7a1a9899d4dd391fe476239fb5f9cfc444f78fb2acdaad439ba9718f7f6426f3",
   "mode": "gui",
   "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
   "schema": "protoos-gui-build-v1",
-  "source_sha": "711559f550e45b137c22a8020a1ce5dbe967a47e",
+  "source_sha": "7eedb1731cff0867884b9f6167100f7802ea9995",
   "target": "x86_64-unknown-none",
-  "timestamp_utc": "2026-11-29T12:17:25.831489+00:00"
+  "timestamp_utc": "2026-11-29T12:39:16.215871+00:00"
 }
