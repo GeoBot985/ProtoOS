@@ -851,6 +851,7 @@ impl DocumentViewer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::renderer::{PixelFormat, Surface};
     #[test]
     fn pages_are_fixed_and_reject_invalid_names_and_paths() {
         assert!(Entry::from_utf16(&[], 0, false).is_none());
@@ -1010,5 +1011,41 @@ mod tests {
             }
         }
         panic!("viewer did not request the next file chunk at EOF of its buffer");
+    }
+
+    #[test]
+    fn explorer_and_viewer_render_safely_after_extreme_resizes() {
+        let framebuffer = Rect::new(0, 0, 64, 48);
+        let bounds = [
+            Rect::new(0, 0, 1, 1),
+            Rect::new(4, 3, 60, 28),
+            Rect::new(-20, -12, 100, 90),
+            Rect::new(8, 8, 800, 600),
+            Rect::new(60, 44, 64, 64),
+        ];
+        let mut explorer = Explorer::new();
+        let mut viewer = DocumentViewer::new();
+        assert!(viewer.set_document("resize.txt", b"bounded resize content\n"));
+
+        for bounds in bounds.into_iter().cycle().take(20) {
+            let mut guarded = [0xA5; 16 + 64 * 48 * 3 + 16];
+            {
+                let framebuffer_bytes = &mut guarded[16..16 + 64 * 48 * 3];
+                let mut surface = Surface::new(
+                    framebuffer_bytes,
+                    framebuffer.width,
+                    framebuffer.height,
+                    framebuffer.width as usize * 3,
+                    PixelFormat::Rgb888,
+                )
+                .unwrap();
+                explorer.set_bounds(bounds);
+                viewer.set_bounds(bounds);
+                explorer.render(&mut surface, bounds, Theme::BLUE);
+                viewer.render(&mut surface, bounds, Theme::BLUE);
+            }
+            assert!(guarded[..16].iter().all(|byte| *byte == 0xA5));
+            assert!(guarded[16 + 64 * 48 * 3..].iter().all(|byte| *byte == 0xA5));
+        }
     }
 }

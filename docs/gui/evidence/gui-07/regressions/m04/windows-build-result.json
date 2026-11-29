@@ -1,0 +1,213 @@
+{
+  "applications": {
+    "a1": {
+      "bytes": 8736,
+      "elf_type": 2,
+      "llvm_readobj": "\nFile: C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\a1.elf\nFormat: elf64-x86-64\nArch: x86_64\nAddressSize: 64bit\nLoadName: <Not found>\nElfHeader {\n  Ident {\n    Magic: (7F 45 4C 46)\n    Class: 64-bit (0x2)\n    DataEncoding: LittleEndian (0x1)\n    FileVersion: 1\n    OS/ABI: SystemV (0x0)\n    ABIVersion: 0\n    Unused: (00 00 00 00 00 00 00)\n  }\n  Type: Executable (0x2)\n  Machine: EM_X86_64 (0x3E)\n  Version: 1\n  Entry: 0x8001001000\n  ProgramHeaderOffset: 0x40\n  SectionHeaderOffset: 0x20A0\n  Flags [ (0x0)\n  ]\n  HeaderSize: 64\n  ProgramHeaderEntrySize: 56\n  ProgramHeaderCount: 3\n  SectionHeaderEntrySize: 64\n  SectionHeaderCount: 6\n  StringTableSectionIndex: 4\n}\nProgramHeaders [\n  ProgramHeader {\n    Type: PT_LOAD (0x1)\n    Offset: 0x1000\n    VirtualAddress: 0x8001001000\n    PhysicalAddress: 0x8001001000\n    FileSize: 228\n    MemSize: 228\n    Flags [ (0x5)\n      PF_R (0x4)\n      PF_X (0x1)\n    ]\n    Alignment: 4096\n  }\n  ProgramHeader {\n    Type: PT_LOAD (0x1)\n    Offset: 0x2000\n    VirtualAddress: 0x8001002000\n    PhysicalAddress: 0x8001002000\n    FileSize: 0\n    MemSize: 8\n    Flags [ (0x6)\n      PF_R (0x4)\n      PF_W (0x2)\n    ]\n    Alignment: 4096\n  }\n  ProgramHeader {\n    Type: PT_GNU_STACK (0x6474E551)\n    Offset: 0x0\n    VirtualAddress: 0x0\n    PhysicalAddress: 0x0\n    FileSize: 0\n    MemSize: 0\n    Flags [ (0x6)\n      PF_R (0x4)\n      PF_W (0x2)\n    ]\n    Alignment: 0\n  }\n]\n",
+      "machine": 62,
+      "object_sha256": "7b3cfbb50cbc65e5f66039f28a766b5e1f06322ff9f6414387ee4e96bc9d3c91",
+      "program_header_types": [
+        1,
+        1,
+        1685382481
+      ],
+      "sha256": "e0f807a1dc0a6d32fa88fb741d4fde21f4624ccfb75d01817e423402214b3402"
+    },
+    "a2": {
+      "bytes": 4840,
+      "elf_type": 2,
+      "llvm_readobj": "\nFile: C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\a2.elf\nFormat: elf64-x86-64\nArch: x86_64\nAddressSize: 64bit\nLoadName: <Not found>\nElfHeader {\n  Ident {\n    Magic: (7F 45 4C 46)\n    Class: 64-bit (0x2)\n    DataEncoding: LittleEndian (0x1)\n    FileVersion: 1\n    OS/ABI: SystemV (0x0)\n    ABIVersion: 0\n    Unused: (00 00 00 00 00 00 00)\n  }\n  Type: Executable (0x2)\n  Machine: EM_X86_64 (0x3E)\n  Version: 1\n  Entry: 0x8001001000\n  ProgramHeaderOffset: 0x40\n  SectionHeaderOffset: 0x11A8\n  Flags [ (0x0)\n  ]\n  HeaderSize: 64\n  ProgramHeaderEntrySize: 56\n  ProgramHeaderCount: 2\n  SectionHeaderEntrySize: 64\n  SectionHeaderCount: 5\n  StringTableSectionIndex: 3\n}\nProgramHeaders [\n  ProgramHeader {\n    Type: PT_LOAD (0x1)\n    Offset: 0x1000\n    VirtualAddress: 0x8001001000\n    PhysicalAddress: 0x8001001000\n    FileSize: 297\n    MemSize: 297\n    Flags [ (0x5)\n      PF_R (0x4)\n      PF_X (0x1)\n    ]\n    Alignment: 4096\n  }\n  ProgramHeader {\n    Type: PT_GNU_STACK (0x6474E551)\n    Offset: 0x0\n    VirtualAddress: 0x0\n    PhysicalAddress: 0x0\n    FileSize: 0\n    MemSize: 0\n    Flags [ (0x6)\n      PF_R (0x4)\n      PF_W (0x2)\n    ]\n    Alignment: 0\n  }\n]\n",
+      "machine": 62,
+      "object_sha256": "dadace11773cad2d7893bb0ee04d4e260e8bd922e86ee291a66b0756e928fd9e",
+      "program_header_types": [
+        1,
+        1685382481
+      ],
+      "sha256": "1ae3ce4a7d0e9924cf28ac2a65c5ad7a6d5d97b1c0dc720399910d7c77b2ef34"
+    },
+    "fault": {
+      "bytes": 4632,
+      "elf_type": 2,
+      "llvm_readobj": "\nFile: C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\fault.elf\nFormat: elf64-x86-64\nArch: x86_64\nAddressSize: 64bit\nLoadName: <Not found>\nElfHeader {\n  Ident {\n    Magic: (7F 45 4C 46)\n    Class: 64-bit (0x2)\n    DataEncoding: LittleEndian (0x1)\n    FileVersion: 1\n    OS/ABI: SystemV (0x0)\n    ABIVersion: 0\n    Unused: (00 00 00 00 00 00 00)\n  }\n  Type: Executable (0x2)\n  Machine: EM_X86_64 (0x3E)\n  Version: 1\n  Entry: 0x8001001000\n  ProgramHeaderOffset: 0x40\n  SectionHeaderOffset: 0x10D8\n  Flags [ (0x0)\n  ]\n  HeaderSize: 64\n  ProgramHeaderEntrySize: 56\n  ProgramHeaderCount: 2\n  SectionHeaderEntrySize: 64\n  SectionHeaderCount: 5\n  StringTableSectionIndex: 3\n}\nProgramHeaders [\n  ProgramHeader {\n    Type: PT_LOAD (0x1)\n    Offset: 0x1000\n    VirtualAddress: 0x8001001000\n    PhysicalAddress: 0x8001001000\n    FileSize: 84\n    MemSize: 84\n    Flags [ (0x5)\n      PF_R (0x4)\n      PF_X (0x1)\n    ]\n    Alignment: 4096\n  }\n  ProgramHeader {\n    Type: PT_GNU_STACK (0x6474E551)\n    Offset: 0x0\n    VirtualAddress: 0x0\n    PhysicalAddress: 0x0\n    FileSize: 0\n    MemSize: 0\n    Flags [ (0x6)\n      PF_R (0x4)\n      PF_W (0x2)\n    ]\n    Alignment: 0\n  }\n]\n",
+      "machine": 62,
+      "object_sha256": "19da69d87c72458a0db175f483c3bd1de30795df32c3549c2250ceca59b51f87",
+      "program_header_types": [
+        1,
+        1685382481
+      ],
+      "sha256": "302fb08297b5648aa460bf8d85660ae2edc08c43cdb92f021258575bb7c1231a"
+    }
+  },
+  "commands": [
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\clang.exe",
+        "--target=x86_64-unknown-none-elf",
+        "-std=c11",
+        "-O2",
+        "-ffreestanding",
+        "-fno-builtin",
+        "-fno-stack-protector",
+        "-fno-pic",
+        "-fno-pie",
+        "-fno-asynchronous-unwind-tables",
+        "-fno-unwind-tables",
+        "-c",
+        "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-07-file-explorer\\apps\\a1.c",
+        "-o",
+        "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\a1.obj"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\ld.lld.exe",
+        "-m",
+        "elf_x86_64",
+        "-static",
+        "-nostdlib",
+        "--build-id=none",
+        "-z",
+        "noexecstack",
+        "-T",
+        "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-07-file-explorer\\apps\\linker.ld",
+        "-e",
+        "_start",
+        "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\a1.obj",
+        "-o",
+        "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\a1.elf"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\llvm-readobj.exe",
+        "--file-headers",
+        "--program-headers",
+        "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\a1.elf"
+      ],
+      "exit_code": 0,
+      "output": "\nFile: C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\a1.elf\nFormat: elf64-x86-64\nArch: x86_64\nAddressSize: 64bit\nLoadName: <Not found>\nElfHeader {\n  Ident {\n    Magic: (7F 45 4C 46)\n    Class: 64-bit (0x2)\n    DataEncoding: LittleEndian (0x1)\n    FileVersion: 1\n    OS/ABI: SystemV (0x0)\n    ABIVersion: 0\n    Unused: (00 00 00 00 00 00 00)\n  }\n  Type: Executable (0x2)\n  Machine: EM_X86_64 (0x3E)\n  Version: 1\n  Entry: 0x8001001000\n  ProgramHeaderOffset: 0x40\n  SectionHeaderOffset: 0x20A0\n  Flags [ (0x0)\n  ]\n  HeaderSize: 64\n  ProgramHeaderEntrySize: 56\n  ProgramHeaderCount: 3\n  SectionHeaderEntrySize: 64\n  SectionHeaderCount: 6\n  StringTableSectionIndex: 4\n}\nProgramHeaders [\n  ProgramHeader {\n    Type: PT_LOAD (0x1)\n    Offset: 0x1000\n    VirtualAddress: 0x8001001000\n    PhysicalAddress: 0x8001001000\n    FileSize: 228\n    MemSize: 228\n    Flags [ (0x5)\n      PF_R (0x4)\n      PF_X (0x1)\n    ]\n    Alignment: 4096\n  }\n  ProgramHeader {\n    Type: PT_LOAD (0x1)\n    Offset: 0x2000\n    VirtualAddress: 0x8001002000\n    PhysicalAddress: 0x8001002000\n    FileSize: 0\n    MemSize: 8\n    Flags [ (0x6)\n      PF_R (0x4)\n      PF_W (0x2)\n    ]\n    Alignment: 4096\n  }\n  ProgramHeader {\n    Type: PT_GNU_STACK (0x6474E551)\n    Offset: 0x0\n    VirtualAddress: 0x0\n    PhysicalAddress: 0x0\n    FileSize: 0\n    MemSize: 0\n    Flags [ (0x6)\n      PF_R (0x4)\n      PF_W (0x2)\n    ]\n    Alignment: 0\n  }\n]\n"
+    },
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\clang.exe",
+        "--target=x86_64-unknown-none-elf",
+        "-std=c11",
+        "-O2",
+        "-ffreestanding",
+        "-fno-builtin",
+        "-fno-stack-protector",
+        "-fno-pic",
+        "-fno-pie",
+        "-fno-asynchronous-unwind-tables",
+        "-fno-unwind-tables",
+        "-c",
+        "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-07-file-explorer\\apps\\a2.c",
+        "-o",
+        "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\a2.obj"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\ld.lld.exe",
+        "-m",
+        "elf_x86_64",
+        "-static",
+        "-nostdlib",
+        "--build-id=none",
+        "-z",
+        "noexecstack",
+        "-T",
+        "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-07-file-explorer\\apps\\linker.ld",
+        "-e",
+        "_start",
+        "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\a2.obj",
+        "-o",
+        "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\a2.elf"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\llvm-readobj.exe",
+        "--file-headers",
+        "--program-headers",
+        "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\a2.elf"
+      ],
+      "exit_code": 0,
+      "output": "\nFile: C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\a2.elf\nFormat: elf64-x86-64\nArch: x86_64\nAddressSize: 64bit\nLoadName: <Not found>\nElfHeader {\n  Ident {\n    Magic: (7F 45 4C 46)\n    Class: 64-bit (0x2)\n    DataEncoding: LittleEndian (0x1)\n    FileVersion: 1\n    OS/ABI: SystemV (0x0)\n    ABIVersion: 0\n    Unused: (00 00 00 00 00 00 00)\n  }\n  Type: Executable (0x2)\n  Machine: EM_X86_64 (0x3E)\n  Version: 1\n  Entry: 0x8001001000\n  ProgramHeaderOffset: 0x40\n  SectionHeaderOffset: 0x11A8\n  Flags [ (0x0)\n  ]\n  HeaderSize: 64\n  ProgramHeaderEntrySize: 56\n  ProgramHeaderCount: 2\n  SectionHeaderEntrySize: 64\n  SectionHeaderCount: 5\n  StringTableSectionIndex: 3\n}\nProgramHeaders [\n  ProgramHeader {\n    Type: PT_LOAD (0x1)\n    Offset: 0x1000\n    VirtualAddress: 0x8001001000\n    PhysicalAddress: 0x8001001000\n    FileSize: 297\n    MemSize: 297\n    Flags [ (0x5)\n      PF_R (0x4)\n      PF_X (0x1)\n    ]\n    Alignment: 4096\n  }\n  ProgramHeader {\n    Type: PT_GNU_STACK (0x6474E551)\n    Offset: 0x0\n    VirtualAddress: 0x0\n    PhysicalAddress: 0x0\n    FileSize: 0\n    MemSize: 0\n    Flags [ (0x6)\n      PF_R (0x4)\n      PF_W (0x2)\n    ]\n    Alignment: 0\n  }\n]\n"
+    },
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\clang.exe",
+        "--target=x86_64-unknown-none-elf",
+        "-std=c11",
+        "-O2",
+        "-ffreestanding",
+        "-fno-builtin",
+        "-fno-stack-protector",
+        "-fno-pic",
+        "-fno-pie",
+        "-fno-asynchronous-unwind-tables",
+        "-fno-unwind-tables",
+        "-c",
+        "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-07-file-explorer\\apps\\fault.c",
+        "-o",
+        "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\fault.obj"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\ld.lld.exe",
+        "-m",
+        "elf_x86_64",
+        "-static",
+        "-nostdlib",
+        "--build-id=none",
+        "-z",
+        "noexecstack",
+        "-T",
+        "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-07-file-explorer\\apps\\linker.ld",
+        "-e",
+        "_start",
+        "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\fault.obj",
+        "-o",
+        "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\fault.elf"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\llvm-readobj.exe",
+        "--file-headers",
+        "--program-headers",
+        "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\fault.elf"
+      ],
+      "exit_code": 0,
+      "output": "\nFile: C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\artifacts\\apps\\fault.elf\nFormat: elf64-x86-64\nArch: x86_64\nAddressSize: 64bit\nLoadName: <Not found>\nElfHeader {\n  Ident {\n    Magic: (7F 45 4C 46)\n    Class: 64-bit (0x2)\n    DataEncoding: LittleEndian (0x1)\n    FileVersion: 1\n    OS/ABI: SystemV (0x0)\n    ABIVersion: 0\n    Unused: (00 00 00 00 00 00 00)\n  }\n  Type: Executable (0x2)\n  Machine: EM_X86_64 (0x3E)\n  Version: 1\n  Entry: 0x8001001000\n  ProgramHeaderOffset: 0x40\n  SectionHeaderOffset: 0x10D8\n  Flags [ (0x0)\n  ]\n  HeaderSize: 64\n  ProgramHeaderEntrySize: 56\n  ProgramHeaderCount: 2\n  SectionHeaderEntrySize: 64\n  SectionHeaderCount: 5\n  StringTableSectionIndex: 3\n}\nProgramHeaders [\n  ProgramHeader {\n    Type: PT_LOAD (0x1)\n    Offset: 0x1000\n    VirtualAddress: 0x8001001000\n    PhysicalAddress: 0x8001001000\n    FileSize: 84\n    MemSize: 84\n    Flags [ (0x5)\n      PF_R (0x4)\n      PF_X (0x1)\n    ]\n    Alignment: 4096\n  }\n  ProgramHeader {\n    Type: PT_GNU_STACK (0x6474E551)\n    Offset: 0x0\n    VirtualAddress: 0x0\n    PhysicalAddress: 0x0\n    FileSize: 0\n    MemSize: 0\n    Flags [ (0x6)\n      PF_R (0x4)\n      PF_W (0x2)\n    ]\n    Alignment: 0\n  }\n]\n"
+    }
+  ],
+  "execution_environment": "native Windows / LLVM 23.1.5 / QEMU 11.1 experimental acceptance evidence",
+  "host": "Windows-11-10.0.26300-SP0",
+  "schema": "protoos-m04-windows-app-build-v1",
+  "source_sha": "711559f550e45b137c22a8020a1ce5dbe967a47e",
+  "tools": {
+    "clang": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\clang.exe",
+    "clang_sha256": "b25538bfa8868ca51d99b0a6b90e21c2052bd14f42cc374d47ad2c10038b83e8",
+    "clang_version": "clang version 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)\nTarget: x86_64-pc-windows-msvc\nThread model: posix\nInstalledDir: C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\nBuild config: +alloc:rpmalloc",
+    "linker": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\ld.lld.exe",
+    "linker_sha256": "efa3313117ad50954f2545fa00883237b3aff7741a82dd4285f065f46c66d75f",
+    "linker_version": "LLD 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117) (compatible with GNU linkers)",
+    "readobj": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\llvm-readobj.exe",
+    "readobj_sha256": "9e209c0799a99d31d89c4caac6306e09393d948095d6bc5094f3e6d395e4bc65"
+  }
+}

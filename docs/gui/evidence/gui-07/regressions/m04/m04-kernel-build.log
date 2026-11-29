@@ -1,0 +1,16 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-07-file-explorer\kernel\Cargo.toml --locked --release -p m01-image --features kernel/m04
+{
+  "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\kernel-build\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "a11b895cb8cb83b6f94042bdee28101802c233185bf40694348852e141b54122",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-m04\\kernel-build\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "adf99ab997bddaa494c805eec28d24dee95471745ec0375fa830a3ca153c045c",
+  "mode": "m04",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-m04-build-v1",
+  "source_sha": "711559f550e45b137c22a8020a1ce5dbe967a47e",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-11-29T12:04:19.512865+00:00"
+}

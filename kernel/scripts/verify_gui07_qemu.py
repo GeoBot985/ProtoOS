@@ -116,6 +116,14 @@ def main() -> None:
         port = listener.getsockname()[1]
     command, process = gui.launch_gui(qemu_path(), ARTIFACTS / "m01-bios.img", serial, stdout, stderr, port)
     captures: list[dict] = []
+    latency_starts: dict[int, int] = {}
+    operation_latencies: list[dict[str, int | str]] = []
+
+    def mark() -> int:
+        offset = gui.serial_offset(serial)
+        latency_starts[offset] = time.perf_counter_ns()
+        return offset
+
     screenshots: dict[str, dict] = {}
     qmp: socket.socket | None = None
     try:
@@ -181,10 +189,24 @@ def main() -> None:
             request_id += 4
 
         def wait_after(marker: str, offset: int) -> str:
-            return gui.wait_serial_after(serial, marker, offset, process, TIMEOUT)
+            text = gui.wait_serial_after(serial, marker, offset, process, TIMEOUT)
+            started = latency_starts.get(offset)
+            if started is not None:
+                operation_latencies.append({
+                    "marker": marker,
+                    "elapsed_ns": time.perf_counter_ns() - started,
+                })
+            return text
 
         def wait_fs(window_id: int, offset: int) -> str:
-            return wait_filesystem_render(serial, window_id, offset, process)
+            text = wait_filesystem_render(serial, window_id, offset, process)
+            started = latency_starts.get(offset)
+            if started is not None:
+                operation_latencies.append({
+                    "marker": f"GUI|FILESYSTEM|RENDERED|{window_id:016x}",
+                    "elapsed_ns": time.perf_counter_ns() - started,
+                })
+            return text
 
         def take(name: str, keep_ppm: bool = False) -> dict:
             nonlocal buffer, request_id
@@ -194,7 +216,7 @@ def main() -> None:
             return record
 
         # DOCUMENTS is the first deterministic root entry; use real guest keys.
-        documents_offset = gui.serial_offset(serial)
+        documents_offset = mark()
         press("down")
         time.sleep(0.1)
         take("explorer-root-selection")
@@ -204,13 +226,13 @@ def main() -> None:
         text = wait_after("GUI|FILESYSTEM|PATH|DOCUMENTS", documents_offset)
         text = wait_filesystem_render(serial, 0x100, documents_offset, process)
         take("explorer-documents")
-        projects_offset = gui.serial_offset(serial)
+        projects_offset = mark()
         press("down")
         press("ret")
         text = wait_after("GUI|FILESYSTEM|PATH|DOCUMENTS/PROJECTS", projects_offset)
         text = wait_filesystem_render(serial, 0x100, projects_offset, process)
         take("explorer-projects")
-        document_offset = gui.serial_offset(serial)
+        document_offset = mark()
         press("down")
         press("ret")
         text = wait_after("GUI|FILESYSTEM|DOCUMENT|OPENED|PASS", document_offset)
@@ -237,19 +259,19 @@ def main() -> None:
             "sha256": manifest["document_sha256"],
             "guest_fnv64": f"{actual_fnv:016x}",
         }
-        close_first_viewer = gui.serial_offset(serial)
+        close_first_viewer = mark()
         press("esc")
         text = wait_after("GUI|WINDOW|CLOSED|0000000000000101", close_first_viewer)
         # Escape closes the read-only viewer; Explorer remains an independent
         # runtime instance and can navigate upward without a stale file handle.
-        parent_projects = gui.serial_offset(serial)
+        parent_projects = mark()
         press("backspace")
         text = wait_after("GUI|FILESYSTEM|PATH|DOCUMENTS", parent_projects)
         text = wait_fs(0x100, parent_projects)
 
         # Open a second, distinct FAT document in a second viewer instance.
         # DOCUMENTS contains PROJECTS followed by ABOUT.TXT in this image.
-        about_offset = gui.serial_offset(serial)
+        about_offset = mark()
         press("down")
         press("down")
         press("ret")
@@ -262,67 +284,67 @@ def main() -> None:
         if gui.last_marker_hex(text, "GUI|FILESYSTEM|DOCUMENT|FNV64|") != about_fnv:
             raise RuntimeError("ABOUT.TXT viewer content does not match the FAT fixture")
         take("document-about")
-        close_second_viewer = gui.serial_offset(serial)
+        close_second_viewer = mark()
         press("esc")
         wait_after("GUI|WINDOW|CLOSED|0000000000000102", close_second_viewer)
 
         # Back at root, exercise a real unsupported binary and a directory
         # larger than one page using the same mounted FAT volume.
-        back_documents = gui.serial_offset(serial)
+        back_documents = mark()
         press("backspace")
         wait_after("GUI|FILESYSTEM|PATH|/", back_documents)
         wait_fs(0x100, back_documents)
-        examples_offset = gui.serial_offset(serial)
+        examples_offset = mark()
         press("down")
         press("down")
         press("ret")
         wait_after("GUI|FILESYSTEM|PATH|EXAMPLES", examples_offset)
         wait_fs(0x100, examples_offset)
-        binary_offset = gui.serial_offset(serial)
+        binary_offset = mark()
         press("down")
         press("down")
         press("ret")
         text = wait_after("GUI|FILESYSTEM|DOCUMENT|UNSUPPORTED_TYPE", binary_offset)
         text = wait_fs(0x100, binary_offset)
         take("unsupported-binary")
-        back_examples = gui.serial_offset(serial)
+        back_examples = mark()
         press("backspace")
         wait_after("GUI|FILESYSTEM|PATH|/", back_examples)
         wait_fs(0x100, back_examples)
-        many_offset = gui.serial_offset(serial)
+        many_offset = mark()
         for _ in range(4):
             press("down")
         press("ret")
         text = wait_after("GUI|FILESYSTEM|PATH|MANYFILES", many_offset)
         text = wait_fs(0x100, many_offset)
         take("many-files-page-1")
-        next_page = gui.serial_offset(serial)
+        next_page = mark()
         press("right")
         text = wait_after("GUI|FILESYSTEM|PATH|MANYFILES", next_page)
         text = wait_fs(0x100, next_page)
         take("many-files-page-2")
         if screenshots["many-files-page-1"]["sha256"] == screenshots["many-files-page-2"]["sha256"]:
             raise RuntimeError("directory page 2 did not change the rendered file list")
-        previous_page = gui.serial_offset(serial)
+        previous_page = mark()
         press("left")
         wait_after("GUI|FILESYSTEM|PATH|MANYFILES", previous_page)
         wait_fs(0x100, previous_page)
-        back_many = gui.serial_offset(serial)
+        back_many = mark()
         press("backspace")
         wait_after("GUI|FILESYSTEM|PATH|/", back_many)
         wait_fs(0x100, back_many)
 
         # A second Explorer gets its own location. Return to the first window,
         # navigate it elsewhere, close it, and prove the second survives.
-        second_explorer_start = gui.serial_offset(serial)
+        second_explorer_start = mark()
         click((54, height - 20))
         wait_after("GUI|START_MENU|OPEN|PASS", second_explorer_start)
-        second_explorer_open = gui.serial_offset(serial)
+        second_explorer_open = mark()
         click((54, explorer_y))
         text = wait_after("GUI|APP|OPENED|0000000000000103", second_explorer_open)
         second_bounds = gui.app_bounds_from_serial(text, 0x103)
         wait_fs(0x103, second_explorer_open)
-        second_documents = gui.serial_offset(serial)
+        second_documents = mark()
         press("down")
         press("ret")
         wait_after("GUI|FILESYSTEM|PATH|DOCUMENTS", second_documents)
@@ -330,23 +352,23 @@ def main() -> None:
 
         first_bounds = gui.app_bounds_from_serial(serial.read_text(encoding="utf-8", errors="replace"), 0x100)
         first_taskbar = (112 + 2 * 116 + 56, height - 20)
-        first_focus = gui.serial_offset(serial)
+        first_focus = mark()
         # The second Explorer may overlap the first exactly. Use the taskbar
         # restore/focus path instead of clicking an obscured title bar.
         click(first_taskbar)
         wait_after("GUI|WINDOW|RESTORED|0000000000000100", first_focus)
-        first_examples = gui.serial_offset(serial)
+        first_examples = mark()
         press("down")
         press("down")
         press("ret")
         wait_after("GUI|FILESYSTEM|PATH|EXAMPLES", first_examples)
         wait_fs(0x100, first_examples)
 
-        close_first_explorer = gui.serial_offset(serial)
+        close_first_explorer = mark()
         first_close = (first_bounds[0] + first_bounds[2] - 14, first_bounds[1] + 12)
         click(first_close)
         wait_after("GUI|WINDOW|CLOSED|0000000000000100", close_first_explorer)
-        second_refresh = gui.serial_offset(serial)
+        second_refresh = mark()
         click((second_bounds[0] + 92, second_bounds[1] + 50))
         wait_after("GUI|FILESYSTEM|PATH|DOCUMENTS", second_refresh)
         wait_fs(0x103, second_refresh)
@@ -356,7 +378,7 @@ def main() -> None:
         before_move = take("explorer-before-move", keep_ppm=True)
         move_origin = (second_bounds[0] + 150, second_bounds[1] + 12)
         move_target = (move_origin[0] + 48, move_origin[1] + 30)
-        move_offset = gui.serial_offset(serial)
+        move_offset = mark()
         drag(move_origin, move_target)
         wait_after("GUI|WINDOW|MOVED|0000000000000103", move_offset)
         after_move = take("explorer-after-move", keep_ppm=True)
@@ -369,7 +391,7 @@ def main() -> None:
         moved_bounds = (second_bounds[0] + 48, second_bounds[1] + 30, second_bounds[2], second_bounds[3])
         resize_origin = (moved_bounds[0] + moved_bounds[2] - 3, moved_bounds[1] + moved_bounds[3] - 3)
         resize_target = (resize_origin[0] - 100, resize_origin[1] - 80)
-        resize_offset = gui.serial_offset(serial)
+        resize_offset = mark()
         drag(resize_origin, resize_target)
         resize_text = wait_after("GUI|WINDOW|RESIZED|0000000000000103", resize_offset)
         resized_width = gui.last_marker_hex(resize_text, "GUI|WINDOW|RESIZE_WIDTH|")
@@ -385,10 +407,10 @@ def main() -> None:
         # in its exposed client area brings its own controls to the foreground.
         click((minimize_bounds[0] + minimize_bounds[2] - 80, minimize_bounds[1] + minimize_bounds[3] - 70))
         minimize_point = (minimize_bounds[0] + minimize_bounds[2] - 59, minimize_bounds[1] + 13)
-        minimize_offset = gui.serial_offset(serial)
+        minimize_offset = mark()
         click(minimize_point)
         wait_after("GUI|WINDOW|MINIMIZED|0000000000000103", minimize_offset)
-        restore_offset = gui.serial_offset(serial)
+        restore_offset = mark()
         click(explorer_taskbar)
         wait_after("GUI|WINDOW|RESTORED|0000000000000103", restore_offset)
         take("explorer-restored")
@@ -398,7 +420,7 @@ def main() -> None:
         click(settings_taskbar)
         before_theme = take("before-theme-switch", keep_ppm=True)
         press("tab")
-        theme_offset = gui.serial_offset(serial)
+        theme_offset = mark()
         press("ret")
         theme_text = wait_after("GUI|THEME|CHANGED|", theme_offset)
         theme_id = gui.last_marker_hex(theme_text, "GUI|THEME|CHANGED|")
@@ -413,26 +435,26 @@ def main() -> None:
 
         # Closing and reopening creates a fresh root state and a new runtime
         # instance; the second window above remains independent until closed.
-        close_second = gui.serial_offset(serial)
+        close_second = mark()
         click((minimize_bounds[0] + minimize_bounds[2] - 80, minimize_bounds[1] + minimize_bounds[3] - 70))
         press("esc")
         wait_after("GUI|WINDOW|CLOSED|0000000000000103", close_second)
-        reopen_start = gui.serial_offset(serial)
+        reopen_start = mark()
         click((54, height - 20))
         wait_after("GUI|START_MENU|OPEN|PASS", reopen_start)
-        reopen_open = gui.serial_offset(serial)
+        reopen_open = mark()
         click((54, explorer_y))
         reopened_text = wait_after("GUI|APP|OPENED|0000000000000104", reopen_open)
         reopened_bounds = gui.app_bounds_from_serial(reopened_text, 0x104)
         wait_fs(0x104, reopen_open)
         take("explorer-reopened-root")
-        reopened_close = gui.serial_offset(serial)
+        reopened_close = mark()
         click((reopened_bounds[0] + reopened_bounds[2] - 14, reopened_bounds[1] + 12))
         wait_after("GUI|WINDOW|CLOSED|0000000000000104", reopened_close)
 
         # A calculator operation proves unrelated registered applications
         # continue receiving input after filesystem activity and theme changes.
-        calculator_start = gui.serial_offset(serial)
+        calculator_start = mark()
         click((54, height - 20))
         wait_after("GUI|START_MENU|OPEN|PASS", calculator_start)
         menu_y = height - 40 - (14 + 8 * 30)
@@ -456,7 +478,7 @@ def main() -> None:
             raise RuntimeError(f"Calculator did not produce 2 + 3 = 5: {calculator_signals}")
         take("calculator-result")
         calc_close = (calculator_bounds[0] + calculator_bounds[2] - 14, calculator_bounds[1] + 12)
-        calc_close_offset = gui.serial_offset(serial)
+        calc_close_offset = mark()
         click(calc_close)
         wait_after("GUI|WINDOW|CLOSED|0000000000000105", calc_close_offset)
         idle_before = take("idle-before", keep_ppm=True)
@@ -477,6 +499,9 @@ def main() -> None:
             {"scenario": "idle framebuffer remains unchanged without input", "pass": True},
         ])
         final_text = serial.read_text(encoding="utf-8", errors="replace")
+        if not operation_latencies:
+            raise RuntimeError("no QMP-to-guest operation latency samples were collected")
+        max_latency = max(item["elapsed_ns"] for item in operation_latencies)
         for marker in (
             "GUI|WINDOW|MOVED|0000000000000103",
             "GUI|WINDOW|RESIZED|0000000000000103",
@@ -517,7 +542,14 @@ def main() -> None:
             "filesystem_io": {
                 "read_operations": gui.last_marker_hex(final_text, "GUI|FILESYSTEM|READ_OPERATIONS|"),
                 "bytes_read": gui.last_marker_hex(final_text, "GUI|FILESYSTEM|READ_BYTES|"),
-                "latency": "not measured: native QEMU TSC frequency is not calibrated",
+                "latency": "measured with host time.perf_counter_ns from QMP input issue to guest serial marker; includes host QEMU TCG and GUI work",
+            },
+            "operation_latency": {
+                "clock": "Python time.perf_counter_ns on native Windows host",
+                "sample_count": len(operation_latencies),
+                "maximum_ns": max_latency,
+                "maximum_ms": max_latency / 1_000_000,
+                "samples": operation_latencies,
             },
             "desktop_interactions": {
                 "explorer_move_pixel_difference": move_pixels,

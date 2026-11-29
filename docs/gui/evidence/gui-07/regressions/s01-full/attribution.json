@@ -1,0 +1,16 @@
+{
+  "commit_changed_paths": [
+    "kernel/core/src/arch/x86_64/s01_fs.rs"
+  ],
+  "commit_parent": "bd515f4de736f5f737394df3d5ac91d645279165",
+  "commit_patch_sha256": "229491238e90e5258f371964b23f64743ed140a7bfaf1aa7264e14f8c5a093f4",
+  "equivalent_following_commit": "711559f550e45b137c22a8020a1ce5dbe967a47e",
+  "full_matrix_result": "docs/gui/evidence/gui-07/regressions/s01-full/s01-qemu-results.json",
+  "matrix_launch_note": "The matrix was started before committing the S-01 feature-isolation correction. Its recorded Git HEAD is the parent commit; the working-tree change was committed unchanged as the immediately following commit listed below.",
+  "runner_recorded_source_sha": "bd515f4de736f5f737394df3d5ac91d645279165",
+  "runner_required_repetitions_per_case": 3,
+  "runner_result": "PASS, 21 cases \u00d7 3 cold boots",
+  "s01_fs_source_sha256_after_commit": "b1b24f3f7c1c474ddbda3302ecc8e9ee19758bb64d226ac9016d773987189b6b",
+  "same_source_exact_commit_smoke": "711559f550e45b137c22a8020a1ce5dbe967a47e passed unchanged S-01 fat16-raw case with 3 cold boots; see regressions/s01-commit-smoke/s01-qemu-results.json",
+  "schema": "protoos-s01-working-tree-attribution-v1"
+}

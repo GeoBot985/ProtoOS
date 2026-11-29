@@ -1,0 +1,33 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.01s
+     Running unittests src\lib.rs (fat\target\debug\deps\protoos_fat_ro-b73239e8dc8b11db.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\bounded_mutation_tests.rs (fat\target\debug\deps\bounded_mutation_tests-b922084570d54409.exe)
+
+running 2 tests
+test rejects_unsupported_sector_geometry_before_reading ... ok
+test every_single_bit_boot_sector_mutation_stays_bounded ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\fixture_tests.rs (fat\target\debug\deps\fixture_tests-871408610cd4385d.exe)
+
+running 6 tests
+test failed_second_cluster_read_keeps_file_cursor_retryable ... ok
+test malformed_lfn_falls_back_to_valid_short_name ... ok
+test raw_fat16_reads_nested_lfn_empty_and_fragmented_file ... ok
+test mbr_primary_zero_reads_volume_relative_to_partition ... ok
+test raw_fat32_reads_nested_lfn_empty_and_fragmented_file ... ok
+test corruption_matrix_is_rejected_at_mount_or_read ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+   Doc-tests protoos_fat_ro
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

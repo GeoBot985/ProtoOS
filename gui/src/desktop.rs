@@ -2272,6 +2272,47 @@ mod tests {
     }
 
     #[test]
+    fn gui07_document_open_rejects_full_runtime_without_losing_explorers() {
+        let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 800, 600));
+        let mut windows = [WindowId(0); APP_INSTANCE_CAPACITY];
+        for (index, slot) in windows.iter_mut().enumerate() {
+            let window = match desktop.launch_application(8) {
+                DesktopNotice::AppOpened(window) => window,
+                other => panic!("Explorer {index} failed before capacity: {other:?}"),
+            };
+            *slot = window;
+            let path: &[u8] = if index % 2 == 0 { b"LEFT" } else { b"RIGHT" };
+            assert!(desktop.apply_file_explorer_page(window, path, crate::file_explorer::Page::EMPTY));
+        }
+
+        assert_eq!(desktop.runtime.active_instances(), APP_INSTANCE_CAPACITY);
+        let open_windows = desktop.windows.windows().count();
+        assert_eq!(open_windows, APP_INSTANCE_CAPACITY + 2);
+        assert_eq!(desktop.open_readonly_document("full.txt", b"bounded"), None);
+        assert_eq!(desktop.runtime.active_instances(), APP_INSTANCE_CAPACITY);
+        assert_eq!(desktop.windows.windows().count(), open_windows);
+        for (index, window) in windows.iter().enumerate() {
+            let instance = desktop.runtime.instance_for_window(*window).unwrap();
+            let NativeApplication::FileExplorer(explorer) = desktop.runtime.application(instance).unwrap()
+            else {
+                panic!("Explorer {index} changed application type after rejected open");
+            };
+            let expected_path: &[u8] = if index % 2 == 0 { b"LEFT" } else { b"RIGHT" };
+            assert_eq!(explorer.current_path(), expected_path);
+        }
+
+        desktop.close_window(windows[0]).unwrap();
+        let recovered = desktop
+            .open_readonly_document("recovered.txt", b"bounded")
+            .expect("closing an Explorer must release capacity for a viewer");
+        assert!(matches!(
+            desktop.runtime.application(desktop.runtime.instance_for_window(recovered).unwrap()).unwrap(),
+            NativeApplication::DocumentViewer(_)
+        ));
+        assert_eq!(desktop.runtime.active_instances(), APP_INSTANCE_CAPACITY);
+    }
+
+    #[test]
     fn taskbar_distinguishes_focused_inactive_and_minimized_windows() {
         let screen = Rect::new(0, 0, 640, 480);
         let mut windows = WindowManager::<4>::new(screen);
