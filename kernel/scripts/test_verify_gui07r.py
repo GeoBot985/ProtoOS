@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import call, patch
 
 import verify_gui07r_qemu as verifier
 
@@ -54,6 +55,31 @@ class Gui07rVerifierTests(unittest.TestCase):
                     "artifact": str(boot_image),
                     "artifact_sha256": "0" * 64,
                 })
+
+    def test_explorer_waits_for_render_before_open_marker(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            session = verifier.Session.__new__(verifier.Session)
+            session.serial = Path(directory) / "serial.log"
+            session.process = object()
+            rendered = "GUI|FILESYSTEM|RENDERED|0000000000000100\n"
+            opened = rendered + "GUI|APP|OPENED|0000000000000100\n"
+            with patch.object(verifier.Session, "click") as click, patch.object(
+                verifier, "wait_serial", side_effect=[
+                    "GUI|START_MENU|OPEN|PASS\n", rendered, opened,
+                ],
+            ) as wait:
+                result = session.open_explorer()
+
+            self.assertEqual(result, opened)
+            self.assertEqual(
+                [call.args[1] for call in wait.call_args_list],
+                [
+                    "GUI|START_MENU|OPEN|PASS",
+                    "GUI|FILESYSTEM|RENDERED|0000000000000100",
+                    "GUI|APP|OPENED|0000000000000100",
+                ],
+            )
+            click.assert_has_calls([call((54, 700)), call((54, 656))])
 
 
 if __name__ == "__main__":
