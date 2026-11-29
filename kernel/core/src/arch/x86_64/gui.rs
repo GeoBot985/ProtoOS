@@ -321,6 +321,21 @@ fn handle_event(
     ramdisk_len: u64,
 ) {
     let notice = desktop.handle(event);
+    let filesystem_window = match notice {
+        Some(DesktopNotice::ApplicationSignal {
+            window,
+            application: 8,
+            ..
+        }) => Some(window),
+        Some(DesktopNotice::AppOpened(window))
+            if desktop
+                .file_explorer_request(window, protoos_gui::file_explorer::SIGNAL_REFRESH, 0)
+                .is_some() =>
+        {
+            Some(window)
+        }
+        _ => None,
+    };
     if let Some(DesktopNotice::ApplicationSignal {
         window,
         application: 8,
@@ -347,6 +362,9 @@ fn handle_event(
         unmask_timer_irq();
     }
     if desktop.compose(surface) {
+        if let Some(window) = filesystem_window {
+            crate::serial::hex("GUI|FILESYSTEM|RENDERED|", window.0 as u64);
+        }
         match notice {
             Some(DesktopNotice::WindowMoved(id)) => {
                 crate::serial::hex("GUI|WINDOW|MOVED|", id.0 as u64)
