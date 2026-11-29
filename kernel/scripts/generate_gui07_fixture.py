@@ -29,10 +29,17 @@ def main() -> None:
         f"ProtoOS GUI-07 document line {index:02d}: read-only FAT data is visible in the desktop viewer.\r\n"
         for index in range(1, 41)
     ).encode("ascii")
-    large_content = "".join(
-        f"LARGE GUI-07 STREAMING LINE {index:04d}: bounded FAT reads remain demand driven and read only as the viewer scrolls.\r\n"
-        for index in range(1, 121)
-    ).encode("ascii")
+    large_source = os.environ.get("GUI07_LARGE_DOCUMENT_SOURCE")
+    large_content = (
+        Path(large_source).read_bytes()
+        if large_source
+        else "".join(
+            f"LARGE GUI-07 STREAMING LINE {index:04d}: bounded FAT reads remain demand driven and read only as the viewer scrolls.\r\n"
+            for index in range(1, 121)
+        ).encode("ascii")
+    )
+    if not large_content or b"\0" in large_content:
+        raise ValueError("large-document input must be non-empty text without NUL bytes")
     (payloads / "PROTOOS.TXT").write_bytes(content)
     (payloads / "LARGE.TXT").write_bytes(large_content)
     (payloads / "ABOUT.TXT").write_bytes(b"Actual document bytes from the guest FAT16 volume.\r\nSecond line.\r\n")
@@ -79,6 +86,7 @@ def main() -> None:
         "large_document": "EXAMPLES/LARGE.TXT",
         "large_document_bytes": len(large_content),
         "large_document_sha256": hashlib.sha256(large_content).hexdigest(),
+        "large_document_source": "GUI07_LARGE_DOCUMENT_SOURCE" if large_source else "generated-default",
         "pagination_directory": "MANYFILES",
         "pagination_entries": 20,
         "generator_tools": {"mkfs.fat": str(MKFS), "mmd": str(mmd), "mcopy": str(mcopy)},

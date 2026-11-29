@@ -4,7 +4,7 @@
 use core::sync::atomic::{AtomicU64, Ordering};
 use protoos_fat_ro::{BlockRead, Error, FatKind, Selection, Volume};
 #[cfg(feature = "gui")]
-use protoos_gui::file_explorer::{Entry as GuiEntry, Page as GuiPage, PAGE_CAPACITY};
+use protoos_gui::file_explorer::{Entry as GuiEntry, PAGE_CAPACITY, Page as GuiPage};
 
 const RAMDISK_BASE: u64 = 0x0000_0200_0000_0000;
 const SECTOR: usize = 512;
@@ -355,11 +355,59 @@ pub fn gui_read_file_chunk(
     let read = file.read(output)?;
     let valid = match core::str::from_utf8(&output[..read]) {
         Ok(_) => read,
-        Err(error) if error.error_len().is_none() => error.valid_up_to(),
+        Err(error) if error.error_len().is_none() && offset + (read as u64) < file_len => {
+            error.valid_up_to()
+        }
         Err(_) => return Err(Error::UnsupportedNameEncoding),
     };
     log_gui_read_metrics();
     Ok((valid, file_len))
+}
+
+/// Reconstruct the prior UTF-8-safe chunk boundary with at most four bounded
+/// reads. The search is limited to the suffix lengths an incomplete UTF-8
+/// scalar can leave behind; it retains no document history or filesystem cache.
+#[cfg(feature = "gui")]
+pub fn gui_read_file_chunk_before(
+    length: u64,
+    path: &[u8],
+    end_offset: u64,
+    output: &mut [u8],
+) -> Result<(usize, u64, u64), Error> {
+    let path = core::str::from_utf8(path).map_err(|_| Error::UnsupportedNameEncoding)?;
+    if !path.is_ascii() || output.is_empty() || end_offset == 0 {
+        return Err(Error::OutOfRange);
+    }
+    let mut disk = checked_gui_disk(length)?;
+    let mut volume = Volume::mount(&mut disk, Selection::Raw)?;
+    let mut scratch = [0u16; 260];
+    let mut file = volume.open_file(path, &mut scratch)?;
+    let file_len = file.len();
+    if end_offset > file_len {
+        return Err(Error::OutOfRange);
+    }
+    let earliest = end_offset.saturating_sub(output.len() as u64);
+    let latest = earliest.saturating_add(3).min(end_offset - 1);
+    for candidate in earliest..=latest {
+        file.seek(candidate)?;
+        let read = file.read(output)?;
+        let valid = match core::str::from_utf8(&output[..read]) {
+            Ok(_) => read,
+            Err(error) if error.error_len().is_none() && candidate + (read as u64) < file_len => {
+                error.valid_up_to()
+            }
+            // The earliest candidate can point at a UTF-8 continuation byte.
+            // Try the next bounded candidate; malformed data after a valid
+            // prefix is a real file error and must not be skipped.
+            Err(error) if error.valid_up_to() == 0 => continue,
+            Err(_) => return Err(Error::UnsupportedNameEncoding),
+        };
+        if valid != 0 && candidate.checked_add(valid as u64) == Some(end_offset) {
+            log_gui_read_metrics();
+            return Ok((valid, file_len, candidate));
+        }
+    }
+    Err(Error::OutOfRange)
 }
 
 #[cfg(feature = "gui")]

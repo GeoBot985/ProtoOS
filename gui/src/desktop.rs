@@ -1,9 +1,9 @@
 use crate::{
     app::{draw_button, draw_window_frame},
     applications::{
-        create_calculator_instance, create_counter_instance, create_document_viewer_instance,
-        create_editor_instance, create_file_explorer_instance, create_notes_instance, definition,
-        NativeApplication,
+        NativeApplication, create_calculator_instance, create_counter_instance,
+        create_document_viewer_instance, create_editor_instance, create_file_explorer_instance,
+        create_notes_instance, definition,
     },
     dialog::{Dialog, DialogKind, DialogResult, DialogSlot},
     event::{Event, Key},
@@ -397,8 +397,7 @@ impl InteractiveDesktop {
         value: u64,
     ) -> Option<crate::file_explorer::DocumentReadRequest> {
         let instance = self.runtime.instance_for_window(window)?;
-        let NativeApplication::DocumentViewer(viewer) =
-            self.runtime.application(instance).ok()?
+        let NativeApplication::DocumentViewer(viewer) = self.runtime.application(instance).ok()?
         else {
             return None;
         };
@@ -420,18 +419,7 @@ impl InteractiveDesktop {
         else {
             return false;
         };
-        if viewer.read_request(
-            crate::file_explorer::SIGNAL_DOCUMENT_NEXT_CHUNK,
-            file_offset,
-        ) != Some(request)
-            || !viewer.set_file_chunk(
-                core::str::from_utf8(&request.name[..request.name_len as usize]).unwrap_or("Document"),
-                &request.path[..request.path_len as usize],
-                bytes,
-                file_len,
-                file_offset,
-            )
-        {
+        if !viewer.apply_chunk(request, bytes, file_len, file_offset) {
             return false;
         }
         if let Some(window_state) = self.windows.get(window) {
@@ -444,7 +432,9 @@ impl InteractiveDesktop {
         let Some(instance) = self.runtime.instance_for_window(window) else {
             return;
         };
-        if let Ok(NativeApplication::DocumentViewer(viewer)) = self.runtime.application_mut(instance) {
+        if let Ok(NativeApplication::DocumentViewer(viewer)) =
+            self.runtime.application_mut(instance)
+        {
             viewer.show_read_error();
             if let Some(window_state) = self.windows.get(window) {
                 self.invalidate(content_bounds(window_state.bounds, Theme::get(self.theme)));
@@ -474,6 +464,17 @@ impl InteractiveDesktop {
     }
     pub fn double_click_pending(&self) -> bool {
         self.pending_icon.is_some()
+            || self.windows.windows().any(|window| {
+                self.runtime
+                    .instance_for_window(window.id)
+                    .and_then(|instance| self.runtime.application(instance).ok())
+                    .is_some_and(|application| match application {
+                        NativeApplication::FileExplorer(explorer) => {
+                            explorer.double_click_pending()
+                        }
+                        _ => false,
+                    })
+            })
     }
     pub fn advance_double_click_tick(&mut self) {
         if let Some((icon, remaining)) = self.pending_icon {
@@ -481,6 +482,16 @@ impl InteractiveDesktop {
                 self.pending_icon = None;
             } else {
                 self.pending_icon = Some((icon, remaining - 1));
+            }
+        }
+        for window in self.windows.windows() {
+            let Some(instance) = self.runtime.instance_for_window(window.id) else {
+                continue;
+            };
+            if let Ok(NativeApplication::FileExplorer(explorer)) =
+                self.runtime.application_mut(instance)
+            {
+                explorer.advance_double_click_tick();
             }
         }
     }
@@ -498,7 +509,15 @@ impl InteractiveDesktop {
         self.processed_events = self.processed_events.saturating_add(1);
         let notice = match event {
             Event::InputReset => {
-                if let Capture::Application { window, instance } = self.capture {
+                let captured = match self.capture {
+                    Capture::Application { window, instance } => Some((window, instance)),
+                    _ => self.windows.focused().and_then(|window| {
+                        self.runtime
+                            .instance_for_window(window)
+                            .map(|instance| (window, instance))
+                    }),
+                };
+                if let Some((window, instance)) = captured {
                     let _ = self.dispatch_application_event(window, instance, Event::InputReset);
                 }
                 self.capture = Capture::None;
@@ -608,7 +627,27 @@ impl InteractiveDesktop {
         }
     }
 
+    fn reset_window_application_input(&mut self, window: WindowId) {
+        if let Some(instance) = self.runtime.instance_for_window(window) {
+            let _ = self.dispatch_application_event(window, instance, Event::InputReset);
+        }
+    }
+
     fn pointer_down(&mut self, p: Point) -> Option<DesktopNotice> {
+        let old_focus = self.windows.focused().and_then(|window| {
+            self.runtime
+                .instance_for_window(window)
+                .map(|instance| (window, instance))
+        });
+        let target_instance = self
+            .windows
+            .hit_test(p)
+            .and_then(|window| self.runtime.instance_for_window(window));
+        if let Some((window, instance)) = old_focus {
+            if Some(instance) != target_instance {
+                let _ = self.dispatch_application_event(window, instance, Event::InputReset);
+            }
+        }
         if self.dialog.get().is_some() {
             return self.dialog_pointer_down(p);
         }
@@ -675,15 +714,18 @@ impl InteractiveDesktop {
                 return None;
             };
             if let Some(control) = self.control_at(window, p) {
+                self.reset_window_application_input(id);
                 self.capture = Capture::Press(control);
                 self.invalidate(control.bounds);
                 return Some(DesktopNotice::WindowFocused(id));
             }
             if resize_corner(window.bounds).contains(p) {
+                self.reset_window_application_input(id);
                 self.capture = Capture::Resize { window: id };
                 return Some(DesktopNotice::WindowFocused(id));
             }
             if title_bounds(window.bounds, Theme::get(self.theme)).contains(p) {
+                self.reset_window_application_input(id);
                 self.capture = Capture::Move {
                     window: id,
                     dx: p.x.saturating_sub(window.bounds.x),
@@ -2272,6 +2314,37 @@ mod tests {
     }
 
     #[test]
+    fn explorer_pending_double_click_is_cancelled_when_desktop_focus_is_lost() {
+        let screen = Rect::new(0, 0, 800, 600);
+        let mut desktop = InteractiveDesktop::new(screen);
+        let window = match desktop.start_menu_action(7) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("File Explorer launch failed: {other:?}"),
+        };
+        let mut page = crate::file_explorer::Page::EMPTY;
+        page.total = 1;
+        page.push(crate::file_explorer::Entry::from_utf16(&[b'A' as u16], 1, false).unwrap());
+        assert!(desktop.apply_file_explorer_page(window, b"", page));
+        let bounds = desktop.windows.get(window).unwrap().bounds;
+        let row = Point {
+            x: bounds.x + 20,
+            y: bounds.y + Theme::BLUE.title_height as i32 + 74,
+        };
+        let _ = click(&mut desktop, row);
+        assert!(desktop.double_click_pending());
+        let outside = Point { x: 790, y: 590 };
+        desktop.handle(Event::PointerButton {
+            position: outside,
+            pressed: true,
+        });
+        assert!(!desktop.double_click_pending());
+        for _ in 0..DOUBLE_CLICK_TICKS {
+            desktop.advance_double_click_tick();
+        }
+        assert!(!desktop.double_click_pending());
+    }
+
+    #[test]
     fn gui07_document_open_rejects_full_runtime_without_losing_explorers() {
         let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 800, 600));
         let mut windows = [WindowId(0); APP_INSTANCE_CAPACITY];
@@ -2282,7 +2355,11 @@ mod tests {
             };
             *slot = window;
             let path: &[u8] = if index % 2 == 0 { b"LEFT" } else { b"RIGHT" };
-            assert!(desktop.apply_file_explorer_page(window, path, crate::file_explorer::Page::EMPTY));
+            assert!(desktop.apply_file_explorer_page(
+                window,
+                path,
+                crate::file_explorer::Page::EMPTY
+            ));
         }
 
         assert_eq!(desktop.runtime.active_instances(), APP_INSTANCE_CAPACITY);
@@ -2293,7 +2370,8 @@ mod tests {
         assert_eq!(desktop.windows.windows().count(), open_windows);
         for (index, window) in windows.iter().enumerate() {
             let instance = desktop.runtime.instance_for_window(*window).unwrap();
-            let NativeApplication::FileExplorer(explorer) = desktop.runtime.application(instance).unwrap()
+            let NativeApplication::FileExplorer(explorer) =
+                desktop.runtime.application(instance).unwrap()
             else {
                 panic!("Explorer {index} changed application type after rejected open");
             };
@@ -2306,7 +2384,10 @@ mod tests {
             .open_readonly_document("recovered.txt", b"bounded")
             .expect("closing an Explorer must release capacity for a viewer");
         assert!(matches!(
-            desktop.runtime.application(desktop.runtime.instance_for_window(recovered).unwrap()).unwrap(),
+            desktop
+                .runtime
+                .application(desktop.runtime.instance_for_window(recovered).unwrap())
+                .unwrap(),
             NativeApplication::DocumentViewer(_)
         ));
         assert_eq!(desktop.runtime.active_instances(), APP_INSTANCE_CAPACITY);

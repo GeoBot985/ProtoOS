@@ -12,12 +12,22 @@ pub const PAGE_CAPACITY: usize = 8;
 pub const NAME_CAPACITY: usize = 260;
 pub const PATH_CAPACITY: usize = 260;
 pub const DOCUMENT_CAPACITY: usize = 4096;
+const EXPLORER_DOUBLE_CLICK_TICKS: u8 = 5;
 pub const SIGNAL_DOCUMENT_NEXT_CHUNK: u16 = 80;
+pub const SIGNAL_DOCUMENT_PREVIOUS_CHUNK: u16 = 81;
 pub const SIGNAL_NAVIGATE: u16 = 70;
 pub const SIGNAL_PARENT: u16 = 71;
 pub const SIGNAL_REFRESH: u16 = 72;
 pub const SIGNAL_OPEN: u16 = 73;
 pub const SIGNAL_PAGE: u16 = 74;
+pub const SIGNAL_ITEM_SELECTED: u16 = 75;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PendingExplorerClick {
+    row: u8,
+    ticks_remaining: u8,
+    released: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FsAction {
@@ -108,6 +118,7 @@ pub struct Explorer {
     page: Page,
     selected: Option<u8>,
     status: ExplorerStatus,
+    pending_click: Option<PendingExplorerClick>,
 }
 
 impl Explorer {
@@ -119,6 +130,7 @@ impl Explorer {
             page: Page::EMPTY,
             selected: None,
             status: ExplorerStatus::Unavailable,
+            pending_click: None,
         }
     }
 
@@ -248,6 +260,7 @@ impl Explorer {
         self.path_len = path.len() as u16;
         self.page = page;
         self.selected = None;
+        self.pending_click = None;
         self.status = if page.total == 0 {
             ExplorerStatus::Empty
         } else {
@@ -273,8 +286,16 @@ impl Explorer {
             | Event::Key {
                 key: Key::Escape,
                 pressed: true,
-            } => ApplicationOutcome::request_close(),
+            } => {
+                self.pending_click = None;
+                ApplicationOutcome::request_close()
+            }
+            Event::InputReset => {
+                self.pending_click = None;
+                ApplicationOutcome::no_action()
+            }
             Event::Resize { bounds, .. } => {
+                self.pending_click = None;
                 let changed = self.bounds != bounds;
                 self.bounds = bounds;
                 ApplicationOutcome {
@@ -286,6 +307,7 @@ impl Explorer {
                 key: Key::Up,
                 pressed: true,
             } => {
+                self.pending_click = None;
                 let selected = self.selected.unwrap_or(0) as usize;
                 let next = selected
                     .saturating_sub(1)
@@ -304,6 +326,7 @@ impl Explorer {
                 key: Key::Down,
                 pressed: true,
             } => {
+                self.pending_click = None;
                 let next = (self.selected.map_or(0, |index| index as usize + 1))
                     .min(self.page.len.saturating_sub(1) as usize);
                 let changed = self.selected != Some(next as u8) && self.page.len != 0;
@@ -319,67 +342,132 @@ impl Explorer {
             Event::Key {
                 key: Key::Backspace,
                 pressed: true,
-            } => self.request(SIGNAL_PARENT, 0),
+            } => {
+                self.pending_click = None;
+                self.request(SIGNAL_PARENT, 0)
+            }
             Event::Key {
                 key: Key::Right,
                 pressed: true,
-            } => self.request(SIGNAL_PAGE, (self.page.page as u64).saturating_add(1)),
+            } => {
+                self.pending_click = None;
+                self.request(SIGNAL_PAGE, (self.page.page as u64).saturating_add(1))
+            }
             Event::Key {
                 key: Key::Left,
                 pressed: true,
-            } if self.page.page > 0 => self.request(SIGNAL_PAGE, self.page.page as u64 - 1),
+            } if self.page.page > 0 => {
+                self.pending_click = None;
+                self.request(SIGNAL_PAGE, self.page.page as u64 - 1)
+            }
             Event::Key {
                 key: Key::Enter,
                 pressed: true,
-            } => self.activate_selection(),
+            } => {
+                self.pending_click = None;
+                self.activate_selection()
+            }
             Event::PointerButton {
                 position,
                 pressed: true,
-            } if self.toolbar_up(position, theme) => self.request(SIGNAL_PARENT, 0),
+            } if self.toolbar_up(position, theme) => {
+                self.pending_click = None;
+                self.request(SIGNAL_PARENT, 0)
+            }
             Event::PointerButton {
                 position,
                 pressed: true,
-            } if self.toolbar_refresh(position, theme) => self.request(SIGNAL_REFRESH, 0),
+            } if self.toolbar_refresh(position, theme) => {
+                self.pending_click = None;
+                self.request(SIGNAL_REFRESH, 0)
+            }
             Event::PointerButton {
                 position,
                 pressed: true,
             } if self.toolbar_page(position, theme, true) => {
+                self.pending_click = None;
                 self.request(SIGNAL_PAGE, (self.page.page as u64).saturating_add(1))
             }
             Event::PointerButton {
                 position,
                 pressed: true,
             } if self.toolbar_page(position, theme, false) && self.page.page > 0 => {
+                self.pending_click = None;
                 self.request(SIGNAL_PAGE, self.page.page as u64 - 1)
             }
             Event::PointerButton {
                 position,
                 pressed: true,
             } => {
-                let row = self.row_at(position, theme);
-                let Some(index) = row else {
+                let Some(index) = self.row_at(position, theme) else {
+                    self.pending_click = None;
+                    let changed = self.selected.is_some();
                     self.selected = None;
                     return ApplicationOutcome {
-                        view_invalidated: true,
+                        state_changed: changed,
+                        view_invalidated: changed,
                         ..ApplicationOutcome::no_action()
                     };
                 };
-                if self.selected == Some(index) {
+                let activate = self.pending_click.is_some_and(|pending| {
+                    pending.row == index && pending.ticks_remaining > 0 && pending.released
+                });
+                if activate {
+                    self.pending_click = None;
+                    self.selected = Some(index);
                     self.activate_selection()
                 } else {
+                    let changed = self.selected != Some(index);
                     self.selected = Some(index);
+                    self.pending_click = Some(PendingExplorerClick {
+                        row: index,
+                        ticks_remaining: EXPLORER_DOUBLE_CLICK_TICKS,
+                        released: false,
+                    });
                     ApplicationOutcome {
-                        state_changed: true,
-                        view_invalidated: true,
-                        ..ApplicationOutcome::no_action()
+                        state_changed: changed,
+                        view_invalidated: changed,
+                        ..self.request(SIGNAL_ITEM_SELECTED, index as u64)
                     }
                 }
+            }
+            Event::PointerButton {
+                position,
+                pressed: false,
+            } => {
+                let row = self.row_at(position, theme);
+                match self.pending_click.as_mut() {
+                    Some(pending) if row == Some(pending.row) => pending.released = true,
+                    Some(_) => self.pending_click = None,
+                    None => {}
+                }
+                ApplicationOutcome::no_action()
             }
             _ => ApplicationOutcome::no_action(),
         }
     }
 
-    fn activate_selection(&self) -> ApplicationOutcome {
+    pub fn double_click_pending(&self) -> bool {
+        self.pending_click.is_some()
+    }
+
+    pub fn cancel_pending_click(&mut self) {
+        self.pending_click = None;
+    }
+
+    pub fn advance_double_click_tick(&mut self) {
+        if let Some(mut pending) = self.pending_click {
+            if pending.ticks_remaining <= 1 {
+                self.pending_click = None;
+            } else {
+                pending.ticks_remaining -= 1;
+                self.pending_click = Some(pending);
+            }
+        }
+    }
+
+    fn activate_selection(&mut self) -> ApplicationOutcome {
+        self.pending_click = None;
         let Some(index) = self.selected else {
             return ApplicationOutcome::no_action();
         };
@@ -642,7 +730,14 @@ pub struct DocumentViewer {
     file_len: u64,
     file_offset: u64,
     scroll: u16,
+    skip_initial_lf: bool,
     valid: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DocumentChunkDirection {
+    Forward,
+    Backward,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -652,6 +747,7 @@ pub struct DocumentReadRequest {
     pub path: [u8; PATH_CAPACITY],
     pub path_len: u16,
     pub offset: u64,
+    pub direction: DocumentChunkDirection,
 }
 
 impl DocumentViewer {
@@ -667,6 +763,7 @@ impl DocumentViewer {
             file_len: 0,
             file_offset: 0,
             scroll: 0,
+            skip_initial_lf: false,
             valid: false,
         }
     }
@@ -686,7 +783,9 @@ impl DocumentViewer {
             || path.len() >= PATH_CAPACITY
             || !path.is_ascii()
             || text.len() > self.text.len()
-            || file_offset.checked_add(text.len() as u64).is_none_or(|end| end > file_len)
+            || file_offset
+                .checked_add(text.len() as u64)
+                .is_none_or(|end| end > file_len)
             || core::str::from_utf8(text).is_err()
             || text
                 .iter()
@@ -695,6 +794,14 @@ impl DocumentViewer {
             self.valid = false;
             return false;
         }
+        let continues_crlf = self.valid
+            && self.file_len == file_len
+            && self.file_offset.checked_add(self.text_len as u64) == Some(file_offset)
+            && self.path_len as usize == path.len()
+            && &self.path[..self.path_len as usize] == path
+            && self.text_len != 0
+            && self.text[self.text_len as usize - 1] == b'\r'
+            && text.first() == Some(&b'\n');
         self.name = [0; 64];
         self.name[..name.len()].copy_from_slice(name.as_bytes());
         self.name_len = name.len() as u8;
@@ -707,25 +814,101 @@ impl DocumentViewer {
         self.file_len = file_len;
         self.file_offset = file_offset;
         self.scroll = 0;
+        self.skip_initial_lf = continues_crlf;
         self.valid = true;
         true
     }
 
+    fn logical_line_count(&self) -> usize {
+        let lines = core::str::from_utf8(&self.text[..self.text_len as usize])
+            .unwrap_or("")
+            .lines()
+            .count();
+        lines.saturating_sub(self.skip_initial_lf as usize)
+    }
+
+    fn max_scroll(&self) -> u16 {
+        let visible = self
+            .bounds
+            .height
+            .saturating_sub(92)
+            .checked_div(18)
+            .unwrap_or(0) as usize;
+        self.logical_line_count()
+            .saturating_sub(visible)
+            .min(u16::MAX as usize) as u16
+    }
+
     pub fn read_request(&self, code: u16, value: u64) -> Option<DocumentReadRequest> {
-        if code != SIGNAL_DOCUMENT_NEXT_CHUNK
-            || self.path_len == 0
-            || value != self.file_offset.checked_add(self.text_len as u64)?
-            || value >= self.file_len
-        {
+        if !self.valid || self.path_len == 0 {
             return None;
         }
+        let (offset, direction) = match code {
+            SIGNAL_DOCUMENT_NEXT_CHUNK => {
+                let next = self.file_offset.checked_add(self.text_len as u64)?;
+                if value != next || next >= self.file_len {
+                    return None;
+                }
+                (next, DocumentChunkDirection::Forward)
+            }
+            SIGNAL_DOCUMENT_PREVIOUS_CHUNK => {
+                if value != self.file_offset || self.file_offset == 0 {
+                    return None;
+                }
+                (self.file_offset, DocumentChunkDirection::Backward)
+            }
+            _ => return None,
+        };
         Some(DocumentReadRequest {
             name: self.name,
             name_len: self.name_len,
             path: self.path,
             path_len: self.path_len,
-            offset: value,
+            offset,
+            direction,
         })
+    }
+
+    pub fn apply_chunk(
+        &mut self,
+        request: DocumentReadRequest,
+        text: &[u8],
+        file_len: u64,
+        actual_offset: u64,
+    ) -> bool {
+        let expected = match request.direction {
+            DocumentChunkDirection::Forward => {
+                self.read_request(SIGNAL_DOCUMENT_NEXT_CHUNK, request.offset)
+            }
+            DocumentChunkDirection::Backward => {
+                self.read_request(SIGNAL_DOCUMENT_PREVIOUS_CHUNK, request.offset)
+            }
+        };
+        if expected != Some(request)
+            || (request.direction == DocumentChunkDirection::Forward
+                && actual_offset != request.offset)
+            || (request.direction == DocumentChunkDirection::Backward
+                && (actual_offset >= request.offset
+                    || actual_offset.checked_add(text.len() as u64) != Some(request.offset)))
+        {
+            self.valid = false;
+            return false;
+        }
+        let name =
+            core::str::from_utf8(&request.name[..request.name_len as usize]).unwrap_or("Document");
+        if !self.set_file_chunk(
+            name,
+            &request.path[..request.path_len as usize],
+            text,
+            file_len,
+            actual_offset,
+        ) {
+            return false;
+        }
+        if request.direction == DocumentChunkDirection::Backward {
+            self.scroll = self.max_scroll();
+        }
+        true
     }
 
     pub fn show_read_error(&mut self) {
@@ -766,27 +949,15 @@ impl DocumentViewer {
                 pressed: true,
             } => {
                 let previous = self.scroll;
-                let lines = core::str::from_utf8(&self.text[..self.text_len as usize])
-                    .unwrap_or("")
-                    .lines()
-                    .count();
-                let visible = self
-                    .bounds
-                    .height
-                    .saturating_sub(92)
-                    .checked_div(18)
-                    .unwrap_or(0) as usize;
-                self.scroll = self
-                    .scroll
-                    .saturating_add(1)
-                    .min(lines.saturating_sub(visible) as u16);
-                if self.scroll == previous
-                    && self.file_offset.saturating_add(self.text_len as u64) < self.file_len
+                let maximum = self.max_scroll();
+                if self.scroll < maximum {
+                    self.scroll += 1;
+                } else if let Some(next) = self
+                    .file_offset
+                    .checked_add(self.text_len as u64)
+                    .filter(|end| *end < self.file_len)
                 {
-                    return self.request(
-                        SIGNAL_DOCUMENT_NEXT_CHUNK,
-                        self.file_offset.saturating_add(self.text_len as u64),
-                    );
+                    return self.request(SIGNAL_DOCUMENT_NEXT_CHUNK, next);
                 }
                 ApplicationOutcome {
                     state_changed: previous != self.scroll,
@@ -798,12 +969,13 @@ impl DocumentViewer {
                 key: Key::Up,
                 pressed: true,
             } => {
-                let old = self.scroll;
-                self.scroll = self.scroll.saturating_sub(1);
-                ApplicationOutcome {
-                    state_changed: old != self.scroll,
-                    view_invalidated: old != self.scroll,
-                    ..ApplicationOutcome::no_action()
+                if self.scroll != 0 {
+                    self.scroll -= 1;
+                    ApplicationOutcome::state_and_view_changed()
+                } else if self.file_offset != 0 {
+                    self.request(SIGNAL_DOCUMENT_PREVIOUS_CHUNK, self.file_offset)
+                } else {
+                    ApplicationOutcome::no_action()
                 }
             }
             _ => ApplicationOutcome::no_action(),
@@ -833,6 +1005,10 @@ impl DocumentViewer {
         let mut line_index = 0u16;
         let mut y = content.y + 32;
         for line in text.lines() {
+            if self.skip_initial_lf && line_index == 0 {
+                line_index = line_index.saturating_add(1);
+                continue;
+            }
             if line_index >= self.scroll && y < content.y + content.height as i32 - 10 {
                 surface.text(content.x + 8, y, line.trim_end_matches('\r'), theme.text);
                 y += 18;
@@ -852,6 +1028,44 @@ impl DocumentViewer {
 mod tests {
     use super::*;
     use crate::renderer::{PixelFormat, Surface};
+
+    fn page_with_files(count: usize) -> Page {
+        let mut page = Page::EMPTY;
+        page.total = count as u32;
+        for index in 0..count {
+            let name = [b'A' as u16 + index as u16];
+            assert!(page.push(Entry::from_utf16(&name, 1, false).unwrap()));
+        }
+        page
+    }
+
+    fn row_point(explorer: &Explorer, row: usize) -> Point {
+        let content = content_bounds(explorer.bounds, Theme::BLUE);
+        Point {
+            x: content.x + 20,
+            y: content.y + 70 + row as i32 * 24 + 4,
+        }
+    }
+
+    fn click_row(explorer: &mut Explorer, row: usize) -> ApplicationOutcome {
+        let position = row_point(explorer, row);
+        let outcome = explorer.handle_event(
+            Event::PointerButton {
+                position,
+                pressed: true,
+            },
+            Theme::BLUE,
+        );
+        explorer.handle_event(
+            Event::PointerButton {
+                position,
+                pressed: false,
+            },
+            Theme::BLUE,
+        );
+        outcome
+    }
+
     #[test]
     fn pages_are_fixed_and_reject_invalid_names_and_paths() {
         assert!(Entry::from_utf16(&[], 0, false).is_none());
@@ -910,6 +1124,131 @@ mod tests {
         explorer.show_unavailable();
         assert_eq!(explorer.status, ExplorerStatus::Unavailable);
     }
+
+    #[test]
+    fn explorer_double_click_requires_release_same_row_and_live_interval() {
+        let mut explorer = Explorer::new();
+        assert!(explorer.apply_page(b"EXAMPLES", page_with_files(2)));
+
+        let first = click_row(&mut explorer, 0);
+        assert_eq!(explorer.selected, Some(0));
+        assert_eq!(first.signal.unwrap().code, SIGNAL_ITEM_SELECTED);
+        assert!(explorer.double_click_pending());
+
+        let second = click_row(&mut explorer, 0);
+        assert_eq!(second.signal.unwrap().code, SIGNAL_OPEN);
+        assert!(!explorer.double_click_pending());
+        assert!(
+            explorer
+                .handle_event(
+                    Event::PointerButton {
+                        position: row_point(&explorer, 0),
+                        pressed: true
+                    },
+                    Theme::BLUE
+                )
+                .signal
+                .is_some_and(|signal| signal.code == SIGNAL_ITEM_SELECTED)
+        );
+        explorer.handle_event(Event::InputReset, Theme::BLUE);
+        assert!(!explorer.double_click_pending());
+    }
+
+    #[test]
+    fn explorer_timeout_and_different_row_do_not_activate_stale_selection() {
+        let mut explorer = Explorer::new();
+        assert!(explorer.apply_page(b"EXAMPLES", page_with_files(2)));
+        click_row(&mut explorer, 0);
+        for _ in 0..EXPLORER_DOUBLE_CLICK_TICKS {
+            explorer.advance_double_click_tick();
+        }
+        assert!(!explorer.double_click_pending());
+        let late = click_row(&mut explorer, 0);
+        assert_eq!(late.signal.unwrap().code, SIGNAL_ITEM_SELECTED);
+        let other = click_row(&mut explorer, 1);
+        assert_eq!(other.signal.unwrap().code, SIGNAL_ITEM_SELECTED);
+        assert_eq!(explorer.selected, Some(1));
+        assert_eq!(
+            click_row(&mut explorer, 1).signal.unwrap().code,
+            SIGNAL_OPEN
+        );
+    }
+
+    #[test]
+    fn explorer_listing_changes_focus_reset_and_keyboard_invalidate_pending_click() {
+        let mut explorer = Explorer::new();
+        assert!(explorer.apply_page(b"", page_with_files(2)));
+        click_row(&mut explorer, 0);
+        let mut next = page_with_files(2);
+        next.page = 1;
+        assert!(explorer.apply_page(b"", next));
+        assert!(!explorer.double_click_pending());
+
+        click_row(&mut explorer, 0);
+        explorer.handle_event(Event::InputReset, Theme::BLUE);
+        assert!(!explorer.double_click_pending());
+        click_row(&mut explorer, 0);
+        let enter = explorer.handle_event(
+            Event::Key {
+                key: Key::Enter,
+                pressed: true,
+            },
+            Theme::BLUE,
+        );
+        assert_eq!(enter.signal.unwrap().code, SIGNAL_OPEN);
+        assert!(!explorer.double_click_pending());
+
+        click_row(&mut explorer, 0);
+        let outside = Point { x: 2, y: 2 };
+        explorer.handle_event(
+            Event::PointerButton {
+                position: outside,
+                pressed: true,
+            },
+            Theme::BLUE,
+        );
+        assert!(!explorer.double_click_pending());
+    }
+
+    #[test]
+    fn explorer_navigation_refresh_and_close_cancel_pending_double_click() {
+        let mut explorer = Explorer::new();
+        assert!(explorer.apply_page(b"EXAMPLES", page_with_files(2)));
+        click_row(&mut explorer, 0);
+        let refresh = content_bounds(explorer.bounds, Theme::BLUE);
+        let outcome = explorer.handle_event(
+            Event::PointerButton {
+                position: Point {
+                    x: refresh.x + 62,
+                    y: refresh.y + 10,
+                },
+                pressed: true,
+            },
+            Theme::BLUE,
+        );
+        assert_eq!(outcome.signal.unwrap().code, SIGNAL_REFRESH);
+        assert!(!explorer.double_click_pending());
+
+        click_row(&mut explorer, 0);
+        let parent = explorer.handle_event(
+            Event::Key {
+                key: Key::Backspace,
+                pressed: true,
+            },
+            Theme::BLUE,
+        );
+        assert_eq!(parent.signal.unwrap().code, SIGNAL_PARENT);
+        assert!(!explorer.double_click_pending());
+
+        click_row(&mut explorer, 0);
+        assert!(
+            explorer
+                .handle_event(Event::Close { window: 1 }, Theme::BLUE)
+                .close_requested
+        );
+        assert!(!explorer.double_click_pending());
+    }
+
     #[test]
     fn independent_explorer_instances_keep_paths_and_selection_separate() {
         let mut a = Explorer::new();
@@ -983,19 +1322,20 @@ mod tests {
             0,
         ));
         for _ in 0..256 {
-            let outcome = viewer.handle_event(
-                Event::Key {
-                    key: Key::Down,
-                    pressed: true,
-                },
-            );
+            let outcome = viewer.handle_event(Event::Key {
+                key: Key::Down,
+                pressed: true,
+            });
             if let Some(signal) = outcome.signal {
                 assert_eq!(signal.code, SIGNAL_DOCUMENT_NEXT_CHUNK);
                 assert_eq!(signal.value, DOCUMENT_CAPACITY as u64);
                 let request = viewer
                     .read_request(signal.code, signal.value)
                     .expect("document request must remain bound to its viewer path");
-                assert_eq!(&request.path[..request.path_len as usize], b"EXAMPLES/LARGE.TXT");
+                assert_eq!(
+                    &request.path[..request.path_len as usize],
+                    b"EXAMPLES/LARGE.TXT"
+                );
                 assert!(viewer.set_file_chunk(
                     "large.txt",
                     &request.path[..request.path_len as usize],
@@ -1004,13 +1344,150 @@ mod tests {
                     request.offset,
                 ));
                 assert_eq!(viewer.scroll, 0);
-                assert!(viewer
-                    .read_request(SIGNAL_DOCUMENT_NEXT_CHUNK, (DOCUMENT_CAPACITY * 2) as u64)
-                    .is_none());
+                assert!(
+                    viewer
+                        .read_request(SIGNAL_DOCUMENT_NEXT_CHUNK, (DOCUMENT_CAPACITY * 2) as u64)
+                        .is_none()
+                );
                 return;
             }
         }
         panic!("viewer did not request the next file chunk at EOF of its buffer");
+    }
+
+    #[test]
+    fn document_viewer_streams_forward_backward_and_repeats_with_bounded_chunks() {
+        let mut source = vec![b'X'; DOCUMENT_CAPACITY * 4 + 37];
+        for index in (79..source.len()).step_by(80) {
+            source[index] = b'\n';
+        }
+        // Put a multibyte scalar across the nominal boundary. The first read
+        // backs up to its leading byte; the next starts there without loss.
+        source[4094..4098].copy_from_slice(&[0xe2, 0x82, 0xac, b'Y']);
+
+        let mut viewer = DocumentViewer::new();
+        let file_len = source.len() as u64;
+        assert!(viewer.set_file_chunk(
+            "large.txt",
+            b"EXAMPLES/LARGE.TXT",
+            &source[..4094],
+            file_len,
+            0
+        ));
+        let request_forward = |viewer: &mut DocumentViewer| {
+            viewer.scroll = viewer.max_scroll();
+            let outcome = viewer.handle_event(Event::Key {
+                key: Key::Down,
+                pressed: true,
+            });
+            let signal = outcome
+                .signal
+                .expect("end of visible buffer requests next chunk");
+            viewer.read_request(signal.code, signal.value).unwrap()
+        };
+        let first = request_forward(&mut viewer);
+        assert_eq!(first.offset, 4094);
+        assert!(viewer.apply_chunk(first, &source[4094..8190], file_len, 4094));
+        assert_eq!(&viewer.text[..3], "€".as_bytes());
+
+        let second = request_forward(&mut viewer);
+        assert_eq!(second.offset, 8190);
+        assert!(viewer.apply_chunk(second, &source[8190..12286], file_len, 8190));
+        let third = request_forward(&mut viewer);
+        assert_eq!(third.offset, 12286);
+        assert!(viewer.apply_chunk(third, &source[12286..16382], file_len, 12286));
+
+        viewer.scroll = 0;
+        let back_to_second = viewer
+            .handle_event(Event::Key {
+                key: Key::Up,
+                pressed: true,
+            })
+            .signal
+            .unwrap();
+        let request = viewer
+            .read_request(back_to_second.code, back_to_second.value)
+            .unwrap();
+        assert_eq!(request.direction, DocumentChunkDirection::Backward);
+        assert!(viewer.apply_chunk(request, &source[8190..12286], file_len, 8190));
+        assert_eq!(viewer.file_offset, 8190);
+
+        viewer.scroll = 0;
+        let back_to_first = viewer
+            .handle_event(Event::Key {
+                key: Key::Up,
+                pressed: true,
+            })
+            .signal
+            .unwrap();
+        let request = viewer
+            .read_request(back_to_first.code, back_to_first.value)
+            .unwrap();
+        assert_eq!(request.offset, 8190);
+        assert!(viewer.apply_chunk(request, &source[4094..8190], file_len, 4094));
+        assert_eq!(viewer.file_offset, 4094);
+
+        viewer.scroll = 0;
+        let back_to_start = viewer
+            .handle_event(Event::Key {
+                key: Key::Up,
+                pressed: true,
+            })
+            .signal
+            .unwrap();
+        let request = viewer
+            .read_request(back_to_start.code, back_to_start.value)
+            .unwrap();
+        assert!(viewer.apply_chunk(request, &source[..4094], file_len, 0));
+        assert_eq!(viewer.file_offset, 0);
+
+        let again = request_forward(&mut viewer);
+        assert!(viewer.apply_chunk(again, &source[4094..8190], file_len, 4094));
+        assert_eq!(&viewer.text[..4096], &source[4094..8190]);
+    }
+
+    #[test]
+    fn document_viewer_handles_crlf_boundary_eof_errors_and_independent_instances() {
+        let file_len = 4098;
+        let mut first = DocumentViewer::new();
+        let mut second = DocumentViewer::new();
+        let mut bytes = vec![b'a'; file_len];
+        bytes[4095] = b'\r';
+        bytes[4096] = b'\n';
+        bytes[4097] = b'Z';
+        assert!(first.set_file_chunk("one.txt", b"ONE.TXT", &bytes[..4096], file_len as u64, 0));
+        assert!(second.set_file_chunk("two.txt", b"TWO.TXT", b"small\r\n", 7, 0));
+        let next = first
+            .read_request(SIGNAL_DOCUMENT_NEXT_CHUNK, 4096)
+            .unwrap();
+        assert!(first.apply_chunk(next, &bytes[4096..], file_len as u64, 4096));
+        assert!(first.skip_initial_lf);
+        assert!(
+            first
+                .read_request(SIGNAL_DOCUMENT_NEXT_CHUNK, file_len as u64)
+                .is_none()
+        );
+        assert!(
+            first
+                .read_request(SIGNAL_DOCUMENT_PREVIOUS_CHUNK, 0)
+                .is_none()
+        );
+        assert_eq!(&second.path[..second.path_len as usize], b"TWO.TXT");
+
+        let stale = first
+            .read_request(SIGNAL_DOCUMENT_PREVIOUS_CHUNK, 4096)
+            .unwrap();
+        first.show_read_error();
+        assert!(!first.apply_chunk(stale, b"stale", file_len as u64, 4091));
+        assert!(
+            first
+                .read_request(SIGNAL_DOCUMENT_PREVIOUS_CHUNK, 4096)
+                .is_none()
+        );
+
+        let mut empty = DocumentViewer::new();
+        assert!(empty.set_file_chunk("empty", b"EMPTY", b"", 0, 0));
+        assert!(empty.read_request(SIGNAL_DOCUMENT_NEXT_CHUNK, 0).is_none());
     }
 
     #[test]

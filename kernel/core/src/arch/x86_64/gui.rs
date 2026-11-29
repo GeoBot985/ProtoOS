@@ -343,7 +343,11 @@ fn handle_event(
         value,
     }) = notice
     {
-        service_file_explorer(desktop, window, code, value, ramdisk_len);
+        if code == protoos_gui::file_explorer::SIGNAL_ITEM_SELECTED {
+            crate::serial::hex("GUI|FILESYSTEM|EXPLORER|ITEM_SELECTED|", value);
+        } else {
+            service_file_explorer(desktop, window, code, value, ramdisk_len);
+        }
     } else if let Some(DesktopNotice::ApplicationSignal {
         window,
         application: 9,
@@ -545,10 +549,10 @@ fn service_file_explorer(
                 .fold(0xcbf2_9ce4_8422_2325u64, |hash, byte| {
                     (hash ^ *byte as u64).wrapping_mul(0x0000_0100_0000_01b3)
                 });
-            if desktop
-                .open_readonly_file(name, path, &text[..length], file_len, 0)
-                .is_some()
+            if let Some(viewer_window) =
+                desktop.open_readonly_file(name, path, &text[..length], file_len, 0)
             {
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|WINDOW|", viewer_window.0 as u64);
                 crate::serial::line("GUI|FILESYSTEM|DOCUMENT|OPENED|PASS");
                 crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|BYTES|", file_len);
                 crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_BYTES|", length as u64);
@@ -574,34 +578,50 @@ fn service_document_chunk(
     value: u64,
     ramdisk_len: u64,
 ) {
-    use protoos_gui::file_explorer::SIGNAL_DOCUMENT_NEXT_CHUNK;
+    use protoos_gui::file_explorer::DocumentChunkDirection;
     let Some(request) = desktop.document_read_request(window, code, value) else {
         desktop.fail_document_read(window);
         crate::serial::line("GUI|FILESYSTEM|DOCUMENT|CHUNK_REJECTED");
         return;
     };
-    if code != SIGNAL_DOCUMENT_NEXT_CHUNK {
-        desktop.fail_document_read(window);
-        crate::serial::line("GUI|FILESYSTEM|DOCUMENT|CHUNK_REJECTED");
-        return;
-    }
     let mut text = [0u8; protoos_gui::file_explorer::DOCUMENT_CAPACITY];
-    match crate::arch::x86_64::s01_fs::gui_read_file_chunk(
-        ramdisk_len,
-        &request.path[..request.path_len as usize],
-        request.offset,
-        &mut text,
-    ) {
-        Ok((length, file_len)) => {
+    let result = match request.direction {
+        DocumentChunkDirection::Forward => crate::arch::x86_64::s01_fs::gui_read_file_chunk(
+            ramdisk_len,
+            &request.path[..request.path_len as usize],
+            request.offset,
+            &mut text,
+        )
+        .map(|(length, file_len)| (length, file_len, request.offset)),
+        DocumentChunkDirection::Backward => {
+            crate::arch::x86_64::s01_fs::gui_read_file_chunk_before(
+                ramdisk_len,
+                &request.path[..request.path_len as usize],
+                request.offset,
+                &mut text,
+            )
+        }
+    };
+    match result {
+        Ok((length, file_len, actual_offset)) => {
             if desktop.apply_document_chunk(
                 window,
                 request,
                 &text[..length],
                 file_len,
-                request.offset,
+                actual_offset,
             ) {
                 crate::serial::line("GUI|FILESYSTEM|DOCUMENT|CHUNK|PASS");
-                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_OFFSET|", request.offset);
+                crate::serial::line(match request.direction {
+                    DocumentChunkDirection::Forward => {
+                        "GUI|FILESYSTEM|DOCUMENT|CHUNK_DIRECTION|FORWARD"
+                    }
+                    DocumentChunkDirection::Backward => {
+                        "GUI|FILESYSTEM|DOCUMENT|CHUNK_DIRECTION|BACKWARD"
+                    }
+                });
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_WINDOW|", window.0 as u64);
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_OFFSET|", actual_offset);
                 crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_BYTES|", length as u64);
                 let hash = text[..length]
                     .iter()
