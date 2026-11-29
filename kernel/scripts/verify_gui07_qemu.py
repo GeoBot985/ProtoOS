@@ -151,23 +151,54 @@ def main() -> None:
             raise RuntimeError("Explorer did not enumerate the FAT root")
         buffer, screenshots["explorer-root"] = screenshot(qmp, buffer, "explorer-root", 30)
 
+        pointer = (54, explorer_y)
+        request_id = 200
+
+        def click(target: tuple[int, int], button: str = "left") -> None:
+            nonlocal buffer, pointer, request_id
+            buffer = gui.qmp_click_at(qmp, buffer, pointer, target, request_id, button=button)
+            pointer = target
+            request_id += 64
+
+        def press(qcode: str) -> None:
+            nonlocal buffer, request_id
+            buffer = key(qmp, buffer, qcode, request_id)
+            request_id += 4
+
+        def wait_after(marker: str, offset: int) -> str:
+            return gui.wait_serial_after(serial, marker, offset, process, TIMEOUT)
+
+        def wait_fs(window_id: int, offset: int) -> str:
+            return wait_filesystem_render(serial, window_id, offset, process)
+
+        def take(name: str) -> dict:
+            nonlocal buffer, request_id
+            buffer, record = screenshot(qmp, buffer, name, request_id)
+            request_id += 4
+            screenshots[name] = record
+            return record
+
         # DOCUMENTS is the first deterministic root entry; use real guest keys.
         documents_offset = gui.serial_offset(serial)
-        buffer = key(qmp, buffer, "down", 40)
-        buffer = key(qmp, buffer, "ret", 42)
-        text = wait_path(serial, "GUI|FILESYSTEM|PATH|DOCUMENTS", process)
+        press("down")
+        time.sleep(0.1)
+        take("explorer-root-selection")
+        if screenshots["explorer-root-selection"]["sha256"] == screenshots["explorer-root"]["sha256"]:
+            raise RuntimeError("Explorer selection did not alter visible framebuffer pixels")
+        press("ret")
+        text = wait_after("GUI|FILESYSTEM|PATH|DOCUMENTS", documents_offset)
         text = wait_filesystem_render(serial, 0x100, documents_offset, process)
-        buffer, screenshots["documents"] = screenshot(qmp, buffer, "explorer-documents", 50)
+        take("explorer-documents")
         projects_offset = gui.serial_offset(serial)
-        buffer = key(qmp, buffer, "down", 60)
-        buffer = key(qmp, buffer, "ret", 62)
-        text = wait_path(serial, "GUI|FILESYSTEM|PATH|DOCUMENTS/PROJECTS", process)
+        press("down")
+        press("ret")
+        text = wait_after("GUI|FILESYSTEM|PATH|DOCUMENTS/PROJECTS", projects_offset)
         text = wait_filesystem_render(serial, 0x100, projects_offset, process)
-        buffer, screenshots["projects"] = screenshot(qmp, buffer, "explorer-projects", 70)
+        take("explorer-projects")
         document_offset = gui.serial_offset(serial)
-        buffer = key(qmp, buffer, "down", 80)
-        buffer = key(qmp, buffer, "ret", 82)
-        text = wait_path(serial, "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS", process)
+        press("down")
+        press("ret")
+        text = wait_after("GUI|FILESYSTEM|DOCUMENT|OPENED|PASS", document_offset)
         text = wait_filesystem_render(serial, 0x100, document_offset, process)
         expected_fnv = 0xcbf29ce484222325
         for byte in (FIXTURES / "payloads/PROTOOS.TXT").read_bytes():
@@ -175,10 +206,11 @@ def main() -> None:
         actual_fnv = gui.last_marker_hex(text, "GUI|FILESYSTEM|DOCUMENT|FNV64|")
         if actual_fnv != expected_fnv:
             raise RuntimeError(f"document bytes differ from fixture: {actual_fnv:016x} != {expected_fnv:016x}")
-        buffer, screenshots["document-top"] = screenshot(qmp, buffer, "document-top", 90)
+        take("document-top")
         for index in range(10):
-            buffer = key(qmp, buffer, "down", 100 + index * 2)
-        buffer, screenshots["document-scrolled"] = screenshot(qmp, buffer, "document-scrolled", 130)
+            press("down")
+        time.sleep(0.1)
+        take("document-scrolled")
         # PNG captures are retained; hash inequality plus the serial file hash
         # proves scroll changed the rendered region while the content checksum
         # proves the visible text came from the FAT file.
@@ -190,20 +222,141 @@ def main() -> None:
             "sha256": manifest["document_sha256"],
             "guest_fnv64": f"{actual_fnv:016x}",
         }
-        buffer = key(qmp, buffer, "esc", 150)
-        text = wait_path(serial, "GUI|WINDOW|CLOSED|0000000000000101", process)
+        close_first_viewer = gui.serial_offset(serial)
+        press("esc")
+        text = wait_after("GUI|WINDOW|CLOSED|0000000000000101", close_first_viewer)
         # Escape closes the read-only viewer; Explorer remains an independent
         # runtime instance and can navigate upward without a stale file handle.
-        buffer = key(qmp, buffer, "backspace", 160)
-        text = wait_path(serial, "GUI|FILESYSTEM|PATH|DOCUMENTS", process)
-        captures.append({"scenario": "FAT-to-GUI directory navigation and document scroll", "pass": True})
+        parent_projects = gui.serial_offset(serial)
+        press("backspace")
+        text = wait_after("GUI|FILESYSTEM|PATH|DOCUMENTS", parent_projects)
+        text = wait_fs(0x100, parent_projects)
+
+        # Open a second, distinct FAT document in a second viewer instance.
+        # DOCUMENTS contains PROJECTS followed by ABOUT.TXT in this image.
+        about_offset = gui.serial_offset(serial)
+        press("down")
+        press("down")
+        press("ret")
+        text = wait_after("GUI|FILESYSTEM|DOCUMENT|OPENED|PASS", about_offset)
+        text = wait_fs(0x100, about_offset)
+        about = (FIXTURES / "payloads/ABOUT.TXT").read_bytes()
+        about_fnv = 0xcbf29ce484222325
+        for byte in about:
+            about_fnv = ((about_fnv ^ byte) * 0x100000001b3) & 0xffffffffffffffff
+        if gui.last_marker_hex(text, "GUI|FILESYSTEM|DOCUMENT|FNV64|") != about_fnv:
+            raise RuntimeError("ABOUT.TXT viewer content does not match the FAT fixture")
+        take("document-about")
+        close_second_viewer = gui.serial_offset(serial)
+        press("esc")
+        wait_after("GUI|WINDOW|CLOSED|0000000000000102", close_second_viewer)
+
+        # Back at root, exercise a real unsupported binary and a directory
+        # larger than one page using the same mounted FAT volume.
+        back_documents = gui.serial_offset(serial)
+        press("backspace")
+        wait_after("GUI|FILESYSTEM|PATH|/", back_documents)
+        wait_fs(0x100, back_documents)
+        examples_offset = gui.serial_offset(serial)
+        press("down")
+        press("down")
+        press("ret")
+        wait_after("GUI|FILESYSTEM|PATH|EXAMPLES", examples_offset)
+        wait_fs(0x100, examples_offset)
+        binary_offset = gui.serial_offset(serial)
+        press("down")
+        press("down")
+        press("ret")
+        text = wait_after("GUI|FILESYSTEM|DOCUMENT|UNSUPPORTED_TYPE", binary_offset)
+        text = wait_fs(0x100, binary_offset)
+        take("unsupported-binary")
+        back_examples = gui.serial_offset(serial)
+        press("backspace")
+        wait_after("GUI|FILESYSTEM|PATH|/", back_examples)
+        wait_fs(0x100, back_examples)
+        many_offset = gui.serial_offset(serial)
+        for _ in range(4):
+            press("down")
+        press("ret")
+        text = wait_after("GUI|FILESYSTEM|PATH|MANYFILES", many_offset)
+        text = wait_fs(0x100, many_offset)
+        take("many-files-page-1")
+        next_page = gui.serial_offset(serial)
+        press("right")
+        text = wait_after("GUI|FILESYSTEM|PATH|MANYFILES", next_page)
+        text = wait_fs(0x100, next_page)
+        take("many-files-page-2")
+        if screenshots["many-files-page-1"]["sha256"] == screenshots["many-files-page-2"]["sha256"]:
+            raise RuntimeError("directory page 2 did not change the rendered file list")
+        previous_page = gui.serial_offset(serial)
+        press("left")
+        wait_after("GUI|FILESYSTEM|PATH|MANYFILES", previous_page)
+        wait_fs(0x100, previous_page)
+        back_many = gui.serial_offset(serial)
+        press("backspace")
+        wait_after("GUI|FILESYSTEM|PATH|/", back_many)
+        wait_fs(0x100, back_many)
+
+        # A second Explorer gets its own location. Return to the first window,
+        # navigate it elsewhere, close it, and prove the second survives.
+        second_explorer_start = gui.serial_offset(serial)
+        click((54, height - 20))
+        wait_after("GUI|START_MENU|OPEN|PASS", second_explorer_start)
+        second_explorer_open = gui.serial_offset(serial)
+        click((54, explorer_y))
+        text = wait_after("GUI|APP|OPENED|0000000000000103", second_explorer_open)
+        second_bounds = gui.app_bounds_from_serial(text, 0x103)
+        wait_fs(0x103, second_explorer_open)
+        second_documents = gui.serial_offset(serial)
+        press("down")
+        press("ret")
+        wait_after("GUI|FILESYSTEM|PATH|DOCUMENTS", second_documents)
+        wait_fs(0x103, second_documents)
+
+        first_bounds = gui.app_bounds_from_serial(serial.read_text(encoding="utf-8", errors="replace"), 0x100)
+        first_title = (first_bounds[0] + 150, first_bounds[1] + 12)
+        first_focus = gui.serial_offset(serial)
+        click(first_title)
+        wait_after("GUI|WINDOW|FOCUSED|0000000000000100", first_focus)
+        first_examples = gui.serial_offset(serial)
+        press("down")
+        press("down")
+        press("ret")
+        wait_after("GUI|FILESYSTEM|PATH|EXAMPLES", first_examples)
+        wait_fs(0x100, first_examples)
+
+        close_first_explorer = gui.serial_offset(serial)
+        first_close = (first_bounds[0] + first_bounds[2] - 14, first_bounds[1] + 12)
+        click(first_close)
+        wait_after("GUI|WINDOW|CLOSED|0000000000000100", close_first_explorer)
+        second_title = (second_bounds[0] + 150, second_bounds[1] + 12)
+        second_focus = gui.serial_offset(serial)
+        click(second_title)
+        wait_after("GUI|WINDOW|FOCUSED|0000000000000103", second_focus)
+        second_refresh = gui.serial_offset(serial)
+        click((second_bounds[0] + 92, second_bounds[1] + 50))
+        wait_after("GUI|FILESYSTEM|PATH|DOCUMENTS", second_refresh)
+        wait_fs(0x103, second_refresh)
+        take("second-explorer-after-first-close")
+
+        captures.extend([
+            {"scenario": "FAT navigation, two independent documents and document scrolling", "pass": True},
+            {"scenario": "unsupported binary rejection and 20-entry pagination", "pass": True},
+            {"scenario": "two native Explorer instances retain independent paths and lifecycles", "pass": True},
+        ])
         final_text = serial.read_text(encoding="utf-8", errors="replace")
         require_exact_line_counts(
             final_text,
             {
-                "GUI|FILESYSTEM|PATH|DOCUMENTS": 2,
+                "GUI|FILESYSTEM|PATH|DOCUMENTS": 4,
                 "GUI|FILESYSTEM|PATH|DOCUMENTS/PROJECTS": 1,
-                "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS": 1,
+                "GUI|FILESYSTEM|PATH|EXAMPLES": 2,
+                "GUI|FILESYSTEM|PATH|MANYFILES": 3,
+                "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS": 2,
+                "GUI|FILESYSTEM|DOCUMENT|UNSUPPORTED_TYPE": 1,
+                "GUI|WINDOW|CLOSED|0000000000000100": 1,
+                "GUI|WINDOW|CLOSED|0000000000000101": 1,
+                "GUI|WINDOW|CLOSED|0000000000000102": 1,
             },
         )
         result = {
@@ -217,6 +370,11 @@ def main() -> None:
             "build": build_result,
             "boot_requirements": {marker: marker in final_text for marker in required_boot},
             "document": content_open,
+            "filesystem_io": {
+                "read_operations": gui.last_marker_hex(final_text, "GUI|FILESYSTEM|READ_OPERATIONS|"),
+                "bytes_read": gui.last_marker_hex(final_text, "GUI|FILESYSTEM|READ_BYTES|"),
+                "latency": "not measured: native QEMU TSC frequency is not calibrated",
+            },
             "screenshots": screenshots,
             "serial_sha256": sha256(serial),
             "qemu_stdout_sha256": sha256(stdout),

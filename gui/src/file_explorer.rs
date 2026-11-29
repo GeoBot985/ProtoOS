@@ -24,6 +24,7 @@ pub enum FsAction {
     Parent,
     Navigate,
     Open,
+    UnsupportedNameEncoding,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +97,7 @@ pub enum ExplorerStatus {
     Ready,
     Empty,
     Error,
+    UnsupportedNameEncoding,
 }
 
 pub struct Explorer {
@@ -159,7 +161,8 @@ impl Explorer {
             }
             let name = &entry.name[..entry.name_len as usize];
             if !name.iter().all(|unit| *unit > 0 && *unit <= 0x7f) {
-                return None;
+                request.action = FsAction::UnsupportedNameEncoding;
+                return Some(request);
             }
             let mut length = request.path_len as usize;
             if action == FsAction::Navigate {
@@ -213,6 +216,10 @@ impl Explorer {
 
     pub fn show_error(&mut self) {
         self.status = ExplorerStatus::Error;
+    }
+
+    pub fn show_unsupported_name_encoding(&mut self) {
+        self.status = ExplorerStatus::UnsupportedNameEncoding;
     }
 
     pub fn page(&self) -> Page {
@@ -452,6 +459,13 @@ impl Explorer {
                 "This folder is empty",
                 theme.text,
             );
+        } else if self.status == ExplorerStatus::UnsupportedNameEncoding {
+            surface.text(
+                content.x + 12,
+                content.y + 82,
+                "Unsupported filename encoding",
+                theme.text,
+            );
         } else {
             for (index, entry) in self.page.entries[..self.page.len as usize]
                 .iter()
@@ -577,6 +591,7 @@ fn make_status(
     let text: &[u8] = match status {
         ExplorerStatus::Unavailable => b"Filesystem unavailable",
         ExplorerStatus::Error => b"Request failed | Read-only volume",
+        ExplorerStatus::UnsupportedNameEncoding => b"Unsupported filename encoding",
         ExplorerStatus::Empty => b"0 entries | Read-only volume",
         ExplorerStatus::Ready => b"",
     };
@@ -796,7 +811,12 @@ mod tests {
         page.total = 1;
         assert!(explorer.apply_page(b"", page));
         explorer.selected = Some(0);
-        assert!(explorer.request_for(SIGNAL_OPEN, 0).is_none());
+        let request = explorer.request_for(SIGNAL_OPEN, 0).unwrap();
+        assert_eq!(request.action, FsAction::UnsupportedNameEncoding);
+        assert_eq!(request.path_len, 0);
+        assert_eq!(request.path[0], 0);
+        explorer.show_unsupported_name_encoding();
+        assert_eq!(explorer.status, ExplorerStatus::UnsupportedNameEncoding);
     }
     #[test]
     fn independent_explorer_instances_keep_paths_and_selection_separate() {

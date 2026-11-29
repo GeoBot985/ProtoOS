@@ -1,10 +1,24 @@
 //! S-01 guest integration for the shared parser. Unsafe code is limited to
 //! reading sectors through the supervisor-only RO/NX ramdisk alias.
+use core::sync::atomic::{AtomicU64, Ordering};
 use protoos_fat_ro::{BlockRead, Error, FatKind, Selection, Volume};
-use protoos_gui::file_explorer::{Entry as GuiEntry, PAGE_CAPACITY, Page as GuiPage};
+use protoos_gui::file_explorer::{Entry as GuiEntry, Page as GuiPage, PAGE_CAPACITY};
 
 const RAMDISK_BASE: u64 = 0x0000_0200_0000_0000;
 const SECTOR: usize = 512;
+static GUI_READ_OPERATIONS: AtomicU64 = AtomicU64::new(0);
+static GUI_READ_BYTES: AtomicU64 = AtomicU64::new(0);
+
+fn log_gui_read_metrics() {
+    crate::serial::hex(
+        "GUI|FILESYSTEM|READ_OPERATIONS|",
+        GUI_READ_OPERATIONS.load(Ordering::Relaxed),
+    );
+    crate::serial::hex(
+        "GUI|FILESYSTEM|READ_BYTES|",
+        GUI_READ_BYTES.load(Ordering::Relaxed),
+    );
+}
 
 struct RamDisk {
     base: *const u8,
@@ -30,6 +44,8 @@ impl BlockRead for RamDisk {
         if output.len() != byte_count || end > self.byte_len {
             return Err(Error::OutOfRange);
         }
+        GUI_READ_OPERATIONS.fetch_add(1, Ordering::Relaxed);
+        GUI_READ_BYTES.fetch_add(byte_count as u64, Ordering::Relaxed);
         unsafe {
             core::ptr::copy_nonoverlapping(
                 self.base.add(start as usize),
@@ -271,6 +287,7 @@ pub fn run_gui(length: u64) {
     };
     crate::serial::hex("GUI|FILESYSTEM|SAMPLE_BYTES|", read as u64);
     crate::serial::line("GUI|FILESYSTEM|S01_PARSER|PASS");
+    log_gui_read_metrics();
 }
 
 /// Perform one bounded directory-page read through the S-01 parser.
@@ -302,6 +319,7 @@ pub fn gui_list(length: u64, path: &[u8], requested_page: u16) -> Result<GuiPage
     if start > index {
         return Err(Error::OutOfRange);
     }
+    log_gui_read_metrics();
     Ok(page)
 }
 
@@ -319,7 +337,9 @@ pub fn gui_read_file(length: u64, path: &[u8], output: &mut [u8]) -> Result<usiz
     if file.len() > output.len() as u64 {
         return Err(Error::FileTooLarge);
     }
-    file.read(output)
+    let read = file.read(output)?;
+    log_gui_read_metrics();
+    Ok(read)
 }
 
 fn checked_gui_disk(length: u64) -> Result<RamDisk, Error> {

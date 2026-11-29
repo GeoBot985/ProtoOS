@@ -487,6 +487,11 @@ fn service_file_explorer(
         return;
     };
     let path = &request.path[..request.path_len as usize];
+    if request.action == FsAction::UnsupportedNameEncoding {
+        desktop.reject_unsupported_filename_encoding(window);
+        crate::serial::line("GUI|FILESYSTEM|UNSUPPORTED_FILENAME_ENCODING");
+        return;
+    }
     if request.action != FsAction::Open {
         match crate::arch::x86_64::s01_fs::gui_list(ramdisk_len, path, request.page) {
             Ok(page) => {
