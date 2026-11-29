@@ -378,8 +378,22 @@ def main() -> None:
             raise RuntimeError(f"Explorer resize bounds were invalid: {resized_width}x{resized_height}")
         take("explorer-after-resize")
 
-        # Switch to the other built-in theme, verify a changed framebuffer,
-        # then minimize and restore Explorer from its taskbar entry.
+        explorer_taskbar = (112 + 2 * 116 + 56, height - 20)
+        click(explorer_taskbar)
+        minimize_bounds = (moved_bounds[0], moved_bounds[1], resized_width, resized_height)
+        # Resizing can leave this window behind the Welcome surface. A click
+        # in its exposed client area brings its own controls to the foreground.
+        click((minimize_bounds[0] + minimize_bounds[2] - 80, minimize_bounds[1] + minimize_bounds[3] - 70))
+        minimize_point = (minimize_bounds[0] + minimize_bounds[2] - 59, minimize_bounds[1] + 13)
+        minimize_offset = gui.serial_offset(serial)
+        click(minimize_point)
+        wait_after("GUI|WINDOW|MINIMIZED|0000000000000103", minimize_offset)
+        restore_offset = gui.serial_offset(serial)
+        click(explorer_taskbar)
+        wait_after("GUI|WINDOW|RESTORED|0000000000000103", restore_offset)
+        take("explorer-restored")
+
+        # Switch to the other built-in theme and verify visible rendering.
         settings_taskbar = (112 + 1 * 116 + 56, height - 20)
         click(settings_taskbar)
         before_theme = take("before-theme-switch", keep_ppm=True)
@@ -397,21 +411,10 @@ def main() -> None:
         if theme_pixels < 100:
             raise RuntimeError("theme switch did not visibly change the framebuffer")
 
-        explorer_taskbar = (112 + 2 * 116 + 56, height - 20)
-        click(explorer_taskbar)
-        minimize_bounds = (moved_bounds[0], moved_bounds[1], resized_width, resized_height)
-        minimize_point = (minimize_bounds[0] + minimize_bounds[2] - 59, minimize_bounds[1] + 13)
-        minimize_offset = gui.serial_offset(serial)
-        click(minimize_point)
-        wait_after("GUI|WINDOW|MINIMIZED|0000000000000103", minimize_offset)
-        restore_offset = gui.serial_offset(serial)
-        click(explorer_taskbar)
-        wait_after("GUI|WINDOW|RESTORED|0000000000000103", restore_offset)
-        take("explorer-restored")
-
         # Closing and reopening creates a fresh root state and a new runtime
         # instance; the second window above remains independent until closed.
         second_close = (minimize_bounds[0] + resized_width - 14, minimize_bounds[1] + 12)
+        click((minimize_bounds[0] + minimize_bounds[2] - 80, minimize_bounds[1] + minimize_bounds[3] - 70))
         close_second = gui.serial_offset(serial)
         click(second_close)
         wait_after("GUI|WINDOW|CLOSED|0000000000000103", close_second)
