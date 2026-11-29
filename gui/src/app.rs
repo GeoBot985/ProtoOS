@@ -53,6 +53,7 @@ pub struct Application<'a, const N: usize = 16> {
     count: usize,
     pressed: Option<u16>,
     focused: Option<u16>,
+    shift_down: bool,
     input: [u8; 64],
     input_len: usize,
     dynamic_text: [[u8; 48]; N],
@@ -72,6 +73,7 @@ impl<'a, const N: usize> Application<'a, N> {
             count: 0,
             pressed: None,
             focused: None,
+            shift_down: false,
             input: [0; 64],
             input_len: 0,
             dynamic_text: [[0; 48]; N],
@@ -269,10 +271,21 @@ impl<'a, const N: usize> Application<'a, N> {
                 }
             }
             Event::Key {
+                key: Key::Shift,
+                pressed,
+            } => {
+                self.shift_down = pressed;
+                None
+            }
+            Event::Key {
                 key: Key::Tab,
                 pressed: true,
             } => {
-                self.focus_next();
+                if self.shift_down {
+                    self.focus_previous();
+                } else {
+                    self.focus_next();
+                }
                 self.dirty = true;
                 None
             }
@@ -420,6 +433,28 @@ impl<'a, const N: usize> Application<'a, N> {
             self.focused = Some(ids[at]);
         }
     }
+    fn focus_previous(&mut self) {
+        let mut ids = [0u16; N];
+        let mut count = 0;
+        for w in self.widgets[..self.count].iter() {
+            match w {
+                Widget::Button { id, .. }
+                | Widget::GridButton { id, .. }
+                | Widget::TextInput { id, .. } => {
+                    ids[count] = *id;
+                    count += 1;
+                }
+                _ => {}
+            }
+        }
+        if count > 0 {
+            let at = self
+                .focused
+                .and_then(|id| ids[..count].iter().position(|value| *value == id))
+                .map_or(count - 1, |index| (index + count - 1) % count);
+            self.focused = Some(ids[at]);
+        }
+    }
 }
 
 pub fn draw_window_frame(
@@ -558,5 +593,47 @@ mod tests {
         );
         assert!(a.take_redraw());
         let _ = Theme::get(ThemeId::Blue);
+    }
+
+    #[test]
+    fn shift_tab_moves_focus_in_reverse_order() {
+        let mut app = app();
+        app.handle(
+            Event::Key {
+                key: Key::Tab,
+                pressed: true,
+            },
+            Theme::CLASSIC,
+        );
+        app.handle(
+            Event::Key {
+                key: Key::Tab,
+                pressed: true,
+            },
+            Theme::CLASSIC,
+        );
+        assert_eq!(app.focused, Some(2));
+        app.handle(
+            Event::Key {
+                key: Key::Shift,
+                pressed: true,
+            },
+            Theme::CLASSIC,
+        );
+        app.handle(
+            Event::Key {
+                key: Key::Tab,
+                pressed: true,
+            },
+            Theme::CLASSIC,
+        );
+        assert_eq!(app.focused, Some(1));
+        app.handle(
+            Event::Key {
+                key: Key::Shift,
+                pressed: false,
+            },
+            Theme::CLASSIC,
+        );
     }
 }

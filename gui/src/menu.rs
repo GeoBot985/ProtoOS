@@ -175,4 +175,17 @@ mod tests {
         assert!(!menu.is_open());
         assert!(menu.items().is_empty());
     }
+    #[test]
+    fn hovering_a_disabled_row_clears_the_previous_action() {
+        let mut menu = MenuModel::<2>::new();
+        menu.open(&[
+            MenuItem::action("Run", 1),
+            MenuItem::disabled("Unavailable", 2),
+        ])
+        .unwrap();
+        assert!(menu.hover(0));
+        assert!(!menu.hover(1));
+        assert_eq!(menu.selected(), None);
+        assert_eq!(menu.activate(), None);
+    }
 }

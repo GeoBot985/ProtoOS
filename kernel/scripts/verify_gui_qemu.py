@@ -160,11 +160,11 @@ def qmp_move_pointer(sock: socket.socket, buffer: bytes, origin: tuple[int, int]
 
 
 def qmp_click_at(sock: socket.socket, buffer: bytes, origin: tuple[int, int],
-                 target: tuple[int, int], request_id: int) -> bytes:
+                 target: tuple[int, int], request_id: int, button: str = "left") -> bytes:
     buffer = qmp_move_pointer(sock, buffer, origin, target, request_id)
     request_id += len(mouse_move_chunks(target[0] - origin[0], target[1] - origin[1]))
-    buffer = qmp_events(sock, buffer, [mouse_button(True)], request_id)
-    return qmp_events(sock, buffer, [mouse_button(False)], request_id + 1)
+    buffer = qmp_events(sock, buffer, [mouse_button(True, button)], request_id)
+    return qmp_events(sock, buffer, [mouse_button(False, button)], request_id + 1)
 
 
 def mouse_relative(dx: int, dy: int) -> list[dict]:
@@ -187,8 +187,10 @@ def mouse_move_chunks(dx: int, dy: int) -> list[list[dict]]:
     return chunks
 
 
-def mouse_button(down: bool) -> dict:
-    return {"type": "btn", "data": {"button": "left", "down": down}}
+def mouse_button(down: bool, button: str = "left") -> dict:
+    if button not in {"left", "right", "middle"}:
+        raise ValueError(f"unsupported QMP mouse button: {button}")
+    return {"type": "btn", "data": {"button": button, "down": down}}
 
 
 def key_event(qcode: str, down: bool) -> dict:
@@ -363,7 +365,12 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                   evidence / "gui-05-calculator-result.ppm",
                   evidence / "gui-06-editor-text.ppm",
                   evidence / "gui-08-editor-sibling.ppm",
-                  evidence / "gui-09-final-desktop.ppm"):
+                  evidence / "gui-09-final-desktop.ppm",
+                  evidence / "gui-06-icons-selected.ppm",
+                  evidence / "gui-06-icons-cleared.ppm",
+                  evidence / "gui-06-confirmation.ppm",
+                  evidence / "gui-06-about-dialog.ppm",
+                  evidence / "gui-06-display-dialog.ppm"):
         stale.unlink(missing_ok=True)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0)); port = listener.getsockname()[1]
@@ -1144,6 +1151,142 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                              demo_classic_ppm.with_suffix(".png").name],
         }
 
+        # GUI-06: exercise desktop shortcuts, the PS/2 secondary-button
+        # context menu, and bounded modal dialogs in the actual guest.
+        icon = (width - 57, 47)  # Center of the right-edge Counter shortcut.
+        icon_select_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, demo_clear_pointer, icon, 810)
+        text = wait_serial_after(serial, "GUI|DESKTOP|ICON|SELECTED|0000000000000000",
+                                 icon_select_offset, proc, timeout)
+        icons_selected_ppm = evidence / "gui-06-icons-selected.ppm"
+        buffer = qmp_screendump(sock, buffer, icons_selected_ppm, 811)
+        additional_ppms.append(icons_selected_ppm)
+
+        buffer = qmp_click_at(sock, buffer, icon, (1000, 600), 812)
+        icons_cleared_ppm = evidence / "gui-06-icons-cleared.ppm"
+        buffer = qmp_screendump(sock, buffer, icons_cleared_ppm, 813)
+        additional_ppms.append(icons_cleared_ppm)
+        _, _, selected_pixels = parse_ppm(icons_selected_ppm)
+        _, _, cleared_pixels = parse_ppm(icons_cleared_ppm)
+        icon_selection_difference = pixel_difference(selected_pixels, cleared_pixels)
+        if icon_selection_difference < 40:
+            raise RuntimeError(f"icon selection/deselection did not visibly change the guest framebuffer ({icon_selection_difference} pixels)")
+
+        # A pair of same-icon clicks inside the documented five 10 Hz PIT tick
+        # interval must launch Counter from the desktop, not from Start.
+        buffer = qmp_click_at(sock, buffer, (1000, 600), icon, 814)
+        time.sleep(0.12)
+        icon_launch_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, icon, icon, 816)
+        text = wait_serial_after(serial, "GUI|APP|OPENED|000000000000010a",
+                                 icon_launch_offset, proc, timeout)
+        icon_counter_bounds = wait_app_bounds(serial, 0x10a, proc, timeout)
+
+        # Right-click an empty desktop region; keyboard navigation opens a
+        # confirmation dialog. Input aimed at the focused Counter while modal
+        # must be discarded, then that same window must still accept it after
+        # the dialog closes.
+        context_origin = icon
+        context = (1000, 500)
+        context_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, context_origin, context, 820, button="right")
+        text = wait_serial_after(serial, "GUI|MENU|OPEN|PASS", context_offset, proc, timeout)
+        menu_refresh_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, context, (1015, 521), 821)
+        text = wait_serial_after(serial, "GUI|DESKTOP|REFRESHED|PASS",
+                                 menu_refresh_offset, proc, timeout)
+        context_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (1015, 521), context, 822, button="right")
+        text = wait_serial_after(serial, "GUI|MENU|OPEN|PASS", context_offset, proc, timeout)
+        for index in range(4):
+            request = 826 + index * 2
+            buffer = qmp_events(sock, buffer, [key_event("down", True)], request)
+            buffer = qmp_events(sock, buffer, [key_event("down", False)], request + 1)
+        confirmation_offset = serial_offset(serial)
+        buffer = qmp_events(sock, buffer, [key_event("ret", True)], 830)
+        buffer = qmp_events(sock, buffer, [key_event("ret", False)], 831)
+        text = wait_serial_after(serial, "GUI|DIALOG|CONFIRMATION|PASS",
+                                 confirmation_offset, proc, timeout)
+        confirmation_ppm = evidence / "gui-06-confirmation.ppm"
+        buffer = qmp_screendump(sock, buffer, confirmation_ppm, 832)
+        additional_ppms.append(confirmation_ppm)
+        signals_before_modal_input = len(app_signals(text))
+        counter_button = (min(width - 1, icon_counter_bounds[0] + 128),
+                          min(height - 41, icon_counter_bounds[1] + 215))
+        buffer = qmp_click_at(sock, buffer, context, counter_button, 833)
+        time.sleep(0.15)
+        text = serial.read_text(encoding="utf-8", errors="replace")
+        signals_after_modal_input = len(app_signals(text))
+        modal_input_blocked = signals_after_modal_input == signals_before_modal_input
+        if not modal_input_blocked:
+            raise RuntimeError("modal confirmation leaked pointer input to its focused Counter owner")
+        for key_id, request in (("tab", 836), ("ret", 838)):
+            buffer = qmp_events(sock, buffer, [key_event(key_id, True)], request)
+            buffer = qmp_events(sock, buffer, [key_event(key_id, False)], request + 1)
+        text = wait_serial_after(serial, "GUI|DIALOG|CLOSED|0000000000000001",
+                                 confirmation_offset, proc, timeout)
+        counter_signal_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, counter_button, counter_button, 840)
+        text = wait_serial_after(serial, "GUI|APP|COUNTER|VALUE|", counter_signal_offset, proc, timeout)
+        if last_marker_hex(text, "GUI|APP|COUNTER|VALUE|") != 1:
+            raise RuntimeError("Counter did not resume after modal dismissal")
+
+        # About and Display Information use the same reusable context menu and
+        # modal layer. Capture actual guest output for the review package.
+        about_menu_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, counter_button, context, 850, button="right")
+        wait_serial_after(serial, "GUI|MENU|OPEN|PASS", about_menu_offset, proc, timeout)
+        for index in range(2):
+            request = 852 + index * 2
+            buffer = qmp_events(sock, buffer, [key_event("down", True)], request)
+            buffer = qmp_events(sock, buffer, [key_event("down", False)], request + 1)
+        about_offset = serial_offset(serial)
+        buffer = qmp_events(sock, buffer, [key_event("ret", True)], 858)
+        buffer = qmp_events(sock, buffer, [key_event("ret", False)], 859)
+        text = wait_serial_after(serial, "GUI|DIALOG|ABOUT|PASS", about_offset, proc, timeout)
+        about_ppm = evidence / "gui-06-about-dialog.ppm"
+        buffer = qmp_screendump(sock, buffer, about_ppm, 860)
+        additional_ppms.append(about_ppm)
+        buffer = qmp_events(sock, buffer, [key_event("ret", True)], 861)
+        buffer = qmp_events(sock, buffer, [key_event("ret", False)], 862)
+        wait_serial_after(serial, "GUI|DIALOG|CLOSED|0000000000000000", about_offset, proc, timeout)
+
+        display_menu_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, context, context, 870, button="right")
+        wait_serial_after(serial, "GUI|MENU|OPEN|PASS", display_menu_offset, proc, timeout)
+        for index in range(3):
+            request = 872 + index * 2
+            buffer = qmp_events(sock, buffer, [key_event("down", True)], request)
+            buffer = qmp_events(sock, buffer, [key_event("down", False)], request + 1)
+        display_info_offset = serial_offset(serial)
+        buffer = qmp_events(sock, buffer, [key_event("ret", True)], 880)
+        buffer = qmp_events(sock, buffer, [key_event("ret", False)], 881)
+        text = wait_serial_after(serial, "GUI|DIALOG|DISPLAY_INFO|PASS",
+                                 display_info_offset, proc, timeout)
+        display_dialog_ppm = evidence / "gui-06-display-dialog.ppm"
+        buffer = qmp_screendump(sock, buffer, display_dialog_ppm, 882)
+        additional_ppms.append(display_dialog_ppm)
+        _, _, display_dialog_pixels = parse_ppm(display_dialog_ppm)
+        if pixel_difference(cleared_pixels, display_dialog_pixels) < 100:
+            raise RuntimeError("Display Information dialog did not visibly render on the guest framebuffer")
+        buffer = qmp_events(sock, buffer, [key_event("esc", True)], 883)
+        buffer = qmp_events(sock, buffer, [key_event("esc", False)], 884)
+        wait_serial_after(serial, "GUI|DIALOG|CLOSED|0000000000000001",
+                          display_info_offset, proc, timeout)
+        gui06_acceptance = {
+            "desktop_icon_selection_and_deselection": True,
+            "icon_selection_framebuffer_difference_pixels": icon_selection_difference,
+            "double_click_launch_application": "Counter 0x10a",
+            "secondary_button_context_menu": True,
+            "context_menu_keyboard_navigation": True,
+            "confirmation_dialog_keyboard_response": "Tab then Enter (No)",
+            "modal_owner_pointer_input_blocked": modal_input_blocked,
+            "owner_application_resumed_after_dismissal": True,
+            "about_dialog_screenshot": about_ppm.with_suffix(".png").name,
+            "display_information_dialog_screenshot": display_dialog_ppm.with_suffix(".png").name,
+            "display_information_visible_pixels": pixel_difference(cleared_pixels, display_dialog_pixels),
+        }
+
         final_ppm = evidence / "gui-09-final-desktop.ppm"
         buffer = qmp_screendump(sock, buffer, final_ppm, 29)
         sock.sendall(b'{"execute":"quit","id":3}\r\n')
@@ -1182,6 +1325,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                                  "input_queue": queue_metrics,
                                  "memory": memory_metrics,
                                  "gui05_sample_scene": demo_acceptance,
+                                 "gui06_desktop_interactions": gui06_acceptance,
                                  "screenshots": screenshot_hashes,
                                  "closed_screenshot": final_ppm.with_suffix(".png").name},
                 "final_screenshot": {"path": final_ppm.with_suffix(".png").name,
@@ -1240,6 +1384,9 @@ def main() -> None:
                     "Click Start, select Calculator, and require GUI|APP|OPENED|3.",
                     "Minimize Calculator, restore it from its taskbar button, then close it; require matching guest markers.",
                     "Open Calculator, Text Editor and Notes Viewer together; capture Blue and Classic scenes with Notes focused.",
+                    "Select and clear a desktop icon, then double-click Counter and require its application-open marker.",
+                    "Right-click empty desktop space, navigate the context menu by keyboard, and verify confirmation-modal input blocking and focus restoration.",
+                    "Open About and Display Information dialogs, capture actual guest screenshots, and require resolution metadata rendering.",
                     "Validate final damage/input/memory counters; quit QEMU through QMP.",
                 ],
                 "builds": ["python kernel/scripts/build.py --mode baseline",

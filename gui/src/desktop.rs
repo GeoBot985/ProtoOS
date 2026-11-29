@@ -1065,7 +1065,11 @@ impl InteractiveDesktop {
                     .flatten()
                     .count()
                     .max(1) as u8;
-                self.focus_slot = self.focus_slot.wrapping_add(1) % count;
+                self.focus_slot = if self.shift_down {
+                    self.focus_slot.wrapping_add(count).wrapping_sub(1) % count
+                } else {
+                    self.focus_slot.wrapping_add(1) % count
+                };
                 self.invalidate(window.bounds);
             }
             return None;

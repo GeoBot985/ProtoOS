@@ -347,7 +347,15 @@ fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Su
             }
             Some(DesktopNotice::MenuOpened) => crate::serial::line("GUI|MENU|OPEN|PASS"),
             Some(DesktopNotice::MenuClosed) => crate::serial::line("GUI|MENU|CLOSED|PASS"),
-            Some(DesktopNotice::DialogOpened) => crate::serial::line("GUI|DIALOG|OPEN|PASS"),
+            Some(DesktopNotice::DialogOpened) => {
+                crate::serial::line("GUI|DIALOG|OPEN|PASS");
+                match desktop.modal_dialog().map(|dialog| dialog.title) {
+                    Some("About ProtoOS") => crate::serial::line("GUI|DIALOG|ABOUT|PASS"),
+                    Some("Display Information") => crate::serial::line("GUI|DIALOG|DISPLAY_INFO|PASS"),
+                    Some("Confirm Action") => crate::serial::line("GUI|DIALOG|CONFIRMATION|PASS"),
+                    _ => {}
+                }
+            }
             Some(DesktopNotice::DialogClosed(result)) => crate::serial::hex("GUI|DIALOG|CLOSED|", result as u64),
             Some(DesktopNotice::DesktopRefreshed) => crate::serial::line("GUI|DESKTOP|REFRESHED|PASS"),
             Some(DesktopNotice::AppOpened(id)) => {

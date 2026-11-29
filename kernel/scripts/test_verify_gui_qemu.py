@@ -2,12 +2,19 @@ import unittest
 
 from verify_gui_qemu import (
     app_bounds_from_serial,
+    mouse_button,
     serial_marker_count_ready,
     serial_marker_line_ready,
 )
 
 
 class SerialMarkerReadinessTests(unittest.TestCase):
+    def test_mouse_button_supports_primary_and_secondary_buttons(self):
+        self.assertEqual(mouse_button(True), {"type": "btn", "data": {"button": "left", "down": True}})
+        self.assertEqual(mouse_button(False, "right"), {"type": "btn", "data": {"button": "right", "down": False}})
+        with self.assertRaises(ValueError):
+            mouse_button(True, "extra")
+
     def test_partial_marker_prefix_is_not_ready(self):
         self.assertFalse(
             serial_marker_line_ready(
