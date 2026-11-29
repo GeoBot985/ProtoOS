@@ -2943,6 +2943,15 @@ mod tests {
             Ok(NativeApplication::Counter(counter)) if counter.value() == 1
         ));
 
+        desktop.open_start_menu();
+        assert_eq!(
+            desktop.handle(Event::Key {
+                key: Key::Escape,
+                pressed: true,
+            }),
+            Some(DesktopNotice::StartMenuClosed)
+        );
+
         // A context menu has the same one-click dismissal rule.
         let context_origin = Point { x: 1000, y: 500 };
         assert_eq!(
