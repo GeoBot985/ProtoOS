@@ -390,7 +390,12 @@ pub fn gui_read_file_chunk_before(
     let latest = earliest.saturating_add(3).min(end_offset - 1);
     for candidate in earliest..=latest {
         file.seek(candidate)?;
-        let read = file.read(output)?;
+        let remaining = end_offset.checked_sub(candidate).ok_or(Error::OutOfRange)?;
+        let read_len = (remaining.min(output.len() as u64)) as usize;
+        if read_len == 0 {
+            return Err(Error::OutOfRange);
+        }
+        let read = file.read(&mut output[..read_len])?;
         let valid = match core::str::from_utf8(&output[..read]) {
             Ok(_) => read,
             Err(error) if error.error_len().is_none() && candidate + (read as u64) < file_len => {

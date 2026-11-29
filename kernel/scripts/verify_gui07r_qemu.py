@@ -280,7 +280,7 @@ def scenario_a(image: Path) -> dict:
         key_offset = len(session.serial.read_text(encoding="utf-8", errors="replace"))
         session.press("ret")
         keyboard = wait_serial(session.serial, "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS", session.process, key_offset)
-        if count_line(keyboard, "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS") != 1:
+        if count_line(keyboard[key_offset:], "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS") != 1:
             raise RuntimeError("keyboard Enter did not immediately open exactly one selected item")
         screenshots["keyboard-enter-opened"] = session.screenshot("scenario-a-keyboard-enter-opened")
         text = session.serial.read_text(encoding="utf-8", errors="replace")
