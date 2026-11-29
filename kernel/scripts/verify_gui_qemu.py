@@ -1154,8 +1154,13 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # GUI-06: exercise desktop shortcuts, the PS/2 secondary-button
         # context menu, and bounded modal dialogs in the actual guest.
         icon = (width - 57, 47)  # Center of the right-edge Counter shortcut.
+        # Rebase the relative PS/2 cursor against the screen clamp before the
+        # high-resolution shortcut check. This keeps the probe independent of
+        # cursor-origin drift accumulated by earlier scripted interactions.
+        buffer = qmp_move_pointer(sock, buffer, (0, 0), (-width - 16, -height - 16), 805)
+        time.sleep(0.2)
         icon_select_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, demo_clear_pointer, icon, 810)
+        buffer = qmp_click_at(sock, buffer, (0, 0), icon, 810)
         text = wait_serial_after(serial, "GUI|DESKTOP|ICON|SELECTED|0000000000000000",
                                  icon_select_offset, proc, timeout)
         icons_selected_ppm = evidence / "gui-06-icons-selected.ppm"
