@@ -63,13 +63,16 @@ def wait_filesystem_render(
     )
 
 
-def screenshot(sock: socket.socket, buffer: bytes, name: str, request_id: int) -> tuple[bytes, dict]:
+def screenshot(
+    sock: socket.socket, buffer: bytes, name: str, request_id: int, keep_ppm: bool = False
+) -> tuple[bytes, dict]:
     ppm = EVIDENCE / f"{name}.ppm"
     png = EVIDENCE / f"{name}.png"
     buffer = gui.qmp_screendump(sock, buffer, ppm, request_id)
     width, height, pixels = gui.parse_ppm(ppm)
     gui.write_png(png, width, height, pixels)
-    ppm.unlink()
+    if not keep_ppm:
+        ppm.unlink()
     return buffer, {"path": png.name, "sha256": sha256(png), "width": width, "height": height}
 
 
@@ -160,6 +163,18 @@ def main() -> None:
             pointer = target
             request_id += 64
 
+        def drag(origin: tuple[int, int], target: tuple[int, int]) -> None:
+            nonlocal buffer, pointer, request_id
+            buffer = gui.qmp_move_pointer(qmp, buffer, pointer, origin, request_id)
+            request_id += 16
+            buffer = gui.qmp_events(qmp, buffer, [gui.mouse_button(True)], request_id)
+            request_id += 1
+            buffer = gui.qmp_move_pointer(qmp, buffer, origin, target, request_id)
+            request_id += 16
+            buffer = gui.qmp_events(qmp, buffer, [gui.mouse_button(False)], request_id)
+            request_id += 1
+            pointer = target
+
         def press(qcode: str) -> None:
             nonlocal buffer, request_id
             buffer = key(qmp, buffer, qcode, request_id)
@@ -171,9 +186,9 @@ def main() -> None:
         def wait_fs(window_id: int, offset: int) -> str:
             return wait_filesystem_render(serial, window_id, offset, process)
 
-        def take(name: str) -> dict:
+        def take(name: str, keep_ppm: bool = False) -> dict:
             nonlocal buffer, request_id
-            buffer, record = screenshot(qmp, buffer, name, request_id)
+            buffer, record = screenshot(qmp, buffer, name, request_id, keep_ppm=keep_ppm)
             request_id += 4
             screenshots[name] = record
             return record
@@ -337,6 +352,108 @@ def main() -> None:
         wait_fs(0x103, second_refresh)
         take("second-explorer-after-first-close")
 
+        # Exercise the surviving Explorer through normal window-manager paths.
+        before_move = take("explorer-before-move", keep_ppm=True)
+        move_origin = (second_bounds[0] + 150, second_bounds[1] + 12)
+        move_target = (move_origin[0] + 48, move_origin[1] + 30)
+        move_offset = gui.serial_offset(serial)
+        drag(move_origin, move_target)
+        wait_after("GUI|WINDOW|MOVED|0000000000000103", move_offset)
+        after_move = take("explorer-after-move", keep_ppm=True)
+        _, _, before_move_pixels = gui.parse_ppm(EVIDENCE / "explorer-before-move.ppm")
+        _, _, after_move_pixels = gui.parse_ppm(EVIDENCE / "explorer-after-move.ppm")
+        move_pixels = gui.pixel_difference(before_move_pixels, after_move_pixels)
+        if move_pixels < 100:
+            raise RuntimeError("Explorer move did not visibly change the framebuffer")
+
+        moved_bounds = (second_bounds[0] + 48, second_bounds[1] + 30, second_bounds[2], second_bounds[3])
+        resize_origin = (moved_bounds[0] + moved_bounds[2] - 3, moved_bounds[1] + moved_bounds[3] - 3)
+        resize_target = (resize_origin[0] - 100, resize_origin[1] - 80)
+        resize_offset = gui.serial_offset(serial)
+        drag(resize_origin, resize_target)
+        resize_text = wait_after("GUI|WINDOW|RESIZED|0000000000000103", resize_offset)
+        resized_width = gui.last_marker_hex(resize_text, "GUI|WINDOW|RESIZE_WIDTH|")
+        resized_height = gui.last_marker_hex(resize_text, "GUI|WINDOW|RESIZE_HEIGHT|")
+        if not (0 < resized_width < second_bounds[2] and 0 < resized_height < second_bounds[3]):
+            raise RuntimeError(f"Explorer resize bounds were invalid: {resized_width}x{resized_height}")
+        take("explorer-after-resize")
+
+        # Switch to the other built-in theme, verify a changed framebuffer,
+        # then minimize and restore Explorer from its taskbar entry.
+        settings_taskbar = (112 + 1 * 116 + 56, height - 20)
+        click(settings_taskbar)
+        before_theme = take("before-theme-switch", keep_ppm=True)
+        press("tab")
+        theme_offset = gui.serial_offset(serial)
+        press("ret")
+        theme_text = wait_after("GUI|THEME|CHANGED|", theme_offset)
+        theme_id = gui.last_marker_hex(theme_text, "GUI|THEME|CHANGED|")
+        if theme_id not in (0, 1):
+            raise RuntimeError(f"unexpected theme identifier {theme_id}")
+        after_theme = take("after-theme-switch", keep_ppm=True)
+        _, _, before_theme_pixels = gui.parse_ppm(EVIDENCE / "before-theme-switch.ppm")
+        _, _, after_theme_pixels = gui.parse_ppm(EVIDENCE / "after-theme-switch.ppm")
+        theme_pixels = gui.pixel_difference(before_theme_pixels, after_theme_pixels)
+        if theme_pixels < 100:
+            raise RuntimeError("theme switch did not visibly change the framebuffer")
+
+        explorer_taskbar = (112 + 2 * 116 + 56, height - 20)
+        click(explorer_taskbar)
+        minimize_bounds = (moved_bounds[0], moved_bounds[1], resized_width, resized_height)
+        minimize_point = (minimize_bounds[0] + minimize_bounds[2] - 59, minimize_bounds[1] + 13)
+        minimize_offset = gui.serial_offset(serial)
+        click(minimize_point)
+        wait_after("GUI|WINDOW|MINIMIZED|0000000000000103", minimize_offset)
+        restore_offset = gui.serial_offset(serial)
+        click(explorer_taskbar)
+        wait_after("GUI|WINDOW|RESTORED|0000000000000103", restore_offset)
+        take("explorer-restored")
+
+        # Closing and reopening creates a fresh root state and a new runtime
+        # instance; the second window above remains independent until closed.
+        second_close = (minimize_bounds[0] + resized_width - 14, minimize_bounds[1] + 12)
+        close_second = gui.serial_offset(serial)
+        click(second_close)
+        wait_after("GUI|WINDOW|CLOSED|0000000000000103", close_second)
+        reopen_start = gui.serial_offset(serial)
+        click((54, height - 20))
+        wait_after("GUI|START_MENU|OPEN|PASS", reopen_start)
+        reopen_open = gui.serial_offset(serial)
+        click((54, explorer_y))
+        reopened_text = wait_after("GUI|APP|OPENED|0000000000000104", reopen_open)
+        reopened_bounds = gui.app_bounds_from_serial(reopened_text, 0x104)
+        wait_fs(0x104, reopen_open)
+        take("explorer-reopened-root")
+        reopened_close = gui.serial_offset(serial)
+        click((reopened_bounds[0] + reopened_bounds[2] - 14, reopened_bounds[1] + 12))
+        wait_after("GUI|WINDOW|CLOSED|0000000000000104", reopened_close)
+
+        # A calculator operation proves unrelated registered applications
+        # continue receiving input after filesystem activity and theme changes.
+        calculator_start = gui.serial_offset(serial)
+        click((54, height - 20))
+        wait_after("GUI|START_MENU|OPEN|PASS", calculator_start)
+        menu_y = height - 40 - (14 + 8 * 30)
+        click((54, menu_y + 6 + 1 * 30 + 14))
+        calculator_text = wait_after("GUI|APP|OPENED|0000000000000105", calculator_start)
+        calculator_bounds = gui.app_bounds_from_serial(calculator_text, 0x105)
+        calc_digit2 = (calculator_bounds[0] + 99, calculator_bounds[1] + 92)
+        calc_digit3 = (calculator_bounds[0] + 159, calculator_bounds[1] + 92)
+        calc_add = (calculator_bounds[0] + 159, calculator_bounds[1] + 156)
+        calc_equals = (calculator_bounds[0] + 219, calculator_bounds[1] + 156)
+        click(calc_digit2)
+        click(calc_add)
+        click(calc_digit3)
+        click(calc_equals)
+        calculator_signals = gui.app_signals(serial.read_text(encoding="utf-8", errors="replace"))
+        if (0x105, 3, 11, 5) not in calculator_signals:
+            raise RuntimeError(f"Calculator did not produce 2 + 3 = 5: {calculator_signals}")
+        take("calculator-result")
+        calc_close = (calculator_bounds[0] + calculator_bounds[2] - 14, calculator_bounds[1] + 12)
+        calc_close_offset = gui.serial_offset(serial)
+        click(calc_close)
+        wait_after("GUI|WINDOW|CLOSED|0000000000000105", calc_close_offset)
+
         captures.extend([
             {"scenario": "FAT navigation, two independent documents and document scrolling", "pass": True},
             {"scenario": "unsupported binary rejection and 20-entry pagination", "pass": True},
@@ -355,6 +472,9 @@ def main() -> None:
                 "GUI|WINDOW|CLOSED|0000000000000100": 1,
                 "GUI|WINDOW|CLOSED|0000000000000101": 1,
                 "GUI|WINDOW|CLOSED|0000000000000102": 1,
+                "GUI|WINDOW|CLOSED|0000000000000103": 1,
+                "GUI|WINDOW|CLOSED|0000000000000104": 1,
+                "GUI|WINDOW|CLOSED|0000000000000105": 1,
             },
         )
         result = {
