@@ -1,18 +1,23 @@
 {
+  "boot_image": {
+    "bytes": 12026880,
+    "path": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-boot-diagnostics\\acceptance-build\\artifacts\\m01-bios.img",
+    "sha256": "8d7adb3dc25dca8b7997a0480418f93480e4be340db7e1ee73140eabd77ded0f"
+  },
   "build": {
-    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-build\\artifacts\\m01-bios.img",
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-boot-diagnostics\\acceptance-build\\artifacts\\m01-bios.img",
     "artifact_bytes": 12026880,
-    "artifact_sha256": "397fb9f374224f8f414e3168433cb36e6e69ed7950b5f6f5ea20f397a7ae3bd1",
+    "artifact_sha256": "8d7adb3dc25dca8b7997a0480418f93480e4be340db7e1ee73140eabd77ded0f",
     "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
     "exit_code": 0,
-    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-build\\artifacts\\kernel.elf",
-    "kernel_elf_sha256": "cacc68aefcd7d278a939c37e7409c7beb79cd702394254cfa8b7d4a86fb42ae4",
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-boot-diagnostics\\acceptance-build\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "5d07e44e5e4b69ed608c8ed50ec82d892df3ac070997661735d2fd0355e36f2b",
     "mode": "gui",
     "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
     "schema": "protoos-gui-build-v1",
-    "source_sha": "fa7582653459898ea2190e03349f69253785657c",
+    "source_sha": "76c414963419c5fb12ddbe69c268ca69570775ed",
     "target": "x86_64-unknown-none",
-    "timestamp_utc": "2026-11-29T16:22:58.538720+00:00"
+    "timestamp_utc": "2026-11-29T19:55:38.934431+00:00"
   },
   "fixture": {
     "document": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-fixtures\\payloads\\LARGE.TXT",
@@ -20,31 +25,239 @@
     "document_sha256": "ac32dd6e27e37a6c0861ffd17f13f0801c96e22f60b67ff45c858687d8906eba",
     "image": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-fixtures\\gui07-fat16.img",
     "image_bytes": 8388608,
-    "image_sha256": "c3280426d48a5848f6f8280c8800923cb03796f15f45edb8c4a5d1c90f6c442a"
+    "image_sha256": "232c4291d86f91b55d6acbee46b5dc105fb442d89438233efd9c628f89217746"
   },
   "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
-  "result": "FAIL",
+  "result": "PASS",
   "scenarios": [
     {
-      "error": "TimeoutError(\"timed out waiting for serial marker 'GUI|INPUT|IRQ|READY|PASS'\")",
-      "failure_records": [
-        "scenario-a-double-click\\boot-failure.json"
+      "document_open_marker_count": 2,
+      "harness_terminated_interactive_guest": true,
+      "pass": true,
+      "qemu_command": [
+        "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-vga",
+        "std",
+        "-monitor",
+        "none",
+        "-qmp",
+        "tcp:127.0.0.1:55340,server=on,wait=off",
+        "-serial",
+        "file:C:/Users/Geo/AppData/Local/ProtoOS/gui07r-boot-diagnostics/final-76c4149/scenario-a-double-click/serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-snapshot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:/Users/Geo/AppData/Local/ProtoOS/gui07r-boot-diagnostics/acceptance-build/artifacts/m01-bios.img,if=ide"
       ],
-      "pass": false,
+      "qemu_process_exit_code": 1,
       "scenario": "double-click timing and immediate keyboard activation",
-      "stage": "QEMU boot or scenario execution"
+      "screenshots": {
+        "first-click-selected": {
+          "height": 720,
+          "path": "scenario-a-first-click-selected.png",
+          "sha256": "d65413fa900b890816c7902f01e193fb0f72fe8d8fa264dc19441a36a2e78c9f",
+          "width": 1280
+        },
+        "keyboard-enter-opened": {
+          "height": 720,
+          "path": "scenario-a-keyboard-enter-opened.png",
+          "sha256": "21c3ed5719a76572538e675bd0a98651cc3a49200aabaf5be6df2a651518e765",
+          "width": 1280
+        },
+        "late-second-click-still-selected": {
+          "height": 720,
+          "path": "scenario-a-late-second-click.png",
+          "sha256": "d65413fa900b890816c7902f01e193fb0f72fe8d8fa264dc19441a36a2e78c9f",
+          "width": 1280
+        },
+        "valid-double-click-opened": {
+          "height": 720,
+          "path": "scenario-a-double-click-opened.png",
+          "sha256": "21c3ed5719a76572538e675bd0a98651cc3a49200aabaf5be6df2a651518e765",
+          "width": 1280
+        }
+      },
+      "selection_marker_count": 3,
+      "serial_sha256": "5436337a810b448537ba36bb0918997a4587842d2bb24252bf06c9e8392ed39d",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "termination_timeout": false
     },
     {
-      "error": "TimeoutError(\"timed out waiting for serial marker 'GUI|INPUT|IRQ|READY|PASS'\")",
-      "failure_records": [
-        "scenario-a-double-click\\boot-failure.json",
-        "scenario-b-bidirectional-streaming\\boot-failure.json"
+      "harness_terminated_interactive_guest": true,
+      "initial_chunk": {
+        "bytes": 4096,
+        "fnv64": "0218670edbbe36f9",
+        "offset": 0
+      },
+      "large_viewer_window": "0000000000000101",
+      "pass": true,
+      "qemu_command": [
+        "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-vga",
+        "std",
+        "-monitor",
+        "none",
+        "-qmp",
+        "tcp:127.0.0.1:59906,server=on,wait=off",
+        "-serial",
+        "file:C:/Users/Geo/AppData/Local/ProtoOS/gui07r-boot-diagnostics/final-76c4149/scenario-b-bidirectional-streaming/serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-snapshot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:/Users/Geo/AppData/Local/ProtoOS/gui07r-boot-diagnostics/acceptance-build/artifacts/m01-bios.img,if=ide"
       ],
-      "pass": false,
+      "qemu_process_exit_code": 1,
       "scenario": "bidirectional FAT document streaming",
-      "stage": "QEMU boot or scenario execution"
+      "screenshots": {
+        "back-to-chunk-1": {
+          "height": 720,
+          "path": "scenario-b-back-to-chunk-1.png",
+          "sha256": "9245c33ebc0a46a12e797f842198899d89b14d3d79aa8658391b196aa09258b8",
+          "width": 1280
+        },
+        "back-to-chunk-2": {
+          "height": 720,
+          "path": "scenario-b-back-to-chunk-2.png",
+          "sha256": "8490525d430685a8072784edf3152557af0dcea634592bf5d880ee8b45b2228f",
+          "width": 1280
+        },
+        "chunk-1": {
+          "height": 720,
+          "path": "scenario-b-chunk-1.png",
+          "sha256": "6b4e8f9a8e715e69d0098fa409636e76bedb3ecc5853ed47e19ce026566fd77a",
+          "width": 1280
+        },
+        "chunk-2": {
+          "height": 720,
+          "path": "scenario-b-chunk-2.png",
+          "sha256": "7297d17833c718887d81b023efc70d22c2a6bc3987c10974d01032e504a25e45",
+          "width": 1280
+        },
+        "chunk-3": {
+          "height": 720,
+          "path": "scenario-b-chunk-3.png",
+          "sha256": "6c4701a2d8221ceb256f17329521190f410a53d2ed476b178380fc5ec022ed82",
+          "width": 1280
+        },
+        "forward-again": {
+          "height": 720,
+          "path": "scenario-b-forward-again.png",
+          "sha256": "8490525d430685a8072784edf3152557af0dcea634592bf5d880ee8b45b2228f",
+          "width": 1280
+        },
+        "second-viewer-independent": {
+          "height": 720,
+          "path": "scenario-b-second-viewer-independent.png",
+          "sha256": "1448b8c9036b4c126219dbdf1a97670e4288fe4264fe534ed690ded47a29854e",
+          "width": 1280
+        }
+      },
+      "second_viewer_readme_sha256": "483b24c4d530cf29e28af7e18f6fc3f3a3a24acc4d43b3babb196a3d950b60cd",
+      "second_viewer_window": "0000000000000103",
+      "serial_sha256": "98136d041ad70e4c38ac2beeedbb42930091411de0614ce5b02b6795c509dc88",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "termination_timeout": false,
+      "transitions": [
+        {
+          "bytes": 4094,
+          "direction": "FORWARD",
+          "fnv64": "2baa3d089d868710",
+          "offset": 4096,
+          "screen": "scenario-b-chunk-2",
+          "source_sha256": "5910dcb94fbca2fc8204399d974023fc7561bfdfdb872d5ede16ff124eb1322c",
+          "window_id": "0000000000000101"
+        },
+        {
+          "bytes": 4096,
+          "direction": "FORWARD",
+          "fnv64": "dca9b370c3ff98a8",
+          "offset": 8190,
+          "screen": "scenario-b-chunk-3",
+          "source_sha256": "7ef51b4c51b61eba46424704f94012b498327c946c1c275e08f6607c38f067af",
+          "window_id": "0000000000000101"
+        },
+        {
+          "bytes": 4096,
+          "direction": "BACKWARD",
+          "fnv64": "85512fc09a0b44e2",
+          "offset": 4094,
+          "screen": "scenario-b-back-to-chunk-2",
+          "source_sha256": "28691ccf219a8cdbb3dd3b6fd0db892ba7a84aa9afb6190a494f57f364a09e91",
+          "window_id": "0000000000000101"
+        },
+        {
+          "bytes": 4094,
+          "direction": "BACKWARD",
+          "fnv64": "ed3751f27a03ebff",
+          "offset": 0,
+          "screen": "scenario-b-back-to-chunk-1",
+          "source_sha256": "fac1cd6d4ad96a45c51fe933d905e65458d325a3d83c6fb802f0d1939c50adc8",
+          "window_id": "0000000000000101"
+        },
+        {
+          "bytes": 4096,
+          "direction": "FORWARD",
+          "fnv64": "85512fc09a0b44e2",
+          "offset": 4094,
+          "screen": "scenario-b-forward-again",
+          "source_sha256": "28691ccf219a8cdbb3dd3b6fd0db892ba7a84aa9afb6190a494f57f364a09e91",
+          "window_id": "0000000000000101"
+        }
+      ],
+      "visited_ranges": [
+        [
+          0,
+          4096
+        ],
+        [
+          4096,
+          4094
+        ],
+        [
+          8190,
+          4096
+        ],
+        [
+          4094,
+          4096
+        ]
+      ]
     }
   ],
   "schema": "protoos-gui07r-qemu-v1",
-  "source_sha": "fa7582653459898ea2190e03349f69253785657c"
+  "source_sha": "76c414963419c5fb12ddbe69c268ca69570775ed"
 }

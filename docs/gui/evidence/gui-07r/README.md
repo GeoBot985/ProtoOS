@@ -1,12 +1,12 @@
-# GUI-07R evidence
+# GUI-07R final evidence
 
-Correction source commit: `fa7582653459898ea2190e03349f69253785657c`.
-Prior GUI-07 positive acceptance remains attributed to `7eedb1731cff0867884b9f6167100f7802ea9995`.
+Final tested executable source: `76c414963419c5fb12ddbe69c268ca69570775ed`.
+Private review branch: `codex/gui-07-file-explorer`, PR #27. `main` is unchanged.
 
-The host suite and native GUI kernel build passed. The required double-click and streaming scenarios were both launched with the deterministic 8 MiB FAT16 image, but QEMU timed out before kernel serial initialization. No GUI interactions were executed. The per-scenario JSON records the complete QEMU argument vector, the 45-second timeout, harness process exit status, and serial/stdout/stderr hashes. The QEMU process exit code 1 is from harness termination; it is not a guest exit status.
+Both requested native Windows/QEMU 11.1 scenarios passed on the same source and built BIOS image. Scenario A verified click selection, rejection of a late second click, one valid double-click open, and one immediate keyboard Enter open. Scenario B verified five forward/backward transitions against source bytes and independently opened a second viewer. Exact results, QEMU command arrays, toolchain provenance, fixture/image hashes, guest serial output and screenshot hashes are recorded in `result.json` and `SHA256SUMS.txt`.
 
-`diagnostic-probe/` contains the screen capture and QMP/CPU evidence. QEMU remained in BIOS real mode at “loading kernel…”; the same installed QEMU also stalled on a previously successful GUI-07 image. This is a pre-kernel startup blocker, not a GUI-07R PASS.
+The original BIOS stall was a harness defect: the verifier supplied the FAT16 data fixture as BIOS boot media instead of the bootable build artifact. The verifier now SHA-checks and boots `m01-bios.img`. A separate reproduced backward-read `OUT_OF_RANGE` at the 4,094-byte first-chunk boundary was corrected by bounding the read slice to its requested end offset. Earlier failed runs are retained under `failed-attempts/`; `diagnostic-probe/` records the earlier misleading pre-kernel probe.
 
-`fixture/LARGE.TXT` and `fixture/manifest.json` are the exact deterministic large-document source and generated FAT image manifest. The 8 MiB image itself stays in the external fixture cache; `verify_gui07r_qemu.py` regenerates it using the pinned available FAT tools.
+The 8 MiB FAT image is generated outside the tracked project tree. The specimen source and manifest are included under `fixture/`. No QEMU or OS build artifacts are committed; their hashes and build provenance are recorded.
 
-Full regression suites explicitly excluded by GUI-07R were not rerun. GitHub Actions were not run. See `../GUI-07-IMPLEMENTATION-REPORT.md` for findings and limitations.
+Only focused verifier tests, the native GUI build and the two GUI-07R scenarios were run. The S-01, M-01–M-04, full GUI-07, Retro and DISP-01 regression matrices and GitHub Actions were not rerun. See `../GUI-07-IMPLEMENTATION-REPORT.md` for the complete diagnosis, limitations and verification report.

@@ -1,0 +1,1 @@
+Failed native attempt at source a613a06: scenario A's whole-log assertion counted the earlier mouse open; scenario B demonstrated the backward-to-first-chunk OUT_OF_RANGE defect. This is preserved diagnostic evidence; the final result at source 76c4149 supersedes it.

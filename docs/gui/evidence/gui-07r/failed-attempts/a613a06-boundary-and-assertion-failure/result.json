@@ -1,0 +1,50 @@
+{
+  "boot_image": {
+    "bytes": 12026880,
+    "path": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-boot-diagnostics\\acceptance-build\\artifacts\\m01-bios.img",
+    "sha256": "b71250beb731e42aa9e555717f0a684295525327e5c0305731d62e75934a958b"
+  },
+  "build": {
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-boot-diagnostics\\acceptance-build\\artifacts\\m01-bios.img",
+    "artifact_bytes": 12026880,
+    "artifact_sha256": "b71250beb731e42aa9e555717f0a684295525327e5c0305731d62e75934a958b",
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-boot-diagnostics\\acceptance-build\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "e2ebe0f4cbf20d56b87461388a84510ff6c0a40d8788b5e9c644163f009b6cd8",
+    "mode": "gui",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui-build-v1",
+    "source_sha": "a613a06f458791bdaf4633283651429b4b56fae0",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-11-29T19:45:38.268614+00:00"
+  },
+  "fixture": {
+    "document": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-fixtures\\payloads\\LARGE.TXT",
+    "document_bytes": 20200,
+    "document_sha256": "ac32dd6e27e37a6c0861ffd17f13f0801c96e22f60b67ff45c858687d8906eba",
+    "image": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07r-fixtures\\gui07-fat16.img",
+    "image_bytes": 8388608,
+    "image_sha256": "0816e7d717ff1671021b41f2c05ab495cba422c65f24a235643b446747919243"
+  },
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "result": "FAIL",
+  "scenarios": [
+    {
+      "error": "RuntimeError('keyboard Enter did not immediately open exactly one selected item')",
+      "failure_records": [],
+      "pass": false,
+      "scenario": "double-click timing and immediate keyboard activation",
+      "stage": "QEMU boot or scenario execution"
+    },
+    {
+      "error": "TimeoutError('no backward chunk response after bounded key input')",
+      "failure_records": [],
+      "pass": false,
+      "scenario": "bidirectional FAT document streaming",
+      "stage": "QEMU boot or scenario execution"
+    }
+  ],
+  "schema": "protoos-gui07r-qemu-v1",
+  "source_sha": "a613a06f458791bdaf4633283651429b4b56fae0"
+}
