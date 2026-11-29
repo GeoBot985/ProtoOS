@@ -22,7 +22,7 @@ os.environ["GUI07_EVIDENCE_DIR"] = str(EVIDENCE)
 os.environ["GUI07_LARGE_EVIDENCE_DIR"] = str(EVIDENCE)
 os.environ["GUI07_LARGE_DOCUMENT_SOURCE"] = str(FIXTURES / "payloads/LARGE.TXT")
 
-import verify_gui07_qemu as gui  # noqa: E402
+import verify_gui_qemu as gui  # noqa: E402
 import verify_gui07_large_document as legacy  # noqa: E402
 from protoos_native_toolchain import qemu_path, verify_qemu_version  # noqa: E402
 
