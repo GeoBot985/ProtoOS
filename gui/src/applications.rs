@@ -3,6 +3,7 @@
 use crate::{
     app::{Action, AppError, Application, draw_button},
     event::{Event, Key},
+    file_explorer::{DocumentViewer, Explorer},
     geometry::{Point, Rect},
     renderer::Surface,
     runtime::{ApplicationFailure, ApplicationOutcome, ApplicationSignal, RuntimeApplication},
@@ -18,8 +19,10 @@ pub struct ApplicationDefinition {
     pub menu_label: &'static str,
 }
 pub const NOTES_VIEWER_APP_ID: u16 = 7;
+pub const FILE_EXPLORER_APP_ID: u16 = 8;
+pub const DOCUMENT_VIEWER_APP_ID: u16 = 9;
 
-pub const BUILTIN_APPLICATIONS: [ApplicationDefinition; 7] = [
+pub const BUILTIN_APPLICATIONS: [ApplicationDefinition; 8] = [
     ApplicationDefinition {
         id: 1,
         identity: "org.protoos.welcome",
@@ -62,13 +65,27 @@ pub const BUILTIN_APPLICATIONS: [ApplicationDefinition; 7] = [
         title: "ProtoOS Notes Viewer",
         menu_label: "Notes Viewer",
     },
+    ApplicationDefinition {
+        id: FILE_EXPLORER_APP_ID,
+        identity: "org.protoos.file-explorer-experiment",
+        title: "File Explorer",
+        menu_label: "File Explorer",
+    },
 ];
+
+const DOCUMENT_VIEWER_DEFINITION: ApplicationDefinition = ApplicationDefinition {
+    id: DOCUMENT_VIEWER_APP_ID,
+    identity: "org.protoos.readonly-document-experiment",
+    title: "Document Viewer",
+    menu_label: "Document Viewer",
+};
 
 pub fn definition(id: u16) -> Option<ApplicationDefinition> {
     BUILTIN_APPLICATIONS
         .iter()
         .copied()
         .find(|app| app.id == id)
+        .or_else(|| (id == DOCUMENT_VIEWER_APP_ID).then_some(DOCUMENT_VIEWER_DEFINITION))
 }
 
 /// Small bounded editor model kept outside desktop/window-management logic.
@@ -261,6 +278,8 @@ pub enum NativeApplication {
     Calculator(CalculatorInstance),
     Editor(EditorInstance),
     Notes(NotesViewerInstance),
+    FileExplorer(Explorer),
+    DocumentViewer(DocumentViewer),
 }
 
 const NOTES: [(&str, &str); 4] = [
@@ -756,6 +775,8 @@ impl RuntimeApplication for NativeApplication {
             Self::Calculator(calculator) => calculator.handle_event(event, theme),
             Self::Editor(editor) => editor.handle_event(event, theme),
             Self::Notes(notes) => notes.handle_event(event, theme),
+            Self::FileExplorer(explorer) => explorer.handle_event(event, theme),
+            Self::DocumentViewer(viewer) => viewer.handle_event(event),
         };
         if outcome.close_requested {
             outcome.action = Some(Action::CloseRequested);
@@ -769,6 +790,8 @@ impl RuntimeApplication for NativeApplication {
             Self::Calculator(calculator) => calculator.bounds = bounds,
             Self::Editor(editor) => editor.bounds = bounds,
             Self::Notes(notes) => notes.bounds = bounds,
+            Self::FileExplorer(explorer) => explorer.set_bounds(bounds),
+            Self::DocumentViewer(viewer) => viewer.set_bounds(bounds),
         }
     }
 
@@ -778,6 +801,8 @@ impl RuntimeApplication for NativeApplication {
             Self::Calculator(calculator) => calculator.render(surface, bounds, theme),
             Self::Editor(editor) => editor.render(surface, bounds, theme),
             Self::Notes(notes) => notes.render(surface, bounds, theme),
+            Self::FileExplorer(explorer) => explorer.render(surface, bounds, theme),
+            Self::DocumentViewer(viewer) => viewer.render(surface, bounds, theme),
         }
     }
 
@@ -787,6 +812,8 @@ impl RuntimeApplication for NativeApplication {
             Self::Calculator(calculator) => calculator.bounds,
             Self::Editor(editor) => editor.bounds,
             Self::Notes(notes) => notes.bounds,
+            Self::FileExplorer(explorer) => explorer.bounds(),
+            Self::DocumentViewer(viewer) => viewer.bounds(),
         }
     }
 }
@@ -807,6 +834,14 @@ pub fn create_editor_instance() -> Result<NativeApplication, ApplicationFailure>
 
 pub fn create_notes_instance() -> Result<NativeApplication, ApplicationFailure> {
     Ok(NativeApplication::Notes(NotesViewerInstance::new()))
+}
+
+pub fn create_file_explorer_instance() -> Result<NativeApplication, ApplicationFailure> {
+    Ok(NativeApplication::FileExplorer(Explorer::new()))
+}
+
+pub fn create_document_viewer_instance() -> Result<NativeApplication, ApplicationFailure> {
+    Ok(NativeApplication::DocumentViewer(DocumentViewer::new()))
 }
 
 fn calculator_controls(bounds: Rect, theme: Theme) -> [(u8, Rect); 13] {

@@ -10,6 +10,7 @@ pub mod damage;
 pub mod desktop;
 pub mod dialog;
 pub mod event;
+pub mod file_explorer;
 pub mod geometry;
 pub mod icon;
 pub mod input;

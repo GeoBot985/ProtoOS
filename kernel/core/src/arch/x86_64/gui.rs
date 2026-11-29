@@ -99,7 +99,7 @@ pub fn capture_framebuffer(start: u64, info: FrameBufferInfo) {
     }
 }
 
-pub fn run(_kernel_root: u64) -> ! {
+pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
     crate::serial::line("GUI|START");
     let Some((start, info)) = (unsafe { core::ptr::addr_of!(FRAMEBUFFER).read_volatile() }) else {
         fail("FRAMEBUFFER_MISSING")
@@ -173,10 +173,15 @@ pub fn run(_kernel_root: u64) -> ! {
         PixelFormat::Bgr888 => "BGR888",
         PixelFormat::Xrgb8888 => "XRGB8888",
     };
-    let mut desktop = InteractiveDesktop::new_with_display(screen, DisplayMetadata {
-        width: info.width as u32, height: info.height as u32,
-        stride_bytes: stride_bytes as u32, pixel_format,
-    });
+    let mut desktop = InteractiveDesktop::new_with_display(
+        screen,
+        DisplayMetadata {
+            width: info.width as u32,
+            height: info.height as u32,
+            stride_bytes: stride_bytes as u32,
+            pixel_format,
+        },
+    );
     desktop.set_task_active(true);
     let mut decoder = Ps2Decoder::new(screen);
     let initial_pointer = decoder.pointer();
@@ -210,6 +215,14 @@ pub fn run(_kernel_root: u64) -> ! {
         core::mem::size_of::<InteractiveDesktop>() as u64,
     );
     crate::serial::hex(
+        "GUI|MEMORY|EXPLORER_INSTANCE_BYTES|",
+        core::mem::size_of::<protoos_gui::file_explorer::Explorer>() as u64,
+    );
+    crate::serial::hex(
+        "GUI|MEMORY|DOCUMENT_VIEWER_INSTANCE_BYTES|",
+        core::mem::size_of::<protoos_gui::file_explorer::DocumentViewer>() as u64,
+    );
+    crate::serial::hex(
         "GUI|MEMORY|IRQ_QUEUE_BYTES|",
         core::mem::size_of::<InterruptQueue<IRQ_QUEUE_CAPACITY>>() as u64,
     );
@@ -231,7 +244,7 @@ pub fn run(_kernel_root: u64) -> ! {
             INPUT.discard_pending();
             unsafe { asm!("sti", options(nomem, nostack)) };
             for event in decoder.reset().events.into_iter().flatten() {
-                handle_event(event, &mut desktop, &mut surface);
+                handle_event(event, &mut desktop, &mut surface, ramdisk_len);
             }
             crate::serial::hex(
                 "GUI|INPUT|QUEUE_OVERFLOW_RECOVERED|",
@@ -255,7 +268,7 @@ pub fn run(_kernel_root: u64) -> ! {
                 if !DISPATCH_SEEN.swap(true, Ordering::AcqRel) {
                     crate::serial::line("GUI|EVENT|DISPATCHED|PASS");
                 }
-                handle_event(event, &mut desktop, &mut surface);
+                handle_event(event, &mut desktop, &mut surface, ramdisk_len);
             }
         }
 
@@ -288,9 +301,38 @@ pub fn run(_kernel_root: u64) -> ! {
     }
 }
 
-fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Surface<'_>) {
+fn handle_event(
+    event: Event,
+    desktop: &mut InteractiveDesktop,
+    surface: &mut Surface<'_>,
+    ramdisk_len: u64,
+) {
     let notice = desktop.handle(event);
-    if desktop.double_click_pending() { unmask_timer_irq(); }
+    if let Some(DesktopNotice::ApplicationSignal {
+        window,
+        application: 8,
+        code,
+        value,
+    }) = notice
+    {
+        service_file_explorer(desktop, window, code, value, ramdisk_len);
+    } else if let Some(DesktopNotice::AppOpened(window)) = notice {
+        if let Some(request) =
+            desktop.file_explorer_request(window, protoos_gui::file_explorer::SIGNAL_REFRESH, 0)
+        {
+            service_file_explorer(
+                desktop,
+                window,
+                protoos_gui::file_explorer::SIGNAL_REFRESH,
+                0,
+                ramdisk_len,
+            );
+            let _ = request;
+        }
+    }
+    if desktop.double_click_pending() {
+        unmask_timer_irq();
+    }
     if desktop.compose(surface) {
         match notice {
             Some(DesktopNotice::WindowMoved(id)) => {
@@ -351,13 +393,19 @@ fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Su
                 crate::serial::line("GUI|DIALOG|OPEN|PASS");
                 match desktop.modal_dialog().map(|dialog| dialog.title) {
                     Some("About ProtoOS") => crate::serial::line("GUI|DIALOG|ABOUT|PASS"),
-                    Some("Display Information") => crate::serial::line("GUI|DIALOG|DISPLAY_INFO|PASS"),
+                    Some("Display Information") => {
+                        crate::serial::line("GUI|DIALOG|DISPLAY_INFO|PASS")
+                    }
                     Some("Confirm Action") => crate::serial::line("GUI|DIALOG|CONFIRMATION|PASS"),
                     _ => {}
                 }
             }
-            Some(DesktopNotice::DialogClosed(result)) => crate::serial::hex("GUI|DIALOG|CLOSED|", result as u64),
-            Some(DesktopNotice::DesktopRefreshed) => crate::serial::line("GUI|DESKTOP|REFRESHED|PASS"),
+            Some(DesktopNotice::DialogClosed(result)) => {
+                crate::serial::hex("GUI|DIALOG|CLOSED|", result as u64)
+            }
+            Some(DesktopNotice::DesktopRefreshed) => {
+                crate::serial::line("GUI|DESKTOP|REFRESHED|PASS")
+            }
             Some(DesktopNotice::AppOpened(id)) => {
                 crate::serial::hex("GUI|APP|OPENED|", id.0 as u64);
                 if let Some(window) = desktop.windows().find(|window| window.id == id) {
@@ -390,6 +438,80 @@ fn handle_event(event: Event, desktop: &mut InteractiveDesktop, surface: &mut Su
                 }
             }
             _ => {}
+        }
+    }
+}
+
+fn service_file_explorer(
+    desktop: &mut InteractiveDesktop,
+    window: protoos_gui::window::WindowId,
+    code: u16,
+    value: u64,
+    ramdisk_len: u64,
+) {
+    use protoos_gui::file_explorer::FsAction;
+    let Some(request) = desktop.file_explorer_request(window, code, value) else {
+        desktop.fail_file_explorer_request(window);
+        crate::serial::line("GUI|FILESYSTEM|REQUEST|REJECTED");
+        return;
+    };
+    let path = &request.path[..request.path_len as usize];
+    if request.action != FsAction::Open {
+        match crate::arch::x86_64::s01_fs::gui_list(ramdisk_len, path, request.page) {
+            Ok(page) => {
+                if desktop.apply_file_explorer_page(window, path, page) {
+                    crate::serial::line("GUI|FILESYSTEM|DIRECTORY|PASS");
+                    crate::serial::text("GUI|FILESYSTEM|PATH|");
+                    crate::serial::line(if path.is_empty() {
+                        "/"
+                    } else {
+                        core::str::from_utf8(path).unwrap_or("?")
+                    });
+                    crate::serial::hex("GUI|FILESYSTEM|DIRECTORY|ENTRIES|", page.total as u64);
+                } else {
+                    desktop.fail_file_explorer_request(window);
+                    crate::serial::line("GUI|FILESYSTEM|DIRECTORY|APPLY_FAILED");
+                }
+            }
+            Err(error) => {
+                desktop.fail_file_explorer_request(window);
+                crate::serial::line("GUI|FILESYSTEM|DIRECTORY|REJECTED");
+                crate::serial::line(error.code());
+            }
+        }
+        return;
+    }
+    let filename = path.rsplit(|byte| *byte == b'/').next().unwrap_or(path);
+    if filename.len() < 4 || !filename[filename.len() - 4..].eq_ignore_ascii_case(b".TXT") {
+        desktop.fail_file_explorer_request(window);
+        crate::serial::line("GUI|FILESYSTEM|DOCUMENT|UNSUPPORTED_TYPE");
+        return;
+    }
+    let mut text = [0u8; protoos_gui::file_explorer::DOCUMENT_CAPACITY];
+    match crate::arch::x86_64::s01_fs::gui_read_file(ramdisk_len, path, &mut text) {
+        Ok(length) => {
+            let name = core::str::from_utf8(filename).unwrap_or("Document");
+            let hash = text[..length]
+                .iter()
+                .fold(0xcbf2_9ce4_8422_2325u64, |hash, byte| {
+                    (hash ^ *byte as u64).wrapping_mul(0x0000_0100_0000_01b3)
+                });
+            if desktop
+                .open_readonly_document(name, &text[..length])
+                .is_some()
+            {
+                crate::serial::line("GUI|FILESYSTEM|DOCUMENT|OPENED|PASS");
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|BYTES|", length as u64);
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|FNV64|", hash);
+            } else {
+                desktop.fail_file_explorer_request(window);
+                crate::serial::line("GUI|FILESYSTEM|DOCUMENT|REJECTED");
+            }
+        }
+        Err(error) => {
+            desktop.fail_file_explorer_request(window);
+            crate::serial::line("GUI|FILESYSTEM|DOCUMENT|READ_FAILED");
+            crate::serial::line(error.code());
         }
     }
 }

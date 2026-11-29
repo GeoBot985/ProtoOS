@@ -56,7 +56,7 @@ def main() -> None:
         env["PROTOOS_GUI"] = "1"
     else:
         env.pop("PROTOOS_GUI", None)
-    if not args.mode.startswith("s01"):
+    if not args.mode.startswith("s01") and args.mode != "gui":
         # Do not inherit a previous S-01 fixture's image into an unrelated boot.
         env.pop("S01_RAMDISK_PATH", None)
     rustc = subprocess.check_output(["rustc", "--version", "--verbose"], text=True, cwd=ROOT).strip()

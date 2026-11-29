@@ -396,6 +396,10 @@ impl<S: RuntimeApplication, const D: usize, const I: usize, const Q: usize>
         Ok(&self.instance(id)?.application)
     }
 
+    pub(crate) fn application_mut(&mut self, id: InstanceId) -> Result<&mut S, RuntimeError> {
+        Ok(&mut self.instance_mut(id)?.application)
+    }
+
     pub fn set_content_bounds(&mut self, id: InstanceId, bounds: Rect) -> Result<(), RuntimeError> {
         self.instance_mut(id)?
             .application

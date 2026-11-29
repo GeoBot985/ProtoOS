@@ -2,7 +2,7 @@
 
 use crate::geometry::{Point, Rect};
 
-pub const ICON_CAPACITY: usize = 5;
+pub const ICON_CAPACITY: usize = 6;
 pub const ICON_ROW_HEIGHT: u32 = 78;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,6 +11,7 @@ pub enum DesktopIcon {
     Calculator,
     TextEditor,
     NotesViewer,
+    FileExplorer,
     About,
 }
 impl DesktopIcon {
@@ -19,6 +20,7 @@ impl DesktopIcon {
         Self::Calculator,
         Self::TextEditor,
         Self::NotesViewer,
+        Self::FileExplorer,
         Self::About,
     ];
     pub const fn label(self) -> &'static str {
@@ -27,6 +29,7 @@ impl DesktopIcon {
             Self::Calculator => "Calculator",
             Self::TextEditor => "Text Editor",
             Self::NotesViewer => "Notes Viewer",
+            Self::FileExplorer => "File Explorer",
             Self::About => "About ProtoOS",
         }
     }
@@ -36,6 +39,7 @@ impl DesktopIcon {
             Self::Calculator => Some(3),
             Self::TextEditor => Some(4),
             Self::NotesViewer => Some(7),
+            Self::FileExplorer => Some(8),
             Self::About => None,
         }
     }
@@ -45,9 +49,10 @@ impl DesktopIcon {
             Self::Calculator => 1,
             Self::TextEditor => 2,
             Self::NotesViewer => 3,
-            Self::About => 4,
+            Self::FileExplorer => 4,
+            Self::About => 5,
         };
-        if screen.height.saturating_sub(40) >= ICON_ROW_HEIGHT * 5 + 24 {
+        if screen.height.saturating_sub(40) >= ICON_ROW_HEIGHT * ICON_CAPACITY as u32 + 24 {
             let x = screen
                 .x
                 .saturating_add(screen.width.saturating_sub(110) as i32);
@@ -79,7 +84,8 @@ impl DesktopIcon {
             Self::Calculator => 1,
             Self::TextEditor => 2,
             Self::NotesViewer => 3,
-            Self::About => 4,
+            Self::FileExplorer => 4,
+            Self::About => 5,
         }
     }
     pub const fn from_index(index: usize) -> Option<Self> {
@@ -88,7 +94,8 @@ impl DesktopIcon {
             1 => Some(Self::Calculator),
             2 => Some(Self::TextEditor),
             3 => Some(Self::NotesViewer),
-            4 => Some(Self::About),
+            4 => Some(Self::FileExplorer),
+            5 => Some(Self::About),
             _ => None,
         }
     }

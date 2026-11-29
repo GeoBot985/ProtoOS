@@ -2,7 +2,8 @@ use crate::{
     app::{draw_button, draw_window_frame},
     applications::{
         NativeApplication, create_calculator_instance, create_counter_instance,
-        create_editor_instance, create_notes_instance, definition,
+        create_document_viewer_instance, create_editor_instance, create_file_explorer_instance,
+        create_notes_instance, definition,
     },
     dialog::{Dialog, DialogKind, DialogResult, DialogSlot},
     event::{Event, Key},
@@ -137,7 +138,7 @@ pub struct InteractiveDesktop {
     left_down: bool,
     focus_slot: u8,
     runtime:
-        ApplicationRuntime<NativeApplication, 4, APP_INSTANCE_CAPACITY, APP_EVENT_QUEUE_CAPACITY>,
+        ApplicationRuntime<NativeApplication, 6, APP_INSTANCE_CAPACITY, APP_EVENT_QUEUE_CAPACITY>,
     next_app_window_id: u32,
     task_progress: u8,
     task_active: bool,
@@ -186,6 +187,8 @@ impl InteractiveDesktop {
             (CALCULATOR_APP_ID, create_calculator_instance as fn() -> _),
             (EDITOR_APP_ID, create_editor_instance as fn() -> _),
             (7, create_notes_instance as fn() -> _),
+            (8, create_file_explorer_instance as fn() -> _),
+            (9, create_document_viewer_instance as fn() -> _),
         ] {
             runtime
                 .register(RuntimeDefinition::new(
@@ -239,6 +242,73 @@ impl InteractiveDesktop {
     }
     pub fn windows(&self) -> impl Iterator<Item = Window> + '_ {
         self.windows.windows()
+    }
+
+    /// GUI-07 private bridge used by the kernel event loop to perform one
+    /// serialized read-only FAT request for the selected application window.
+    pub fn file_explorer_request(
+        &self,
+        window: WindowId,
+        code: u16,
+        value: u64,
+    ) -> Option<crate::file_explorer::FsRequest> {
+        let instance = self.runtime.instance_for_window(window)?;
+        match self.runtime.application(instance).ok()? {
+            NativeApplication::FileExplorer(explorer) => explorer.request_for(code, value),
+            _ => None,
+        }
+    }
+
+    pub fn apply_file_explorer_page(
+        &mut self,
+        window: WindowId,
+        path: &[u8],
+        page: crate::file_explorer::Page,
+    ) -> bool {
+        let Some(instance) = self.runtime.instance_for_window(window) else {
+            return false;
+        };
+        let Ok(NativeApplication::FileExplorer(explorer)) = self.runtime.application_mut(instance)
+        else {
+            return false;
+        };
+        if !explorer.apply_page(path, page) {
+            return false;
+        }
+        if let Some(window_state) = self.windows.get(window) {
+            self.invalidate(content_bounds(window_state.bounds, Theme::get(self.theme)));
+        }
+        true
+    }
+
+    pub fn fail_file_explorer_request(&mut self, window: WindowId) {
+        let Some(instance) = self.runtime.instance_for_window(window) else {
+            return;
+        };
+        if let Ok(NativeApplication::FileExplorer(explorer)) =
+            self.runtime.application_mut(instance)
+        {
+            explorer.show_error();
+            if let Some(window_state) = self.windows.get(window) {
+                self.invalidate(content_bounds(window_state.bounds, Theme::get(self.theme)));
+            }
+        }
+    }
+
+    pub fn open_readonly_document(&mut self, name: &str, bytes: &[u8]) -> Option<WindowId> {
+        let DesktopNotice::AppOpened(window) = self.launch_application(9) else {
+            return None;
+        };
+        let instance = self.runtime.instance_for_window(window)?;
+        let Ok(NativeApplication::DocumentViewer(viewer)) = self.runtime.application_mut(instance)
+        else {
+            return None;
+        };
+        if !viewer.set_document(name, bytes) {
+            let _ = self.close_window(window);
+            return None;
+        }
+        Some(window)
     }
     pub fn focused(&self) -> Option<WindowId> {
         self.windows.focused()
@@ -565,7 +635,7 @@ impl InteractiveDesktop {
     }
 
     fn open_start_menu(&mut self) {
-        let items: [MenuItem; 7] = core::array::from_fn(|index| {
+        let items: [MenuItem; 8] = core::array::from_fn(|index| {
             crate::applications::BUILTIN_APPLICATIONS
                 .get(index)
                 .map(|app| MenuItem::action(app.menu_label, index as u8))
@@ -895,7 +965,18 @@ impl InteractiveDesktop {
             let _ = self.runtime.close_instance(instance);
             return DesktopNotice::AppLaunchFailed(application_id);
         };
-        let bounds = self.demo_bounds();
+        let bounds = if matches!(application_id, 8 | 9) {
+            let width = (self.screen.width * 7 / 10).clamp(220, 760);
+            let height = (self.screen.height * 7 / 10).clamp(160, 560);
+            Rect::new(
+                self.screen.x + (self.screen.width.saturating_sub(width) / 2) as i32,
+                self.screen.y + (self.screen.height.saturating_sub(height) / 2) as i32,
+                width,
+                height,
+            )
+        } else {
+            self.demo_bounds()
+        };
         if self
             .windows
             .open(window_id, definition.title, bounds)
@@ -1271,7 +1352,7 @@ fn draw_interactive_scene(
     active: bool,
     runtime: &ApplicationRuntime<
         NativeApplication,
-        4,
+        6,
         APP_INSTANCE_CAPACITY,
         APP_EVENT_QUEUE_CAPACITY,
     >,
@@ -1382,6 +1463,7 @@ fn draw_desktop_icon(
         DesktopIcon::Calculator => theme.title_active,
         DesktopIcon::TextEditor => theme.frame,
         DesktopIcon::NotesViewer => theme.title_inactive,
+        DesktopIcon::FileExplorer => theme.focus,
         DesktopIcon::About => theme.button_hover,
     };
     match icon {
@@ -1406,6 +1488,11 @@ fn draw_desktop_icon(
             for line in 0..3 {
                 surface.hline(symbol.x + 5, symbol.y + 7 + line * 6, 16, theme.window);
             }
+        }
+        DesktopIcon::FileExplorer => {
+            surface.fill_rect(symbol, color);
+            surface.stroke_rect(symbol, 1, theme.window);
+            surface.hline(symbol.x + 2, symbol.y + 8, 22, theme.window);
         }
         DesktopIcon::About => {
             surface.fill_rect(symbol, color);
@@ -1665,7 +1752,7 @@ fn draw_managed_window(
     active: bool,
     runtime: &ApplicationRuntime<
         NativeApplication,
-        4,
+        6,
         APP_INSTANCE_CAPACITY,
         APP_EVENT_QUEUE_CAPACITY,
     >,
@@ -1992,6 +2079,56 @@ mod tests {
     use crate::applications::NOTES_VIEWER_APP_ID;
     use crate::renderer::{PixelFormat, Surface};
     use crate::runtime::RuntimeApplication;
+
+    #[test]
+    fn file_explorer_registry_bridge_keeps_instances_independent_and_opens_owned_documents() {
+        let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 800, 600));
+        let first = match desktop.start_menu_action(7) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("File Explorer launch failed: {other:?}"),
+        };
+        let request = desktop
+            .file_explorer_request(first, crate::file_explorer::SIGNAL_REFRESH, 0)
+            .unwrap();
+        assert_eq!(request.path_len, 0);
+        let mut page = crate::file_explorer::Page::EMPTY;
+        page.total = 1;
+        page.push(crate::file_explorer::Entry::from_utf16(&[b'D' as u16], 0, true).unwrap());
+        assert!(desktop.apply_file_explorer_page(first, b"", page));
+        let second = match desktop.launch_application(8) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("second File Explorer launch failed: {other:?}"),
+        };
+        assert!(desktop.apply_file_explorer_page(
+            second,
+            b"OTHER",
+            crate::file_explorer::Page::EMPTY
+        ));
+        let first_app = desktop
+            .runtime
+            .application(desktop.runtime.instance_for_window(first).unwrap())
+            .unwrap();
+        let second_app = desktop
+            .runtime
+            .application(desktop.runtime.instance_for_window(second).unwrap())
+            .unwrap();
+        match first_app {
+            NativeApplication::FileExplorer(app) => assert_eq!(app.current_path(), b""),
+            _ => panic!("first instance type mismatch"),
+        }
+        match second_app {
+            NativeApplication::FileExplorer(app) => assert_eq!(app.current_path(), b"OTHER"),
+            _ => panic!("second instance type mismatch"),
+        }
+        let viewer = desktop
+            .open_readonly_document("actual.txt", b"contents\r\n")
+            .unwrap();
+        let viewer_app = desktop
+            .runtime
+            .application(desktop.runtime.instance_for_window(viewer).unwrap())
+            .unwrap();
+        assert!(matches!(viewer_app, NativeApplication::DocumentViewer(_)));
+    }
 
     #[test]
     fn taskbar_distinguishes_focused_inactive_and_minimized_windows() {

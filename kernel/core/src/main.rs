@@ -820,6 +820,7 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     m02::run(user_contexts, kernel_root, boot_snapshot);
 
     #[cfg(any(
+        feature = "gui",
         feature = "s01-g0",
         feature = "s01",
         feature = "s01-mbr",
@@ -832,6 +833,7 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     }
 
     #[cfg(any(
+        feature = "gui",
         feature = "s01-g0",
         feature = "s01",
         feature = "s01-mbr",
@@ -839,6 +841,18 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
         feature = "s01-mbr-negative"
     ))]
     {
+        #[cfg(feature = "gui")]
+        if paging.ramdisk_len != 0 {
+            arch::x86_64::s01_g0::after_cr3(
+                paging.ramdisk_physical_start,
+                paging.ramdisk_len,
+                boot_snapshot.ramdisk_virtual,
+                physical_offset,
+                user_contexts,
+                kernel_root,
+            );
+        }
+        #[cfg(not(feature = "gui"))]
         arch::x86_64::s01_g0::after_cr3(
             paging.ramdisk_physical_start,
             paging.ramdisk_len,
@@ -849,12 +863,18 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
         );
     }
     #[cfg(any(
+        feature = "gui",
         feature = "s01",
         feature = "s01-mbr",
         feature = "s01-negative",
         feature = "s01-mbr-negative"
     ))]
-    arch::x86_64::s01_fs::run(paging.ramdisk_len);
+    {
+        #[cfg(feature = "gui")]
+        arch::x86_64::s01_fs::run_gui(paging.ramdisk_len);
+        #[cfg(not(feature = "gui"))]
+        arch::x86_64::s01_fs::run(paging.ramdisk_len);
+    }
 
     #[cfg(feature = "m03-standard")]
     arch::x86_64::m03::run(
@@ -926,7 +946,7 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
         serial::line("M01|BOOT|PASS");
     }
     #[cfg(feature = "gui")]
-    arch::x86_64::gui::run(kernel_root);
+    arch::x86_64::gui::run(kernel_root, paging.ramdisk_len);
 
     #[cfg(all(
         not(feature = "gui"),

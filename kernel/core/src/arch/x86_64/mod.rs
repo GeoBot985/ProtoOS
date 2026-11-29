@@ -27,6 +27,7 @@ pub mod r7;
 #[cfg(feature = "r8")]
 pub mod r8;
 #[cfg(any(
+    feature = "gui",
     feature = "s01",
     feature = "s01-mbr",
     feature = "s01-negative",
@@ -34,6 +35,7 @@ pub mod r8;
 ))]
 pub mod s01_fs;
 #[cfg(any(
+    feature = "gui",
     feature = "s01-g0",
     feature = "s01",
     feature = "s01-mbr",
