@@ -1192,15 +1192,34 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # point above them, rather than a coordinate that may target an app.
         context = (850, 300)
         context_refresh_item = (context[0] + 15, context[1] + 21)
+        counter_button = (min(width - 1, icon_counter_bounds[0] + 128),
+                          min(height - 41, icon_counter_bounds[1] + 215))
         context_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, context_origin, context, 820, button="right")
         text = wait_serial_after(serial, "GUI|MENU|OPEN|PASS", context_offset, proc, timeout)
+        # The outside click dismisses the context menu and must not activate
+        # the Counter control underneath. A second independent click must.
+        counter_signals_before_dismissal = len(app_signals(text))
+        buffer = qmp_click_at(sock, buffer, context, counter_button, 821)
+        time.sleep(0.15)
+        text = serial.read_text(encoding="utf-8", errors="replace")
+        if len(app_signals(text)) != counter_signals_before_dismissal:
+            raise RuntimeError("outside menu dismissal leaked a click into the Counter control")
+        counter_signal_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, counter_button, counter_button, 822)
+        text = wait_serial_after(serial, "GUI|APP|COUNTER|VALUE|", counter_signal_offset, proc, timeout)
+        if last_marker_hex(text, "GUI|APP|COUNTER|VALUE|") != 1:
+            raise RuntimeError("Counter did not receive the independent click after menu dismissal")
+
+        context_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, counter_button, context, 823, button="right")
+        text = wait_serial_after(serial, "GUI|MENU|OPEN|PASS", context_offset, proc, timeout)
         menu_refresh_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, context, context_refresh_item, 821)
+        buffer = qmp_click_at(sock, buffer, context, context_refresh_item, 824)
         text = wait_serial_after(serial, "GUI|DESKTOP|REFRESHED|PASS",
                                  menu_refresh_offset, proc, timeout)
         context_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, context_refresh_item, context, 822, button="right")
+        buffer = qmp_click_at(sock, buffer, context_refresh_item, context, 825, button="right")
         text = wait_serial_after(serial, "GUI|MENU|OPEN|PASS", context_offset, proc, timeout)
         for index in range(4):
             request = 826 + index * 2
@@ -1215,8 +1234,6 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_screendump(sock, buffer, confirmation_ppm, 832)
         additional_ppms.append(confirmation_ppm)
         signals_before_modal_input = len(app_signals(text))
-        counter_button = (min(width - 1, icon_counter_bounds[0] + 128),
-                          min(height - 41, icon_counter_bounds[1] + 215))
         buffer = qmp_click_at(sock, buffer, context, counter_button, 833)
         time.sleep(0.15)
         text = serial.read_text(encoding="utf-8", errors="replace")
@@ -1232,7 +1249,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         counter_signal_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, counter_button, counter_button, 840)
         text = wait_serial_after(serial, "GUI|APP|COUNTER|VALUE|", counter_signal_offset, proc, timeout)
-        if last_marker_hex(text, "GUI|APP|COUNTER|VALUE|") != 1:
+        if last_marker_hex(text, "GUI|APP|COUNTER|VALUE|") != 2:
             raise RuntimeError("Counter did not resume after modal dismissal")
 
         # About and Display Information use the same reusable context menu and
@@ -1282,6 +1299,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             "icon_selection_framebuffer_difference_pixels": icon_selection_difference,
             "double_click_launch_application": "Counter 0x10a",
             "secondary_button_context_menu": True,
+            "outside_menu_click_dismissed_without_activating_counter": True,
+            "independent_click_after_menu_dismissal_activated_counter": True,
             "context_menu_keyboard_navigation": True,
             "confirmation_dialog_keyboard_response": "Tab then Enter (No)",
             "modal_owner_pointer_input_blocked": modal_input_blocked,
