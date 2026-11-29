@@ -282,6 +282,7 @@ struct WrappedLines<'a> {
     remaining: &'a str,
     max_chars: usize,
     trailing_empty: bool,
+    after_soft_wrap: bool,
 }
 
 impl<'a> WrappedLines<'a> {
@@ -290,8 +291,13 @@ impl<'a> WrappedLines<'a> {
             remaining: text,
             max_chars,
             trailing_empty: false,
+            after_soft_wrap: false,
         }
     }
+}
+
+fn is_soft_wrap_whitespace(ch: char) -> bool {
+    ch.is_whitespace() && ch != '\n' && ch != '\r'
 }
 
 impl<'a> Iterator for WrappedLines<'a> {
@@ -303,6 +309,19 @@ impl<'a> Iterator for WrappedLines<'a> {
         }
         if self.remaining.is_empty() {
             return core::mem::replace(&mut self.trailing_empty, false).then_some("");
+        }
+
+        // A soft-wrapped segment may have left its hard line terminator at
+        // the start of `remaining`. That terminator ends the preceding
+        // logical line; it must not become a new empty wrapped line.
+        if self.after_soft_wrap {
+            self.after_soft_wrap = false;
+            if let Some(rest) = strip_line_ending(self.remaining) {
+                self.remaining = rest;
+                if rest.is_empty() {
+                    return Some("");
+                }
+            }
         }
         if let Some(rest) = self.remaining.strip_prefix('\n') {
             self.remaining = rest;
@@ -344,36 +363,43 @@ impl<'a> Iterator for WrappedLines<'a> {
             return Some(current);
         }
 
-        // Prefer a whitespace boundary in the visible-width candidate. The
-        // separator is layout, so trim it and following spaces at the wrap.
+        // Prefer a soft whitespace boundary in the visible-width candidate.
+        // Hard line endings are never layout separators and remain in the
+        // iterator state for the next call to process.
         let split = current[limit_end..]
             .chars()
             .next()
-            .filter(|ch| ch.is_whitespace())
+            .filter(|ch| is_soft_wrap_whitespace(*ch))
             .map(|_| limit_end)
             .or_else(|| {
                 current[..limit_end]
                     .char_indices()
-                    .filter_map(|(index, ch)| ch.is_whitespace().then_some(index))
+                    .filter_map(|(index, ch)| is_soft_wrap_whitespace(ch).then_some(index))
                     .last()
                     .filter(|index| *index > 0)
             })
             .unwrap_or(limit_end);
-        let line = current[..split].trim_end_matches(char::is_whitespace);
+        let line = current[..split].trim_end_matches(is_soft_wrap_whitespace);
         let mut next_start = split;
         while next_start < current.len() {
             let ch = current[next_start..]
                 .chars()
                 .next()
                 .expect("valid UTF-8 boundary");
-            if !ch.is_whitespace() {
+            if !is_soft_wrap_whitespace(ch) {
                 break;
             }
             next_start += ch.len_utf8();
         }
         self.remaining = &current[next_start..];
+        self.after_soft_wrap = true;
         Some(line)
     }
+}
+
+fn strip_line_ending(text: &str) -> Option<&str> {
+    text.strip_prefix("\r\n")
+        .or_else(|| text.strip_prefix('\n'))
 }
 
 fn clip_chars(text: &str, max_chars: usize) -> &str {
@@ -494,6 +520,31 @@ mod tests {
 
         let lines: std::vec::Vec<_> = WrappedLines::new("abcdefgh", 3).collect();
         assert_eq!(lines, ["abc", "def", "gh"]);
+    }
+
+    #[test]
+    fn text_wrapping_preserves_explicit_newlines_at_soft_wrap_boundaries() {
+        let cases: &[(&str, usize, &[&str])] = &[
+            ("abcd\nnext", 4, &["abcd", "next"]),
+            ("abcd \nnext", 4, &["abcd", "next"]),
+            ("abcd \n\nnext", 4, &["abcd", "", "next"]),
+            ("abcd \r\n\nnext", 4, &["abcd", "", "next"]),
+            ("a\n\n\nb", 4, &["a", "", "", "b"]),
+            ("tail\n", 4, &["tail", ""]),
+            ("\nlead", 4, &["", "lead"]),
+            ("abcdefgh", 3, &["abc", "def", "gh"]),
+            ("é🙂a", 2, &["é🙂", "a"]),
+            (" \t \n", 4, &[" \t ", ""]),
+            ("ab\tcd", 2, &["ab", "cd"]),
+            ("xy", 0, &[]),
+            ("xy", 1, &["x", "y"]),
+            ("abcd next", 4, &["abcd", "next"]),
+        ];
+
+        for (text, width, expected) in cases {
+            let actual: std::vec::Vec<_> = WrappedLines::new(text, *width).collect();
+            assert_eq!(actual, *expected, "input={text:?}, width={width}");
+        }
     }
 
     #[test]
