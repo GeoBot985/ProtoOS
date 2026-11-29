@@ -1,5 +1,7 @@
 # ProtoOS GUI-06E — Resolution Path Investigation
 
+> Historical baseline report: the measurements below use the unmodified pinned BIOS bootloader. The follow-up feasibility experiment is complete; see [DISP-01](../display/DISP-01-HIGH-RESOLUTION-FEASIBILITY.md) for exact 2560×1440 guest execution and its limitations.
+
 **Tested source:** `c02f72f8b3496bdf91bcdd94f09c1de08c648db7`
 
 **Environment:** Windows 11 Pro x64, QEMU 11.1.0, BIOS boot image built by the pinned nightly toolchain.
@@ -44,6 +46,6 @@ An RGBX8888-style 2560×1440 buffer would be 14,745,600 bytes before any stride 
 
 ## Limitation and next experiment
 
-GUI-06 did not alter bootloader code, kernel memory contracts, or display architecture. The smallest useful next experiment is an isolated, temporary patch/build of the pinned BIOS bootloader to parameterize or raise its VESA maxima, followed by a logged mode-list selection and actual framebuffer validation for the five sizes. That experiment should first establish which modes QEMU's VBE BIOS advertises and whether the current bootloader memory map can carry their real byte ranges safely. It would not by itself approve a permanent bootloader fork or a display ABI.
+GUI-06 did not alter bootloader code, kernel memory contracts, or display architecture. The follow-up experiment proposed here has since been executed and is documented in DISP-01. It demonstrated that all five tested modes are available through this QEMU VBE setup when the pinned bootloader's existing selection ceiling is raised in an isolated local build; it did not approve a permanent bootloader fork or a display ABI.
 
-The GUI's geometry tests exercise bounded small and large rectangles at the host layer, but native layout behavior above 1280×720 remains unverified. The full guest GUI scenario and screenshots at 1280×720 are recorded separately in `evidence/gui-06/native-qemu/`.
+The GUI's geometry tests exercise bounded small and large rectangles at the host layer. Native 2560×1440 layout and interactions were later exercised in the DISP-01 full GUI run; see its report and screenshots. The original full guest GUI scenario and screenshots at 1280×720 remain under `evidence/gui-06/native-qemu/`.

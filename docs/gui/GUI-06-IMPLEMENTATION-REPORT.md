@@ -1,6 +1,6 @@
 # ProtoOS GUI-06 — Desktop Infrastructure Implementation
 
-**Overall verdict:** PARTIAL — GUI-06A, B, C, D, and F passed their bounded acceptance; GUI-06E is partial because the existing BIOS bootloader path only selected 1280×720 during the requested mode matrix.
+**GUI-06 baseline verdict:** PARTIAL under the unmodified pinned BIOS bootloader; GUI-06R correction: PASS. DISP-01 later demonstrated 2560×1440 using a temporary, isolated bootloader source override. See [`docs/display/DISP-01-HIGH-RESOLUTION-FEASIBILITY.md`](../display/DISP-01-HIGH-RESOLUTION-FEASIBILITY.md). No permanent display or bootloader change is included.
 
 **Branch:** `codex/gui-06-desktop-infrastructure`
 
@@ -29,7 +29,7 @@ No approved architectural decision or contract was changed. AD-002's shared GUI 
 | GUI-06B — Menus | PASS | Host menu behavior tests; native right-click context menu, keyboard traversal, Refresh Desktop, and existing Start menu behavior. |
 | GUI-06C — Dialogs | PASS | Host bounded lifecycle/focus tests; native About, Display Information and confirmation screenshots; the Counter owner received no pointer action while modal and resumed with counter value 1 after dismissal. |
 | GUI-06D — Input/focus | PASS for the exercised paths | GUI host routing/focus tests, including reverse Tab; native keyboard menu/dialog actions, modal blocking/focus restoration, mouse icon/context interaction, and unchanged GUI-05 input/window scenario. |
-| GUI-06E — Resolution | PARTIAL | Five native requests were attempted. All actual guest metadata and QMP framebuffer screenshots measured 1280×720. Only the 1280×720 request matched. See the separate resolution report. |
+| GUI-06E — Resolution | PARTIAL at original baseline; see DISP-01 follow-up | The original five-mode run used the unmodified bootloader and selected 1280×720 for all requests. DISP-01 separately passed all five exact modes, including 2560×1440, with an isolated temporary bootloader ceiling patch. |
 | GUI-06F — Integrated acceptance | PASS at 1280×720 | Same-source headless baseline and full GUI QMP acceptance passed; QEMU exit status 0, no timeout. Actual guest screenshots and logs are checked into the evidence tree. |
 
 ## Verification results
@@ -58,9 +58,9 @@ At tested GUI-06 source, `InteractiveDesktop` was 14,032 bytes, an increase of 3
 
 ## Limitations and next investigation
 
-The native display path could not validate 800×600, 1024×768, 1920×1080, or 2560×1440. The pinned BIOS bootloader source caps its VESA search at 1280×720. GUI-06 did not modify that third-party bootloader, kernel memory mappings, or display architecture. A small follow-up could parameterize the bootloader VESA mode ceiling in an isolated build experiment and verify the actual returned mode list/framebuffer, before considering any permanent boot/display change.
+In the original GUI-06 run, the pinned BIOS bootloader capped its VESA search at 1280×720. GUI-06 did not modify the third-party bootloader, kernel memory mappings, or display architecture. DISP-01 subsequently verified the source-level ceiling and demonstrated exact selection at 800×600, 1024×768, 1280×720, 1920×1080 and 2560×1440 through temporary local dependency overrides; the ordinary pinned build still selects 1280×720. See the DISP-01 report for the separate source SHA, native evidence, framebuffer safety checks and limitations.
 
-GUI-06 demonstrates desktop interactions within the currently available 1280×720 experiment. It is not a production GUI, a permanent widget/shell API, or evidence of high-resolution native selection. Main remains unchanged, no PR has been merged, no GitHub Actions ran, and GUI-07 has not begun.
+GUI-06 demonstrated desktop interactions within its unmodified 1280×720 baseline. The later DISP-01 experiment demonstrates the same desktop scenario at 2560×1440 only with its isolated temporary bootloader build; it does not make high-resolution selection the default. This remains an experimental GUI, not a production GUI or a permanent widget/shell API. Main remains unchanged, no PR has been merged, no GitHub Actions ran, and GUI-07 has not begun.
 
 ## GUI-06R — Outside-click dismissal correction (2026-11-29)
 

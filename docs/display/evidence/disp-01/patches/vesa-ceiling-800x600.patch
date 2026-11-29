@@ -1,0 +1,7 @@
+--- a/bios/stage-2/src/main.rs
++++ b/bios/stage-2/src/main.rs
+@@ -132,2 +132,2 @@
+-    let max_width = 1280;
+-    let max_height = 720;
++    let max_width = 800;
++    let max_height = 600;

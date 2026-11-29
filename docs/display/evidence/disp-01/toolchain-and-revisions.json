@@ -1,0 +1,21 @@
+{
+  "host": "Windows 11 Pro x64",
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "qemu_executable": "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+  "qemu_sha256": "47d57a6072e0bb3bd98f87926eb129eb1736dfe818c67b3b81ef7ce4edd0b3cd",
+  "python": "Python 3.13.17",
+  "rust_target": "x86_64-unknown-none",
+  "bootloader_crate": "bootloader 0.11.17 (BIOS feature)",
+  "bootloader_tag": "v0.11.17",
+  "bootloader_commit": "ec8a8b4b59bd94f3c0280adc1bcdae530251b003",
+  "bootloader_stage2_main_git_blob": "41520513684ee23480908d3aca51f4a52ea47114",
+  "protoos_baseline_sha": "d66a1baf33496cff6d0af83b9a55b96b6b8c0ba7",
+  "protoos_final_test_sha": "53b1a9329234b448935883f956679f417eb428d5",
+  "test_date": "2026-11-29",
+  "architecture_contract_changed": false,
+  "rustup_toolchain_used": "nightly-2026-11-08",
+  "build_rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07); host x86_64-pc-windows-msvc; LLVM 23.1.5",
+  "build_cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "host_path_default_rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "host_path_default_cargo": "cargo 1.99.1 (5f94df478 2026-08-27)"
+}

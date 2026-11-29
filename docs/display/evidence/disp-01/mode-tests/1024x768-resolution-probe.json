@@ -1,0 +1,61 @@
+{
+  "image_bytes": 2589696,
+  "image_sha256": "c0caf7245fa23ccefe01805d8e12cff717c021f853cd6adb2c25e9784946b9d3",
+  "modes": [
+    {
+      "command": [
+        "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-device",
+        "VGA,xres=1024,yres=768",
+        "-monitor",
+        "none",
+        "-qmp",
+        "tcp:127.0.0.1:63349,server=on,wait=off",
+        "-serial",
+        "file:C:\\Users\\Geo\\Documents\\Codex\\.cache\\disp01\\probe-1024x768\\1024x768.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-snapshot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\Documents\\Codex\\.cache\\disp01\\mode-build-1024x768\\artifacts\\gui\\m01-bios.img,if=ide"
+      ],
+      "guest_reported": [
+        1024,
+        768
+      ],
+      "matches_request": true,
+      "qemu_exit_status": 0,
+      "requested": [
+        1024,
+        768
+      ],
+      "screenshot_bytes": 2359312,
+      "screenshot_sha256": "2ac34140290285a3e39087472d73e3ff3b5597d81d4996c70e5d4d724f482158",
+      "selected_screenshot": [
+        1024,
+        768
+      ],
+      "serial_sha256": "790846b12ef4710b50ef96b567d56e45034f4168231111313e3abe80a7439fdc",
+      "timed_out": false
+    }
+  ],
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "schema": "protoos-gui-resolution-probe-v1",
+  "source_sha": "53b1a9329234b448935883f956679f417eb428d5",
+  "verdict": "PASS"
+}
