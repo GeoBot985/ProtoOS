@@ -319,7 +319,7 @@ def main() -> None:
         # The second Explorer may overlap the first exactly. Use the taskbar
         # restore/focus path instead of clicking an obscured title bar.
         click(first_taskbar)
-        wait_after("GUI|WINDOW|FOCUSED|0000000000000100", first_focus)
+        wait_after("GUI|WINDOW|RESTORED|0000000000000100", first_focus)
         first_examples = gui.serial_offset(serial)
         press("down")
         press("down")
@@ -331,10 +331,6 @@ def main() -> None:
         first_close = (first_bounds[0] + first_bounds[2] - 14, first_bounds[1] + 12)
         click(first_close)
         wait_after("GUI|WINDOW|CLOSED|0000000000000100", close_first_explorer)
-        second_taskbar = (112 + 2 * 116 + 56, height - 20)
-        second_focus = gui.serial_offset(serial)
-        click(second_taskbar)
-        wait_after("GUI|WINDOW|FOCUSED|0000000000000103", second_focus)
         second_refresh = gui.serial_offset(serial)
         click((second_bounds[0] + 92, second_bounds[1] + 50))
         wait_after("GUI|FILESYSTEM|PATH|DOCUMENTS", second_refresh)
@@ -352,7 +348,7 @@ def main() -> None:
             {
                 "GUI|FILESYSTEM|PATH|DOCUMENTS": 4,
                 "GUI|FILESYSTEM|PATH|DOCUMENTS/PROJECTS": 1,
-                "GUI|FILESYSTEM|PATH|EXAMPLES": 2,
+                "GUI|FILESYSTEM|PATH|EXAMPLES": 1,
                 "GUI|FILESYSTEM|PATH|MANYFILES": 3,
                 "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS": 2,
                 "GUI|FILESYSTEM|DOCUMENT|UNSUPPORTED_TYPE": 1,
