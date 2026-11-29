@@ -113,6 +113,7 @@ def main() -> None:
     qmp: socket.socket | None = None
     try:
         text = wait_path(serial, "GUI|INPUT|IRQ|READY|PASS", process)
+        text = wait_path(serial, "GUI|WORK|COOPERATIVE|COMPLETE|PASS", process)
         qmp = gui.read_qmp(port)
         buffer = b""
         greeting, buffer = gui.qmp_read_line(qmp, buffer)
