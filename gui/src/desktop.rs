@@ -409,7 +409,17 @@ impl InteractiveDesktop {
                 self.dismiss_menu();
                 return action.map(|id| self.activate_menu_action(kind, id));
             }
+            let kind = self.menu_kind.unwrap_or(MenuKind::Start);
             self.dismiss_menu();
+            // The first outside click belongs to menu dismissal. Do not let
+            // it leak through to a desktop icon, taskbar button, window, or
+            // application control underneath the menu.
+            self.capture = Capture::None;
+            return Some(if kind == MenuKind::Start {
+                DesktopNotice::StartMenuClosed
+            } else {
+                DesktopNotice::MenuClosed
+            });
         }
         if start_button(self.screen).contains(p) {
             if self.start_menu {
@@ -2809,6 +2819,157 @@ mod tests {
             Some(DesktopNotice::DialogOpened)
         ));
         assert!(desktop.modal_dialog().is_some());
+    }
+
+    #[test]
+    fn outside_menu_click_only_dismisses_and_the_next_click_is_delivered() {
+        let screen = Rect::new(0, 0, 1280, 720);
+        let mut desktop = InteractiveDesktop::new(screen);
+        let counter_window = match desktop.launch_application(COUNTER_APP_ID) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("counter launch failed: {other:?}"),
+        };
+        let counter_instance = desktop.runtime.instance_for_window(counter_window).unwrap();
+        let counter_button = match desktop.runtime.application(counter_instance).unwrap() {
+            NativeApplication::Counter(counter) => counter.button_bounds(Theme::get(desktop.theme)),
+            _ => panic!("counter window associated with another application"),
+        };
+        let counter_control = Point {
+            x: counter_button.x + counter_button.width as i32 / 2,
+            y: counter_button.y + counter_button.height as i32 / 2,
+        };
+        let shortcut = DesktopIcon::Counter.bounds(screen);
+        let shortcut_point = Point {
+            x: shortcut.x + 8,
+            y: shortcut.y + 8,
+        };
+        let other_window_bounds = desktop.windows.get(SETTINGS).unwrap().bounds;
+        let other_window_title = Point {
+            x: other_window_bounds.x + 100,
+            y: other_window_bounds.y + 10,
+        };
+        let start = start_button(screen);
+        let taskbar_start = Point {
+            x: start.x + 10,
+            y: start.y + 10,
+        };
+        let empty_desktop = Point { x: 1100, y: 120 };
+
+        // Empty desktop, shortcut, app control, taskbar and another window
+        // must all remain untouched by the click that dismisses the menu.
+        let outside_targets = [
+            empty_desktop,
+            shortcut_point,
+            counter_control,
+            taskbar_start,
+            other_window_title,
+        ];
+        for (index, target) in outside_targets.into_iter().enumerate() {
+            let expected_notice = if index == 2 {
+                // Place a context menu well away from the counter control;
+                // its dismissal is checked against the same application path.
+                assert_eq!(
+                    desktop.handle(Event::PointerContext {
+                        position: Point { x: 1100, y: 100 }
+                    }),
+                    Some(DesktopNotice::MenuOpened)
+                );
+                DesktopNotice::MenuClosed
+            } else {
+                desktop.open_start_menu();
+                DesktopNotice::StartMenuClosed
+            };
+            let focused_before = desktop.focused();
+            let windows_before = desktop.windows().count();
+            assert!(
+                !desktop.menu_bounds().contains(target),
+                "target {index} inside menu"
+            );
+            assert_eq!(
+                desktop.handle(Event::PointerButton {
+                    position: target,
+                    pressed: true,
+                }),
+                Some(expected_notice),
+                "outside target {index} must only dismiss the menu"
+            );
+            assert!(!desktop.start_menu);
+            assert_eq!(desktop.capture, Capture::None);
+            assert_eq!(desktop.focused(), focused_before);
+            assert_eq!(desktop.windows().count(), windows_before);
+            assert_eq!(desktop.runtime.active_instances(), 1);
+            assert!(matches!(
+                desktop.runtime.application(counter_instance),
+                Ok(NativeApplication::Counter(counter))
+                    if counter.value() == if index > 2 { 1 } else { 0 }
+            ));
+            assert_eq!(
+                desktop.handle(Event::PointerButton {
+                    position: target,
+                    pressed: false,
+                }),
+                None,
+                "release after dismissal must not be forwarded"
+            );
+            if index == 2 {
+                assert_eq!(desktop.focused(), Some(counter_window));
+                desktop.handle(Event::PointerButton {
+                    position: counter_control,
+                    pressed: true,
+                });
+                let next_app_click = desktop.handle(Event::PointerButton {
+                    position: counter_control,
+                    pressed: false,
+                });
+                assert!(
+                    matches!(
+                        next_app_click,
+                        Some(DesktopNotice::ApplicationSignal {
+                            window,
+                            application: COUNTER_APP_ID,
+                            value: 1,
+                            ..
+                        }) if window == counter_window
+                    ),
+                    "independent app click result: {next_app_click:?}"
+                );
+            }
+        }
+
+        // Dismissal never incremented the application; only the independent
+        // click above did.
+        assert!(matches!(
+            desktop.runtime.application(counter_instance),
+            Ok(NativeApplication::Counter(counter)) if counter.value() == 1
+        ));
+
+        // A context menu has the same one-click dismissal rule.
+        let context_origin = Point { x: 1000, y: 500 };
+        assert_eq!(
+            desktop.handle(Event::PointerContext {
+                position: context_origin
+            }),
+            Some(DesktopNotice::MenuOpened)
+        );
+        let context_focus_before = desktop.focused();
+        let dismissal_target = Point { x: 1000, y: 120 };
+        assert!(!desktop.menu_bounds().contains(dismissal_target));
+        assert_eq!(
+            desktop.handle(Event::PointerButton {
+                position: dismissal_target,
+                pressed: true,
+            }),
+            Some(DesktopNotice::MenuClosed)
+        );
+        assert_eq!(desktop.focused(), context_focus_before);
+        assert_eq!(desktop.capture, Capture::None);
+        assert_eq!(
+            desktop.handle(Event::PointerButton {
+                position: dismissal_target,
+                pressed: false,
+            }),
+            None
+        );
     }
 
     #[test]
