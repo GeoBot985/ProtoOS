@@ -1,6 +1,6 @@
 import unittest
 
-from verify_gui11_qemu import lab_row_point, lab_run_point, marker
+from verify_gui11_qemu import count_rgb, lab_row_point, lab_run_point, marker
 
 
 class Gui11VerifierTests(unittest.TestCase):
@@ -18,6 +18,10 @@ class Gui11VerifierTests(unittest.TestCase):
         self.assertEqual(marker(text, "GUI|DOS11|SPECIMEN|"), 4)
         with self.assertRaisesRegex(RuntimeError, "missing serial marker"):
             marker(text, "GUI|DOS11|EXIT_CODE|")
+
+    def test_rgb_count_uses_pixel_triplets(self):
+        pixels = bytes((185, 255, 190, 1, 2, 3, 185, 255, 190))
+        self.assertEqual(count_rgb(pixels, (185, 255, 190)), 2)
 
 
 if __name__ == "__main__":

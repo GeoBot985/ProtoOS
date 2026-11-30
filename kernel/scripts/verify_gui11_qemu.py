@@ -103,6 +103,11 @@ def screenshot(sock: socket.socket, buffer: bytes, name: str, request: int):
     return buffer, {"path": png.name, "sha256": sha256(png), "width": width, "height": height}, pixels
 
 
+def count_rgb(pixels: bytes, color: tuple[int, int, int]) -> int:
+    triplet = bytes(color)
+    return sum(pixels[index:index + 3] == triplet for index in range(0, len(pixels), 3))
+
+
 def main() -> None:
     if not WINDOWS_NATIVE:
         raise SystemExit("GUI-11 acceptance requires native Windows and QEMU 11.1")
@@ -169,15 +174,18 @@ def main() -> None:
             raise RuntimeError("Hello.COM guest output/identity evidence mismatch")
         if marker(text, "GUI|DOS11|OUTPUT_HASH|") != 0x373be45d1061ef2c or "GUI|DOS11|EXPECTATION|PASS" not in text:
             raise RuntimeError("Hello.COM output did not match catalog expectation")
-        time.sleep(0.1)
-        buffer, screenshots["hello"], pixels = screenshot(sock, buffer, "gui-11-02-hello", request)
-        if pixels.count(bytes((185, 255, 190))) < 15:
-            # PPM pixels are RGB triples; exact color matches need a triplet scan.
-            exact_green = sum(pixels[i:i+3] == bytes((185,255,190)) for i in range(0, len(pixels), 3))
-            if exact_green < 30:
-                raise RuntimeError("captured Hello window did not render the guest text color")
+        hello_request = request
+        for _ in range(20):
+            time.sleep(0.1)
+            buffer, hello_capture, pixels = screenshot(sock, buffer, "gui-11-02-hello", hello_request)
+            hello_request += 2
+            if count_rgb(pixels, (185, 255, 190)) >= 30:
+                screenshots["hello"] = hello_capture
+                break
+        else:
+            raise RuntimeError("captured Hello window did not render the guest text color")
+        request = hello_request + 2
         interactions["hello"] = {"exit_code": 42, "output_length": 24, "output_hash_fnv1a64": "373be45d1061ef2c"}
-        request += 2
 
         # Interactive.COM — suspend at input wait, accept focused input, resume.
         buffer = click(sock, buffer, pointer, lab_row_point(bounds, 1), request)
