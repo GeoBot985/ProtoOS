@@ -3478,8 +3478,16 @@ mod tests {
         assert_eq!(crate::dos_catalog::CATALOG.len(), 6);
         assert!(desktop.dos_lab_session(lab).is_none());
 
-        desktop.handle(Event::Key {
-            key: Key::Enter,
+        let lab_bounds = desktop
+            .windows()
+            .find(|window| window.id == lab)
+            .unwrap()
+            .bounds;
+        desktop.handle(Event::PointerButton {
+            position: Point {
+                x: lab_bounds.x + 2 + 250,
+                y: lab_bounds.y + 32 + 15,
+            },
             pressed: true,
         });
         assert!(crate::dos_execution::workspace_active());

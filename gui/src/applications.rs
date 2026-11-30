@@ -762,8 +762,8 @@ impl DosLabInstance {
                 position,
                 pressed: true,
             } => {
-                let local_x = position.x - self.bounds.x;
-                let local_y = position.y - self.bounds.y;
+                let local_x = position.x - self.bounds.x - 2;
+                let local_y = position.y - self.bounds.y - 32;
                 if local_y >= 28 && local_x >= 6 && local_x < 212 {
                     let row = ((local_y - 28) / 34) as usize;
                     self.select(row);
