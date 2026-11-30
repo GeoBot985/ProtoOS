@@ -132,6 +132,7 @@ def main() -> None:
     try:
         text = gui.wait_serial(serial, "GUI|INPUT|IRQ|READY|PASS", process, TIMEOUT)
         text = gui.wait_serial(serial, "GUI|DESKTOP|READY|PASS", process, TIMEOUT)
+        text = gui.wait_serial(serial, "GUI|WORK|COOPERATIVE|COMPLETE|PASS", process, TIMEOUT)
         sock = gui.read_qmp(port)
         buffer = b""
         greeting, buffer = gui.qmp_read_line(sock, buffer)
@@ -241,7 +242,9 @@ def main() -> None:
         pointer = dos_item
         text = gui.wait_serial_after(serial, "GUI|DOS|EXECUTION|PASS", offset, process, TIMEOUT)
         second = require_execution_record(text, 2, 0x102)
-        if second != first_record:
+        first_functional = {key: value for key, value in first_record.items() if key != "event_elapsed_tsc_ticks"}
+        second_functional = {key: value for key, value in second.items() if key != "event_elapsed_tsc_ticks"}
+        if second_functional != first_functional:
             raise RuntimeError(f"relaunch result was not fresh and identical: {second} != {first_record}")
         if gui.marker_hex(text, "GUI|MEMORY|DESKTOP_STATE_BYTES|") == 0:
             raise RuntimeError("desktop state metric missing")
