@@ -126,10 +126,13 @@ def inspect(data: bytes, filename: str = "") -> dict:
                         raise FormatError(f"unreasonable {fmt} table count")
                     if object_count:
                         require(data, ext_offset + object_offset, object_count * 24, f"{fmt} object table")
+                    page_map_entry_size = 8 if fmt == "LX" else 4
                     if page_count:
-                        require(data, ext_offset + map_offset, page_count * 4, f"{fmt} page map")
+                        require(data, ext_offset + map_offset, page_count * page_map_entry_size,
+                                f"{fmt} page map")
                     result["extended_header"].update({"cpu_type": cpu, "page_count": page_count,
                         "object_count": object_count, "page_size": page_size,
+                        "page_map_entry_size": page_map_entry_size,
                         "object_table_file_offset": ext_offset + object_offset,
                         "page_map_file_offset": ext_offset + map_offset,
                         "metadata_validation": "fixed header and declared object/page-map extents are in file"})

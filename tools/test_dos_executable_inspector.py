@@ -53,6 +53,26 @@ class InspectorTests(unittest.TestCase):
         with self.assertRaises(inspector.FormatError):
             inspector.inspect(bytes(data))
 
+    def test_lx_page_map_extent_uses_eight_byte_entries(self):
+        ext = 64
+        map_offset = 0xC4 + 24
+        size = ext + map_offset + 8
+        data = bytearray(size)
+        data[:64] = mz_fixture(64, relocation_count=0)
+        data[2:4] = struct.pack("<H", size)
+        struct.pack_into("<I", data, 0x3c, ext)
+        data[ext:ext + 2] = b"LX"
+        struct.pack_into("<I", data, ext + 0x14, 1)  # pages
+        struct.pack_into("<I", data, ext + 0x40, 0xC4)  # object table
+        struct.pack_into("<I", data, ext + 0x44, 1)  # objects
+        struct.pack_into("<I", data, ext + 0x48, map_offset)
+        valid = inspector.inspect(bytes(data))
+        self.assertEqual(valid["extended_header"]["page_map_entry_size"], 8)
+        truncated = bytearray(data[:-1])
+        struct.pack_into("<H", truncated, 2, len(truncated))
+        with self.assertRaisesRegex(inspector.FormatError, "LX page map"):
+            inspector.inspect(bytes(truncated))
+
     def test_raw_com_and_extender_string_remain_heuristic(self):
         result = inspector.inspect(b"DOS4GW" + bytes(range(1, 40)), "SAMPLE.COM")
         self.assertEqual(result["structural_identification"]["format"], "raw DOS COM candidate")
