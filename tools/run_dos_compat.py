@@ -10,6 +10,14 @@ import sys
 from dos_compat_inspect import DEFAULT_CATALOG, inspect_catalog
 
 
+def cleanup_is_reported(result: dict) -> bool:
+    return (
+        result.get("local_machine_reset") is True
+        and result.get("shared_workspace_release") == "UNAVAILABLE_HOST_LOCAL_MACHINE"
+        and "workspace_released" not in result
+    )
+
+
 def main() -> int:
     repo = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser()
@@ -38,7 +46,7 @@ def main() -> int:
         if result["source_commit"] != args.source_sha or result["specimen_sha256"] != expected_hashes.get(result["specimen_id"]):
             print(f"compatibility result provenance mismatch: {result.get('specimen_id')}", file=sys.stderr)
             return 1
-        if result["expectation_result"] not in ("PASS", "EXPECTED_FAILURE") or not result["workspace_released"]:
+        if result["expectation_result"] not in ("PASS", "EXPECTED_FAILURE") or not cleanup_is_reported(result):
             print(f"compatibility expectation failed for {result['specimen_id']}: {result['expectation_result']}", file=sys.stderr)
             return 1
     args.evidence_dir.mkdir(parents=True, exist_ok=True)

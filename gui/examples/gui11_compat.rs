@@ -188,21 +188,44 @@ fn run() {
             ExecutionProfile::Graphics => "graphics",
             ExecutionProfile::Negative => "negative",
         };
+        let exit_code = if terminal == "TERMINATED" {
+            machine.exit_code().unwrap_or(0).to_string()
+        } else {
+            "null".into()
+        };
+        let instruction_count = machine.instruction_count();
+        let operation_count = machine.operation_count();
+        let video_mode = machine.video_mode();
+        let vga_write_count = machine.vga_write_count();
+        let output_length = output.len();
+        let output_hash = fnv1a(output);
+        let output_json = quote(output);
+        let frame_hash_json = if frame_hash.is_empty() {
+            "null".into()
+        } else {
+            quote(frame_hash.as_bytes())
+        };
+        let frame_copies = frames.len();
+        let observed_error_json = quote(observed_error.as_bytes());
+
+        machine.reset();
+        let local_machine_reset = machine.instruction_count() == 0
+            && machine.output_len() == 0
+            && machine.exit_code().is_none();
         results.push(format!(
-            "{{\"specimen_id\":{},\"specimen_sha256\":{},\"source_commit\":{},\"execution_profile\":{},\"observed_outcome\":{},\"expectation_result\":{},\"termination_reason\":{},\"exit_code\":{},\"instruction_count\":{},\"operation_count\":{},\"last_supported_instruction\":null,\"failure_opcode\":{},\"failure_interrupt\":{},\"failure_dos_service\":{},\"failure_cs\":{},\"failure_ip\":{},\"failure_instruction_bytes_hex\":{},\"failure_registers_ax_bx_cx_dx\":[{},{},{},{}],\"available_instruction_bytes\":{},\"video_mode\":{},\"vga_write_count\":{},\"output_length\":{},\"output_hash_fnv1a64\":\"{:016x}\",\"output_utf8\":{},\"frame_hash_fnv1a64\":{},\"frame_copies\":{},\"accepted_input\":{},\"rejected_input\":0,\"input_script\":{},\"workspace_released\":true,\"error\":{}}}",
+            "{{\"specimen_id\":{},\"specimen_sha256\":{},\"source_commit\":{},\"execution_profile\":{},\"observed_outcome\":{},\"expectation_result\":{},\"termination_reason\":{},\"exit_code\":{},\"instruction_count\":{},\"operation_count\":{},\"last_supported_instruction\":null,\"failure_opcode\":{},\"failure_interrupt\":{},\"failure_dos_service\":{},\"failure_cs\":{},\"failure_ip\":{},\"failure_instruction_bytes_hex\":{},\"failure_registers_ax_bx_cx_dx\":[{},{},{},{}],\"available_instruction_bytes\":{},\"video_mode\":{},\"vga_write_count\":{},\"output_length\":{},\"output_hash_fnv1a64\":\"{:016x}\",\"output_utf8\":{},\"frame_hash_fnv1a64\":{},\"frame_copies\":{},\"accepted_input\":{},\"rejected_input\":0,\"input_script\":{},\"local_machine_reset\":{},\"shared_workspace_release\":\"UNAVAILABLE_HOST_LOCAL_MACHINE\",\"error\":{}}}",
             quote(specimen.id.as_bytes()), quote(specimen.sha256.as_bytes()), quote(source_commit.as_bytes()), quote(profile.as_bytes()), quote(terminal.as_bytes()), quote(expectation_result.as_bytes()), quote(termination_reason.as_bytes()),
-            if terminal == "TERMINATED" { machine.exit_code().unwrap_or(0).to_string() } else { "null".into() },
-            machine.instruction_count(), machine.operation_count(),
+            exit_code,
+            instruction_count, operation_count,
             diagnostic.opcode.map(|v| v.to_string()).unwrap_or_else(|| "null".into()),
             diagnostic.interrupt.map(|v| v.to_string()).unwrap_or_else(|| "null".into()),
             diagnostic.dos_service.map(|v| v.to_string()).unwrap_or_else(|| "null".into()),
             if failure.is_some() { diagnostic.instruction_cs.to_string() } else { "null".into() },
             if failure.is_some() { diagnostic.instruction_ip.to_string() } else { "null".into() },
             quote(bytes.as_bytes()), diagnostic.registers_ax_bx_cx_dx[0], diagnostic.registers_ax_bx_cx_dx[1], diagnostic.registers_ax_bx_cx_dx[2], diagnostic.registers_ax_bx_cx_dx[3],
-            diagnostic.instruction_bytes_len, machine.video_mode(), machine.vga_write_count(), output.len(), fnv1a(output), quote(output),
-            if frame_hash.is_empty() { "null".into() } else { quote(frame_hash.as_bytes()) }, frames.len(), accepted_input, expected_input, quote(observed_error.as_bytes())
+            diagnostic.instruction_bytes_len, video_mode, vga_write_count, output_length, output_hash, output_json,
+            frame_hash_json, frame_copies, accepted_input, expected_input, local_machine_reset, observed_error_json
         ));
-        machine.reset();
     }
     println!(
         "{{\"schema\":\"protoos-dos-compat-results-v1\",\"source_commit\":{},\"specimens\":[{}]}}",

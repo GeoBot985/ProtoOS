@@ -30,6 +30,28 @@ static VGA_SNAPSHOT_VALID: AtomicBool = AtomicBool::new(false);
 static VGA_SNAPSHOT: [AtomicU8; DOS_VGA_FRAME_BYTES] =
     [const { AtomicU8::new(0) }; DOS_VGA_FRAME_BYTES];
 
+fn invalidate_vga_snapshot() {
+    VGA_SNAPSHOT_VALID.store(false, Ordering::Release);
+}
+
+fn copy_vga_snapshot(memory: &[u8]) -> u64 {
+    let mut hash = 0xcbf29ce484222325u64;
+    for (target, source) in VGA_SNAPSHOT
+        .iter()
+        .zip(memory.iter())
+        .take(DOS_VGA_FRAME_BYTES)
+    {
+        target.store(*source, Ordering::Relaxed);
+        hash = (hash ^ *source as u64).wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn publish_vga_snapshot(generation: u32) {
+    VGA_SNAPSHOT_GENERATION.store(generation, Ordering::Release);
+    VGA_SNAPSHOT_VALID.store(true, Ordering::Release);
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExecutionStatus {
     Running,
@@ -1110,21 +1132,12 @@ impl Workspace {
             && writes != session.last_vga_write_count
         {
             if let Some(memory) = machine.vga_memory() {
-                VGA_SNAPSHOT_VALID.store(false, Ordering::Release);
-                let mut hash = 0xcbf29ce484222325u64;
-                for (target, source) in VGA_SNAPSHOT
-                    .iter()
-                    .zip(memory.iter())
-                    .take(DOS_VGA_FRAME_BYTES)
-                {
-                    target.store(*source, Ordering::Relaxed);
-                    hash = (hash ^ *source as u64).wrapping_mul(0x100000001b3);
-                }
+                invalidate_vga_snapshot();
+                let hash = copy_vga_snapshot(memory);
                 session.frame_hash = hash;
                 session.last_vga_write_count = writes;
                 session.frame_copies = session.frame_copies.saturating_add(1);
-                VGA_SNAPSHOT_GENERATION.store(session.generation, Ordering::Release);
-                VGA_SNAPSHOT_VALID.store(true, Ordering::Release);
+                publish_vga_snapshot(session.generation);
             }
         }
         let failed = match outcome {
@@ -1216,23 +1229,15 @@ impl Workspace {
             && writes != session.last_frame_write_count
         {
             if let Some(memory) = machine.vga_memory() {
-                let mut hash = 0xcbf29ce484222325u64;
-                for (target, source) in VGA_SNAPSHOT
-                    .iter()
-                    .zip(memory.iter())
-                    .take(DOS_VGA_FRAME_BYTES)
-                {
-                    target.store(*source, Ordering::Relaxed);
-                    hash = (hash ^ *source as u64).wrapping_mul(0x100000001b3);
-                }
+                invalidate_vga_snapshot();
+                let hash = copy_vga_snapshot(memory);
                 session.frame_hash = hash;
                 session.frame_copies = session.frame_copies.saturating_add(1);
                 if session.initial_frame_hash.is_none() {
                     session.initial_frame_hash = Some(hash);
                 }
                 session.last_frame_write_count = writes;
-                VGA_SNAPSHOT_GENERATION.store(session.generation, Ordering::Release);
-                VGA_SNAPSHOT_VALID.store(true, Ordering::Release);
+                publish_vga_snapshot(session.generation);
             }
         }
         let release = match outcome {
@@ -1719,6 +1724,41 @@ mod tests {
         assert!(workspace_active());
         drop(console);
         assert!(!workspace_active());
+    }
+
+    #[test]
+    fn gui11_vga_snapshot_stays_invalid_until_copy_and_generation_are_published() {
+        let _guard = test_guard();
+        let previous_generation = VGA_SNAPSHOT_GENERATION.load(Ordering::Acquire);
+        let next_generation = previous_generation.wrapping_add(1);
+        let frame = [0x5a; DOS_VGA_FRAME_BYTES];
+
+        VGA_SNAPSHOT_VALID.store(true, Ordering::Release);
+        invalidate_vga_snapshot();
+        assert!(!VGA_SNAPSHOT_VALID.load(Ordering::Acquire));
+        assert_eq!(
+            VGA_SNAPSHOT_GENERATION.load(Ordering::Acquire),
+            previous_generation
+        );
+
+        let _frame_hash = copy_vga_snapshot(&frame);
+        assert!(!VGA_SNAPSHOT_VALID.load(Ordering::Acquire));
+        assert_eq!(
+            VGA_SNAPSHOT_GENERATION.load(Ordering::Acquire),
+            previous_generation
+        );
+        assert!(
+            VGA_SNAPSHOT
+                .iter()
+                .all(|byte| byte.load(Ordering::Relaxed) == 0x5a)
+        );
+
+        publish_vga_snapshot(next_generation);
+        assert!(VGA_SNAPSHOT_VALID.load(Ordering::Acquire));
+        assert_eq!(
+            VGA_SNAPSHOT_GENERATION.load(Ordering::Acquire),
+            next_generation
+        );
     }
 
     #[test]
