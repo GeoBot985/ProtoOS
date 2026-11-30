@@ -302,6 +302,29 @@ def app_bounds_from_serial(text: str, window_id: int) -> tuple[int, int, int, in
             (packed >> 16) & 0xffff, packed & 0xffff)
 
 
+def counter_increment_bounds(window: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    """Mirror CounterApplication::button_bounds for the verifier's Classic theme.
+
+    Window geometry comes from the guest's AppOpened marker. The constants and
+    grid placement match Theme::CLASSIC, CounterApplication::new, and
+    Application::widget_bounds; a GUI host regression checks the same result.
+    """
+    x, y, width, height = window
+    border, title_height, theme_spacing = 2, 30, 8
+    content_x, content_y = x + border, y + title_height + border
+    content_width, content_height = width - border * 2, height - title_height - border
+    grid_x, grid_y = content_x + theme_spacing, content_y + theme_spacing
+    grid_width = content_width - theme_spacing * 2
+    grid_height = content_height - theme_spacing * 2
+    columns, rows, grid_spacing = 4, 3, 4
+    cell_width = (grid_width - grid_spacing * (columns - 1)) // columns
+    cell_height = (grid_height - grid_spacing * (rows - 1)) // rows
+    column, row = 1, 2
+    return (grid_x + column * (cell_width + grid_spacing),
+            grid_y + row * (cell_height + grid_spacing),
+            min(52, cell_width), min(30, cell_height))
+
+
 def wait_app_bounds(path: Path, window_id: int, process: subprocess.Popen,
                     timeout: float) -> tuple[int, int, int, int]:
     deadline = time.monotonic() + timeout
@@ -488,8 +511,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 18)
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000100", proc, timeout)
         counter1_bounds = wait_app_bounds(serial, 0x100, proc, timeout)
-        counter_x = counter1_bounds[0] + 128
-        counter_button_y = counter1_bounds[1] + 215
+        counter_button = counter_increment_bounds(counter1_bounds)
+        counter_x = counter_button[0] + counter_button[2] // 2
+        counter_button_y = counter_button[1] + counter_button[3] // 2
         for event_group in mouse_move_chunks(counter_x - 54, counter_button_y - counter_y):
             buffer = qmp_events(sock, buffer, event_group, 19)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 20)
@@ -514,8 +538,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 27)
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000101", proc, timeout)
         counter2_bounds = wait_app_bounds(serial, 0x101, proc, timeout)
-        second_counter_x = counter2_bounds[0] + 128
-        second_counter_y = counter2_bounds[1] + 215
+        second_counter_button = counter_increment_bounds(counter2_bounds)
+        second_counter_x = second_counter_button[0] + second_counter_button[2] // 2
+        second_counter_y = second_counter_button[1] + second_counter_button[3] // 2
         second_click_offset = serial_offset(serial)
         for event_group in mouse_move_chunks(second_counter_x - 54, second_counter_y - counter_y):
             buffer = qmp_events(sock, buffer, event_group, 28)

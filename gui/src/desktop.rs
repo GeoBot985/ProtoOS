@@ -3088,6 +3088,26 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn counter_increment_bounds_match_gui_acceptance_display_geometry() {
+        let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 1280, 720));
+        desktop.theme = ThemeId::Classic;
+        let window = match desktop.launch_application(COUNTER_APP_ID) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("counter launch failed: {other:?}"),
+        };
+        assert_eq!(
+            desktop.windows.get(window).unwrap().bounds,
+            Rect::new(16, 384, 380, 280)
+        );
+        let instance = desktop.runtime.instance_for_window(window).unwrap();
+        let bounds = match desktop.runtime.application(instance).unwrap() {
+            NativeApplication::Counter(counter) => counter.button_bounds(Theme::get(desktop.theme)),
+            _ => panic!("counter window associated with another application"),
+        };
+        assert_eq!(bounds, Rect::new(117, 580, 52, 30));
+    }
+
     fn click(desktop: &mut InteractiveDesktop, position: Point) -> Option<DesktopNotice> {
         let pressed = desktop.handle(Event::PointerButton {
             position,

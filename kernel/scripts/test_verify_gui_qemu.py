@@ -2,6 +2,7 @@ import unittest
 
 from verify_gui_qemu import (
     app_bounds_from_serial,
+    counter_increment_bounds,
     exact_marker_counts,
     mouse_button,
     serial_marker_count_ready,
@@ -58,6 +59,14 @@ class SerialMarkerReadinessTests(unittest.TestCase):
 
 
 class ApplicationBoundsEvidenceTests(unittest.TestCase):
+    def test_counter_button_rectangle_uses_guest_window_geometry(self):
+        window = app_bounds_from_serial(
+            "GUI|APP|OPENED|0000000000000100\nGUI|APP|BOUNDS|00100180017c0118\n",
+            0x100,
+        )
+        self.assertEqual(window, (16, 384, 380, 280))
+        self.assertEqual(counter_increment_bounds(window), (117, 580, 52, 30))
+
     def test_decodes_bounds_after_matching_open_marker(self):
         text = (
             "GUI|APP|OPENED|0000000000000106\n"
