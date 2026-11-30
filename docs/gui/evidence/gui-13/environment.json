@@ -1,0 +1,29 @@
+{
+  "schema": "protoos-gui13-environment-v1",
+  "implementation_source_sha": "1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f",
+  "gui13_spec_first_commit": "92cd594ee17f7a11217f21018d8354edc4be3403",
+  "host_os": "Windows",
+  "isolation": {
+    "windows_sandbox_executable": false,
+    "hyper_v_vm_enumeration": "denied by host authorization policy",
+    "dosbox_x_executable": false,
+    "qemu_executable": "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+    "suitable_guest_image_found_in_project_workspace": false,
+    "wsl": "Ubuntu-24.04 stopped; not used as isolation boundary",
+    "runtime_performed": false
+  },
+  "archive": {
+    "filename": "Psycho-Pinball_DOS_EN-FR-ES-DE-IT.zip",
+    "size_bytes": 6376670,
+    "sha256": "fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c",
+    "provenance": "UNVERIFIED"
+  },
+  "github_actions": {
+    "repository_actions_enabled": false,
+    "workflow_count": 11,
+    "all_workflows_disabled_manually": true,
+    "gui13_workflow_run": "none reported"
+  },
+  "tests": "PASS: python -m unittest discover -s tools -p test_dos_executable_inspector.py -v; 13 tests",
+  "game_runtime": "not run; compliant isolated DOSBox-X environment unavailable"
+}

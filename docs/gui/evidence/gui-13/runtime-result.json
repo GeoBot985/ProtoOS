@@ -1,0 +1,24 @@
+{
+  "schema": "protoos-gui13-runtime-result-v1",
+  "status": "BLOCKED_BEFORE_LAUNCH",
+  "implementation_source_sha": "1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f",
+  "archive_sha256": "fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c",
+  "provenance": "UNVERIFIED",
+  "isolation_ready": false,
+  "dosbox_x_build": null,
+  "dosbox_x_executable_sha256": null,
+  "launch_attempted": false,
+  "installer_executed": false,
+  "result_category": "not attempted; compliant isolated runtime unavailable",
+  "runtime_observations": {
+    "startup_state": "UNKNOWN_NOT_OBSERVED",
+    "extender_relationship": "UNKNOWN_NOT_OBSERVED",
+    "dos_bios_calls": "UNKNOWN_NOT_OBSERVED",
+    "resource_file_access": "UNKNOWN_NOT_OBSERVED",
+    "graphics": "UNKNOWN_NOT_OBSERVED",
+    "input": "UNKNOWN_NOT_OBSERVED",
+    "timing": "UNKNOWN_NOT_OBSERVED",
+    "audio": "UNKNOWN_NOT_OBSERVED"
+  },
+  "stop_reason": "DOSBox-X absent; Windows Sandbox absent; Hyper-V enumeration denied; QEMU has no suitable project guest OS image. Direct host execution prohibited by GUI-13 isolation gate."
+}

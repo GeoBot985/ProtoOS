@@ -4,6 +4,12 @@
 **Static inventory:** completed for local ZIP SHA-256 `fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c`.
 **Current disposition:** static launcher/format analysis is complete. The archive's provenance remains unverified, so no installer/game execution or DOSBox-X run has occurred.
 
+## GUI-13 update — 2026-11-30
+
+GUI-13 reverified archive SHA-256 `fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c`. It did not launch the game: no DOSBox-X or Windows Sandbox is available, Hyper-V VM enumeration is denied by host policy, and no suitable guest OS image was found for QEMU in the project workspace. The startup probe is **BLOCKED before launch**; no runtime findings are inferred. Keep all DOS/BIOS, extender, VGA, input, timing, audio, and resource access questions unresolved.
+
+**Revised next priority:** establish a disposable VM/Sandbox with networking disabled, no shared writable host directories, and a pinned DOSBox-X build. Stage only a disposable copy of the hash-verified archive there. Then perform one time-limited startup probe and capture only targeted loader, DOS/BIOS, file and video observations. Do not install DOSBox-X or run the specimen in the ordinary Windows session as part of this blocked branch.
+
 ## Dependency order and priority
 
 1. **P0 — Verify source/release provenance.** Current archive name, size and SHA identify the bytes but do not authenticate their source. Record publisher/source evidence or owner confirmation and version evidence. If provenance cannot be established, stop game-specific runtime work and keep conclusions limited to the static file fingerprint.

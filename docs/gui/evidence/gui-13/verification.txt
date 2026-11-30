@@ -1,0 +1,21 @@
+GUI-13 preparation verification (native Windows)
+Implementation source SHA: 1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f
+GUI-13 specification-first commit: 92cd594ee17f7a11217f21018d8354edc4be3403
+
+PASS: remote main refs/heads/main = 1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f
+PASS: integrated baseline is ancestor of codex/gui-13-psycho-reference
+PASS: PR #32 state MERGED; head 9ac394e11ca10b3cf41ebbfb0003e68ea235b922
+PASS: archive size 6,376,670 bytes
+PASS: archive SHA-256 FE6D039D5BEF2DD43D87C89B5DE656AB883EA089F2469B7508E5E6451097038C
+PASS: repository Actions enabled=false
+PASS: 11 repository workflows state=disabled_manually
+PASS: no GUI-13-specific workflow run reported at evidence capture
+BLOCKED: DOSBox-X not installed/discoverable
+BLOCKED: Windows Sandbox executable absent
+BLOCKED: Hyper-V Get-VM denied by host authorization policy
+BLOCKED: no suitable guest OS image found in project workspace for QEMU
+NOT USED: stopped WSL Ubuntu-24.04; isolation constraints not established
+PASS: python -m unittest discover -s tools -p 'test_dos_executable_inspector.py' -v — 13 tests (see focused-tests.txt)
+NOT RUN: game, installer, or native QEMU acceptance; no ProtoOS source changed and no safe game runtime is available
+
+No executable game content was run. The archive was not newly extracted or modified.

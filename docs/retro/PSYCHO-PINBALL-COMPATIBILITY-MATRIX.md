@@ -4,6 +4,10 @@
 **Static specimen:** `Psycho-Pinball_DOS_EN-FR-ES-DE-IT.zip`, SHA-256 `fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c`
 **Provenance:** unverified. No binary was executed.
 
+## GUI-13 runtime update
+
+The local archive SHA was reverified, but no reference execution was attempted: DOSBox-X and Windows Sandbox are unavailable, Hyper-V VM enumeration is denied, and no suitable QEMU guest image is present in the project workspace. GUI-13 contributes no `OBSERVED_RUNTIME` finding. Runtime rows remain `UNKNOWN`/`NOT_OBSERVED`; startup is **BLOCKED before launch**, not a game failure. See `docs/gui/GUI-13-IMPLEMENTATION-REPORT.md` and `docs/gui/evidence/gui-13/runtime-result.json`.
+
 Confidence describes the claim about the identified archive, not the authenticity of its distribution. Complexity estimates are preliminary and are not implementation authorization. “Priority” is provisional and follows dependencies.
 
 | Capability | Game requirement | Evidence | Confidence | ProtoOS status | Candidate approach | Dependency | Complexity | Risk | Priority |
