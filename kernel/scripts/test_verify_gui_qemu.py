@@ -70,12 +70,13 @@ class ApplicationBoundsEvidenceTests(unittest.TestCase):
         self.assertEqual(counter_increment_bounds(window, "blue"), (118, 582, 52, 30))
 
     def test_start_menu_item_rows_use_current_eleven_item_menu(self):
-        self.assertEqual(start_menu_item_center(720, 5), 506)
-        self.assertEqual(start_menu_item_center(720, 8), 596)
-        self.assertEqual(start_menu_item_center(720, 9), 626)
-        self.assertEqual(start_menu_item_center(720, 10), 656)
+        self.assertEqual(start_menu_item_center(720, 5), 476)
+        self.assertEqual(start_menu_item_center(720, 8), 566)
+        self.assertEqual(start_menu_item_center(720, 9), 596)
+        self.assertEqual(start_menu_item_center(720, 10), 626)
+        self.assertEqual(start_menu_item_center(720, 11), 656)
         with self.assertRaises(ValueError):
-            start_menu_item_center(720, 11)
+            start_menu_item_center(720, 12)
 
     def test_decodes_bounds_after_matching_open_marker(self):
         text = (

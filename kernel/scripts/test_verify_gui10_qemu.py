@@ -15,7 +15,7 @@ class WindowedVgaEvidenceTests(unittest.TestCase):
         self.assertEqual(marker(line, "GUI|DOS10|FRAME_HASH|"), value)
 
     def test_vga_demo_is_eleventh_start_menu_entry(self):
-        self.assertEqual(start_menu_item_center(720, 10), 656)
+        self.assertEqual(start_menu_item_center(720, 10), 626)
 
 
 if __name__ == "__main__":

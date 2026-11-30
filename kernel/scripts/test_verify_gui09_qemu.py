@@ -31,10 +31,10 @@ class InteractiveDosEvidenceTests(unittest.TestCase):
             require_waiting_stable(text)
 
     def test_console_and_vga_are_tenth_and_eleventh_menu_items(self):
-        self.assertEqual(start_menu_item_center(720, 9), 626)
-        self.assertEqual(start_menu_item_center(720, 10), 656)
+        self.assertEqual(start_menu_item_center(720, 9), 596)
+        self.assertEqual(start_menu_item_center(720, 10), 626)
         with self.assertRaises(ValueError):
-            start_menu_item_center(720, 11)
+            start_menu_item_center(720, 12)
 
 
 if __name__ == "__main__":
