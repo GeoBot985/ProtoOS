@@ -173,6 +173,9 @@ def main() -> None:
         if marker(text, "GUI|DOS10|VGA_WRITES|") < 64000:
             raise RuntimeError("guest did not clear the 64,000 visible VGA bytes")
         bounds = gui.app_bounds_from_serial(text, 0x100)
+        # The serial boundary is emitted immediately before the compositor
+        # finishes that turn's damaged-region repaint.
+        time.sleep(0.2)
         buffer, screenshots["initial"], pixels = screenshot(sock, buffer, "gui-10-01-initial", 70)
         initial_red = red_bounds(pixels, bounds)
         interactions["initial_guest_square"] = {"guest_xy": [152, 92], "screen_bbox": initial_red,
@@ -191,6 +194,7 @@ def main() -> None:
         text = wait_marker(serial, f"GUI|DOS10|FRAME_HASH|{moved_hash:016x}", proc)
         if marker(text, "GUI|DOS10|ACCEPTED_INPUT|") != 6:
             raise RuntimeError("unfocused keyboard input leaked into the DOS session")
+        time.sleep(0.2)
         buffer, screenshots["moved"], pixels = screenshot(sock, buffer, "gui-10-02-moved", request + 1)
         moved_red = red_bounds(pixels, bounds)
         if abs((moved_red[0] - initial_red[0]) - 8) > 2 or abs((moved_red[1] - initial_red[1]) - 5) > 2:
