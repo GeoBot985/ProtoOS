@@ -2,6 +2,7 @@ import unittest
 
 from verify_gui_qemu import (
     app_bounds_from_serial,
+    exact_marker_counts,
     mouse_button,
     serial_marker_count_ready,
     serial_marker_line_ready,
@@ -9,6 +10,15 @@ from verify_gui_qemu import (
 
 
 class SerialMarkerReadinessTests(unittest.TestCase):
+    def test_boot_success_markers_require_exactly_one_occurrence(self):
+        markers = ["M01|BOOT|PASS", "M01|BOOT|SERIAL_OK"]
+        self.assertEqual(exact_marker_counts("M01|BOOT|PASS\nM01|BOOT|SERIAL_OK\n", markers),
+                         {marker: 1 for marker in markers})
+        with self.assertRaisesRegex(RuntimeError, "marker counts invalid"):
+            exact_marker_counts("M01|BOOT|PASS\nM01|BOOT|PASS\nM01|BOOT|SERIAL_OK\n", markers)
+        with self.assertRaisesRegex(RuntimeError, "marker counts invalid"):
+            exact_marker_counts("M01|BOOT|PASS\n", markers)
+
     def test_mouse_button_supports_primary_and_secondary_buttons(self):
         self.assertEqual(mouse_button(True), {"type": "btn", "data": {"button": "left", "down": True}})
         self.assertEqual(mouse_button(False, "right"), {"type": "btn", "data": {"button": "right", "down": False}})

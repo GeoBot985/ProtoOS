@@ -102,6 +102,14 @@ def serial_marker_count_ready(text: str, marker: str, offset: int) -> int:
     )
 
 
+def exact_marker_counts(text: str, required: list[str]) -> dict[str, int]:
+    counts = {marker: text.count(marker) for marker in required}
+    invalid = {marker: count for marker, count in counts.items() if count != 1}
+    if invalid:
+        raise RuntimeError(f"native GUI serial marker counts invalid: {counts}")
+    return counts
+
+
 def wait_marker_count_after(path: Path, marker: str, offset: int, count: int,
                             process: subprocess.Popen, timeout: float) -> str:
     deadline = time.monotonic() + timeout
@@ -414,11 +422,10 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
                              for index in range(0, width * height, sample_step)})
         if width < 320 or height < 240 or unique_sample < 16:
             raise RuntimeError(f"framebuffer capture is blank/too small ({width}x{height}, sampled RGB colors={unique_sample})")
-        required = ["M01|BOOT|PASS", "GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS",
+        required = ["M01|BOOT|PASS", "M01|BOOT|SERIAL_OK",
+                    "GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS",
                     "GUI|DESKTOP|READY|PASS", "GUI|INPUT|IRQ|READY|PASS"]
-        counts = {marker: text.count(marker) for marker in required}
-        if any(count != 1 for count in counts.values()):
-            raise RuntimeError(f"native GUI serial marker counts invalid: {counts}")
+        counts = exact_marker_counts(text, required)
         width_guest = marker_hex(text, "GUI|DISPLAY|WIDTH|")
         height_guest = marker_hex(text, "GUI|DISPLAY|HEIGHT|")
         stride = marker_hex(text, "GUI|DISPLAY|STRIDE_BYTES|")

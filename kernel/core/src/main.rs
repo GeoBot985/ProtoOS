@@ -927,6 +927,7 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     arch::x86_64::r10::run(kernel_root);
 
     #[cfg(not(any(
+        feature = "gui",
         feature = "s01-g0",
         feature = "s01",
         feature = "s01-mbr",
