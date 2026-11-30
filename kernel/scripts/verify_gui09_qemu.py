@@ -163,8 +163,11 @@ def main() -> None:
             raise RuntimeError("QMP greeting was not received")
         _, buffer = gui.qmp_execute(sock, buffer, "qmp_capabilities", request_id=1)
 
+        offset = gui.serial_offset(serial)
         buffer, pointer = menu_click(sock, buffer, pointer, DOS_MENU_ROW, 10)
-        text = gui.wait_serial(serial, "GUI|DOS09|STATUS|WAITING", process, TIMEOUT)
+        text = gui.wait_serial_after(serial, "GUI|APP|OPENED|0000000000000100", offset, process, TIMEOUT)
+        if "GUI|DOS09|STATUS|WAITING" not in text:
+            gui.wait_serial_after(serial, "GUI|DOS09|STATUS|WAITING", offset, process, TIMEOUT)
         console_window = 0x100
         bounds = gui.app_bounds_from_serial(text, console_window)
         if gui.last_marker_hex(text, "GUI|DOS09|PROMPT_MATCH|") != 1:
@@ -196,7 +199,9 @@ def main() -> None:
         # Reopen and submit A to the focused console; all work is still sliced.
         offset = gui.serial_offset(serial)
         buffer, pointer = menu_click(sock, buffer, pointer, DOS_MENU_ROW, 90)
-        text = gui.wait_serial_after(serial, "GUI|DOS09|STATUS|WAITING", offset, process, TIMEOUT)
+        text = gui.wait_serial_after(serial, "GUI|APP|OPENED|0000000000000102", offset, process, TIMEOUT)
+        if "GUI|DOS09|STATUS|WAITING" not in text[offset:]:
+            gui.wait_serial_after(serial, "GUI|DOS09|STATUS|WAITING", offset, process, TIMEOUT)
         second_window = 0x102
         second_bounds = gui.app_bounds_from_serial(text, second_window)
         title = (second_bounds[0] + 46, second_bounds[1] + 12)
