@@ -166,6 +166,7 @@ def main() -> None:
 
         initial_hash = frame_hash(152, 92)
         text = wait_marker(serial, f"GUI|DOS10|FRAME_HASH|{initial_hash:016x}", proc)
+        wait_marker(serial, f"GUI|DOS10|FRAME_PRESENTED|{initial_hash:016x}", proc)
         if marker(text, "GUI|DOS10|MODE13_SET_COUNT|") != 1:
             raise RuntimeError("guest did not select Mode 13h exactly once")
         if marker(text, "GUI|DOS10|FRAME_COPIES|") != 1:
@@ -192,6 +193,7 @@ def main() -> None:
             request += 2
         moved_hash = frame_hash(156, 94)
         text = wait_marker(serial, f"GUI|DOS10|FRAME_HASH|{moved_hash:016x}", proc)
+        wait_marker(serial, f"GUI|DOS10|FRAME_PRESENTED|{moved_hash:016x}", proc)
         if marker(text, "GUI|DOS10|ACCEPTED_INPUT|") != 6:
             raise RuntimeError("unfocused keyboard input leaked into the DOS session")
         time.sleep(0.2)

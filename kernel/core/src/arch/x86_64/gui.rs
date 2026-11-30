@@ -351,8 +351,10 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
             }
             #[cfg(feature = "gui")]
             {
-                if service_dos_slice(&mut desktop, "TICK").is_some() {
-                    let _ = desktop.compose(&mut surface);
+                if let Some((window, _)) = service_dos_slice(&mut desktop, "TICK") {
+                    if desktop.compose(&mut surface) {
+                        log_dos10_frame_presented(&desktop, window);
+                    }
                 }
             }
             if !desktop.task_active()
@@ -452,6 +454,9 @@ fn handle_event(
     }
     let _ = dos_advanced;
     if desktop.compose(surface) {
+        if let Some((window, _)) = dos_advanced {
+            log_dos10_frame_presented(desktop, window);
+        }
         if let Some(window) = filesystem_window {
             crate::serial::hex("GUI|FILESYSTEM|RENDERED|", window.0 as u64);
         }
@@ -694,6 +699,15 @@ fn service_dos_slice(
         }
     }
     Some(advanced)
+}
+
+#[cfg(feature = "gui")]
+fn log_dos10_frame_presented(desktop: &InteractiveDesktop, window: protoos_gui::window::WindowId) {
+    if let Some(session) = desktop.dos_vga_session(window) {
+        if session.frame_copies() != 0 {
+            crate::serial::hex("GUI|DOS10|FRAME_PRESENTED|", session.frame_hash());
+        }
+    }
 }
 
 #[cfg(feature = "gui")]
