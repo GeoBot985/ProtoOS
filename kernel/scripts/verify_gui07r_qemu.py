@@ -378,7 +378,9 @@ def scenario_b(image: Path, content: bytes) -> dict:
         session.click((54, explorer_y))
         wait_serial(session.serial, "GUI|FILESYSTEM|RENDERED|0000000000000102", session.process, second_explorer_offset)
         second_explorer = wait_serial(session.serial, "GUI|APP|OPENED|0000000000000102", session.process, second_explorer_offset)
-        for _ in range(5):
+        # The first Down selects row zero from the initial no-selection state;
+        # six Down presses select README.TXT after the five root directories.
+        for _ in range(6):
             session.press("down")
         second_open_at = len(session.serial.read_text(encoding="utf-8", errors="replace"))
         session.press("ret")
