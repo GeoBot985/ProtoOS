@@ -4,9 +4,9 @@
 **Static specimen:** `Psycho-Pinball_DOS_EN-FR-ES-DE-IT.zip`, SHA-256 `fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c`
 **Provenance:** unverified. No binary was executed.
 
-## GUI-13 runtime update
+## GUI-13R runtime update
 
-The local archive SHA was reverified, but no reference execution was attempted: DOSBox-X and Windows Sandbox are unavailable, Hyper-V VM enumeration is denied, and no suitable QEMU guest image is present in the project workspace. GUI-13 contributes no `OBSERVED_RUNTIME` finding. Runtime rows remain `UNKNOWN`/`NOT_OBSERVED`; startup is **BLOCKED before launch**, not a game failure. See `docs/gui/GUI-13-IMPLEMENTATION-REPORT.md` and `docs/gui/evidence/gui-13/runtime-result.json`.
+The official FreeDOS 1.4 LiveCD booted under QEMU 11.1.0/WHPX. From an offline disposable guest with read-only game media, a 2 GiB qcow2 disk overlay, and a 120-second host watchdog, `PSYCHO.BAT` launched from `C:\\PSYCHO` and displayed the Codemasters splash followed by the title menu in about 25 seconds. The run stopped at the menu. This confirms startup only for the recorded setup; it is not a DOSBox-X debugger trace or a ProtoOS compatibility claim. DOS/BIOS calls, DOS4GW loading, file opens, VGA registers, input, timing, audio, gameplay and persistence remain unobserved. QEMU `-sandbox` is unsupported in this Windows build. DOSBox-X 2026.10.01 was pinned but not launched because an equivalent isolated guest boundary is unavailable. See the GUI-13 implementation report, runtime analysis, and `docs/gui/evidence/gui-13/`.
 
 Confidence describes the claim about the identified archive, not the authenticity of its distribution. Complexity estimates are preliminary and are not implementation authorization. “Priority” is provisional and follows dependencies.
 

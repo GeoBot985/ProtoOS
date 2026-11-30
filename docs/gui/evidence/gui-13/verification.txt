@@ -1,21 +1,24 @@
-GUI-13 preparation verification (native Windows)
-Implementation source SHA: 1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f
-GUI-13 specification-first commit: 92cd594ee17f7a11217f21018d8354edc4be3403
+GUI-13R verification (native Windows)
+Implementation source SHA: 1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f (unchanged)
+Specification-first commit: 92cd594ee17f7a11217f21018d8354edc4be3403
 
-PASS: remote main refs/heads/main = 1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f
-PASS: integrated baseline is ancestor of codex/gui-13-psycho-reference
-PASS: PR #32 state MERGED; head 9ac394e11ca10b3cf41ebbfb0003e68ea235b922
-PASS: archive size 6,376,670 bytes
-PASS: archive SHA-256 FE6D039D5BEF2DD43D87C89B5DE656AB883EA089F2469B7508E5E6451097038C
-PASS: repository Actions enabled=false
-PASS: 11 repository workflows state=disabled_manually
-PASS: no GUI-13-specific workflow run reported at evidence capture
-BLOCKED: DOSBox-X not installed/discoverable
-BLOCKED: Windows Sandbox executable absent
-BLOCKED: Hyper-V Get-VM denied by host authorization policy
-BLOCKED: no suitable guest OS image found in project workspace for QEMU
-NOT USED: stopped WSL Ubuntu-24.04; isolation constraints not established
-PASS: python -m unittest discover -s tools -p 'test_dos_executable_inspector.py' -v — 13 tests (see focused-tests.txt)
-NOT RUN: game, installer, or native QEMU acceptance; no ProtoOS source changed and no safe game runtime is available
+PASS: official FreeDOS 1.4 LiveCD ZIP SHA-256 exactly matches FreeDOS published checksum.
+PASS: ZIP integrity check; extracted FD14LIVE.iso SHA-256 recorded.
+PASS: FreeDOS LiveCD boots in QEMU/WHPX and reaches D:\\> DOS prompt.
+NOTE: disk-only FreeDOS boot path did not reach a DOS prompt; LiveCD was used for runtime.
+PASS: read-only game transfer ISO used; 120 game archive entries copied inside the disposable guest.
+PASS: PSYCHO.BAT attempted from C:\\PSYCHO; Codemasters splash and title menu observed.
+PASS: host watchdog configured for 120 seconds; VM stopped manually after title menu at approximately 25 seconds.
+PASS: no game installer executed; no game binary was executed directly by Windows.
+PASS: no guest network, host folder shares, or host device passthrough configured; guest changes confined to disposable qcow2 overlay.
+LIMITATION: QEMU `-sandbox` unsupported in installed Windows build; no seccomp confinement claimed.
+UNKNOWN: DOS4GW external load, DPMI provider/calls, DOS/BIOS call set, exact resource opens, graphics mode/registers, input, timing, audio, gameplay, and persistence.
+PASS: DOSBox-X 2026.10.01 portable asset SHA-256 matches upstream release digest; executable hashed. Not launched because no equivalent isolated guest boundary is available.
+PASS: python -m unittest discover -s tools -p 'test_dos_executable_inspector.py' -v — 13 tests (previously recorded; no code changed in GUI-13R).
+PASS: repository Actions enabled=false; all 11 workflows state=disabled_manually.
+PASS: `gh run list --repo GeoBot985/ProtoOS --branch codex/gui-13-psycho-reference --limit 20` returned `[]` before publication.
+PASS: PR #33 remains OPEN/DRAFT against main; branch and main are unchanged at verification time.
+PASS: no ProtoOS source, kernel, or GUI implementation changes.
+PASS: no commercial executable or game data added to Git.
 
-No executable game content was run. The archive was not newly extracted or modified.
+Detailed media, VM configuration, runtime outcomes, screenshot hashes, and DOSBox-X pin are recorded in this directory. `runtime-result.json` explicitly separates observations from unknowns.

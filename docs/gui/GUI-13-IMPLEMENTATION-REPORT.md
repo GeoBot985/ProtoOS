@@ -1,63 +1,52 @@
 # GUI-13 — Implementation and Evidence Report
 
-**Disposition: PREPARATION COMPLETE; RUNTIME BLOCKED by unavailable isolation tooling.**
+**Disposition: PREPARATION COMPLETE; BOUNDED QEMU STARTUP REACHED THE TITLE MENU.**
 **Branch:** `codex/gui-13-psycho-reference`
 **PR:** [#33 — GUI-13: Psycho Pinball reference runtime analysis](https://github.com/GeoBot985/ProtoOS/pull/33), draft
 **Integrated baseline:** `1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f`
 **Specification-first commit:** `92cd594ee17f7a11217f21018d8354edc4be3403`
-**Implementation source SHA:** `1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f` (no code changed in GUI-13)
-**Evidence/report commit:** `e39985c0f26b012be8fc4ee89e389b6813cd12e0` (documentation/evidence only; PR metadata is recorded in the follow-up report edit).
+**Implementation source SHA:** `1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f` (no ProtoOS source changed)
+**GUI-13R changes:** documentation/evidence only; implementation source SHA above is unchanged.
 
 ## Result
 
-GUI-13 confirmed the existing archive fingerprint and prepared a bounded reference setup and runtime analysis record. The archive remains an unverified local specimen; its filename/hash do not authenticate a commercial release. No installer or game binary was executed. Runtime requirements therefore remain unknown, and no runtime-dependent conclusion is upgraded from the GUI-12R static evidence.
+The official FreeDOS 1.4 LiveCD booted under QEMU/WHPX and reached its DOS prompt. In a disposable 2 GiB qcow2 guest disk, the verified game transfer image was mounted read-only, and 120 archive files were copied to a guest-local `C:\PSYCHO` directory. With networking disabled, no host folder shares or device passthrough, and a host watchdog capped at 120 seconds, `PSYCHO.BAT` launched from its working directory. The guest displayed the Codemasters splash and Psycho Pinball title menu in roughly 25 seconds. The guest was stopped at the menu, before further interaction or gameplay.
 
-The reference run could not safely start because this host has no DOSBox-X executable and no Windows Sandbox. Hyper-V VM enumeration is denied by host policy. QEMU is installed, but the available workspace contains no guest OS disk/image suitable for an isolated Windows VM; the existing ProtoOS BIOS build artifacts are not such a guest. WSL Ubuntu is stopped and was not used because its host integration does not establish the no-network/no-shared-writable-host isolation required by the specification.
+This confirms startup through the title menu in this FreeDOS/QEMU/WHPX setup. It does **not** identify DOS/BIOS calls, prove which extender/provider was loaded, or establish gameplay, input, video-mode, timing, audio, or persistence requirements. The sibling `DOS4GW.EXE` was present in the staged package; whether `_P_.EXE` opened or used it remains unresolved. QEMU stderr contained `Ignoring request for interrupt vector 0`; no on-screen error was visible before the title menu.
 
-Per the isolation gate, execution stops at preparation. No new package or emulator was installed, no host configuration was altered, and the archive was not extracted or run during GUI-13. The original archive remains untouched.
+QEMU's documented `-sandbox` control was tested but is unavailable in the installed Windows build. The run used WHPX hardware virtualization with no emulated network, host-shared directories, or passed-through host devices; both ISO media were read-only and guest writes were confined to an external disposable qcow2 overlay. This report records that concrete boundary and its limitation; it does not claim QEMU seccomp confinement or DOSBox-X instrumentation. The previously documented disk-only FreeDOS boot did not reach a prompt; the successful DOS prompt was provided by the verified LiveCD.
+
+The official DOSBox-X 2026.10.01 Windows portable release was downloaded and pinned by the upstream release asset digest and local SHA-256. It was not launched: this host has no Windows Sandbox and cannot enumerate Hyper-V VMs, and the available WHPX QEMU build lacks `-sandbox`. No equivalent isolated Windows guest boundary was available for a second emulator run. Consequently, DOSBox-X-specific traces were not collected and no QEMU observation is presented as a DOSBox-X trace. The pinned package and candidate configuration remain outside the repository; see evidence files for exact hashes and the phase-two stop condition.
 
 ## Baseline, decisions, and scope
 
-Remote `main` was verified at `1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f`; PR #32 is merged with head `9ac394e11ca10b3cf41ebbfb0003e68ea235b922`. The GUI-13 branch descends from that exact integrated baseline, with the specification as its first branch commit. No architecture contracts or implementation code changed.
+The GUI-13 branch continues from integrated baseline `1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f`; the specification was committed first. No ProtoOS implementation, architecture contract, kernel, or GUI code changed. Commercial executables and game data remain outside Git; the repository contains only reports, machine-readable evidence, and two QEMU screenshots of the splash/menu.
 
-Applicable decisions: AD-003 (isolation), AD-005/AD-009 (bounded evidence-led prototype), AD-006 (selective compatibility), AD-008 (core/auxiliary boundary), and AD-011 (claim-specific evidence). Open questions OQ-3, OQ-4, OQ-6, OQ-23, and OQ-30 remain open. The comparison of interpreter, native guest, and hybrid approaches is analysis only; it selects no architecture.
+Applicable decisions: AD-003 (isolation), AD-005/AD-009 (bounded evidence-led prototype), AD-006 (selective compatibility), AD-008 (core/auxiliary boundary), and AD-011 (claim-specific evidence). Open questions OQ-3, OQ-4, OQ-6, OQ-23, and OQ-30 remain open. This experiment selects no ProtoOS architecture or compatibility implementation.
 
 ## Acceptance gates
 
 | Gate | Result | Evidence / limitation |
 |---|---|---|
-| G0 — Baseline | PASS | Exact integrated `main` and merged PR #32 verified; isolated branch; spec committed first; no contract changes. |
-| G1 — Environment | PARTIAL | Local archive SHA reverified. No disposable isolated VM/Sandbox or DOSBox-X build is available, so DOSBox-X cannot be pinned and runtime staging is not performed. |
-| G2 — Startup | BLOCKED | No launch attempted. Running in the ordinary Windows session would violate the specification's stop condition. |
-| G3 — Extender | PARTIAL / UNKNOWN | GUI-12R static LE/DOS/4G evidence retained. External-versus-embedded DOS4GW relationship and transition remain unresolved. |
-| G4 — DOS services and files | BLOCKED | No runtime logs; all runtime service and file-open claims remain unknown. |
-| G5 — Graphics and interaction | BLOCKED | No runtime screen, mode, keyboard, or timing observation. |
-| G6 — Compatibility and architecture | PARTIAL | Matrix preserves static facts and labels runtime requirements unknown; three execution approaches compared without selection. |
-| G7 — Verification and evidence | PARTIAL | Source-pinned preparation evidence and SHA manifest; all 13 focused DOS inspector tests pass. Game runtime remains blocked; no GUI/kernel changes. |
+| G0 — Baseline | PASS | Exact integrated baseline retained; isolated branch; specification-first history preserved; no contract changes. |
+| G1 — Environment | PASS with limitation | Official FreeDOS 1.4 LiveCD ZIP verified against the FreeDOS-published SHA-256; QEMU 11.1.0/WHPX; offline devices; disposable disk overlay. QEMU `-sandbox` unavailable in this Windows build. |
+| G2 — Startup | PASS | `PSYCHO.BAT` attempted from `C:\PSYCHO`; Codemasters splash and Psycho Pinball title menu visible in about 25 seconds; stopped at title menu within the 120-second host watchdog. No installer executed. |
+| G3 — Extender | PARTIAL / UNKNOWN | `DOS4GW.EXE` staged and hashed; `_P_.EXE` launched to menu. Actual companion open/load and DPMI/provider relationship were not instrumented. |
+| G4 — DOS services and files | PARTIAL | Batch startup and guest-local staging are confirmed; individual DOS/BIOS calls and runtime resource opens remain unobserved. |
+| G5 — Graphics and interaction | PARTIAL | Splash and title menu observed; exact VGA mode/registers, keyboard route, timing, audio, and gameplay remain unknown. |
+| G6 — Compatibility and architecture | PARTIAL | Matrix upgrades only the startup state. DOSBox-X phase two is prepared by release pin but not run because an equivalent guest isolation boundary is unavailable. No architecture selected. |
+| G7 — Verification and evidence | PASS for focused evidence | Existing 13 focused inspector tests pass (recorded before this runtime-only documentation update); FreeDOS checksums, QEMU setup/result, screenshots, and DOSBox-X pin recorded. No source changed and no historical regression matrix rerun. |
 
-## Commands and results
+## Runtime setup and safety controls
 
-| Check | Result |
-|---|---|
-| `git ls-remote origin refs/heads/main` | PASS — `1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f` |
-| `git merge-base --is-ancestor 1ef2dde... HEAD` | PASS — integrated baseline is an ancestor of GUI-13 branch |
-| `gh pr view 32 --json ...` | PASS — PR #32 merged; expected GUI-12R head recorded |
-| `Get-FileHash -Algorithm SHA256 ...Psycho-Pinball_DOS_EN-FR-ES-DE-IT.zip` | PASS — `FE6D039D5BEF2DD43D87C89B5DE656AB883EA089F2469B7508E5E6451097038C` |
-| DOSBox-X executable lookup | NOT AVAILABLE |
-| `Test-Path C:\Windows\System32\WindowsSandbox.exe` | False |
-| `Get-VM` | BLOCKED — host authorization policy denied enumeration |
-| QEMU executable lookup | PASS — installed at `C:\Program Files\qemu\qemu-system-x86_64.exe`; no suitable guest image found in the project workspace |
-| `wsl --list --verbose` | Ubuntu-24.04 is stopped; not used as a substitute isolation boundary |
-| `python -m unittest discover -s tools -p 'test_dos_executable_inspector.py' -v` | PASS — 13 focused inspector tests; output retained in evidence |
-| Game runtime / native QEMU acceptance | NOT RUN — no safe DOSBox-X isolation environment; GUI-13 changed no ProtoOS code |
-| GitHub Actions | Disabled globally; all 11 workflows report `disabled_manually`; no GUI-13 run reported |
+- FreeDOS 1.4 LiveCD ZIP came from `https://download.freedos.org/1.4/FD14-LiveCD.zip`; its checksum was matched against `https://freedos.org/download/verify.txt`. Extracted `FD14LIVE.iso` was mounted read-only.
+- Game archive: `Psycho-Pinball_DOS_EN-FR-ES-DE-IT.zip`, 6,376,670 bytes, SHA-256 `fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c` (provenance still unverified). A bounded, path-checked extraction produced a read-only ISO with SHA-256 `4d82f08ccbd164f16ca28079a8bd4e2fccc0ef1cb8e7fb1ee37871463a47692e`.
+- QEMU `11.1.0 (v11.1.0-12130-ge470268ff4)`, WHPX acceleration, 512 MiB RAM, one vCPU, 2 GiB virtual qcow2 disk with a disposable external overlay, `-nic none`, QMP bound only to `127.0.0.1`, and no shared folders or passthrough devices.
+- A separate host watchdog targeted the QEMU process after 120 seconds. The run was manually stopped on reaching the title menu, before timeout.
+- No game installer was run. The FreeDOS operating-system installer and `SYS C:` were used only inside the disposable guest while preparing the DOS environment. No game binary was run by Windows.
 
-## Evidence, measurements, and limits
-
-Machine-readable environment, archive verification, candidate DOSBox-X config, runtime result, matrix, and manifest are under `docs/gui/evidence/gui-13/`. The config is explicitly a proposed template, not a validated DOSBox-X configuration: no DOSBox-X version is present to validate settings against. No game files were extracted into this branch. Commercial binaries/assets remain outside Git.
-
-No RAM high-water, power, latency, frame-rate, or gameplay measurements exist. Do not treat `NOT_OBSERVED` as evidence of absence. No QEMU OS acceptance run is relevant because GUI-13 changed no ProtoOS implementation. **NOT APPLICABLE — no kernel/boot path is in scope.**
+Exact media and executable fingerprints, launch settings, images, and observation classifications are recorded in `docs/gui/evidence/gui-13/`. No RAM high-water, power, latency, frame-rate, or gameplay measurements were collected. For ProtoOS integration, **NOT APPLICABLE — no kernel/boot path is in scope.**
 
 ## Next bounded step
 
-Provide or authorize a disposable guest with DOSBox-X installed, networking disabled, no shared writable host directories, and only a disposable copy of the hash-verified archive. Then resume at the initial startup phase with an externally enforced timeout and the candidate configuration, recording the actual DOSBox-X build and executable SHA before launch. This report does not authorize architecture or implementation changes.
+To resolve whether startup loads the sibling DOS/4GW and to observe selected DOS/BIOS and file-open behavior, run the pinned DOSBox-X build only inside an equivalent isolated guest with networking disabled, no host folder shares/device passthrough, read-only game source media, a disposable writable guest disk, and a host-enforced 120-second limit. Current host tooling cannot establish that second boundary, so this report does not claim phase-two completion. If that boundary becomes available, trace only the unresolved startup/extender/file-open questions; do not extend into gameplay or compatibility implementation without separate evidence and owner decisions.

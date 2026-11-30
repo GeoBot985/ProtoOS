@@ -1,24 +1,79 @@
 {
-  "schema": "protoos-gui13-runtime-result-v1",
-  "status": "BLOCKED_BEFORE_LAUNCH",
+  "schema": "protoos-gui13r-runtime-result-v1",
+  "status": "BOUNDED_STARTUP_REACHED_TITLE_MENU",
   "implementation_source_sha": "1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f",
   "archive_sha256": "fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c",
-  "provenance": "UNVERIFIED",
-  "isolation_ready": false,
-  "dosbox_x_build": null,
-  "dosbox_x_executable_sha256": null,
-  "launch_attempted": false,
-  "installer_executed": false,
-  "result_category": "not attempted; compliant isolated runtime unavailable",
-  "runtime_observations": {
-    "startup_state": "UNKNOWN_NOT_OBSERVED",
-    "extender_relationship": "UNKNOWN_NOT_OBSERVED",
-    "dos_bios_calls": "UNKNOWN_NOT_OBSERVED",
-    "resource_file_access": "UNKNOWN_NOT_OBSERVED",
-    "graphics": "UNKNOWN_NOT_OBSERVED",
-    "input": "UNKNOWN_NOT_OBSERVED",
-    "timing": "UNKNOWN_NOT_OBSERVED",
-    "audio": "UNKNOWN_NOT_OBSERVED"
+  "archive_provenance": "UNVERIFIED",
+  "guest": {
+    "os": "FreeDOS 1.4 LiveCD",
+    "qemu_version": "11.1.0 (v11.1.0-12130-ge470268ff4)",
+    "qemu_executable_sha256": "47d57a6072e0bb3bd98f87926eb129eb1736dfe818c67b3b81ef7ce4edd0b3cd",
+    "acceleration": "WHPX",
+    "memory_mib": 512,
+    "vcpus": 1,
+    "guest_disk_virtual_bytes": 2147483648,
+    "disk_changes": "external disposable qcow2 overlay",
+    "network": "none (-nic none)",
+    "host_shared_folders": false,
+    "host_device_passthrough": false,
+    "readonly_media": [
+      {
+        "name": "FD14LIVE.iso",
+        "sha256": "c48a9dcf4b8e22f44e268a9879745f0bd88c061195ac584e6ef2deb0477f81fb"
+      },
+      {
+        "name": "PsychoGame.iso",
+        "sha256": "4d82f08ccbd164f16ca28079a8bd4e2fccc0ef1cb8e7fb1ee37871463a47692e"
+      }
+    ],
+    "qemu_sandbox_option": "probed; unavailable in this Windows build",
+    "dos_prompt": "OBSERVED at D:\\> in LiveCD; disk-only boot did not reach prompt"
   },
-  "stop_reason": "DOSBox-X absent; Windows Sandbox absent; Hyper-V enumeration denied; QEMU has no suitable project guest OS image. Direct host execution prohibited by GUI-13 isolation gate."
+  "staging": {
+    "archive_entries": 120,
+    "copied_to_guest": "C:\\PSYCHO",
+    "transfer_method": "read-only ISO9660 image, copied inside guest to disposable qcow2 overlay",
+    "game_installer_executed": false,
+    "psycho_bat_sha256": "ad70ad944d24dc5e4a813c4ba787c87efac2b1dec75001b5e2b4b0d90628b372",
+    "game_executable": {
+      "name": "_p_.exe",
+      "size_bytes": 487871,
+      "sha256": "a7d15ebd9d2c5e970b7386a08feebdc80d76900286a4a880b80050543dbeded6"
+    },
+    "dos4gw_candidate": {
+      "name": "dos4gw.exe",
+      "size_bytes": 265420,
+      "sha256": "dd9f4f342533f99570475b62e53231a468de2e3d83e4fc31e80c27d3a7d6b49c"
+    }
+  },
+  "timeout": {
+    "host_watchdog_seconds": 120,
+    "watchdog_started_utc": "2026-11-30T20:40:21.7661895Z",
+    "stop_condition": "title menu reached; QEMU manually stopped before timeout",
+    "approximate_launch_to_menu_seconds": 25
+  },
+  "runtime_observations": {
+    "launch_attempted": true,
+    "launch_command": "PSYCHO.BAT from C:\\PSYCHO",
+    "first_visible_game_state": "Codemasters splash",
+    "later_visible_state": "Psycho Pinball title menu",
+    "visible_error_before_menu": "none observed",
+    "qemu_stderr": "Ignoring request for interrupt vector 0; impact unknown",
+    "dos4gw_external_load": "UNKNOWN; no file-open or loader tracing",
+    "dos_bios_calls": "UNKNOWN; not instrumented",
+    "resource_file_access": "UNKNOWN; not instrumented",
+    "graphics_mode_registers": "UNKNOWN; output visible, no VGA trace",
+    "input_timing_audio_gameplay_persistence": "NOT TESTED; stopped at menu"
+  },
+  "dosbox_x_phase_two": {
+    "release": "2026.10.01",
+    "asset": "dosbox-x-mingw64-2026.10.01-portable.zip",
+    "asset_sha256": "def2d84d4415fc26c77252839b4dafb6b476e3a4204b896292e6b05505ca8c59",
+    "executable_sha256": "7b549d74523e436d3813d8be1f3347aacb4cbf3ca08af717d3c82a1ab880ecef",
+    "state": "PINNED_AND_VERIFIED_NOT_LAUNCHED",
+    "reason": "equivalent isolated guest boundary unavailable; no Windows Sandbox, Hyper-V enumeration denied, QEMU -sandbox unsupported",
+    "dosbox_x_traces_collected": false
+  },
+  "commercial_game_installer_executed": false,
+  "commercial_binaries_committed": false
 }

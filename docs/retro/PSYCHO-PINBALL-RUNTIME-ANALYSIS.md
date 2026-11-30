@@ -1,64 +1,46 @@
-# Psycho Pinball Runtime Dependency Analysis — GUI-13
+# Psycho Pinball Runtime Dependency Analysis — GUI-13R
 
-**Result: runtime probe BLOCKED before execution.**
-**Implementation source SHA:** `1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f` (GUI-13 is documentation/evidence only)
-**GUI-13 branch:** `codex/gui-13-psycho-reference`
-**Spec-first commit:** `92cd594ee17f7a11217f21018d8354edc4be3403`
-**Specimen:** `Psycho-Pinball_DOS_EN-FR-ES-DE-IT.zip`, SHA-256 `fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c`
+**Result: bounded FreeDOS 1.4/QEMU startup reached the title menu; detailed runtime tracing remains unresolved.**
+**Implementation source SHA:** `1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f` (no ProtoOS source changed)
+**Branch:** `codex/gui-13-psycho-reference`
+**Specimen:** `Psycho-Pinball_DOS_EN-FR-ES-DE-IT.zip`, 6,376,670 bytes, SHA-256 `fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c`
 **Provenance:** UNVERIFIED
 
-## Preparation findings
+## Reference environment and observed startup
 
-The archive is the existing local 6,376,670-byte ZIP previously inventoried as 120 entries with 11,937,247 declared expanded bytes. GUI-13 independently rechecked the archive SHA-256 against the GUI-12R record. The specimen is identified by bytes only; neither archive name nor hash establishes publisher, release, or provenance.
+Official FreeDOS 1.4 LiveCD media was verified by comparing the downloaded ZIP SHA-256 with the FreeDOS checksum page. The extracted ISO booted under QEMU 11.1.0 with WHPX acceleration and reached `D:\>`; the disk-only FreeDOS boot path did not reach a prompt. The VM used 512 MiB RAM, one vCPU, a 2 GiB qcow2 guest disk with disposable external overlay, `-nic none`, read-only LiveCD and game transfer ISOs, no host folder share, and no device passthrough. QEMU's `-sandbox` option is unsupported by this Windows binary. The configuration and exact fingerprints are in `docs/gui/evidence/gui-13/`.
 
-No executable from the archive was launched. No files were newly extracted or copied during GUI-13. Previously recorded static evidence remains the sole basis for the package and launcher findings.
+The read-only game ISO was verified as volume `PSYCHOGAME`, then 120 files were copied inside the guest to `C:\PSYCHO`. From that directory `PSYCHO.BAT` was attempted. A host-side 120-second watchdog was active; the VM was stopped manually when the title menu appeared, roughly 25 seconds after launch. The first visible game screen was a Codemasters splash, followed by the Psycho Pinball title menu (`START GAME`, `OPTIONS`, `NO PLAYER`). The screenshots are `runtime-codemasters-splash.png` and `runtime-title-menu.png`.
 
-## Isolation decision
+No on-screen error appeared before the menu. QEMU stderr contained `Ignoring request for interrupt vector 0`; the warning's relationship to game startup is undetermined. The experiment stopped at the title menu. No option selection, gameplay, input, persistence, or audio behavior was tested.
 
-The specified execution boundary is unavailable on this host:
+## Static chain and limited runtime update
 
-- DOSBox-X is not installed or discoverable on PATH.
-- Windows Sandbox is absent (`WindowsSandbox.exe` not found).
-- Hyper-V tooling exists, but `Get-VM` returned an authorization-policy denial; no VM can be confirmed or selected.
-- QEMU is installed, but no guest OS disk/image suitable for a disposable Windows VM was found in the project workspace. Existing ProtoOS BIOS build images are not guest OS images and are not used for this purpose.
-- WSL Ubuntu 24.04 is stopped. WSL host integration was not accepted as satisfying the explicit no-network, no-shared-writable-host isolation conditions.
+`psycho.bat` sets `BLASTER=A220 I5 D1` and invokes `_P_.EXE`. Its extracted guest copy was 487,871 bytes, SHA-256 `a7d15ebd9d2c5e970b7386a08feebdc80d76900286a4a880b80050543dbeded6`. A separate 265,420-byte `dos4gw.exe` candidate was present, SHA-256 `dd9f4f342533f99570475b62e53231a468de2e3d83e4fc31e80c27d3a7d6b49c`. `psycho.bat` does not explicitly name the companion. The launcher reached the menu, confirming this package starts under the tested FreeDOS/QEMU/WHPX setup, but no file-open or loader trace shows whether `DOS4GW.EXE` was opened or used. The external-versus-embedded extender relationship, DPMI provider/calls, and transfer to the LE entry remain unresolved.
 
-Accordingly no DOSBox-X version, build, source, executable hash, CPU profile, guest memory, or runtime log exists. No attempt was made to execute the game directly on Windows. This is the required stop-at-preparation outcome, not a game startup failure.
+The `DOS/4G` string and MZ+LE structure remain static observations. Do not interpret the screenshot as proof of extender internals. Likewise, resource files are known package contents; the individual files read during launch were not instrumented.
 
-## Static launch chain retained from GUI-12R
+## Phase-two DOSBox-X pin and boundary
 
-The archive's `psycho.bat` sets `BLASTER=A220 I5 D1` then invokes `_P_.EXE`. The main executable is 487,871 bytes, SHA-256 `a7d15ebd9d2c5e970b7386a08feebdc80d76900286a4a880b80050543dbeded6`, with MZ plus a structurally located LE image; LE CPU metadata declares 386. A DOS/4G string occurs in `_P_.EXE`. A separate 265,420-byte `dos4gw.exe` candidate is packaged (SHA-256 `dd9f4f342533f99570475b62e53231a468de2e3d83e4fc31e80c27d3a7d6b49c`). The batch launch does not explicitly invoke that sibling. External loading, embedded runtime behavior, DPMI provider, and handoff to the LE entry point remain unresolved.
+The official DOSBox-X 2026.10.01 Windows portable release was downloaded from the upstream GitHub release and verified against the release asset digest: `dosbox-x-mingw64-2026.10.01-portable.zip`, 46,509,846 bytes, SHA-256 `def2d84d4415fc26c77252839b4dafb6b476e3a4204b896292e6b05505ca8c59`; extracted `dosbox-x.exe` SHA-256 `7b549d74523e436d3813d8be1f3347aacb4cbf3ca08af717d3c82a1ab880ecef`. The binary was not launched. The current host has no Windows Sandbox, Hyper-V VM enumeration is denied, and QEMU does not support its `-sandbox` option, so an equivalent second isolated guest boundary was not available. DOSBox-X debugger traces were not collected. Its pinned package is in the local temporary analysis directory, outside Git; the repository retains only pin metadata and an unvalidated candidate config.
 
-The package includes graphics/title/FMV/sound/other resources. These are package contents, not observed runtime dependencies. The `sound` setup offers a no-sound choice, but actual silent startup/gameplay has not been observed.
+If an isolated Windows guest boundary becomes available, use a guest-local staging directory mounted read-only, disable network and shared folders/device passthrough, keep writes on a disposable guest disk, and enforce a 120-second host timeout. Limit instrumentation to the still-open questions: DOS4GW file open/load, selected DOS/BIOS service calls, and actual startup resource opens. Do not present QEMU observations as DOSBox-X traces.
 
-## Runtime observations
-
-There are none. Specifically, GUI-13 did not observe:
-
-- title/menu/gameplay state or a startup error;
-- DOS4GW file open/execute, DPMI/XMS/EMS use, or LE entry transfer;
-- DOS/BIOS calls, resource reads, writes, or working-directory behavior;
-- VGA mode/register use, keyboard service/port behavior, timing, or sound initialization.
-
-These items are UNKNOWN or NOT_OBSERVED, not absent. No runtime phase was reached, so the starting state is “not attempted.”
-
-## Candidate, unvalidated DOSBox-X setup
-
-`docs/gui/evidence/gui-13/dosbox-x-candidate.conf` preserves the conservative values in the approved specification. It is a candidate only. It must be validated against a pinned DOSBox-X build inside a disposable guest before use. The current C: mount path is an illustrative guest path and must be replaced by the actual isolated guest staging path. A read-only mount and a host-enforced timeout remain the starting controls. No installer is in scope.
-
-## Evidence labels
+## Runtime dependency findings
 
 | Claim | Status |
 |---|---|
-| Archive fingerprint matches GUI-12R | CONFIRMED_STATIC |
-| `_P_.EXE` has MZ + LE structure and declared 386 CPU metadata | CONFIRMED_STATIC |
-| `psycho.bat` launches `_P_.EXE` after setting BLASTER | CONFIRMED_STATIC |
-| DOS/4GW association | PROBABLE from static signatures; external loading UNKNOWN |
-| Actual DOS/BIOS service requirements | UNKNOWN; NOT_OBSERVED |
-| Exact game resource opens and writes | UNKNOWN; NOT_OBSERVED |
-| Graphics, input, timing, audio runtime behavior | UNKNOWN; NOT_OBSERVED |
-| Game startup outcome | BLOCKED; launch not attempted |
+| Archive identity by filename, size and SHA | CONFIRMED_STATIC; provenance UNVERIFIED |
+| FreeDOS 1.4 LiveCD boot and DOS prompt | OBSERVED_RUNTIME under QEMU/WHPX |
+| `PSYCHO.BAT` launch from `C:\PSYCHO` | OBSERVED_RUNTIME |
+| Codemasters splash and Psycho Pinball title menu | OBSERVED_RUNTIME; roughly 25 seconds; bounded at menu |
+| Visible startup error before menu | NONE OBSERVED in captured screens |
+| QEMU stderr interrupt-vector warning | OBSERVED; game impact UNKNOWN |
+| `DOS4GW.EXE` companion present and hashed | CONFIRMED_STATIC / guest staging |
+| External DOS4GW opened or loaded by `_P_.EXE` | UNKNOWN; no trace |
+| DOS/4GW provider, DPMI/XMS/EMS calls or LE handoff | UNKNOWN; not instrumented |
+| Exact DOS/BIOS calls and runtime resource file reads | UNKNOWN; not instrumented |
+| Video mode/registers, keyboard route, timing, audio, gameplay and writes | UNKNOWN; not tested |
+| DOSBox-X run/debug trace | NOT RUN; equivalent isolated guest boundary unavailable |
 
-## Architecture implication
-
-GUI-13 supplies no new evidence that selects extended 16-bit interpretation, isolated native 386-compatible guest execution, or a hybrid. The unchanged GUI-12R comparison remains the current analysis. Next step is only to establish a disposable isolated DOSBox-X guest and then run the one bounded startup probe. No ProtoOS compatibility feature is authorized by these findings.
+These are findings about the identified local archive bytes in a single bounded reference setup, not an authenticity claim or ProtoOS compatibility claim. No permanent execution architecture or compatibility functionality is selected.

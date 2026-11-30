@@ -2,19 +2,21 @@
 
 **Evidence source SHA:** `d33812b7c5ddc346c6ec9393360af072bad3a7f0`
 **Static inventory:** completed for local ZIP SHA-256 `fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c`.
-**Current disposition:** static launcher/format analysis is complete. The archive's provenance remains unverified, so no installer/game execution or DOSBox-X run has occurred.
+**Current disposition:** static launcher/format analysis is complete. GUI-13R performed one bounded FreeDOS/QEMU startup run and reached the title menu. The archive's provenance remains unverified, DOSBox-X tracing has not run, and no game installer was executed.
 
-## GUI-13 update — 2026-11-30
+## GUI-13R update — 2026-11-30
 
-GUI-13 reverified archive SHA-256 `fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c`. It did not launch the game: no DOSBox-X or Windows Sandbox is available, Hyper-V VM enumeration is denied by host policy, and no suitable guest OS image was found for QEMU in the project workspace. The startup probe is **BLOCKED before launch**; no runtime findings are inferred. Keep all DOS/BIOS, extender, VGA, input, timing, audio, and resource access questions unresolved.
+The verified FreeDOS 1.4 LiveCD reached a DOS prompt in QEMU 11.1.0/WHPX. The game was copied from a read-only transfer ISO into a disposable guest disk and `PSYCHO.BAT` was launched with networking disabled, no host shares or passthrough devices, and a 120-second host watchdog. The Codemasters splash and title menu appeared in about 25 seconds; the probe stopped at the menu. See the GUI-13R implementation report and runtime evidence for fingerprints, command setup, screenshots, and limits. The QEMU build does not support `-sandbox`.
 
-**Revised next priority:** establish a disposable VM/Sandbox with networking disabled, no shared writable host directories, and a pinned DOSBox-X build. Stage only a disposable copy of the hash-verified archive there. Then perform one time-limited startup probe and capture only targeted loader, DOS/BIOS, file and video observations. Do not install DOSBox-X or run the specimen in the ordinary Windows session as part of this blocked branch.
+The official DOSBox-X 2026.10.01 portable package is pinned and hash-verified, but was not launched because this host has no equivalent isolated guest boundary. Do not treat QEMU as exposing DOSBox-X debugger calls. Keep DOS4GW loading, exact DOS/BIOS services, resource opens, VGA mode/registers, input, timing, audio, gameplay and writes unresolved.
+
+**Revised next priority:** in an equivalent isolated guest only, run the pinned DOSBox-X build with a guest-local read-only game mount, no network/shares/passthrough, a disposable writable guest disk and a host-enforced 120-second timeout. Trace only DOS4GW load/open, selected startup DOS/BIOS calls and resource opens. Do not extend into gameplay or implementation without a specific evidentiary need.
 
 ## Dependency order and priority
 
 1. **P0 — Verify source/release provenance.** Current archive name, size and SHA identify the bytes but do not authenticate their source. Record publisher/source evidence or owner confirmation and version evidence. If provenance cannot be established, stop game-specific runtime work and keep conclusions limited to the static file fingerprint.
 2. **P0 — Resolve the DOS/4GW runtime relationship.** `_P_.EXE` is MZ + LE with CPU type 386 and a DOS/4G string; `dos4gw.exe` is a packaged MZ candidate with matching string signatures. `psycho.bat` names only `_P_.EXE`. A runtime file-open/loader observation is needed to determine whether the companion is loaded, redundant, or used by another path. Do not infer DPMI calls or services from names alone.
-3. **P1 — Bounded external reference startup.** After provenance is verified, pin DOSBox-X release/build and run only from a disposable staged copy mounted read-only, with a 120-second emulator time limit. Observe startup/menu and selected file opens, DOS/BIOS calls and video setup. Do not run the installer. Keep the record clear that DOSBox-X is the reference environment, not ProtoOS.
+3. **P1 — Targeted DOSBox-X tracing.** Startup/menu is already observed in FreeDOS/QEMU, but DOS4GW loading, DOS/BIOS calls and individual resource opens are unresolved. DOSBox-X 2026.10.01 is pinned; run only inside an equivalent isolated guest with a 120-second host timeout. Do not run the installer or label QEMU output a DOSBox-X trace.
 4. **P1 — Trace required resource and file behavior.** Determine the actual resources opened, DOS open/read/seek/close behavior, working directory, environment assumptions, and any configuration write attempts. Co-packaged files are candidates until observed.
 5. **P1/P2 — Establish video, keyboard and timing behavior.** Only after a stable menu/table is reached, measure the relevant mode/register/framebuffer operations, keyboard path, simultaneous controls, timer/PIT/retrace use and bounded input response. A 386 declaration does not tell the instruction set actually exercised or the timing contract.
 6. **P3 — Check audio optionality.** The configuration offers no sound and multiple devices. Test whether a bounded startup/menu/gameplay scenario works with audio disabled before proposing sound support. Keep device-specific requirements separate.
