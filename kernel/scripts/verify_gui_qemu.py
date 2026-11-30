@@ -27,6 +27,7 @@ ARTIFACTS = CACHE / "artifacts"
 EVIDENCE = Path(os.environ.get("GUI_EVIDENCE_DIR", ROOT / "docs/gui/evidence/gui-03"))
 TIMEOUT = 35
 SUCCESS_EXIT = run_qemu.SUCCESS_EXIT
+START_MENU_APPLICATION_COUNT = 8
 
 
 def sha256(path: Path) -> str:
@@ -302,15 +303,32 @@ def app_bounds_from_serial(text: str, window_id: int) -> tuple[int, int, int, in
             (packed >> 16) & 0xffff, packed & 0xffff)
 
 
-def counter_increment_bounds(window: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
-    """Mirror CounterApplication::button_bounds for the verifier's Classic theme.
+def start_menu_top(screen_height: int) -> int:
+    return screen_height - 40 - (14 + START_MENU_APPLICATION_COUNT * 30)
+
+
+def start_menu_item_center(screen_height: int, index: int) -> int:
+    if not 0 <= index < START_MENU_APPLICATION_COUNT:
+        raise ValueError(f"start menu item index out of range: {index}")
+    return start_menu_top(screen_height) + 6 + index * 30 + 14
+
+
+def counter_increment_bounds(window: tuple[int, int, int, int],
+                             theme: str = "classic") -> tuple[int, int, int, int]:
+    """Mirror CounterApplication::button_bounds for the selected GUI theme.
 
     Window geometry comes from the guest's AppOpened marker. The constants and
     grid placement match Theme::CLASSIC, CounterApplication::new, and
     Application::widget_bounds; a GUI host regression checks the same result.
     """
     x, y, width, height = window
-    border, title_height, theme_spacing = 2, 30, 8
+    if theme == "classic":
+        title_height, theme_spacing = 30, 8
+    elif theme == "blue":
+        title_height, theme_spacing = 34, 10
+    else:
+        raise ValueError(f"unsupported Counter theme: {theme}")
+    border = 2
     content_x, content_y = x + border, y + title_height + border
     content_width, content_height = width - border * 2, height - title_height - border
     grid_x, grid_y = content_x + theme_spacing, content_y + theme_spacing
@@ -503,8 +521,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 14)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 15)
         text = wait_serial(serial, "GUI|START_MENU|OPEN|PASS", proc, timeout)
-        menu_y = height - 40 - (14 + 7 * 30)
-        counter_y = menu_y + 6 + 5 * 30 + 14
+        counter_y = start_menu_item_center(height, 5)
         for event_group in mouse_move_chunks(54 - sx, counter_y - sy):
             buffer = qmp_events(sock, buffer, event_group, 16)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 17)
@@ -530,8 +547,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 23)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 24)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", start2_offset, proc, timeout)
-        menu_y = height - 40 - (14 + 7 * 30)
-        counter_y = menu_y + 6 + 5 * 30 + 14
+        counter_y = start_menu_item_center(height, 5)
         for event_group in mouse_move_chunks(54 - sx, counter_y - sy):
             buffer = qmp_events(sock, buffer, event_group, 25)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 26)
@@ -559,8 +575,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             buffer = qmp_events(sock, buffer, event_group, 31)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 32)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 33)
-        first_counter_x = counter1_bounds[0] + 128
-        first_counter_y = counter1_bounds[1] + 215
+        first_counter_button = counter_increment_bounds(counter1_bounds, "classic")
+        first_counter_x = first_counter_button[0] + first_counter_button[2] // 2
+        first_counter_y = first_counter_button[1] + first_counter_button[3] // 2
         first_increment_offset = serial_offset(serial)
         for event_group in mouse_move_chunks(first_counter_x - first_taskbar_x, first_counter_y - taskbar_y):
             buffer = qmp_events(sock, buffer, event_group, 34)
@@ -620,8 +637,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 55)
         text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", close_counter_offset, proc, timeout)
         require_window_marker(text, "CLOSED", 0x100)
-        surviving_counter_x = second_window_x + 126
-        surviving_counter_y = second_window_y + 203
+        surviving_button = counter_increment_bounds(counter2_bounds, "classic")
+        surviving_counter_x = surviving_button[0] + surviving_button[2] // 2
+        surviving_counter_y = surviving_button[1] + surviving_button[3] // 2
         surviving_increment_offset = serial_offset(serial)
         for event_group in mouse_move_chunks(surviving_counter_x - first_close_x, surviving_counter_y - first_close_y):
             buffer = qmp_events(sock, buffer, event_group, 56)
@@ -643,8 +661,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 23)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 24)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", start3_offset, proc, timeout)
-        menu_y = height - 40 - (14 + 7 * 30)
-        menu_calc_y = menu_y + 6 + 30 + 14
+        menu_calc_y = start_menu_item_center(height, 1)
         for event_group in mouse_move_chunks(0, menu_calc_y - sy):
             buffer = qmp_events(sock, buffer, event_group, 25)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 26)
@@ -909,7 +926,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         notes_start_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, editor1_close, (sx, sy), 570)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", notes_start_offset, proc, timeout)
-        notes_menu_y = height - 40 - (14 + 7 * 30) + 6 + 6 * 30 + 14
+        notes_menu_y = start_menu_item_center(height, 6)
         notes_open_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, notes_menu_y), 580)
         text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000106", notes_open_offset, proc, timeout)
@@ -1028,8 +1045,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         notes_theme_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, notes_second_taskbar, (sx, sy), 682)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", notes_theme_offset, proc, timeout)
-        menu_top = height - 40 - (14 + 7 * 30)
-        appearance_y = menu_top + 6 + 3 * 30 + 14
+        appearance_y = start_menu_item_center(height, 3)
         appearance_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, appearance_y), 683)
         text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000002", appearance_offset, proc, timeout)
@@ -1108,8 +1124,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         demo_start_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, notes_first_close, (sx, sy), 710)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", demo_start_offset, proc, timeout)
-        demo_menu_top = height - 40 - (14 + 7 * 30)
-        demo_editor_menu_y = demo_menu_top + 6 + 2 * 30 + 14
+        demo_editor_menu_y = start_menu_item_center(height, 2)
         demo_editor_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, demo_editor_menu_y), 720)
         text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000108", demo_editor_offset, proc, timeout)
@@ -1118,7 +1133,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         demo_notes_start_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (54, demo_editor_menu_y), (sx, sy), 730)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", demo_notes_start_offset, proc, timeout)
-        demo_notes_menu_y = demo_menu_top + 6 + 6 * 30 + 14
+        demo_notes_menu_y = start_menu_item_center(height, 6)
         demo_notes_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, demo_notes_menu_y), 740)
         text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000109", demo_notes_offset, proc, timeout)
@@ -1224,8 +1239,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # point above them, rather than a coordinate that may target an app.
         context = (850, 300)
         context_refresh_item = (context[0] + 15, context[1] + 21)
-        counter_button = (min(width - 1, icon_counter_bounds[0] + 128),
-                          min(height - 41, icon_counter_bounds[1] + 215))
+        icon_counter_widget = counter_increment_bounds(icon_counter_bounds, "blue")
+        counter_button = (icon_counter_widget[0] + icon_counter_widget[2] // 2,
+                          icon_counter_widget[1] + icon_counter_widget[3] // 2)
         context_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, context_origin, context, 820, button="right")
         text = wait_serial_after(serial, "GUI|MENU|OPEN|PASS", context_offset, proc, timeout)

@@ -72,15 +72,14 @@ def main() -> None:
         buffer = gui.qmp_events(sock, buffer, [gui.mouse_button(False)], 21)
         wait_for_marker(serial, "GUI|START_MENU|OPEN|PASS", process, args.timeout)
 
-        menu_y = height - 40 - (14 + 7 * 30)
-        counter_y = menu_y + 6 + 5 * 30 + 14
+        counter_y = gui.start_menu_item_center(height, 5)
         menu_counter = (start[0], counter_y)
         buffer = gui.qmp_move_pointer(sock, buffer, start, menu_counter, 30)
         buffer = gui.qmp_events(sock, buffer, [gui.mouse_button(True)], 40)
         buffer = gui.qmp_events(sock, buffer, [gui.mouse_button(False)], 41)
         wait_for_marker(serial, "GUI|APP|OPENED|0000000000000100", process, args.timeout)
         window = gui.wait_app_bounds(serial, 0x100, process, args.timeout)
-        increment = gui.counter_increment_bounds(window)
+        increment = gui.counter_increment_bounds(window, "blue")
         center = (increment[0] + increment[2] // 2,
                   increment[1] + increment[3] // 2)
         if not (increment[0] <= center[0] < increment[0] + increment[2]

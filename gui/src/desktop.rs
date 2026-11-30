@@ -3092,6 +3092,11 @@ mod tests {
     fn counter_increment_bounds_match_gui_acceptance_display_geometry() {
         let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 1280, 720));
         desktop.theme = ThemeId::Classic;
+        assert_eq!(crate::applications::BUILTIN_APPLICATIONS.len(), 8);
+        assert_eq!(
+            crate::applications::BUILTIN_APPLICATIONS[5].id,
+            COUNTER_APP_ID
+        );
         let window = match desktop.launch_application(COUNTER_APP_ID) {
             DesktopNotice::AppOpened(window) => window,
             other => panic!("counter launch failed: {other:?}"),
@@ -3106,6 +3111,11 @@ mod tests {
             _ => panic!("counter window associated with another application"),
         };
         assert_eq!(bounds, Rect::new(117, 580, 52, 30));
+        let blue_bounds = match desktop.runtime.application(instance).unwrap() {
+            NativeApplication::Counter(counter) => counter.button_bounds(Theme::BLUE),
+            _ => unreachable!(),
+        };
+        assert_eq!(blue_bounds, Rect::new(118, 582, 52, 30));
     }
 
     fn click(desktop: &mut InteractiveDesktop, position: Point) -> Option<DesktopNotice> {
