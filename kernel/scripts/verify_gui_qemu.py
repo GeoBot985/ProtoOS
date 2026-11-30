@@ -1174,7 +1174,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         demo_theme_start_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, demo_clear_pointer, (sx, sy), 760)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", demo_theme_start_offset, proc, timeout)
-        demo_appearance_y = demo_menu_top + 6 + 3 * 30 + 14
+        demo_appearance_y = start_menu_item_center(height, 3)
         demo_settings_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, demo_appearance_y), 770)
         text = wait_serial_after(serial, "GUI|APP|OPENED|0000000000000002", demo_settings_offset, proc, timeout)
