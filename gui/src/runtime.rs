@@ -557,7 +557,7 @@ impl<S: RuntimeApplication, const D: usize, const I: usize, const Q: usize> Defa
 mod tests {
     use super::*;
     use crate::{
-        applications::{definition, CounterApplication},
+        applications::{CounterApplication, definition},
         geometry::Point,
         theme::Theme,
     };
@@ -571,8 +571,8 @@ mod tests {
             .map_err(|_| ApplicationFailure::ConstructionRejected)
     }
 
-    fn counter_runtime<const D: usize, const I: usize, const Q: usize>(
-    ) -> ApplicationRuntime<CounterApplication, D, I, Q> {
+    fn counter_runtime<const D: usize, const I: usize, const Q: usize>()
+    -> ApplicationRuntime<CounterApplication, D, I, Q> {
         let mut runtime = ApplicationRuntime::new();
         runtime
             .register(RuntimeDefinition::new(
@@ -594,10 +594,12 @@ mod tests {
         assert_eq!(runtime.instance_for_window(WindowId(41)), Some(first));
         assert_eq!(runtime.instance_for_window(WindowId(42)), Some(second));
         assert_eq!(runtime.window_for_instance(first), Ok(Some(WindowId(41))));
-        assert!(runtime
-            .capabilities(first)
-            .unwrap()
-            .contains(ApplicationCapabilities::INPUT));
+        assert!(
+            runtime
+                .capabilities(first)
+                .unwrap()
+                .contains(ApplicationCapabilities::INPUT)
+        );
 
         let bounds = runtime
             .application(first)

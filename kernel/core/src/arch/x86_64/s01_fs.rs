@@ -334,7 +334,9 @@ pub fn gui_list(length: u64, path: &[u8], requested_page: u16) -> Result<GuiPage
 }
 
 /// Read one bounded UTF-8 chunk from a read-only file. A trailing incomplete
-/// UTF-8 code point is left for the next request by returning its valid prefix.
+/// code point is deferred only when more file bytes remain; an incomplete
+/// scalar at physical EOF is rejected so the viewer cannot retry without
+/// making progress.
 #[cfg(feature = "gui")]
 pub fn gui_read_file_chunk(
     length: u64,

@@ -46,6 +46,12 @@ def main() -> None:
     (payloads / "EMPTY.TXT").write_bytes(b"")
     (payloads / "BINARY.BIN").write_bytes(bytes(range(256)) * 4)
     (payloads / "SMALL.TXT").write_bytes(b"A short filesystem document.\r\n")
+    (payloads / "PAGINATION-DOCUMENT.TXT").write_bytes(
+        b"Document opened from the first child entry after pagination reset.\r\n"
+    )
+    incomplete_valid_prefix = (b"UTF-8 EOF regression line " + b"x" * 187 + b"\r\n") * 20
+    incomplete_valid_prefix = incomplete_valid_prefix[:4096].ljust(4096, b"x")
+    (payloads / "INCOMPLETE-EOF.TXT").write_bytes(incomplete_valid_prefix + b"\xc3")
 
     mmd = MTOOLS / ("mmd.exe" if (MTOOLS / "mmd.exe").is_file() else "mmd")
     mcopy = MTOOLS / ("mcopy.exe" if (MTOOLS / "mcopy.exe").is_file() else "mcopy")
@@ -59,7 +65,14 @@ def main() -> None:
 
     run([str(MKFS), "-F", "16", "-S", "512", "-s", "1", str(image)])
     disk = f"{image}"
-    for directory in ("DOCUMENTS", "DOCUMENTS/PROJECTS", "EXAMPLES", "EMPTYDIR", "MANYFILES"):
+    for directory in (
+        "DOCUMENTS",
+        "DOCUMENTS/PROJECTS",
+        "EXAMPLES",
+        "EMPTYDIR",
+        "MANYFILES",
+        "PAGINATION",
+    ):
         run([str(mmd), "-i", disk, f"::{directory}"])
     for source, destination in (
         ("PROTOOS.TXT", "::DOCUMENTS/PROJECTS/PROTOOS.TXT"),
@@ -74,6 +87,26 @@ def main() -> None:
         item = payloads / f"F{index:02d}.TXT"
         item.write_text(f"Directory pagination item {index:02d}\r\n", encoding="ascii", newline="")
         run([str(mcopy), "-i", disk, str(item), f"::MANYFILES/F{index:02d}.TXT"])
+    # The first entry is the small child, followed by seven files. MULTI is
+    # deliberately the ninth entry so it appears as row zero on page one.
+    run([str(mmd), "-i", disk, "::PAGINATION/SMALL"])
+    for index in range(7):
+        item = payloads / f"P{index:02d}.TXT"
+        item.write_text(f"Parent page item {index:02d}\r\n", encoding="ascii", newline="")
+        run([str(mcopy), "-i", disk, str(item), f"::PAGINATION/P{index:02d}.TXT"])
+    run([str(mmd), "-i", disk, "::PAGINATION/MULTI"])
+    run([str(mcopy), "-i", disk, str(payloads / "PAGINATION-DOCUMENT.TXT"),
+         "::PAGINATION/MULTI/FIRST.TXT"])
+    for index in range(7):
+        item = payloads / f"C{index:02d}.TXT"
+        item.write_text(f"Child page item {index:02d}\r\n", encoding="ascii", newline="")
+        run([str(mcopy), "-i", disk, str(item), f"::PAGINATION/MULTI/C{index:02d}.TXT"])
+    run([str(mcopy), "-i", disk, str(payloads / "INCOMPLETE-EOF.TXT"),
+         "::PAGINATION/MULTI/INCOMPLETE.TXT"])
+    for index in range(3):
+        item = payloads / f"S{index:02d}.TXT"
+        item.write_text(f"Small child item {index:02d}\r\n", encoding="ascii", newline="")
+        run([str(mcopy), "-i", disk, str(item), f"::PAGINATION/SMALL/S{index:02d}.TXT"])
     manifest = {
         "schema": "protoos-gui07-fat-fixture-v1",
         "filesystem": "FAT16",
@@ -89,6 +122,14 @@ def main() -> None:
         "large_document_source": "GUI07_LARGE_DOCUMENT_SOURCE" if large_source else "generated-default",
         "pagination_directory": "MANYFILES",
         "pagination_entries": 20,
+        "page_reset_parent": "PAGINATION",
+        "page_reset_parent_entries": 9,
+        "page_reset_small_child": "PAGINATION/SMALL",
+        "page_reset_small_child_entries": 3,
+        "page_reset_multi_child": "PAGINATION/MULTI",
+        "page_reset_multi_child_entries": 9,
+        "incomplete_utf8_eof_document": "PAGINATION/MULTI/INCOMPLETE.TXT",
+        "incomplete_utf8_eof_bytes": len((payloads / "INCOMPLETE-EOF.TXT").read_bytes()),
         "generator_tools": {"mkfs.fat": str(MKFS), "mmd": str(mmd), "mcopy": str(mcopy)},
     }
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
