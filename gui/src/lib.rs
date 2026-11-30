@@ -9,6 +9,8 @@ pub mod applications;
 pub mod damage;
 pub mod desktop;
 pub mod dialog;
+#[cfg(feature = "dos-hello")]
+pub mod dos_execution;
 pub mod event;
 pub mod file_explorer;
 pub mod geometry;

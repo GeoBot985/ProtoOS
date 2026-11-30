@@ -21,8 +21,10 @@ pub struct ApplicationDefinition {
 pub const NOTES_VIEWER_APP_ID: u16 = 7;
 pub const FILE_EXPLORER_APP_ID: u16 = 8;
 pub const DOCUMENT_VIEWER_APP_ID: u16 = 9;
+#[cfg(feature = "dos-hello")]
+pub const DOS_HELLO_APP_ID: u16 = 10;
 
-pub const BUILTIN_APPLICATIONS: [ApplicationDefinition; 8] = [
+pub const BUILTIN_APPLICATIONS: &[ApplicationDefinition] = &[
     ApplicationDefinition {
         id: 1,
         identity: "org.protoos.welcome",
@@ -70,6 +72,13 @@ pub const BUILTIN_APPLICATIONS: [ApplicationDefinition; 8] = [
         identity: "org.protoos.file-explorer-experiment",
         title: "File Explorer",
         menu_label: "File Explorer",
+    },
+    #[cfg(feature = "dos-hello")]
+    ApplicationDefinition {
+        id: DOS_HELLO_APP_ID,
+        identity: "org.protoos.dos-hello-experiment",
+        title: "DOS — Hello.COM",
+        menu_label: "DOS Hello",
     },
 ];
 
@@ -280,6 +289,104 @@ pub enum NativeApplication {
     Notes(NotesViewerInstance),
     FileExplorer(Explorer),
     DocumentViewer(DocumentViewer),
+    #[cfg(feature = "dos-hello")]
+    DosHello(DosHelloInstance),
+}
+
+#[cfg(feature = "dos-hello")]
+pub struct DosHelloInstance {
+    bounds: Rect,
+    result: crate::dos_execution::ExecutionResult,
+}
+
+#[cfg(feature = "dos-hello")]
+impl DosHelloInstance {
+    pub fn new() -> Self {
+        let mut application = Self {
+            bounds: Rect::new(0, 0, 420, 240),
+            result: crate::dos_execution::ExecutionResult::running(),
+        };
+        application.result = crate::dos_execution::run_hello();
+        application
+    }
+
+    pub const fn result(&self) -> crate::dos_execution::ExecutionResult {
+        self.result
+    }
+
+    fn render(&self, surface: &mut Surface<'_>, content: Rect, theme: Theme) {
+        surface.fill_rect(content, theme.window);
+        let status = match self.result.status {
+            crate::dos_execution::ExecutionStatus::Running => "Status: Running",
+            crate::dos_execution::ExecutionStatus::Completed => "Status: Completed",
+            crate::dos_execution::ExecutionStatus::Error => "Status: Error",
+            crate::dos_execution::ExecutionStatus::WorkspaceOccupied => {
+                "Status: Error (workspace occupied)"
+            }
+        };
+        surface.text(content.x + 12, content.y + 12, status, theme.text);
+        let output_len = self.result.output[..self.result.output_len]
+            .iter()
+            .rposition(|byte| *byte != b'\r' && *byte != b'\n')
+            .map_or(0, |index| index + 1);
+        let output = core::str::from_utf8(&self.result.output[..output_len])
+            .unwrap_or("[invalid DOS output encoding]");
+        surface.text(content.x + 12, content.y + 40, output, theme.text);
+        if let Some(code) = self.result.exit_code {
+            let mut text = [0u8; 32];
+            let prefix = b"Exit code: 0x";
+            text[..prefix.len()].copy_from_slice(prefix);
+            const HEX: &[u8; 16] = b"0123456789ABCDEF";
+            text[prefix.len()] = HEX[(code >> 4) as usize];
+            text[prefix.len() + 1] = HEX[(code & 0x0f) as usize];
+            text[prefix.len() + 2..prefix.len() + 4].copy_from_slice(b" (");
+            let decimal_len = if code >= 100 {
+                text[prefix.len() + 4] = b'0' + code / 100;
+                text[prefix.len() + 5] = b'0' + (code / 10) % 10;
+                text[prefix.len() + 6] = b'0' + code % 10;
+                3
+            } else if code >= 10 {
+                text[prefix.len() + 4] = b'0' + code / 10;
+                text[prefix.len() + 5] = b'0' + code % 10;
+                2
+            } else {
+                text[prefix.len() + 4] = b'0' + code;
+                1
+            };
+            let end = prefix.len() + 4 + decimal_len;
+            text[end] = b')';
+            if let Ok(line) = core::str::from_utf8(&text[..=end]) {
+                surface.text(content.x + 12, content.y + 68, line, theme.text);
+            }
+        } else if let Some(error) = self.result.error {
+            surface.text(
+                content.x + 12,
+                content.y + 68,
+                dos_error_label(error),
+                theme.text,
+            );
+        }
+    }
+}
+
+#[cfg(feature = "dos-hello")]
+fn dos_error_label(error: protoos_dos16::Error) -> &'static str {
+    use protoos_dos16::Error;
+    match error {
+        Error::Empty => "Error: invalid empty .COM input",
+        Error::TooLarge => "Error: .COM input is too large",
+        Error::UnsupportedOpcode(_) => "Error: unsupported instruction",
+        Error::UnsupportedDosFunction(_) => "Error: unsupported DOS service",
+        Error::InstructionBudget => "Error: instruction budget exhausted",
+        _ => "Error: DOS execution failed",
+    }
+}
+
+#[cfg(feature = "dos-hello")]
+impl Default for DosHelloInstance {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 const NOTES: [(&str, &str); 4] = [
@@ -777,6 +884,27 @@ impl RuntimeApplication for NativeApplication {
             Self::Notes(notes) => notes.handle_event(event, theme),
             Self::FileExplorer(explorer) => explorer.handle_event(event, theme),
             Self::DocumentViewer(viewer) => viewer.handle_event(event),
+            #[cfg(feature = "dos-hello")]
+            Self::DosHello(dos) => {
+                if matches!(
+                    event,
+                    Event::Close { .. }
+                        | Event::Key {
+                            key: Key::Escape,
+                            pressed: true
+                        }
+                ) {
+                    return Ok(ApplicationOutcome::request_close());
+                }
+                let changed = matches!(event, Event::Resize { .. });
+                if let Event::Resize { bounds, .. } = event {
+                    dos.bounds = bounds;
+                }
+                ApplicationOutcome {
+                    view_invalidated: changed,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
         };
         if outcome.close_requested {
             outcome.action = Some(Action::CloseRequested);
@@ -792,6 +920,8 @@ impl RuntimeApplication for NativeApplication {
             Self::Notes(notes) => notes.bounds = bounds,
             Self::FileExplorer(explorer) => explorer.set_bounds(bounds),
             Self::DocumentViewer(viewer) => viewer.set_bounds(bounds),
+            #[cfg(feature = "dos-hello")]
+            Self::DosHello(dos) => dos.bounds = bounds,
         }
     }
 
@@ -803,6 +933,8 @@ impl RuntimeApplication for NativeApplication {
             Self::Notes(notes) => notes.render(surface, bounds, theme),
             Self::FileExplorer(explorer) => explorer.render(surface, bounds, theme),
             Self::DocumentViewer(viewer) => viewer.render(surface, bounds, theme),
+            #[cfg(feature = "dos-hello")]
+            Self::DosHello(dos) => dos.render(surface, bounds, theme),
         }
     }
 
@@ -814,6 +946,8 @@ impl RuntimeApplication for NativeApplication {
             Self::Notes(notes) => notes.bounds,
             Self::FileExplorer(explorer) => explorer.bounds(),
             Self::DocumentViewer(viewer) => viewer.bounds(),
+            #[cfg(feature = "dos-hello")]
+            Self::DosHello(dos) => dos.bounds,
         }
     }
 }
@@ -842,6 +976,11 @@ pub fn create_file_explorer_instance() -> Result<NativeApplication, ApplicationF
 
 pub fn create_document_viewer_instance() -> Result<NativeApplication, ApplicationFailure> {
     Ok(NativeApplication::DocumentViewer(DocumentViewer::new()))
+}
+
+#[cfg(feature = "dos-hello")]
+pub fn create_dos_hello_instance() -> Result<NativeApplication, ApplicationFailure> {
+    Ok(NativeApplication::DosHello(DosHelloInstance::new()))
 }
 
 fn calculator_controls(bounds: Rect, theme: Theme) -> [(u8, Rect); 13] {

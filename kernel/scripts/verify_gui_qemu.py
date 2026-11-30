@@ -27,7 +27,7 @@ ARTIFACTS = CACHE / "artifacts"
 EVIDENCE = Path(os.environ.get("GUI_EVIDENCE_DIR", ROOT / "docs/gui/evidence/gui-03"))
 TIMEOUT = 35
 SUCCESS_EXIT = run_qemu.SUCCESS_EXIT
-START_MENU_APPLICATION_COUNT = 8
+START_MENU_APPLICATION_COUNT = 9
 
 
 def sha256(path: Path) -> str:

@@ -236,6 +236,28 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
         core::mem::size_of::<protoos_gui::file_explorer::DocumentViewer>() as u64,
     );
     crate::serial::hex(
+        "GUI|DOS|MACHINE_BYTES|",
+        protoos_gui::dos_execution::workspace_bytes() as u64,
+    );
+    crate::serial::hex(
+        "GUI|DOS|GUEST_RAM_BYTES|",
+        protoos_gui::dos_execution::guest_ram_bytes() as u64,
+    );
+    crate::serial::hex(
+        "GUI|DOS|ADAPTER_BYTES|",
+        core::mem::size_of::<protoos_gui::applications::DosHelloInstance>() as u64,
+    );
+    crate::serial::hex(
+        "GUI|DOS|APPLICATION_ENUM_BYTES|",
+        core::mem::size_of::<protoos_gui::applications::NativeApplication>() as u64,
+    );
+    crate::serial::hex(
+        "GUI|DOS|APP_SLOT_BYTES|",
+        protoos_gui::runtime::instance_slot_bytes::<protoos_gui::applications::NativeApplication, 8>(
+        ) as u64,
+    );
+    crate::serial::hex("GUI|DOS|WORKSPACES|", 1);
+    crate::serial::hex(
         "GUI|MEMORY|IRQ_QUEUE_BYTES|",
         core::mem::size_of::<InterruptQueue<IRQ_QUEUE_CAPACITY>>() as u64,
     );
@@ -320,12 +342,15 @@ fn handle_event(
     surface: &mut Surface<'_>,
     ramdisk_len: u64,
 ) {
+    let dropped_before = INPUT.dropped();
+    let event_start_tsc = read_tsc();
     let input_marker = match &event {
         Event::Key { .. } => Some("GUI|INPUT|KEY_EVENT|HANDLED|PASS"),
         Event::PointerButton { .. } => Some("GUI|INPUT|POINTER_EVENT|HANDLED|PASS"),
         _ => None,
     };
     let notice = desktop.handle(event);
+    let event_elapsed_tsc = read_tsc().saturating_sub(event_start_tsc);
     let filesystem_window = match notice {
         Some(DesktopNotice::ApplicationSignal {
             window,
@@ -463,6 +488,42 @@ fn handle_event(
                         | window.bounds.height as u16 as u64;
                     crate::serial::hex("GUI|APP|BOUNDS|", packed_bounds);
                 }
+                if let Some(result) = desktop.dos_hello_result(id) {
+                    crate::serial::hex(
+                        "GUI|DOS|COM_BYTES|",
+                        protoos_gui::dos_execution::DOS_HELLO_COM.len() as u64,
+                    );
+                    crate::serial::hex("GUI|DOS|FIXTURE_LOADED|", result.fixture_loaded as u64);
+                    crate::serial::hex("GUI|DOS|INSTRUCTIONS|", result.instructions as u64);
+                    crate::serial::hex("GUI|DOS|AH09_CALLS|", result.ah09_calls as u64);
+                    crate::serial::hex("GUI|DOS|AH4C_CALLS|", result.ah4c_calls as u64);
+                    crate::serial::hex("GUI|DOS|OUTPUT_BYTES|", result.output_len as u64);
+                    if let Some(exit_code) = result.exit_code {
+                        crate::serial::hex("GUI|DOS|EXIT_CODE|", exit_code as u64);
+                    }
+                    let executed = result.status
+                        == protoos_gui::dos_execution::ExecutionStatus::Completed
+                        && result.fixture_loaded
+                        && result.instructions == 9
+                        && result.ah09_calls == 1
+                        && result.ah4c_calls == 1
+                        && result.output_len == protoos_gui::dos_execution::DOS_HELLO_OUTPUT.len()
+                        && &result.output[..result.output_len]
+                            == protoos_gui::dos_execution::DOS_HELLO_OUTPUT
+                        && result.exit_code
+                            == Some(protoos_gui::dos_execution::DOS_HELLO_EXIT_CODE);
+                    crate::serial::line(if executed {
+                        "GUI|DOS|EXECUTION|PASS"
+                    } else {
+                        "GUI|DOS|EXECUTION|FAIL"
+                    });
+                    crate::serial::hex("GUI|DOS|WORKSPACES_ACTIVE|", 0);
+                    crate::serial::hex(
+                        "GUI|DOS|INPUT_DROPS_DURING_RUN|",
+                        INPUT.dropped().saturating_sub(dropped_before) as u64,
+                    );
+                    crate::serial::hex("GUI|DOS|EVENT_ELAPSED_TSC_TICKS|", event_elapsed_tsc);
+                }
             }
             Some(DesktopNotice::AppLaunchFailed(application)) => {
                 crate::serial::hex("GUI|APP|LAUNCH|FAILED|", application as u64)
@@ -491,6 +552,15 @@ fn handle_event(
     if let Some(marker) = input_marker {
         crate::serial::line(marker);
     }
+}
+
+fn read_tsc() -> u64 {
+    let low: u32;
+    let high: u32;
+    unsafe {
+        asm!("lfence", "rdtsc", out("eax") low, out("edx") high, options(nomem, nostack, preserves_flags));
+    }
+    ((high as u64) << 32) | low as u64
 }
 
 fn service_file_explorer(

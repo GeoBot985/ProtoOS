@@ -118,6 +118,38 @@ impl Machine {
         }
     }
 
+    /// Reset guest state in place without materializing a second 1 MiB
+    /// `Machine` value on the caller's stack.
+    pub fn reset(&mut self) {
+        self.mem.fill(0);
+        self.r = [0; 8];
+        self.cs = PSP_SEGMENT;
+        self.ds = PSP_SEGMENT;
+        self.es = PSP_SEGMENT;
+        self.ss = PSP_SEGMENT;
+        self.ip = 0x0100;
+        self.cf = false;
+        self.zf = false;
+        self.sf = false;
+        self.of = false;
+        self.output.fill(0);
+        self.output_len = 0;
+        self.loaded_len = 0;
+        self.instructions = 0;
+        self.budget = DEFAULT_BUDGET;
+        self.terminated = false;
+        self.exit_code = 0;
+        self.ah09_calls = 0;
+        self.ah01_calls = 0;
+        self.ah02_calls = 0;
+        self.ah08_calls = 0;
+        self.ah4c_calls = 0;
+        self.input_char = None;
+        self.video_mode = 0x03;
+        self.mode13_set_count = 0;
+        self.vga_write_count = 0;
+    }
+
     pub fn load_com(&mut self, bytes: &[u8]) -> Result<(), Error> {
         if bytes.is_empty() {
             return Err(Error::Empty);
@@ -139,6 +171,15 @@ impl Machine {
     }
     pub fn instruction_count(&self) -> u32 {
         self.instructions
+    }
+    pub fn ah09_calls(&self) -> u32 {
+        self.ah09_calls
+    }
+    pub fn ah4c_calls(&self) -> u32 {
+        self.ah4c_calls
+    }
+    pub fn output_len(&self) -> usize {
+        self.output_len
     }
     pub fn verify_loaded_com(&self, bytes: &[u8]) -> bool {
         bytes.len() <= MAX_PROGRAM

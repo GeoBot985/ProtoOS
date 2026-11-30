@@ -232,6 +232,12 @@ pub struct ApplicationRuntime<S: RuntimeApplication, const D: usize, const I: us
     slots: [InstanceSlot<S, Q>; I],
 }
 
+/// Byte size of one fixed instance slot, including its bounded event queue.
+/// Exposed for implementation reports; it does not expose slot contents.
+pub const fn instance_slot_bytes<S: RuntimeApplication, const Q: usize>() -> usize {
+    core::mem::size_of::<InstanceSlot<S, Q>>()
+}
+
 impl<S: RuntimeApplication, const D: usize, const I: usize, const Q: usize>
     ApplicationRuntime<S, D, I, Q>
 {

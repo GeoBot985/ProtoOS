@@ -1,8 +1,11 @@
 # ProtoOS GUI-08 — Windowed DOS `.COM` Execution
 
-**Status:** Implementation specification; scope authorized by the owner-provided GUI-08 request.  
-**Branch:** `codex/gui-08-windowed-dos`  
-**Starting source:** `1b46396a4480fc28932dcbd2f3bf0abd9e53b8f1` (`origin/main`)  
+**Status:** Implementation specification; scope authorized by the owner-provided GUI-08 request.
+
+**Branch:** `codex/gui-08-windowed-dos`
+
+**Starting source:** `1b46396a4480fc28932dcbd2f3bf0abd9e53b8f1` (`origin/main`)
+
 **Date:** 2026-11-30
 
 ## Goal and boundary
@@ -11,7 +14,7 @@ Launch the committed R5 `specimens/retro-r5/hello.com` from the GUI Start menu, 
 
 The GUI runtime continues to own instance and window lifecycle; the desktop owns focus, movement, minimize/restore, close, themes, clipping, damage and composition. DOS state remains modeled interpreter state. The application adapter presents a bounded result and does not own a `Machine`. A single dedicated interpreter workspace is kept outside shared application slots, with explicit single-session acquisition and release/reset. It is statically reserved and reused; closing resets the logical session and does not release physical storage. A second simultaneous DOS session is rejected without disturbing the active one. No general allocator is introduced.
 
-The adapter runs only the known noninteractive specimen using the interpreter's bounded run-to-completion interface. The current budget is 10,000 instructions; the R5 happy path is documented as nine instructions. No open-ended guest program is run from the GUI event loop. If focused measurement shows that this bounded call makes desktop input unresponsive, stop and report before considering incremental execution or other scheduler changes.
+The adapter runs only the known noninteractive specimen using the interpreter's bounded run-to-completion interface. The current budget is 10,000 instructions; the R5 happy path is documented as nine instructions. The per-window presentation snapshot is capped at 64 bytes, while the interpreter's existing captured-output bound remains 512 bytes. No open-ended guest program is run from the GUI event loop. If focused measurement shows that this bounded call makes desktop input unresponsive, stop and report before considering incremental execution or other scheduler changes.
 
 ## Presentation and behavior
 

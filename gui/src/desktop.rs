@@ -28,7 +28,7 @@ const APP_INSTANCE_CAPACITY: usize = WINDOW_CAPACITY - SHELL_WINDOW_CAPACITY;
 const APP_EVENT_QUEUE_CAPACITY: usize = 8;
 const TASKBAR_HEIGHT: u32 = 40;
 const FIRST_APP_WINDOW_ID: u32 = 0x100;
-const MENU_CAPACITY: usize = 8;
+const MENU_CAPACITY: usize = 9;
 const DOUBLE_CLICK_TICKS: u8 = 5; // Existing GUI PIT is 10 Hz: approximately 500 ms.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,7 +138,7 @@ pub struct InteractiveDesktop {
     left_down: bool,
     focus_slot: u8,
     runtime:
-        ApplicationRuntime<NativeApplication, 6, APP_INSTANCE_CAPACITY, APP_EVENT_QUEUE_CAPACITY>,
+        ApplicationRuntime<NativeApplication, 7, APP_INSTANCE_CAPACITY, APP_EVENT_QUEUE_CAPACITY>,
     next_app_window_id: u32,
     task_progress: u8,
     task_active: bool,
@@ -226,7 +226,7 @@ impl InteractiveDesktop {
                 .cast::<core::mem::MaybeUninit<
                 ApplicationRuntime<
                     NativeApplication,
-                    6,
+                    7,
                     APP_INSTANCE_CAPACITY,
                     APP_EVENT_QUEUE_CAPACITY,
                 >,
@@ -259,6 +259,15 @@ impl InteractiveDesktop {
                 ))
                 .expect("GUI application registry capacity matches definitions");
         }
+        #[cfg(feature = "dos-hello")]
+        desktop
+            .runtime
+            .register(RuntimeDefinition::new(
+                definition(crate::applications::DOS_HELLO_APP_ID).unwrap(),
+                capabilities,
+                crate::applications::create_dos_hello_instance,
+            ))
+            .expect("DOS Hello fits the GUI application registry");
         desktop
     }
 
@@ -283,6 +292,18 @@ impl InteractiveDesktop {
         let instance = self.runtime.instance_for_window(window)?;
         match self.runtime.application(instance).ok()? {
             NativeApplication::FileExplorer(explorer) => explorer.request_for(code, value),
+            _ => None,
+        }
+    }
+
+    #[cfg(feature = "dos-hello")]
+    pub fn dos_hello_result(
+        &self,
+        window: WindowId,
+    ) -> Option<crate::dos_execution::ExecutionResult> {
+        let instance = self.runtime.instance_for_window(window)?;
+        match self.runtime.application(instance).ok()? {
+            NativeApplication::DosHello(application) => Some(application.result()),
             _ => None,
         }
     }
@@ -818,13 +839,15 @@ impl InteractiveDesktop {
     }
 
     fn open_start_menu(&mut self) {
-        let items: [MenuItem; 8] = core::array::from_fn(|index| {
+        let items: [MenuItem; MENU_CAPACITY] = core::array::from_fn(|index| {
             crate::applications::BUILTIN_APPLICATIONS
                 .get(index)
                 .map(|app| MenuItem::action(app.menu_label, index as u8))
                 .unwrap_or(MenuItem::EMPTY)
         });
-        let _ = self.menu.open(&items);
+        let _ = self
+            .menu
+            .open(&items[..crate::applications::BUILTIN_APPLICATIONS.len()]);
         self.menu_kind = Some(MenuKind::Start);
         self.start_menu = true;
         let menu = self.menu_bounds();
@@ -1535,7 +1558,7 @@ fn draw_interactive_scene(
     active: bool,
     runtime: &ApplicationRuntime<
         NativeApplication,
-        6,
+        7,
         APP_INSTANCE_CAPACITY,
         APP_EVENT_QUEUE_CAPACITY,
     >,
@@ -1935,7 +1958,7 @@ fn draw_managed_window(
     active: bool,
     runtime: &ApplicationRuntime<
         NativeApplication,
-        6,
+        7,
         APP_INSTANCE_CAPACITY,
         APP_EVENT_QUEUE_CAPACITY,
     >,
@@ -3092,7 +3115,10 @@ mod tests {
     fn counter_increment_bounds_match_gui_acceptance_display_geometry() {
         let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 1280, 720));
         desktop.theme = ThemeId::Classic;
-        assert_eq!(crate::applications::BUILTIN_APPLICATIONS.len(), 8);
+        assert_eq!(
+            crate::applications::BUILTIN_APPLICATIONS.len(),
+            if cfg!(feature = "dos-hello") { 9 } else { 8 }
+        );
         assert_eq!(
             crate::applications::BUILTIN_APPLICATIONS[5].id,
             COUNTER_APP_ID
@@ -3116,6 +3142,47 @@ mod tests {
             _ => unreachable!(),
         };
         assert_eq!(blue_bounds, Rect::new(118, 582, 52, 30));
+    }
+
+    #[cfg(feature = "dos-hello")]
+    #[test]
+    fn dos_hello_runs_the_fixture_in_a_managed_window_and_relaunches_cleanly() {
+        let _guard = crate::dos_execution::test_guard();
+        let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 1280, 720));
+        let first = match desktop.start_menu_action(8) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("DOS Hello launch failed: {other:?}"),
+        };
+        assert_eq!(desktop.windows.get(first).unwrap().title, "DOS — Hello.COM");
+        let result = desktop.dos_hello_result(first).unwrap();
+        assert_eq!(
+            result.status,
+            crate::dos_execution::ExecutionStatus::Completed
+        );
+        assert_eq!(
+            &result.output[..result.output_len],
+            crate::dos_execution::DOS_HELLO_OUTPUT
+        );
+        assert_eq!(result.exit_code, Some(42));
+        assert!(result.fixture_loaded);
+
+        assert_eq!(
+            desktop.handle(Event::Close { window: first.0 }),
+            Some(DesktopNotice::WindowClosed(first))
+        );
+        let second = match desktop.start_menu_action(8) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("DOS Hello relaunch failed: {other:?}"),
+        };
+        assert_ne!(first, second);
+        let result = desktop.dos_hello_result(second).unwrap();
+        assert_eq!(
+            result.status,
+            crate::dos_execution::ExecutionStatus::Completed
+        );
+        assert_eq!(result.instructions, 9);
+        assert_eq!(result.exit_code, Some(42));
+        assert_eq!(desktop.runtime.active_instances(), 1);
     }
 
     fn click(desktop: &mut InteractiveDesktop, position: Point) -> Option<DesktopNotice> {
