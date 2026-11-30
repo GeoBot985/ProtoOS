@@ -6,9 +6,9 @@
 **Original `origin/main`:** `eee34b766e0f0015785f7e4ef7221185b6cafc5a`
 **Staging branch:** `codex/gui-consolidate-01`
 **Initial staging merge:** `4d2de8b5a00d1281e404027f8b6a717614400ef0`
-**Corrected GUI-07 source branch/head:** `origin/codex/gui-07-file-explorer` / `2f158375d0c045cc9311c953ac9f4feb038b4b0c`
+**Corrected GUI-07 source branch/head:** `origin/codex/gui-07-file-explorer` / `afe8b0b0e4544f64b82e9b9e14685bfbe67f596d`
 **Tested implementation source:** `33552fba87633949dd2f04c38fac734a3fe2b0fa`
-**Refreshed source merge:** `95c8fc6d19b50a2ecec427687bd24193c457a2ae` (tree `fc124d7380a60ea95194d329f624f87291307e09`)
+**Refreshed source merge:** `97f02386e27e96c20d0889eeef7bbb45c0ed612a` (tree `727618cf492505ea23462cb8844433f7853ca556`)
 
 This is a source consolidation candidate only. `main` has not been changed. GitHub Actions were not run. The candidate is prepared for the owner's explicit integration decision.
 
@@ -28,7 +28,7 @@ All branch refs below were fetched from `origin`; GUI PR state was checked with 
 | GUI-04D | `b2bb56ebfbaeec4a6e7761701ba45cbcf77d1883` | #23 open | Ancestor of GUI-05 | Acceptance report records native testing. |
 | GUI-05/05R | `15025350a1c80982a52b75b290ccc646d7481d80` | #24 open | Ancestor of GUI-06 | Accepted source and report retained. |
 | GUI-06/06R | `d66a1baf33496cff6d0af83b9a55b96b6b8c0ba7` | #25 open | Ancestor of GUI-07 | Accepted source and report retained. |
-| GUI-07/07R | `2f158375d0c045cc9311c953ac9f4feb038b4b0c` | #27 open | Terminal GUI branch | GUI-CONSOLIDATE-01R corrections and focused evidence are pushed; three relevant review threads are resolved. |
+| GUI-07/07R | `afe8b0b0e4544f64b82e9b9e14685bfbe67f596d` | #27 open | Terminal GUI branch | GUI-CONSOLIDATE-01R corrections and focused evidence are pushed; three relevant review threads are resolved. |
 | DISP-01 | `27aabdb30742e36751e823f14d9d0439239bf7a2` (remote ref) | #26 open | Excluded | No ancestor relationship to GUI-07 candidate. Temporary VESA ceiling override is not in candidate tree. |
 | Engineer-overlay roadmap | `docs/future-dbg01-engineer-overlay` | #20 open | Excluded | No ancestor relationship to GUI-07 candidate. |
 
@@ -51,7 +51,7 @@ eee34b7 origin/main
                                   └─ GUI-07/07R 2f15837
 ```
 
-Every GUI branch has `origin/main` as merge base and zero main-only commits. Branch-only counts relative to main: GUI foundation 117; GUI-03 148; GUI-03R consolidation 141; GUI-03R finalization 147; GUI-04A 151; GUI-04B 163; GUI-04C 180; GUI-04D 182; GUI-05 196; GUI-06 207; GUI-07 251. `git cherry` found no GUI-07 implementation patch equivalence already applied to main. Parent-only/child-only counts were respectively 0/31, 0/7, 0/1, 0/3, 0/12, 0/17, 0/2, 0/14, 0/11 and 0/38 along the displayed parent chain; no divergence was found.
+Every GUI branch has `origin/main` as merge base and zero main-only commits. Branch-only counts relative to main: GUI foundation 117; GUI-03 148; GUI-03R consolidation 141; GUI-03R finalization 147; GUI-04A 151; GUI-04B 163; GUI-04C 180; GUI-04D 182; GUI-05 196; GUI-06 207; GUI-07 252. `git cherry` found no GUI-07 implementation patch equivalence already applied to main. Parent-only/child-only counts were respectively 0/31, 0/7, 0/1, 0/3, 0/12, 0/17, 0/2, 0/14, 0/11 and 0/38 along the displayed parent chain; no divergence was found.
 
 The GUI-03 first-parent history includes Retro R2–R4 integration commits #13–#16, which are also ancestors of GUI-07. Retro R5–R11 branches are not ancestors of the candidate. DISP-01 and the engineer-overlay branch are also not ancestors. The R2–R4 ancestry is retained as part of the existing kernel/compatibility foundation; this consolidation does not add those isolated R5–R11 experiments.
 
@@ -61,7 +61,7 @@ The GUI-03 first-parent history includes Retro R2–R4 integration commits #13�
 
 A worktree was created at `C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-consolidate-01`, based on the exact fetched main SHA. `origin/codex/gui-07-file-explorer` was merged with `--no-ff`; it completed without conflicts or manual resolution. The merge commit is `4d2de8b5a00d1281e404027f8b6a717614400ef0`, with parents `eee34b766e0f0015785f7e4ef7221185b6cafc5a` and `c72505d08a0b05906ad808d94543084e356538e1`.
 
-The candidate was refreshed additively by merging the pushed corrected GUI-07 branch at `2f158375d0c045cc9311c953ac9f4feb038b4b0c`; no history was rewritten. The refreshed merge tree is `fc124d7380a60ea95194d329f624f87291307e09`. Comparing it with the corrected GUI-07 tree shows exactly one extra path: this staging-only premerge report. All implementation, source documentation, and source evidence files match. No conflict resolutions, dependency changes, or architecture changes were introduced. The candidate does not include the DISP-01 temporary bootloader override.
+The candidate was refreshed additively by merging the pushed corrected GUI-07 branch at `afe8b0b0e4544f64b82e9b9e14685bfbe67f596d`; no history was rewritten. The refreshed merge tree is `727618cf492505ea23462cb8844433f7853ca556`. Comparing it with the corrected GUI-07 tree shows exactly one extra path: this staging-only premerge report. All implementation, source documentation, and source evidence files match. No conflict resolutions, dependency changes, or architecture changes were introduced. The candidate does not include the DISP-01 temporary bootloader override.
 
 ## 4. Correction and review closure
 
@@ -91,7 +91,7 @@ Checks ran on native Windows. GitHub Actions and the broad regression matrices w
 | Full S-01, M-01–M-04, Retro, DISP-01 matrices | Not run | **NOT RUN** — outside this bounded correction scope. |
 | GitHub Actions | Not run | **NOT RUN** — no hosted workflows were triggered. |
 
-The focused run used pinned Rust nightly `1.102.0-nightly` / LLVM `23.1.5`, QEMU `11.1.0`, and an external 8 MiB FAT16 guest-data fixture. BIOS image SHA-256: `065eb505dd5bfdc5f7ef5ac7876acadc7427782210f32d19bfe196a3a7dd437e`; kernel ELF SHA-256: `8eaaba70844828c6c60a5078f761ea63e7a968b2bb3fba1a0aade14e0dde5292`; FAT16 fixture SHA-256: `ff3600cc288327fd81b7e50863fac36159fdfed9f0108691cd7cbc0658003b3e`. The verifier terminated the interactive guest after assertions, so QEMU process exit 1 is recorded as harness termination rather than guest shutdown status. Evidence files include the exact QEMU command, source SHA, serial output, screenshots, build/fixture provenance, and 39-entry SHA-256 manifest.
+The focused run used pinned Rust nightly `1.102.0-nightly` / LLVM `23.1.5`, QEMU `11.1.0`, and an external 8 MiB FAT16 guest-data fixture. BIOS image SHA-256: `065eb505dd5bfdc5f7ef5ac7876acadc7427782210f32d19bfe196a3a7dd437e`; kernel ELF SHA-256: `8eaaba70844828c6c60a5078f761ea63e7a968b2bb3fba1a0aade14e0dde5292`; FAT16 fixture SHA-256: `ff3600cc288327fd81b7e50863fac36159fdfed9f0108691cd7cbc0658003b3e`. The verifier terminated the interactive guest after assertions, so QEMU process exit 1 is recorded as harness termination rather than guest shutdown status. Evidence files include the exact QEMU command, source SHA, serial output, screenshots, build/fixture provenance, and 40-entry SHA-256 manifest.
 
 ## 6. Main change, exclusions, rollback, and next gate
 
@@ -100,4 +100,3 @@ The candidate is based on `origin/main` at `eee34b766e0f0015785f7e4ef7221185b6ca
 Before any eventual integration, fetch `main`, reconfirm the approved base and candidate provenance, and obtain owner approval for the exact operation. If fast-forwarded, rollback must use a revert commit rather than rewriting published history.
 
 **Current disposition:** corrected GUI-07 source is pushed; the three relevant PR #27 threads are resolved; focused host checks and the native GUI scenario pass; and the refreshed staging tree matches corrected GUI-07 source except for this staging-only report. The candidate is **prepared and awaiting explicit owner approval**. No architecture decisions changed. `main` remains untouched, GitHub Actions were not run, and GUI-08 has not begun.
-
