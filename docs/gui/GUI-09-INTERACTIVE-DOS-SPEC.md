@@ -117,6 +117,20 @@ pub enum SliceOutcome {
 
 The actual API may differ if needed to fit the existing code.
 
+### GUI-09 bounded implementation profile
+
+The following choices apply only to this milestone and do not define a permanent DOS ABI, scheduler, or process model:
+
+- One interpreter slice is limited to **32 instruction-equivalent operations**. A normal guest instruction costs one operation; each `REP STOSB` byte and each DOS AH=`09h` string scan/output step also costs one. The existing 10,000-operation total guest budget remains cumulative across slices.
+- AH=`01h` and AH=`08h` enter an explicit pending-input state after the interrupt instruction is fetched and counted once. The DOS service counter is incremented once on entry. Repeated empty-input slices return `WaitingForInput` without changing guest instruction or service counters. A later byte completes the saved service once; AH=`01h` echoes it and AH=`08h` does not.
+- AH=`09h` and `REP STOSB` retain bounded continuation state so neither operation can overrun a slice. The synchronous interpreter entry points will drive the same decoder to completion and retain their existing externally visible behavior.
+- The one global machine workspace has a lifetime lease plus a short access guard and a monotonically changing session generation. The lease remains held while the Console is runnable or waiting. Completion, failure, and close reset the machine under the access guard, invalidate the generation, then release the lease. Stale handles cannot access a new session. DOS Hello continues to use the same workspace and receives a controlled occupied result while Console owns it.
+- The Console owns a 32-byte FIFO for normalized key-down input. Printable ASCII and Enter (`0x0D`) are accepted. Key-up and Backspace are ignored. Non-ASCII characters and queue overflow are rejected and counted. InputReset leaves already accepted bytes intact.
+- The existing GUI PIT is the only periodic execution opportunity: after queued GUI input is serviced, at most one DOS slice runs per 10 Hz tick while the Console is CPU-runnable. A newly opened session or newly delivered input may trigger one immediate slice. A waiting Console does not unmask PIT solely to poll; keyboard input wakes the existing event loop and resumes the pending DOS service. Any unrelated timer-backed GUI work may keep PIT active, but waiting guest counters must remain unchanged on those ticks.
+- The existing R6 `interactive.com` specimen is used. It prints a prompt, blocks for one actual AH=`01h` byte, echoes through DOS, and exits through AH=`4Ch`. This milestone demonstrates one input/resumption cycle; repeated input is not claimed by this fixture.
+
+The compatibility obligations are unchanged: DOS16 host tests and the R5/R6/R7 tests must continue to pass, and the GUI must not introduce a second interpreter workspace or a new kernel scheduler.
+
 ### 4.1 Execution slices
 
 Each call must:
