@@ -397,17 +397,31 @@ impl InteractiveDesktop {
             .or_else(|| self.dos_console_window())?;
         let instance = self.runtime.instance_for_window(window)?;
         let application = self.runtime.application_mut(instance).ok()?;
-        let status = match application {
+        let (status, visible_changed) = match application {
             NativeApplication::DosConsole(console) if console.session().work_eligible() => {
-                console.session_mut().advance()
+                let old_status = console.session().status();
+                let old_output_len = console.session().output().len();
+                let status = console.session_mut().advance();
+                (
+                    status,
+                    status != old_status || console.session().output().len() != old_output_len,
+                )
             }
             NativeApplication::DosVga(vga) if vga.session().work_eligible() => {
-                vga.session_mut().advance()
+                let old_status = vga.session().status();
+                let old_copies = vga.session().frame_copies();
+                let status = vga.session_mut().advance();
+                (
+                    status,
+                    status != old_status || vga.session().frame_copies() != old_copies,
+                )
             }
             _ => return None,
         };
-        if let Some(state) = self.windows.get(window) {
-            self.invalidate(content_bounds(state.bounds, Theme::get(self.theme)));
+        if visible_changed {
+            if let Some(state) = self.windows.get(window) {
+                self.invalidate(content_bounds(state.bounds, Theme::get(self.theme)));
+            }
         }
         Some((window, status))
     }

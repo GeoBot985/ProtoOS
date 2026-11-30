@@ -351,7 +351,9 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
             }
             #[cfg(feature = "gui")]
             {
-                let _ = service_dos_slice(&mut desktop, "TICK");
+                if service_dos_slice(&mut desktop, "TICK").is_some() {
+                    let _ = desktop.compose(&mut surface);
+                }
             }
             if !desktop.task_active()
                 && !desktop.double_click_pending()
