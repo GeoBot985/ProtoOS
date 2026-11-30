@@ -1,0 +1,50 @@
+{
+  "build": [
+    "C:\\Users\\Geo\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+    "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-11-dos-compatibility\\kernel\\scripts\\build.py",
+    "--mode",
+    "gui"
+  ],
+  "qemu": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:55113,server=on,wait=off",
+    "-serial",
+    "file:C:/Users/Geo/Documents/Codex/ProtoOS.worktrees/gui-11-dos-compatibility/docs/gui/evidence/gui-11/native-qemu/serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-device",
+    "isa-debug-exit,iobase=0xf4,iosize=0x04",
+    "-drive",
+    "format=raw,file=C:/Users/Geo/.cache/protoos-gui11/artifacts/m01-bios.img,if=ide"
+  ],
+  "sequence": [
+    "boot GUI",
+    "open DOS Compatibility Lab and verify six catalog entries",
+    "run Hello.COM and inspect actual output and exit 42",
+    "run Interactive.COM, verify input wait, send A and verify echo/exit 0",
+    "run Graphics.COM, verify initial/moved frame hashes and Mode 13h",
+    "use native Counter while DOS runs",
+    "verify precise unsupported-opcode fault",
+    "verify workspace release and fresh Hello.COM relaunch"
+  ],
+  "source_sha": "4c4e91164d7761022082b98eb7ea5b7229b3e0f0"
+}

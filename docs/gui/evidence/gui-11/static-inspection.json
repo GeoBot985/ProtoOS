@@ -1,0 +1,168 @@
+{
+  "schema": "protoos-dos-compat-inspection-v1",
+  "specimens": [
+    {
+      "confirmed_metadata": {
+        "bytes": 53,
+        "category": "Text",
+        "expected": {
+          "exit_code": 42,
+          "kind": "exit_output",
+          "output_ascii": "Hello from ProtoOS DOS\r\n"
+        },
+        "id": "COM-01",
+        "limitations": "COM only; modeled DOS output and AH=4Ch termination.",
+        "name": "Hello.COM",
+        "path": "specimens/retro-r5/hello.com",
+        "profile": "text",
+        "sha256": "afc77cebd6f7058a29db432617e0abeb8404cea405772b38ef996d1aaa6a548e",
+        "slice_budget": 32,
+        "total_budget": 10000
+      },
+      "dynamically_observed": null,
+      "static_candidates": {
+        "interrupt_immediates_after_cd": [
+          "0x21"
+        ],
+        "selected_opcode_byte_counts": {
+          "0x66": 1
+        },
+        "warning": "Raw byte patterns can be false positives or miss indirect/dynamic behavior; not a complete disassembly."
+      }
+    },
+    {
+      "confirmed_metadata": {
+        "bytes": 78,
+        "category": "Keyboard/Text",
+        "expected": {
+          "exit_code": 0,
+          "input_ascii": "A",
+          "kind": "interactive_text",
+          "output_ascii": "Press a key: A\r\nYou pressed: A\r\n"
+        },
+        "id": "COM-02",
+        "limitations": "One bounded ASCII input byte; no DOS line editor.",
+        "name": "Interactive.COM",
+        "path": "specimens/retro-r6/interactive.com",
+        "profile": "text",
+        "sha256": "4a9fce28c28757f50f80fb425bc04fbcda1c2b3f7735565981f337bf3b7c5668",
+        "slice_budget": 32,
+        "total_budget": 10000
+      },
+      "dynamically_observed": null,
+      "static_candidates": {
+        "interrupt_immediates_after_cd": [
+          "0x21"
+        ],
+        "selected_opcode_byte_counts": {},
+        "warning": "Raw byte patterns can be false positives or miss indirect/dynamic behavior; not a complete disassembly."
+      }
+    },
+    {
+      "confirmed_metadata": {
+        "bytes": 1567,
+        "category": "VGA",
+        "expected": {
+          "exit_code": 0,
+          "initial_frame_fnv1a64": "c1a6e98c90ae2725",
+          "kind": "graphics"
+        },
+        "id": "COM-03",
+        "limitations": "Static 320x200 Mode 13h snapshot and the specimen's A/D/W/S controls.",
+        "name": "Graphics.COM",
+        "path": "specimens/retro-r7/graphics.com",
+        "profile": "graphics",
+        "sha256": "93b0f6c16d68b29b9d2ba31dbee7ecd7766d2505ec857bdf18127f99e32bd47f",
+        "slice_budget": 4096,
+        "total_budget": 250000
+      },
+      "dynamically_observed": null,
+      "static_candidates": {
+        "interrupt_immediates_after_cd": [
+          "0x10",
+          "0x21"
+        ],
+        "selected_opcode_byte_counts": {
+          "0xf3": 145
+        },
+        "warning": "Raw byte patterns can be false positives or miss indirect/dynamic behavior; not a complete disassembly."
+      }
+    },
+    {
+      "confirmed_metadata": {
+        "bytes": 1,
+        "category": "Negative test",
+        "expected": {
+          "kind": "unsupported_opcode",
+          "opcode": "0f"
+        },
+        "id": "COM-04",
+        "limitations": "Single audited opcode byte; no broader instruction corpus.",
+        "name": "Unsupported Opcode",
+        "path": "specimens/gui-11/unsupported-opcode.com",
+        "profile": "negative",
+        "sha256": "dc0e9c3658a1a3ed1ec94274d8b19925c93e1abb7ddba294923ad9bde30f8cb8",
+        "slice_budget": 32,
+        "total_budget": 128
+      },
+      "dynamically_observed": null,
+      "static_candidates": {
+        "interrupt_immediates_after_cd": [],
+        "selected_opcode_byte_counts": {
+          "0x0f": 1
+        },
+        "warning": "Raw byte patterns can be false positives or miss indirect/dynamic behavior; not a complete disassembly."
+      }
+    },
+    {
+      "confirmed_metadata": {
+        "bytes": 4,
+        "category": "Negative test",
+        "expected": {
+          "interrupt": "21",
+          "kind": "unsupported_dos_service",
+          "service": "ff"
+        },
+        "id": "COM-05",
+        "limitations": "One unsupported INT 21h function; no general DOS API inventory.",
+        "name": "Unsupported Service",
+        "path": "specimens/gui-11/unsupported-service.com",
+        "profile": "negative",
+        "sha256": "0f3e3cc0d729e00e6092ecc9aacfca426d707f515dab77b8af3c37c3af9dd387",
+        "slice_budget": 32,
+        "total_budget": 128
+      },
+      "dynamically_observed": null,
+      "static_candidates": {
+        "interrupt_immediates_after_cd": [
+          "0x21"
+        ],
+        "selected_opcode_byte_counts": {},
+        "warning": "Raw byte patterns can be false positives or miss indirect/dynamic behavior; not a complete disassembly."
+      }
+    },
+    {
+      "confirmed_metadata": {
+        "bytes": 2,
+        "category": "Negative test",
+        "expected": {
+          "kind": "instruction_budget"
+        },
+        "id": "COM-06",
+        "limitations": "Two-byte infinite jump; stopped by the fixed interpreter instruction budget.",
+        "name": "Budget Exhaustion",
+        "path": "specimens/gui-11/budget-exhaustion.com",
+        "profile": "negative",
+        "sha256": "34dfe0b0eaab153ac0c52aa124e3eb09251e848844f3d01a68e3bf195dc7d987",
+        "slice_budget": 32,
+        "total_budget": 64
+      },
+      "dynamically_observed": null,
+      "static_candidates": {
+        "interrupt_immediates_after_cd": [],
+        "selected_opcode_byte_counts": {},
+        "warning": "Raw byte patterns can be false positives or miss indirect/dynamic behavior; not a complete disassembly."
+      }
+    }
+  ]
+}

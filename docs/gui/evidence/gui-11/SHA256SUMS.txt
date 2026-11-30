@@ -1,0 +1,16 @@
+010d0747acb416565cb4df0962e58c75bb0bd698dc9c262148e0f4c4973f59e2  docs/gui/evidence/gui-11/compatibility-results.json
+2eba0934f1106216e9af569b3c9c9c897518c8a20b5e6d1036758ff94eca3a66  docs/gui/evidence/gui-11/compatibility-summary.md
+40862c9f5287e76c750bedf63b72aa1fd63fc24438a670384c7d95fdfd50e662  docs/gui/evidence/gui-11/native-qemu/build.log
+3de228e09ab1c0954b7f51297194c2808169718ff7de55a5e08b308fe1eeac2a  docs/gui/evidence/gui-11/native-qemu/commands.json
+d97378706b5cb451ec3139d442de5e818217ee30fd8893513bf40821a4f8e2fa  docs/gui/evidence/gui-11/native-qemu/gui-11-01-catalog.png
+6c0eab84c440f69255220f5fea7ef8edda2cfcfb4ec7d02fcdc813c51db8898e  docs/gui/evidence/gui-11/native-qemu/gui-11-02-hello.png
+0689a0133a9f24c7bacc3ad01e65a0baedfcbb17b1bba2925292c29299f51b22  docs/gui/evidence/gui-11/native-qemu/gui-11-03-graphics-initial.png
+216954098a25ddc4e70f3fffa227149e8990b28ba5411e9991c587a75d841c58  docs/gui/evidence/gui-11/native-qemu/gui-11-04-graphics-moved.png
+a006a9787e9a70c0433eaddce9519370e1f02998d803ced21ad7f29259b0848c  docs/gui/evidence/gui-11/native-qemu/gui-11-05-unsupported-opcode.png
+cc33de7b42a097d0ea77e11a7f14e8e767da3bfdb67af4d3743fa0b1246b4ef0  docs/gui/evidence/gui-11/native-qemu/gui-11-06-fresh-hello.png
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  docs/gui/evidence/gui-11/native-qemu/qemu-stderr.log
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  docs/gui/evidence/gui-11/native-qemu/qemu-stdout.log
+38d2a885b527af614408e869abd6721c97818ab51d08d583d34f8c16e331ba5e  docs/gui/evidence/gui-11/native-qemu/result.json
+c3e9cb77c219a8bac0d6ea7c2f81c03573f31f47040acf98e357052c9929be20  docs/gui/evidence/gui-11/native-qemu/serial.log
+28e739dfbc469e9a93203b3ad0ceec1967b3843f8abd067b541b83b17d50f05e  docs/gui/evidence/gui-11/static-inspection.json
+728adf58260c9d07cc7501c243cc67c7a297ae750ee1ad1dc9a1866335f8e19a  docs/gui/GUI-11-IMPLEMENTATION-REPORT.md
