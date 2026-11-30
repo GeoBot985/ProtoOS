@@ -189,9 +189,9 @@ def main() -> None:
         interactions["waiting_scheduler"] = waiting
 
         # Close the waiting session and prove the workspace lease is returned.
-        title = (bounds[0] + 46, bounds[1] + 12)
-        buffer = click(sock, buffer, pointer, title, 80)
-        pointer = title
+        close = (bounds[0] + bounds[2] - 15, bounds[1] + 13)
+        buffer = click(sock, buffer, pointer, close, 80)
+        pointer = close
         text = gui.wait_serial(serial, f"GUI|WINDOW|CLOSED|{console_window:016x}", process, TIMEOUT)
         text = gui.wait_serial(serial, "GUI|DOS09|WORKSPACE_ACTIVE_AFTER_CLOSE|0000000000000000", process, TIMEOUT)
         interactions["cancelled_waiting_session"] = True
