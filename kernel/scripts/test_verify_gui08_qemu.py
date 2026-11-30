@@ -1,6 +1,6 @@
 import unittest
 
-from verify_gui08_qemu import require_execution_record
+from verify_gui08_qemu import require_execution_record, require_visible_dos_text
 from verify_gui_qemu import start_menu_item_center
 
 
@@ -50,6 +50,20 @@ class DosExecutionEvidenceTests(unittest.TestCase):
         self.assertEqual(start_menu_item_center(720, 8), 656)
         with self.assertRaises(ValueError):
             start_menu_item_center(720, 9)
+
+    def test_screenshot_must_contain_text_pixels_inside_the_guest_window(self):
+        width, height = 120, 140
+        bounds = (10, 20, 100, 100)
+        text = "DOS"
+        pixels = bytearray(width * height * 3)
+        x0, y0 = bounds[0] + 14, bounds[1] + 76
+        for character in range(len(text)):
+            for row in range(3):
+                offset = ((y0 + row) * width + x0 + character * 6) * 3
+                pixels[offset:offset + 3] = bytes((20, 43, 57))
+        self.assertEqual(require_visible_dos_text(pixels, width, bounds, text, 40), 9)
+        with self.assertRaisesRegex(RuntimeError, "not visibly rendered"):
+            require_visible_dos_text(bytearray(len(pixels)), width, bounds, text, 40)
 
 
 if __name__ == "__main__":

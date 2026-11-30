@@ -85,6 +85,24 @@ def save_screenshot(sock: socket.socket, buffer: bytes, name: str, request_id: i
     return buffer, {"path": png.name, "sha256": sha256(png), "width": width, "height": height}, pixels
 
 
+def require_visible_dos_text(
+    pixels: bytes, width: int, bounds: tuple[int, int, int, int], text: str, line_offset: int
+) -> int:
+    """Require captured fixed-font foreground pixels at the DOS text position."""
+    x0 = bounds[0] + 2 + 12
+    y0 = bounds[1] + 34 + 2 + line_offset
+    foreground = bytes((20, 43, 57))  # Initial ProtoOS Blue theme text color.
+    matches = 0
+    for y in range(y0, y0 + 7):
+        for x in range(x0, x0 + len(text) * 6):
+            offset = (y * width + x) * 3
+            if pixels[offset:offset + 3] == foreground:
+                matches += 1
+    if matches < max(8, len(text) * 2):
+        raise RuntimeError(f"DOS text is not visibly rendered in its window: {text!r} ({matches} foreground pixels)")
+    return matches
+
+
 def click(sock: socket.socket, buffer: bytes, origin: tuple[int, int], target: tuple[int, int], request: int) -> bytes:
     return gui.qmp_click_at(sock, buffer, origin, target, request)
 
@@ -154,9 +172,15 @@ def main() -> None:
         dos_window = 0x100
         dos_bounds = gui.app_bounds_from_serial(text, dos_window)
         first_record = require_execution_record(text, 1, 0x100)
+        pointer_after_open = (pointer[0] + 3, pointer[1] + 3)
+        offset = gui.serial_offset(serial)
+        buffer = gui.qmp_move_pointer(sock, buffer, pointer, pointer_after_open, 29)
+        pointer = pointer_after_open
+        gui.wait_serial_after(serial, "GUI|INPUT|POINTER_EVENT|HANDLED|PASS", offset, process, TIMEOUT)
         buffer, screenshots["dos_hello"], dos_pixels = save_screenshot(sock, buffer, "gui-08-02-dos-hello", 30)
-        if gui.pixel_difference(desktop_pixels, dos_pixels) < 100:
-            raise RuntimeError("DOS window screenshot did not change from desktop")
+        visible_output = require_visible_dos_text(dos_pixels, SCREEN[0], dos_bounds, "HELLO FROM PROTOOS DOS", 40)
+        visible_exit = require_visible_dos_text(dos_pixels, SCREEN[0], dos_bounds, "EXIT CODE: 0X2A (42)", 68)
+        interactions["visible_text_pixels"] = {"output": visible_output, "exit": visible_exit}
         interactions["first_execution"] = first_record
 
         # Change the shared shell theme while the DOS window remains open.
