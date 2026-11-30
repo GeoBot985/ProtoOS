@@ -10,7 +10,7 @@
     "--example",
     "gui11_compat",
     "--",
-    "4c4e91164d7761022082b98eb7ea5b7229b3e0f0"
+    "2824f986da024d38022fc0c0f23684eb2e0376e2"
   ],
   "host": "win32",
   "limitations": [
@@ -20,7 +20,7 @@
   ],
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: x86_64-pc-windows-msvc\nrelease: 1.99.1\nLLVM version: 23.1.1",
   "schema": "protoos-dos-compat-results-v1",
-  "source_commit": "4c4e91164d7761022082b98eb7ea5b7229b3e0f0",
+  "source_commit": "2824f986da024d38022fc0c0f23684eb2e0376e2",
   "specimens": [
     {
       "accepted_input": 0,
@@ -46,19 +46,20 @@
       "input_script": "",
       "instruction_count": 9,
       "last_supported_instruction": null,
+      "local_machine_reset": true,
       "observed_outcome": "TERMINATED",
       "operation_count": 34,
       "output_hash_fnv1a64": "373be45d1061ef2c",
       "output_length": 24,
       "output_utf8": "Hello from ProtoOS DOS\r\n",
       "rejected_input": 0,
-      "source_commit": "4c4e91164d7761022082b98eb7ea5b7229b3e0f0",
+      "shared_workspace_release": "UNAVAILABLE_HOST_LOCAL_MACHINE",
+      "source_commit": "2824f986da024d38022fc0c0f23684eb2e0376e2",
       "specimen_id": "COM-01",
       "specimen_sha256": "afc77cebd6f7058a29db432617e0abeb8404cea405772b38ef996d1aaa6a548e",
       "termination_reason": "DOS_INT21_AH4C",
       "vga_write_count": 0,
-      "video_mode": 3,
-      "workspace_released": true
+      "video_mode": 3
     },
     {
       "accepted_input": 1,
@@ -84,19 +85,20 @@
       "input_script": "A",
       "instruction_count": 25,
       "last_supported_instruction": null,
+      "local_machine_reset": true,
       "observed_outcome": "TERMINATED",
       "operation_count": 54,
       "output_hash_fnv1a64": "f8e059cd7b882db7",
       "output_length": 32,
       "output_utf8": "Press a key: A\r\nYou pressed: A\r\n",
       "rejected_input": 0,
-      "source_commit": "4c4e91164d7761022082b98eb7ea5b7229b3e0f0",
+      "shared_workspace_release": "UNAVAILABLE_HOST_LOCAL_MACHINE",
+      "source_commit": "2824f986da024d38022fc0c0f23684eb2e0376e2",
       "specimen_id": "COM-02",
       "specimen_sha256": "4a9fce28c28757f50f80fb425bc04fbcda1c2b3f7735565981f337bf3b7c5668",
       "termination_reason": "DOS_INT21_AH4C",
       "vga_write_count": 0,
-      "video_mode": 3,
-      "workspace_released": true
+      "video_mode": 3
     },
     {
       "accepted_input": 7,
@@ -122,19 +124,20 @@
       "input_script": "ddddss\u001b",
       "instruction_count": 70515,
       "last_supported_instruction": null,
+      "local_machine_reset": true,
       "observed_outcome": "TERMINATED",
       "operation_count": 70522,
       "output_hash_fnv1a64": "cbf29ce484222325",
       "output_length": 0,
       "output_utf8": "",
       "rejected_input": 0,
-      "source_commit": "4c4e91164d7761022082b98eb7ea5b7229b3e0f0",
+      "shared_workspace_release": "UNAVAILABLE_HOST_LOCAL_MACHINE",
+      "source_commit": "2824f986da024d38022fc0c0f23684eb2e0376e2",
       "specimen_id": "COM-03",
       "specimen_sha256": "93b0f6c16d68b29b9d2ba31dbee7ecd7766d2505ec857bdf18127f99e32bd47f",
       "termination_reason": "DOS_INT21_AH4C",
       "vga_write_count": 67328,
-      "video_mode": 3,
-      "workspace_released": true
+      "video_mode": 3
     },
     {
       "accepted_input": 0,
@@ -160,19 +163,20 @@
       "input_script": "",
       "instruction_count": 1,
       "last_supported_instruction": null,
+      "local_machine_reset": true,
       "observed_outcome": "UNSUPPORTED_OPCODE",
       "operation_count": 1,
       "output_hash_fnv1a64": "cbf29ce484222325",
       "output_length": 0,
       "output_utf8": "",
       "rejected_input": 0,
-      "source_commit": "4c4e91164d7761022082b98eb7ea5b7229b3e0f0",
+      "shared_workspace_release": "UNAVAILABLE_HOST_LOCAL_MACHINE",
+      "source_commit": "2824f986da024d38022fc0c0f23684eb2e0376e2",
       "specimen_id": "COM-04",
       "specimen_sha256": "dc0e9c3658a1a3ed1ec94274d8b19925c93e1abb7ddba294923ad9bde30f8cb8",
       "termination_reason": "UNSUPPORTED_OPCODE",
       "vga_write_count": 0,
-      "video_mode": 3,
-      "workspace_released": true
+      "video_mode": 3
     },
     {
       "accepted_input": 0,
@@ -198,19 +202,20 @@
       "input_script": "",
       "instruction_count": 2,
       "last_supported_instruction": null,
+      "local_machine_reset": true,
       "observed_outcome": "UNSUPPORTED_DOS_SERVICE",
       "operation_count": 2,
       "output_hash_fnv1a64": "cbf29ce484222325",
       "output_length": 0,
       "output_utf8": "",
       "rejected_input": 0,
-      "source_commit": "4c4e91164d7761022082b98eb7ea5b7229b3e0f0",
+      "shared_workspace_release": "UNAVAILABLE_HOST_LOCAL_MACHINE",
+      "source_commit": "2824f986da024d38022fc0c0f23684eb2e0376e2",
       "specimen_id": "COM-05",
       "specimen_sha256": "0f3e3cc0d729e00e6092ecc9aacfca426d707f515dab77b8af3c37c3af9dd387",
       "termination_reason": "UNSUPPORTED_DOS_SERVICE",
       "vga_write_count": 0,
-      "video_mode": 3,
-      "workspace_released": true
+      "video_mode": 3
     },
     {
       "accepted_input": 0,
@@ -236,20 +241,21 @@
       "input_script": "",
       "instruction_count": 64,
       "last_supported_instruction": null,
+      "local_machine_reset": true,
       "observed_outcome": "BUDGET_EXCEEDED",
       "operation_count": 64,
       "output_hash_fnv1a64": "cbf29ce484222325",
       "output_length": 0,
       "output_utf8": "",
       "rejected_input": 0,
-      "source_commit": "4c4e91164d7761022082b98eb7ea5b7229b3e0f0",
+      "shared_workspace_release": "UNAVAILABLE_HOST_LOCAL_MACHINE",
+      "source_commit": "2824f986da024d38022fc0c0f23684eb2e0376e2",
       "specimen_id": "COM-06",
       "specimen_sha256": "34dfe0b0eaab153ac0c52aa124e3eb09251e848844f3d01a68e3bf195dc7d987",
       "termination_reason": "INSTRUCTION_BUDGET",
       "vga_write_count": 0,
-      "video_mode": 3,
-      "workspace_released": true
+      "video_mode": 3
     }
   ],
-  "tested_source_sha": "4c4e91164d7761022082b98eb7ea5b7229b3e0f0"
+  "tested_source_sha": "2824f986da024d38022fc0c0f23684eb2e0376e2"
 }

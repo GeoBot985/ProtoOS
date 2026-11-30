@@ -24,7 +24,7 @@
     "-monitor",
     "none",
     "-qmp",
-    "tcp:127.0.0.1:55113,server=on,wait=off",
+    "tcp:127.0.0.1:62954,server=on,wait=off",
     "-serial",
     "file:C:/Users/Geo/Documents/Codex/ProtoOS.worktrees/gui-11-dos-compatibility/docs/gui/evidence/gui-11/native-qemu/serial.log",
     "-nic",
@@ -46,5 +46,5 @@
     "verify precise unsupported-opcode fault",
     "verify workspace release and fresh Hello.COM relaunch"
   ],
-  "source_sha": "4c4e91164d7761022082b98eb7ea5b7229b3e0f0"
+  "source_sha": "2824f986da024d38022fc0c0f23684eb2e0376e2"
 }

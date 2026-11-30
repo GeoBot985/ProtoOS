@@ -1,6 +1,6 @@
 # GUI-11 DOS Compatibility Results
 
-Tested source commit: `4c4e91164d7761022082b98eb7ea5b7229b3e0f0`
+Tested source commit: `2824f986da024d38022fc0c0f23684eb2e0376e2`
 
 The six fixed catalog entries were statically hash-checked and dynamically executed by `protoos_dos16::Machine`. Negative specimens are reported as expected failures, not as compatible DOS applications.
 

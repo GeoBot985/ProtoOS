@@ -2,19 +2,19 @@
   "build": {
     "artifact": "C:\\Users\\Geo\\.cache\\protoos-gui11\\artifacts\\m01-bios.img",
     "artifact_bytes": 4686848,
-    "artifact_sha256": "3fbea09f37ce78b0ec3e8a8d852204a48e867af0171e508f6d55bd7bd3e59ab9",
+    "artifact_sha256": "bb94c0c0cc8b5404e04ebb147ecfeefc0e479de69aaf193cb2dd5d4079c7e675",
     "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
     "exit_code": 0,
     "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-gui11\\artifacts\\kernel.elf",
-    "kernel_elf_sha256": "5ccd3cb69eaaef12a9c732c3005f896107d81bc187aa4af1494bf020a88109a9",
+    "kernel_elf_sha256": "70d2709a645ed0b231e8cb6d4dfe2c7847eff7ee6be5281f88f19b99526acdde",
     "mode": "gui",
     "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
     "schema": "protoos-gui-build-v1",
-    "source_sha": "4c4e91164d7761022082b98eb7ea5b7229b3e0f0",
+    "source_sha": "2824f986da024d38022fc0c0f23684eb2e0376e2",
     "target": "x86_64-unknown-none",
-    "timestamp_utc": "2026-11-30T13:17:12.336296+00:00"
+    "timestamp_utc": "2026-11-30T14:34:47.601893+00:00"
   },
-  "build_log_sha256": "40862c9f5287e76c750bedf63b72aa1fd63fc24438a670384c7d95fdfd50e662",
+  "build_log_sha256": "05f821d55ec7a544c41df776bcb2fc2f5194d80d4bafa448623fcf91743cbd08",
   "interactions": {
     "fresh_relaunch": {
       "exit_code": 42,
@@ -62,7 +62,7 @@
     "-monitor",
     "none",
     "-qmp",
-    "tcp:127.0.0.1:55113,server=on,wait=off",
+    "tcp:127.0.0.1:62954,server=on,wait=off",
     "-serial",
     "file:C:/Users/Geo/Documents/Codex/ProtoOS.worktrees/gui-11-dos-compatibility/docs/gui/evidence/gui-11/native-qemu/serial.log",
     "-nic",
@@ -86,7 +86,7 @@
     "fresh_hello": {
       "height": 720,
       "path": "gui-11-06-fresh-hello.png",
-      "sha256": "cc33de7b42a097d0ea77e11a7f14e8e767da3bfdb67af4d3743fa0b1246b4ef0",
+      "sha256": "1ace54b8c73f34f6dc7dd27b2bdcab573897d36831ca13785c0aea31f69c7087",
       "width": 1280
     },
     "graphics_initial": {
@@ -98,7 +98,7 @@
     "graphics_moved": {
       "height": 720,
       "path": "gui-11-04-graphics-moved.png",
-      "sha256": "216954098a25ddc4e70f3fffa227149e8990b28ba5411e9991c587a75d841c58",
+      "sha256": "1bdd98d2703bd8a04eed47ae8d7a67bc67bfcdaa6f73fa061ad62fab0d0f824d",
       "width": 1280
     },
     "hello": {
@@ -110,12 +110,12 @@
     "unsupported_opcode": {
       "height": 720,
       "path": "gui-11-05-unsupported-opcode.png",
-      "sha256": "a006a9787e9a70c0433eaddce9519370e1f02998d803ced21ad7f29259b0848c",
+      "sha256": "9c6899cd53d10952f18724de317e859e3ed19ffef7ae13ad74c165f5f515cb00",
       "width": 1280
     }
   },
   "serial_bytes": 56992,
-  "serial_sha256": "c3e9cb77c219a8bac0d6ea7c2f81c03573f31f47040acf98e357052c9929be20",
-  "source_sha": "4c4e91164d7761022082b98eb7ea5b7229b3e0f0",
+  "serial_sha256": "81c990143a0b0a9bba2a1436da692b268c16b600142349777235607dddce3727",
+  "source_sha": "2824f986da024d38022fc0c0f23684eb2e0376e2",
   "verdict": "PASS"
 }
