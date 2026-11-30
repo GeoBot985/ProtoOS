@@ -818,7 +818,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000105", proc, timeout)
         editor2_bounds = wait_app_bounds(serial, 0x105, proc, timeout)
         editor2_field = (editor2_bounds[0] + 14, editor2_bounds[1] + 62)
-        editor2_taskbar = (112 + 5 * 116 + 56, taskbar_y)
+        editor1_title = (editor1_bounds[0] + 100, editor1_bounds[1] + 13)
+        editor2_title = (editor2_bounds[0] + 100, editor2_bounds[1] + 13)
         editor_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (54, editor_menu_y), editor2_field, 380)
         buffer = qmp_events(sock, buffer, [key_event("x", True)], 390)
@@ -829,13 +830,13 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         if signals != expected_signals + calculator_expected + editor_expected:
             raise RuntimeError(f"second Editor state was not independent: {signals}")
 
-        editor1_taskbar = (112 + 2 * 116 + 56, taskbar_y)
         editor_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, editor2_field, editor1_taskbar, 400)
+        buffer = qmp_click_at(sock, buffer, editor2_field, editor1_title, 400)
+        text = wait_serial_after(serial, "GUI|WINDOW|FOCUSED|0000000000000104", editor_offset, proc, timeout)
         # Switching away from an application sends InputReset, which clears
         # the editor's internal text-field focus. Restoring its window does
         # not implicitly focus that field, so make the real QMP click explicit.
-        buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor1_field, 405)
+        buffer = qmp_click_at(sock, buffer, editor1_title, editor1_field, 405)
         buffer = qmp_events(sock, buffer, [key_event("c", True)], 410)
         buffer = qmp_events(sock, buffer, [key_event("c", False)], 411)
         text = wait_app_signal_count(serial, 17, proc, timeout)
@@ -844,10 +845,10 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         if signals != expected_signals + calculator_expected + editor_expected:
             raise RuntimeError(f"Editor focus did not route input to selected instance: {signals}")
 
-        editor2_taskbar = (112 + 5 * 116 + 56, taskbar_y)
         editor_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor2_taskbar, 420)
-        buffer = qmp_click_at(sock, buffer, editor2_taskbar, editor2_field, 425)
+        buffer = qmp_click_at(sock, buffer, editor1_field, editor2_title, 420)
+        text = wait_serial_after(serial, "GUI|WINDOW|FOCUSED|0000000000000105", editor_offset, proc, timeout)
+        buffer = qmp_click_at(sock, buffer, editor2_title, editor2_field, 425)
         buffer = qmp_events(sock, buffer, [key_event("y", True)], 430)
         buffer = qmp_events(sock, buffer, [key_event("y", False)], 431)
         text = wait_app_signal_count(serial, 18, proc, timeout)
@@ -858,14 +859,14 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
 
         # Type while Calculator 2 has focus, then backspace in Editor 1. Its
         # length must remain 2 until that explicit backspace reduces it to 1.
-        editor1_taskbar = (112 + 2 * 116 + 56, taskbar_y)
-        calculator2_taskbar = (112 + 4 * 116 + 56, taskbar_y)
-        buffer = qmp_click_at(sock, buffer, editor2_taskbar, calculator2_taskbar, 440)
+        calculator2_title = (calculator2_bounds[0] + 100, calculator2_bounds[1] + 13)
+        buffer = qmp_click_at(sock, buffer, editor2_field, calculator2_title, 440)
         buffer = qmp_events(sock, buffer, [key_event("9", True)], 450)
         buffer = qmp_events(sock, buffer, [key_event("9", False)], 451)
         editor_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, calculator2_taskbar, editor1_taskbar, 460)
-        buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor1_field, 465)
+        buffer = qmp_click_at(sock, buffer, calculator2_title, editor1_title, 460)
+        text = wait_serial_after(serial, "GUI|WINDOW|FOCUSED|0000000000000104", editor_offset, proc, timeout)
+        buffer = qmp_click_at(sock, buffer, editor1_title, editor1_field, 465)
         buffer = qmp_events(sock, buffer, [key_event("backspace", True)], 470)
         buffer = qmp_events(sock, buffer, [key_event("backspace", False)], 471)
         text = wait_app_signal_count(serial, 19, proc, timeout)
@@ -895,7 +896,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # 1 last so the guest's final metrics include the complete interaction.
         editor2_close = (editor2_bounds[0] + editor2_bounds[2] - 15, editor2_bounds[1] + 13)
         editor2_close_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, editor1_taskbar, editor2_close, 500)
+        buffer = qmp_click_at(sock, buffer, editor1_field, editor2_close, 500)
         text = wait_serial_after(serial, "GUI|WINDOW|CLOSED|", editor2_close_offset, proc, timeout)
         require_window_marker(text, "CLOSED", 0x105)
 
