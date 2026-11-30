@@ -12,6 +12,8 @@ import struct
 import sys
 from pathlib import Path
 
+DEFAULT_MAX_INPUT_SIZE = 64 * 1024 * 1024
+
 
 class FormatError(ValueError):
     """An executable header is truncated, malformed, or internally inconsistent."""
@@ -32,13 +34,18 @@ def u32(data: bytes, offset: int, label: str) -> int:
     return struct.unpack_from("<I", data, offset)[0]
 
 
-def inspect(data: bytes, filename: str = "") -> dict:
+def inspect(data: bytes, filename: str = "", max_input_size: int = DEFAULT_MAX_INPUT_SIZE) -> dict:
+    if max_input_size <= 0:
+        raise ValueError("maximum input size must be positive")
+    if len(data) > max_input_size:
+        raise FormatError(f"input exceeds configured size limit ({len(data)} > {max_input_size} bytes)")
     if not data:
         raise FormatError("empty input")
     result = {
         "schema": "protoos-dos-executable-inspection-v1",
         "file": {"name": Path(filename).name if filename else None,
-                 "size": len(data), "sha256": hashlib.sha256(data).hexdigest()},
+                 "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                 "configured_max_size": max_input_size},
         "execution_performed": False,
         "structural_identification": {"format": "unknown", "confidence": "unknown"},
         "signatures": [],
@@ -102,18 +109,35 @@ def inspect(data: bytes, filename: str = "") -> dict:
         if len(data) > declared_size:
             result["heuristics"].append("bytes follow the declared MZ image; these may be overlay/trailing data")
 
-        ext_offset = u32(data, 0x3c, "MZ extended-header offset") if len(data) >= 0x40 else 0
+        # e_lfanew exists only when the declared MZ header contains the full
+        # 64-byte DOS-header layout. For shorter ordinary MZ files, offset
+        # 0x3c belongs to the load image and must not be interpreted as a pointer.
+        ext_offset = u32(data, 0x3c, "MZ extended-header offset") if header_size >= 0x40 else 0
         if ext_offset:
-            if ext_offset < header_size or ext_offset >= declared_size:
-                raise FormatError("MZ extended-header offset is outside the declared load file")
-            require(data, ext_offset, 2, "extended executable signature")
+            # The DOS header's reserved dword at 0x3c is not meaningful for
+            # every ordinary MZ program. Treat it as e_lfanew only if it can
+            # point to a recognized chained signature in the actual file.
+            if ext_offset < header_size:
+                result["unsupported_or_ambiguous"].append({
+                    "kind": "MZ extended-header pointer candidate", "offset": ext_offset,
+                    "reason": "candidate points inside the declared MZ header; ignored"})
+                ext_offset = 0
+            elif ext_offset > len(data) - 2:
+                result["unsupported_or_ambiguous"].append({
+                    "kind": "MZ extended-header pointer candidate", "offset": ext_offset,
+                    "reason": "candidate is outside the actual file; ignored as an unconfirmed reserved-field value"})
+                ext_offset = 0
+        if ext_offset:
             sig = data[ext_offset:ext_offset + 2]
             names = {b"NE": "NE", b"PE": "PE", b"LE": "LE", b"LX": "LX"}
+            chained = False
             if sig in names:
+                chained = True
                 fmt = names[sig]
                 result["structural_identification"]["chained_format"] = fmt
                 result["structural_identification"]["chained_format_confidence"] = "confirmed signature at MZ e_lfanew"
-                result["extended_header"] = {"format": fmt, "file_offset": ext_offset}
+                result["extended_header"] = {"format": fmt, "file_offset": ext_offset,
+                    "outside_declared_mz_image": ext_offset >= declared_size}
                 if fmt in ("LE", "LX"):
                     require(data, ext_offset, 0xC4, f"{fmt} fixed header")
                     if data[ext_offset + 2] != 0 or data[ext_offset + 3] != 0:
@@ -153,10 +177,9 @@ def inspect(data: bytes, filename: str = "") -> dict:
                 result["unsupported_or_ambiguous"].append(
                     {"kind": "MZ e_lfanew target", "offset": ext_offset,
                      "signature_hex": sig.hex(), "reason": "unrecognized extended-header signature"})
-        if header_size < declared_size:
-            stub_end = min(ext_offset, declared_size) if ext_offset > header_size else declared_size
-            result["mz"]["dos_stub_file_range"] = [header_size, stub_end]
-            result["mz"]["dos_stub_present"] = stub_end > header_size
+            if chained:
+                result["mz"]["dos_stub_file_range"] = [header_size, min(ext_offset, declared_size)]
+                result["mz"]["dos_stub_present"] = min(ext_offset, declared_size) > header_size
         return result
 
     if len(data) <= 0xFEFF and (filename.lower().endswith(".com") or not data.startswith((b"NE", b"PE", b"LE", b"LX"))):
@@ -171,10 +194,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--max-input-size", type=int, default=DEFAULT_MAX_INPUT_SIZE,
+                        help=f"maximum input bytes (default: {DEFAULT_MAX_INPUT_SIZE})")
     args = parser.parse_args()
     try:
-        data = args.input.read_bytes()
-        result = inspect(data, args.input.name)
+        if args.max_input_size <= 0:
+            raise FormatError("--max-input-size must be positive")
+        if args.input.stat().st_size > args.max_input_size:
+            raise FormatError(f"input exceeds configured size limit ({args.input.stat().st_size} > {args.max_input_size} bytes)")
+        with args.input.open("rb") as stream:
+            data = stream.read(args.max_input_size + 1)
+        result = inspect(data, args.input.name, args.max_input_size)
     except (OSError, FormatError) as exc:
         print(f"REJECT: {exc}", file=sys.stderr)
         return 1

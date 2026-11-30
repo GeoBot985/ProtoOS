@@ -1,5 +1,9 @@
 import struct
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 import dos_executable_inspector as inspector
 
@@ -39,20 +43,52 @@ class InspectorTests(unittest.TestCase):
         ext = 64
         data = bytearray(64 + 0xC4)
         data[:64] = mz_fixture(64, relocation_count=0)
-        data[2:4] = struct.pack("<H", len(data))
         data[0x3c:0x40] = struct.pack("<I", ext)
         data[ext:ext + 2] = b"LE"
         struct.pack_into("<I", data, ext + 0x28, 4096)
         result = inspector.inspect(bytes(data))
         self.assertEqual(result["extended_header"]["format"], "LE")
+        self.assertTrue(result["extended_header"]["outside_declared_mz_image"])
         self.assertEqual(result["structural_identification"]["chained_format_confidence"],
                          "confirmed signature at MZ e_lfanew")
 
     def test_truncated_chained_header_rejected(self):
-        data = mz_fixture(64, relocation_count=0)
-        data[0x3c:0x40] = struct.pack("<I", 63)
-        with self.assertRaises(inspector.FormatError):
+        data = bytearray(66)
+        data[:64] = mz_fixture(64, relocation_count=0)
+        struct.pack_into("<I", data, 0x3c, 64)
+        data[64:66] = b"LE"
+        with self.assertRaisesRegex(inspector.FormatError, "LE fixed header"):
             inspector.inspect(bytes(data))
+
+    def test_out_of_file_reserved_pointer_is_ambiguous_not_mz_failure(self):
+        data = mz_fixture(64, relocation_count=0)
+        struct.pack_into("<I", data, 0x3c, 0x1000)
+        result = inspector.inspect(bytes(data))
+        self.assertEqual(result["structural_identification"]["format"], "DOS MZ")
+        self.assertIn("outside the actual file", result["unsupported_or_ambiguous"][0]["reason"])
+
+    def test_pointer_inside_header_is_ignored_for_ordinary_mz(self):
+        data = mz_fixture(64, relocation_count=0)
+        struct.pack_into("<I", data, 0x3c, 32)
+        result = inspector.inspect(bytes(data))
+        self.assertEqual(result["structural_identification"]["format"], "DOS MZ")
+        self.assertIn("inside the declared MZ header", result["unsupported_or_ambiguous"][0]["reason"])
+
+    def test_ordinary_short_header_does_not_treat_load_bytes_as_e_lfanew(self):
+        data = bytearray(mz_fixture(128, relocation_count=1))
+        struct.pack_into("<H", data, 8, 2)  # 32-byte legacy MZ header
+        struct.pack_into("<I", data, 0x3c, 0xfffffff0)  # ordinary load-image bytes
+        result = inspector.inspect(bytes(data))
+        self.assertEqual(result["structural_identification"]["format"], "DOS MZ")
+        self.assertNotIn("extended_header", result)
+        self.assertNotIn("dos_stub_present", result["mz"])
+
+    def test_ordinary_64_byte_mz_with_zero_e_lfanew_has_no_stub(self):
+        data = mz_fixture(128, relocation_count=1)
+        result = inspector.inspect(bytes(data))
+        self.assertEqual(result["structural_identification"]["format"], "DOS MZ")
+        self.assertNotIn("extended_header", result)
+        self.assertNotIn("dos_stub_present", result["mz"])
 
     def test_lx_page_map_extent_uses_eight_byte_entries(self):
         ext = 64
@@ -84,6 +120,21 @@ class InspectorTests(unittest.TestCase):
     def test_unknown_format_is_not_promoted_by_extender_string(self):
         result = inspector.inspect(b"DOS4GW" + bytes(0x10000))
         self.assertEqual(result["structural_identification"]["format"], "unknown")
+
+    def test_configurable_input_size_limit(self):
+        with self.assertRaisesRegex(inspector.FormatError, "size limit"):
+            inspector.inspect(b"012345", max_input_size=5)
+        self.assertEqual(inspector.inspect(b"12345", max_input_size=5)["file"]["configured_max_size"], 5)
+
+    def test_cli_enforces_configured_input_size_before_inspection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.bin"
+            path.write_bytes(b"123456")
+            script = Path(inspector.__file__)
+            result = subprocess.run([sys.executable, str(script), str(path), "--max-input-size", "5"],
+                                    text=True, capture_output=True, check=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("size limit", result.stderr)
 
 
 if __name__ == "__main__":
