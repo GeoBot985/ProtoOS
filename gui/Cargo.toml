@@ -9,6 +9,7 @@ description = "Experimental, portable ProtoOS software GUI foundation"
 default = ["std"]
 std = []
 dos-hello = ["dep:protoos-dos16"]
+dos-console = ["dos-hello"]
 
 [lib]
 path = "src/lib.rs"

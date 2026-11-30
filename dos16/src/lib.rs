@@ -54,6 +54,39 @@ pub struct ResultRecord {
     pub vga_write_count: u32,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SliceOutcome {
+    Yielded,
+    WaitingForInput,
+    Terminated(ResultRecord),
+    Failed(Error),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum PendingInput {
+    WithEcho,
+    WithoutEcho,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct PendingString {
+    offset: u16,
+    scanned: u16,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum InterruptOutcome {
+    Completed,
+    WaitingForInput,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum SliceProgress {
+    Yielded,
+    WaitingForInput,
+    Terminated(ResultRecord),
+}
+
 #[derive(Clone)]
 pub struct Machine {
     mem: [u8; MEMORY_SIZE],
@@ -80,6 +113,9 @@ pub struct Machine {
     ah08_calls: u32,
     ah4c_calls: u32,
     input_char: Option<u8>,
+    pending_input: Option<PendingInput>,
+    pending_string: Option<PendingString>,
+    rep_stosb_pending: bool,
     video_mode: u8,
     mode13_set_count: u32,
     vga_write_count: u32,
@@ -112,6 +148,9 @@ impl Machine {
             ah08_calls: 0,
             ah4c_calls: 0,
             input_char: None,
+            pending_input: None,
+            pending_string: None,
+            rep_stosb_pending: false,
             video_mode: 0x03,
             mode13_set_count: 0,
             vga_write_count: 0,
@@ -145,6 +184,9 @@ impl Machine {
         self.ah08_calls = 0;
         self.ah4c_calls = 0;
         self.input_char = None;
+        self.pending_input = None;
+        self.pending_string = None;
+        self.rep_stosb_pending = false;
         self.video_mode = 0x03;
         self.mode13_set_count = 0;
         self.vga_write_count = 0;
@@ -171,6 +213,14 @@ impl Machine {
     }
     pub fn instruction_count(&self) -> u32 {
         self.instructions
+    }
+
+    pub fn ah01_calls(&self) -> u32 {
+        self.ah01_calls
+    }
+
+    pub fn ah08_calls(&self) -> u32 {
+        self.ah08_calls
     }
     pub fn ah09_calls(&self) -> u32 {
         self.ah09_calls
@@ -258,6 +308,7 @@ impl Machine {
             &mut |_| Ok(()),
             &mut |_| Ok(()),
         )
+        .map(|_| ())
     }
 
     fn interrupt_with_io<FIn, FOut>(
@@ -266,9 +317,9 @@ impl Machine {
         input: &mut FIn,
         output: &mut FOut,
         present: &mut impl FnMut(&[u8]) -> Result<(), Error>,
-    ) -> Result<(), Error>
+    ) -> Result<InterruptOutcome, Error>
     where
-        FIn: FnMut() -> Result<u8, Error>,
+        FIn: FnMut() -> Result<Option<u8>, Error>,
         FOut: FnMut(u8) -> Result<(), Error>,
     {
         if n == 0x10 {
@@ -282,7 +333,7 @@ impl Machine {
                     if mode == 0x13 {
                         self.mode13_set_count = self.mode13_set_count.saturating_add(1);
                     }
-                    return Ok(());
+                    return Ok(InterruptOutcome::Completed);
                 }
                 other => return Err(Error::UnsupportedVideoMode(other)),
             }
@@ -312,39 +363,129 @@ impl Machine {
                     scanned += 1;
                     off = off.checked_add(1).ok_or(Error::UnterminatedString)?;
                 }
-                Ok(())
+                Ok(InterruptOutcome::Completed)
             }
             0x01 => {
                 self.ah01_calls += 1;
-                let byte = input()?;
-                self.input_char = Some(byte);
-                self.r[0] = (self.r[0] & 0xff00) | byte as u16;
-                self.append_output(byte)?;
-                output(byte)
+                match input()? {
+                    Some(byte) => {
+                        self.complete_input(byte, PendingInput::WithEcho, output)?;
+                        Ok(InterruptOutcome::Completed)
+                    }
+                    None => {
+                        self.pending_input = Some(PendingInput::WithEcho);
+                        Ok(InterruptOutcome::WaitingForInput)
+                    }
+                }
             }
             0x02 => {
                 self.ah02_calls += 1;
                 let byte = self.r[2] as u8;
                 self.append_output(byte)?;
-                output(byte)
+                output(byte).map(|_| InterruptOutcome::Completed)
             }
             0x08 => {
                 self.ah08_calls += 1;
                 if let Some(bytes) = self.vga_memory() {
                     present(bytes)?;
                 }
-                let byte = input()?;
-                self.input_char = Some(byte);
-                self.r[0] = byte as u16;
-                Ok(())
+                match input()? {
+                    Some(byte) => {
+                        self.complete_input(byte, PendingInput::WithoutEcho, output)?;
+                        Ok(InterruptOutcome::Completed)
+                    }
+                    None => {
+                        self.pending_input = Some(PendingInput::WithoutEcho);
+                        Ok(InterruptOutcome::WaitingForInput)
+                    }
+                }
             }
             0x4c => {
                 self.ah4c_calls += 1;
                 self.exit_code = self.r[0] as u8;
                 self.terminated = true;
-                Ok(())
+                Ok(InterruptOutcome::Completed)
             }
             f => Err(Error::UnsupportedDosFunction(f)),
+        }
+    }
+
+    fn complete_input<FOut>(
+        &mut self,
+        byte: u8,
+        mode: PendingInput,
+        output: &mut FOut,
+    ) -> Result<(), Error>
+    where
+        FOut: FnMut(u8) -> Result<(), Error>,
+    {
+        self.input_char = Some(byte);
+        match mode {
+            PendingInput::WithEcho => {
+                self.r[0] = (self.r[0] & 0xff00) | byte as u16;
+                self.append_output(byte)?;
+                output(byte)?;
+            }
+            PendingInput::WithoutEcho => self.r[0] = byte as u16,
+        }
+        Ok(())
+    }
+
+    fn start_ah09(&mut self) {
+        self.ah09_calls += 1;
+        self.pending_string = Some(PendingString {
+            offset: self.r[2],
+            scanned: 0,
+        });
+    }
+
+    /// Consume at most one AH=09h scan/output step. The `$` terminator counts
+    /// as a step so even unterminated input is bounded by `MAX_OUTPUT`.
+    fn advance_ah09<FOut>(&mut self, output: &mut FOut) -> Result<bool, Error>
+    where
+        FOut: FnMut(u8) -> Result<(), Error>,
+    {
+        let Some(mut cursor) = self.pending_string else {
+            return Ok(true);
+        };
+        if cursor.scanned as usize == MAX_OUTPUT {
+            return Err(Error::UnterminatedString);
+        }
+        let byte = self.read_byte(self.ds, cursor.offset)?;
+        if byte == b'$' {
+            self.pending_string = None;
+            return Ok(true);
+        }
+        if self.output_len == MAX_OUTPUT {
+            return Err(Error::OutputTooLarge);
+        }
+        self.output[self.output_len] = byte;
+        self.output_len += 1;
+        output(byte)?;
+        cursor.scanned += 1;
+        cursor.offset = cursor
+            .offset
+            .checked_add(1)
+            .ok_or(Error::UnterminatedString)?;
+        self.pending_string = Some(cursor);
+        Ok(false)
+    }
+
+    fn result_record(&self) -> ResultRecord {
+        ResultRecord {
+            output_len: self.output_len,
+            exit_code: self.exit_code,
+            instructions: self.instructions,
+            ax: self.ax(),
+            ah09_calls: self.ah09_calls,
+            ah01_calls: self.ah01_calls,
+            ah02_calls: self.ah02_calls,
+            ah08_calls: self.ah08_calls,
+            ah4c_calls: self.ah4c_calls,
+            input_char: self.input_char,
+            video_mode: self.video_mode,
+            mode13_set_count: self.mode13_set_count,
+            vga_write_count: self.vga_write_count,
         }
     }
 
@@ -390,11 +531,111 @@ impl Machine {
         FOut: FnMut(u8) -> Result<(), Error>,
         FPresent: FnMut(&[u8]) -> Result<(), Error>,
     {
-        while !self.terminated {
+        let mut option_input = || input().map(Some);
+        loop {
+            match self.execute_slice_with_graphics_io(
+                u32::MAX,
+                &mut option_input,
+                &mut output,
+                &mut present,
+            ) {
+                SliceOutcome::Terminated(record) => return Ok(record),
+                SliceOutcome::Failed(error) => return Err(error),
+                SliceOutcome::WaitingForInput => return Err(Error::InputTimeout),
+                SliceOutcome::Yielded => {}
+            }
+        }
+    }
+
+    /// Execute at most `operation_allowance` guest or bounded host-equivalent
+    /// operations. Input is requested only when the guest reaches AH=01h/AH=08h.
+    pub fn execute_slice(&mut self, operation_allowance: u32, input: Option<u8>) -> SliceOutcome {
+        let mut next_input = input;
+        self.execute_slice_with_io(operation_allowance, || Ok(next_input.take()))
+    }
+
+    pub fn execute_slice_with_io<FIn>(
+        &mut self,
+        operation_allowance: u32,
+        input: FIn,
+    ) -> SliceOutcome
+    where
+        FIn: FnMut() -> Result<Option<u8>, Error>,
+    {
+        self.execute_slice_with_graphics_io(operation_allowance, input, |_| Ok(()), |_| Ok(()))
+    }
+
+    pub fn execute_slice_with_graphics_io<FIn, FOut, FPresent>(
+        &mut self,
+        operation_allowance: u32,
+        mut input: FIn,
+        mut output: FOut,
+        mut present: FPresent,
+    ) -> SliceOutcome
+    where
+        FIn: FnMut() -> Result<Option<u8>, Error>,
+        FOut: FnMut(u8) -> Result<(), Error>,
+        FPresent: FnMut(&[u8]) -> Result<(), Error>,
+    {
+        match self.execute_slice_core(operation_allowance, &mut input, &mut output, &mut present) {
+            Ok(SliceProgress::Yielded) => SliceOutcome::Yielded,
+            Ok(SliceProgress::WaitingForInput) => SliceOutcome::WaitingForInput,
+            Ok(SliceProgress::Terminated(record)) => SliceOutcome::Terminated(record),
+            Err(error) => SliceOutcome::Failed(error),
+        }
+    }
+
+    fn execute_slice_core<FIn, FOut, FPresent>(
+        &mut self,
+        operation_allowance: u32,
+        input: &mut FIn,
+        output: &mut FOut,
+        present: &mut FPresent,
+    ) -> Result<SliceProgress, Error>
+    where
+        FIn: FnMut() -> Result<Option<u8>, Error>,
+        FOut: FnMut(u8) -> Result<(), Error>,
+        FPresent: FnMut(&[u8]) -> Result<(), Error>,
+    {
+        let mut slice_operations = 0;
+        loop {
+            if self.terminated {
+                return Ok(SliceProgress::Terminated(self.result_record()));
+            }
+            if slice_operations >= operation_allowance {
+                return Ok(SliceProgress::Yielded);
+            }
+            if let Some(mode) = self.pending_input {
+                let Some(byte) = input()? else {
+                    return Ok(SliceProgress::WaitingForInput);
+                };
+                self.complete_input(byte, mode, output)?;
+                self.pending_input = None;
+                slice_operations += 1;
+                continue;
+            }
+            if self.pending_string.is_some() {
+                self.advance_ah09(output)?;
+                slice_operations += 1;
+                continue;
+            }
+            if self.rep_stosb_pending {
+                if self.instructions >= self.budget {
+                    return Err(Error::InstructionBudget);
+                }
+                self.instructions += 1;
+                slice_operations += 1;
+                self.write_byte(self.es, self.r[7], self.r[0] as u8)?;
+                self.r[7] = self.r[7].wrapping_add(1);
+                self.r[1] -= 1;
+                self.rep_stosb_pending = self.r[1] != 0;
+                continue;
+            }
             if self.instructions >= self.budget {
                 return Err(Error::InstructionBudget);
             }
             self.instructions += 1;
+            slice_operations += 1;
             let op = self.fetch()?;
             match op {
                 0xb8..=0xbf => {
@@ -587,19 +828,17 @@ impl Machine {
                     if following != 0xaa {
                         return Err(Error::UnsupportedOpcode(op));
                     }
-                    while self.r[1] != 0 {
-                        if self.instructions >= self.budget {
-                            return Err(Error::InstructionBudget);
-                        }
-                        self.instructions += 1;
-                        self.write_byte(self.es, self.r[7], self.r[0] as u8)?;
-                        self.r[7] = self.r[7].wrapping_add(1);
-                        self.r[1] -= 1;
-                    }
+                    self.rep_stosb_pending = self.r[1] != 0;
                 }
                 0xcd => {
                     let n = self.fetch()?;
-                    self.interrupt_with_io(n, &mut input, &mut output, &mut present)?;
+                    if n == 0x21 && (self.r[0] >> 8) as u8 == 0x09 {
+                        self.start_ah09();
+                    } else if self.interrupt_with_io(n, input, output, present)?
+                        == InterruptOutcome::WaitingForInput
+                    {
+                        return Ok(SliceProgress::WaitingForInput);
+                    }
                 }
                 0x50..=0x57 => {
                     let reg = (op - 0x50) as usize;
@@ -627,21 +866,6 @@ impl Machine {
                 x => return Err(Error::UnsupportedOpcode(x)),
             }
         }
-        Ok(ResultRecord {
-            output_len: self.output_len,
-            exit_code: self.exit_code,
-            instructions: self.instructions,
-            ax: self.ax(),
-            ah09_calls: self.ah09_calls,
-            ah01_calls: self.ah01_calls,
-            ah02_calls: self.ah02_calls,
-            ah08_calls: self.ah08_calls,
-            ah4c_calls: self.ah4c_calls,
-            input_char: self.input_char,
-            video_mode: self.video_mode,
-            mode13_set_count: self.mode13_set_count,
-            vga_write_count: self.vga_write_count,
-        })
     }
 }
 
@@ -769,6 +993,132 @@ mod tests {
             &m.output[..result.output_len],
             b"Press a key: A\r\nYou pressed: A\r\n"
         );
+    }
+
+    #[test]
+    fn ah01_suspends_without_recounting_and_resumes_like_synchronous_run() {
+        let fixture = include_bytes!("../../specimens/retro-r6/interactive.com");
+        let mut incremental = machine();
+        incremental.load_com(fixture).unwrap();
+
+        assert_eq!(
+            incremental.execute_slice(32, None),
+            SliceOutcome::WaitingForInput
+        );
+        let waiting_instructions = incremental.instruction_count();
+        let waiting_calls = incremental.ah01_calls;
+        let waiting_output = incremental.output_len();
+        assert_eq!(waiting_calls, 1);
+        assert_eq!(&incremental.output[..waiting_output], b"Press a key: ");
+
+        for _ in 0..5 {
+            assert_eq!(
+                incremental.execute_slice(32, None),
+                SliceOutcome::WaitingForInput
+            );
+            assert_eq!(incremental.instruction_count(), waiting_instructions);
+            assert_eq!(incremental.ah01_calls, waiting_calls);
+            assert_eq!(incremental.output_len(), waiting_output);
+        }
+
+        let mut outcome = incremental.execute_slice(32, Some(b'A'));
+        while outcome == SliceOutcome::Yielded {
+            outcome = incremental.execute_slice(32, None);
+        }
+        let SliceOutcome::Terminated(incremental_result) = outcome else {
+            panic!("interactive specimen did not terminate: {outcome:?}");
+        };
+
+        let mut synchronous = machine();
+        synchronous.load_com(fixture).unwrap();
+        let synchronous_result = synchronous.run_with_io(|| Ok(b'A'), |_| Ok(())).unwrap();
+        assert_eq!(incremental_result, synchronous_result);
+        assert_eq!(incremental.r, synchronous.r);
+        assert_eq!(incremental.ip, synchronous.ip);
+        assert_eq!(incremental.cf, synchronous.cf);
+        assert_eq!(incremental.zf, synchronous.zf);
+        assert_eq!(incremental.sf, synchronous.sf);
+        assert_eq!(incremental.of, synchronous.of);
+        assert_eq!(incremental.mem, synchronous.mem);
+        assert_eq!(
+            &incremental.output[..incremental.output_len],
+            b"Press a key: A\r\nYou pressed: A\r\n"
+        );
+    }
+
+    #[test]
+    fn ah08_suspends_and_resumes_without_echo() {
+        let mut m = machine();
+        m.load_com(&[0xb4, 0x08, 0xcd, 0x21, 0xb8, 0, 0x4c, 0xcd, 0x21])
+            .unwrap();
+        assert_eq!(m.execute_slice(8, None), SliceOutcome::WaitingForInput);
+        assert_eq!(m.instruction_count(), 2);
+        assert_eq!(m.ah08_calls, 1);
+        assert_eq!(m.output_len(), 0);
+        assert_eq!(m.execute_slice(8, None), SliceOutcome::WaitingForInput);
+        assert_eq!(m.instruction_count(), 2);
+        assert_eq!(m.ah08_calls, 1);
+        let SliceOutcome::Terminated(result) = m.execute_slice(8, Some(b'Z')) else {
+            panic!("AH=08h program did not terminate");
+        };
+        assert_eq!(result.input_char, Some(b'Z'));
+        assert_eq!(result.ah08_calls, 1);
+        assert_eq!(result.exit_code, 0);
+        assert_eq!(result.output_len, 0);
+    }
+
+    #[test]
+    fn ah09_and_rep_stosb_resume_within_slice_allowance() {
+        let mut text_program = machine();
+        let mut program = std::vec![
+            0xba, 0x0c, 0x01, 0xb4, 0x09, 0xcd, 0x21, 0xb8, 0, 0x4c, 0xcd, 0x21,
+        ];
+        program.extend_from_slice(&[b'x'; 40]);
+        program.push(b'$');
+        text_program.load_com(&program).unwrap();
+        assert_eq!(text_program.execute_slice(4, None), SliceOutcome::Yielded);
+        assert_eq!(text_program.output_len(), 1);
+        while text_program.execute_slice(4, None) == SliceOutcome::Yielded {}
+        assert_eq!(
+            &text_program.output[..text_program.output_len()],
+            &[b'x'; 40]
+        );
+        assert!(text_program.terminated);
+
+        let mut rep = machine();
+        rep.load_com(&[
+            0xb9, 5, 0, // mov cx,5
+            0xb8, b'R', 0, // mov ax,'R'
+            0xbf, 0, 2, // mov di,0200h
+            0xf3, 0xaa, // rep stosb
+            0xb8, 0, 0x4c, 0xcd, 0x21,
+        ])
+        .unwrap();
+        assert_eq!(rep.execute_slice(4, None), SliceOutcome::Yielded);
+        assert_eq!(rep.instruction_count(), 4);
+        assert_eq!(rep.execute_slice(2, None), SliceOutcome::Yielded);
+        assert_eq!(rep.instruction_count(), 6);
+        assert_eq!(rep.r[7], 0x0202);
+        assert_eq!(rep.r[1], 3);
+        while rep.execute_slice(2, None) == SliceOutcome::Yielded {}
+        assert_eq!(&rep.mem[PSP_BASE + 0x200..PSP_BASE + 0x205], b"RRRRR");
+        assert!(rep.terminated);
+    }
+
+    #[test]
+    fn total_budget_is_cumulative_across_slices() {
+        let mut m = machine();
+        m.set_budget(5);
+        m.load_com(&[0xeb, 0xfe]).unwrap();
+        assert_eq!(m.execute_slice(2, None), SliceOutcome::Yielded);
+        assert_eq!(m.instruction_count(), 2);
+        assert_eq!(m.execute_slice(2, None), SliceOutcome::Yielded);
+        assert_eq!(m.instruction_count(), 4);
+        assert_eq!(
+            m.execute_slice(2, None),
+            SliceOutcome::Failed(Error::InstructionBudget)
+        );
+        assert_eq!(m.instruction_count(), 5);
     }
 
     #[test]

@@ -28,6 +28,8 @@ static TICKS: AtomicU32 = AtomicU32::new(0);
 static KEYBOARD_SEEN: AtomicBool = AtomicBool::new(false);
 static MOUSE_SEEN: AtomicBool = AtomicBool::new(false);
 static DISPATCH_SEEN: AtomicBool = AtomicBool::new(false);
+#[cfg(feature = "gui")]
+static DOS09_WINDOW: AtomicU32 = AtomicU32::new(0);
 
 #[repr(C, align(16))]
 struct FxState([u8; 512]);
@@ -245,7 +247,15 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
     );
     crate::serial::hex(
         "GUI|DOS|ADAPTER_BYTES|",
-        core::mem::size_of::<protoos_gui::applications::DosHelloInstance>() as u64,
+        protoos_gui::dos_execution::session_adapter_bytes() as u64,
+    );
+    crate::serial::hex(
+        "GUI|DOS09|INPUT_QUEUE_BYTES|",
+        protoos_gui::dos_execution::input_queue_bytes() as u64,
+    );
+    crate::serial::hex(
+        "GUI|DOS09|SLICE_OPERATIONS|",
+        protoos_gui::dos_execution::DOS_SLICE_OPERATION_BUDGET as u64,
     );
     crate::serial::hex(
         "GUI|DOS|APPLICATION_ENUM_BYTES|",
@@ -317,9 +327,18 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
                     }
                 }
             }
-            if !desktop.task_active() && !desktop.double_click_pending() {
+            #[cfg(feature = "gui")]
+            {
+                let _ = service_dos_slice(&mut desktop, "TICK");
+            }
+            if !desktop.task_active()
+                && !desktop.double_click_pending()
+                && !desktop.dos_execution_runnable()
+            {
                 mask_timer_irq();
             }
+            #[cfg(feature = "gui")]
+            log_waiting_dos_tick(&desktop);
             if !desktop.task_active() {
                 crate::serial::line("GUI|WORK|COOPERATIVE|COMPLETE|PASS");
                 let stats = desktop.paint_stats();
@@ -350,6 +369,8 @@ fn handle_event(
         _ => None,
     };
     let notice = desktop.handle(event);
+    #[cfg(feature = "gui")]
+    let dos_advanced = service_dos_slice(desktop, "EVENT");
     let event_elapsed_tsc = read_tsc().saturating_sub(event_start_tsc);
     let filesystem_window = match notice {
         Some(DesktopNotice::ApplicationSignal {
@@ -400,9 +421,12 @@ fn handle_event(
             let _ = request;
         }
     }
-    if desktop.double_click_pending() {
+    if desktop.double_click_pending() || desktop.dos_execution_runnable() {
         unmask_timer_irq();
+    } else if !desktop.task_active() {
+        mask_timer_irq();
     }
+    let _ = dos_advanced;
     if desktop.compose(surface) {
         if let Some(window) = filesystem_window {
             crate::serial::hex("GUI|FILESYSTEM|RENDERED|", window.0 as u64);
@@ -429,6 +453,14 @@ fn handle_event(
             }
             Some(DesktopNotice::WindowClosed(id)) => {
                 crate::serial::hex("GUI|WINDOW|CLOSED|", id.0 as u64);
+                #[cfg(feature = "gui")]
+                if DOS09_WINDOW.load(Ordering::Acquire) == id.0 {
+                    crate::serial::hex(
+                        "GUI|DOS09|WORKSPACE_ACTIVE_AFTER_CLOSE|",
+                        protoos_gui::dos_execution::workspace_active() as u64,
+                    );
+                    DOS09_WINDOW.store(0, Ordering::Release);
+                }
                 let stats = desktop.paint_stats();
                 crate::serial::hex("GUI|METRIC|EVENTS_PROCESSED|", desktop.processed_events());
                 crate::serial::hex("GUI|METRIC|QUEUE_HIGH_WATER|", INPUT.high_water() as u64);
@@ -481,6 +513,12 @@ fn handle_event(
             }
             Some(DesktopNotice::AppOpened(id)) => {
                 crate::serial::hex("GUI|APP|OPENED|", id.0 as u64);
+                #[cfg(feature = "gui")]
+                if desktop.dos_console_session(id).is_some() {
+                    DOS09_WINDOW.store(id.0, Ordering::Release);
+                    crate::serial::hex("GUI|DOS09|WINDOW|", id.0 as u64);
+                    log_dos09_session(desktop, id, "OPEN");
+                }
                 if let Some(window) = desktop.windows().find(|window| window.id == id) {
                     let packed_bounds = ((window.bounds.x as u16 as u64) << 48)
                         | ((window.bounds.y as u16 as u64) << 32)
@@ -551,6 +589,95 @@ fn handle_event(
     }
     if let Some(marker) = input_marker {
         crate::serial::line(marker);
+    }
+}
+
+#[cfg(feature = "gui")]
+fn service_dos_slice(
+    desktop: &mut InteractiveDesktop,
+    source: &'static str,
+) -> Option<(
+    protoos_gui::window::WindowId,
+    protoos_gui::dos_execution::SessionStatus,
+)> {
+    let advanced = desktop.advance_dos_session()?;
+    crate::serial::line(if source == "EVENT" {
+        "GUI|DOS09|SLICE|EVENT"
+    } else {
+        "GUI|DOS09|SLICE|TICK"
+    });
+    log_dos09_session(desktop, advanced.0, "STATE");
+    Some(advanced)
+}
+
+#[cfg(feature = "gui")]
+fn log_dos09_session(
+    desktop: &InteractiveDesktop,
+    window: protoos_gui::window::WindowId,
+    phase: &str,
+) {
+    use protoos_gui::dos_execution::SessionStatus;
+    let Some(session) = desktop.dos_console_session(window) else {
+        return;
+    };
+    let status = match session.status() {
+        SessionStatus::Running => "RUNNING",
+        SessionStatus::WaitingForInput => "WAITING",
+        SessionStatus::Completed => "COMPLETED",
+        SessionStatus::Error => "ERROR",
+        SessionStatus::WorkspaceOccupied => "OCCUPIED",
+        SessionStatus::Stale => "STALE",
+    };
+    crate::serial::line(match (phase, status) {
+        ("OPEN", _) => "GUI|DOS09|SESSION|OPEN",
+        (_, "RUNNING") => "GUI|DOS09|STATUS|RUNNING",
+        (_, "WAITING") => "GUI|DOS09|STATUS|WAITING",
+        (_, "COMPLETED") => "GUI|DOS09|STATUS|COMPLETED",
+        (_, "ERROR") => "GUI|DOS09|STATUS|ERROR",
+        (_, "OCCUPIED") => "GUI|DOS09|STATUS|OCCUPIED",
+        _ => "GUI|DOS09|STATUS|STALE",
+    });
+    crate::serial::hex("GUI|DOS09|INSTRUCTIONS|", session.instructions() as u64);
+    crate::serial::hex("GUI|DOS09|AH01_CALLS|", session.ah01_calls() as u64);
+    crate::serial::hex("GUI|DOS09|AH08_CALLS|", session.ah08_calls() as u64);
+    crate::serial::hex("GUI|DOS09|AH09_CALLS|", session.ah09_calls() as u64);
+    crate::serial::hex("GUI|DOS09|AH4C_CALLS|", session.ah4c_calls() as u64);
+    if let Some(code) = session.exit_code() {
+        crate::serial::hex("GUI|DOS09|EXIT_CODE|", code as u64);
+    }
+    crate::serial::hex("GUI|DOS09|OUTPUT_BYTES|", session.output().len() as u64);
+    crate::serial::hex("GUI|DOS09|QUEUED_INPUT|", session.queued_input() as u64);
+    crate::serial::hex("GUI|DOS09|ACCEPTED_INPUT|", session.accepted_input() as u64);
+    crate::serial::hex("GUI|DOS09|REJECTED_INPUT|", session.rejected_input() as u64);
+    crate::serial::hex("GUI|DOS09|IGNORED_INPUT|", session.ignored_input() as u64);
+    crate::serial::hex(
+        "GUI|DOS09|WORKSPACE_ACTIVE|",
+        protoos_gui::dos_execution::workspace_active() as u64,
+    );
+    crate::serial::hex(
+        "GUI|DOS09|FOCUSED|",
+        (desktop.focused() == Some(window)) as u64,
+    );
+    crate::serial::hex(
+        "GUI|DOS09|PROMPT_MATCH|",
+        (session.output() == b"Press a key: ") as u64,
+    );
+    let complete = session.status() == SessionStatus::Completed
+        && session.exit_code() == Some(0)
+        && session.output() == protoos_gui::dos_execution::DOS_CONSOLE_OUTPUT;
+    crate::serial::hex("GUI|DOS09|OUTPUT_MATCH|", complete as u64);
+}
+
+#[cfg(feature = "gui")]
+fn log_waiting_dos_tick(desktop: &InteractiveDesktop) {
+    let Some(window) = desktop.dos_console_window() else {
+        return;
+    };
+    if desktop.dos_console_session(window).is_some_and(|session| {
+        session.status() == protoos_gui::dos_execution::SessionStatus::WaitingForInput
+    }) {
+        crate::serial::line("GUI|DOS09|WAIT_TICK");
+        log_dos09_session(desktop, window, "TICK");
     }
 }
 

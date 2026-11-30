@@ -23,6 +23,8 @@ pub const FILE_EXPLORER_APP_ID: u16 = 8;
 pub const DOCUMENT_VIEWER_APP_ID: u16 = 9;
 #[cfg(feature = "dos-hello")]
 pub const DOS_HELLO_APP_ID: u16 = 10;
+#[cfg(feature = "dos-console")]
+pub const DOS_CONSOLE_APP_ID: u16 = 11;
 
 pub const BUILTIN_APPLICATIONS: &[ApplicationDefinition] = &[
     ApplicationDefinition {
@@ -79,6 +81,13 @@ pub const BUILTIN_APPLICATIONS: &[ApplicationDefinition] = &[
         identity: "org.protoos.dos-hello-experiment",
         title: "DOS — Hello.COM",
         menu_label: "DOS Hello",
+    },
+    #[cfg(feature = "dos-console")]
+    ApplicationDefinition {
+        id: DOS_CONSOLE_APP_ID,
+        identity: "org.protoos.dos-console-experiment",
+        title: "DOS — Interactive.COM",
+        menu_label: "DOS Console",
     },
 ];
 
@@ -291,6 +300,209 @@ pub enum NativeApplication {
     DocumentViewer(DocumentViewer),
     #[cfg(feature = "dos-hello")]
     DosHello(DosHelloInstance),
+    #[cfg(feature = "dos-console")]
+    DosConsole(DosConsoleInstance),
+}
+
+#[cfg(feature = "dos-console")]
+pub struct DosConsoleInstance {
+    bounds: Rect,
+    session: crate::dos_execution::DosConsoleSession,
+}
+
+#[cfg(feature = "dos-console")]
+impl DosConsoleInstance {
+    pub fn new() -> Self {
+        Self {
+            bounds: Rect::new(0, 0, 520, 340),
+            session: crate::dos_execution::DosConsoleSession::new(),
+        }
+    }
+
+    pub fn session(&self) -> &crate::dos_execution::DosConsoleSession {
+        &self.session
+    }
+
+    pub fn session_mut(&mut self) -> &mut crate::dos_execution::DosConsoleSession {
+        &mut self.session
+    }
+
+    fn render(&self, surface: &mut Surface<'_>, content: Rect, theme: Theme) {
+        use crate::dos_execution::SessionStatus;
+        surface.fill_rect(content, crate::renderer::Color::rgb(10, 18, 14));
+        let console_text = crate::renderer::Color::rgb(185, 255, 185);
+        let status = match self.session.status() {
+            SessionStatus::Running => "Running DOS slice...",
+            SessionStatus::WaitingForInput => "Waiting for input (ASCII / Enter)",
+            SessionStatus::Completed => "Program completed",
+            SessionStatus::Error => "Program error",
+            SessionStatus::WorkspaceOccupied => "DOS workspace is occupied",
+            SessionStatus::Stale => "Session ended",
+        };
+        surface.text(content.x + 12, content.y + 10, status, theme.focus);
+        let mut line = [0u8; 96];
+        let mut line_len = 0usize;
+        let mut y = content.y + 34;
+        for &byte in self.session.output() {
+            if byte == b'\r' {
+                continue;
+            }
+            if byte == b'\n' || line_len == line.len() {
+                draw_console_line(surface, &line[..line_len], content.x + 12, y, console_text);
+                line_len = 0;
+                y += 18;
+                if y > content
+                    .y
+                    .saturating_add(content.height as i32)
+                    .saturating_sub(48)
+                {
+                    break;
+                }
+                if byte == b'\n' {
+                    continue;
+                }
+            }
+            line[line_len] = if byte.is_ascii_graphic() || byte == b' ' {
+                byte
+            } else {
+                b'?'
+            };
+            line_len += 1;
+        }
+        if line_len != 0
+            && y <= content
+                .y
+                .saturating_add(content.height as i32)
+                .saturating_sub(48)
+        {
+            draw_console_line(surface, &line[..line_len], content.x + 12, y, console_text);
+        }
+        let mut details = [0u8; 64];
+        let mut len = append_console_text(&mut details, 0, b"Instructions: ");
+        len = append_console_decimal(&mut details, len, self.session.instructions());
+        len = append_console_text(&mut details, len, b"  Queued: ");
+        len = append_console_decimal(&mut details, len, self.session.queued_input() as u32);
+        if let Ok(text) = core::str::from_utf8(&details[..len]) {
+            surface.text(
+                content.x + 12,
+                content.y + content.height as i32 - 30,
+                text,
+                console_text,
+            );
+        }
+        if let Some(code) = self.session.exit_code() {
+            let mut text = [0u8; 32];
+            let len = append_console_text(&mut text, 0, b"Exit code: ");
+            let end = append_console_decimal(&mut text, len, code as u32);
+            if let Ok(value) = core::str::from_utf8(&text[..end]) {
+                surface.text(
+                    content.x + 12,
+                    content.y + content.height as i32 - 14,
+                    value,
+                    console_text,
+                );
+            }
+        }
+    }
+
+    fn handle_event(&mut self, event: Event) -> ApplicationOutcome {
+        match event {
+            Event::Close { .. }
+            | Event::Key {
+                key: Key::Escape,
+                pressed: true,
+            } => {
+                return ApplicationOutcome::request_close();
+            }
+            Event::Key {
+                key: Key::Character(ch),
+                pressed: true,
+            } => {
+                if ch.is_ascii() && (' '..='~').contains(&ch) {
+                    self.session.enqueue_byte(ch as u8);
+                } else {
+                    self.session.reject_input();
+                }
+                return ApplicationOutcome {
+                    state_changed: true,
+                    view_invalidated: true,
+                    ..ApplicationOutcome::no_action()
+                };
+            }
+            Event::Key {
+                key: Key::Enter,
+                pressed: true,
+            } => {
+                self.session.enqueue_byte(b'\r');
+                return ApplicationOutcome {
+                    state_changed: true,
+                    view_invalidated: true,
+                    ..ApplicationOutcome::no_action()
+                };
+            }
+            Event::Key {
+                key: Key::Backspace,
+                pressed: true,
+            } => self.session.ignore_input(),
+            Event::Key { pressed: false, .. } => self.session.ignore_input(),
+            Event::Resize { bounds, .. } => self.bounds = bounds,
+            _ => {}
+        }
+        let changed = matches!(event, Event::Resize { .. });
+        ApplicationOutcome {
+            view_invalidated: changed,
+            ..ApplicationOutcome::no_action()
+        }
+    }
+}
+
+#[cfg(feature = "dos-console")]
+fn draw_console_line(
+    surface: &mut Surface<'_>,
+    bytes: &[u8],
+    x: i32,
+    y: i32,
+    color: crate::renderer::Color,
+) {
+    if let Ok(text) = core::str::from_utf8(bytes) {
+        surface.text(x, y, text, color);
+    }
+}
+
+#[cfg(feature = "dos-console")]
+fn append_console_text(out: &mut [u8], mut at: usize, value: &[u8]) -> usize {
+    for &byte in value {
+        if at == out.len() {
+            break;
+        }
+        out[at] = byte;
+        at += 1;
+    }
+    at
+}
+
+#[cfg(feature = "dos-console")]
+fn append_console_decimal(out: &mut [u8], at: usize, value: u32) -> usize {
+    let mut digits = [0u8; 10];
+    let mut count = 0;
+    let mut remaining = value;
+    loop {
+        digits[count] = b'0' + (remaining % 10) as u8;
+        count += 1;
+        remaining /= 10;
+        if remaining == 0 {
+            break;
+        }
+    }
+    let mut end = at;
+    for digit in digits[..count].iter().rev() {
+        if end == out.len() {
+            break;
+        }
+        out[end] = *digit;
+        end += 1;
+    }
+    end
 }
 
 #[cfg(feature = "dos-hello")]
@@ -905,6 +1117,8 @@ impl RuntimeApplication for NativeApplication {
                     ..ApplicationOutcome::no_action()
                 }
             }
+            #[cfg(feature = "dos-console")]
+            Self::DosConsole(dos) => dos.handle_event(event),
         };
         if outcome.close_requested {
             outcome.action = Some(Action::CloseRequested);
@@ -922,6 +1136,8 @@ impl RuntimeApplication for NativeApplication {
             Self::DocumentViewer(viewer) => viewer.set_bounds(bounds),
             #[cfg(feature = "dos-hello")]
             Self::DosHello(dos) => dos.bounds = bounds,
+            #[cfg(feature = "dos-console")]
+            Self::DosConsole(dos) => dos.bounds = bounds,
         }
     }
 
@@ -935,6 +1151,8 @@ impl RuntimeApplication for NativeApplication {
             Self::DocumentViewer(viewer) => viewer.render(surface, bounds, theme),
             #[cfg(feature = "dos-hello")]
             Self::DosHello(dos) => dos.render(surface, bounds, theme),
+            #[cfg(feature = "dos-console")]
+            Self::DosConsole(dos) => dos.render(surface, bounds, theme),
         }
     }
 
@@ -948,6 +1166,8 @@ impl RuntimeApplication for NativeApplication {
             Self::DocumentViewer(viewer) => viewer.bounds(),
             #[cfg(feature = "dos-hello")]
             Self::DosHello(dos) => dos.bounds,
+            #[cfg(feature = "dos-console")]
+            Self::DosConsole(dos) => dos.bounds,
         }
     }
 }
@@ -981,6 +1201,11 @@ pub fn create_document_viewer_instance() -> Result<NativeApplication, Applicatio
 #[cfg(feature = "dos-hello")]
 pub fn create_dos_hello_instance() -> Result<NativeApplication, ApplicationFailure> {
     Ok(NativeApplication::DosHello(DosHelloInstance::new()))
+}
+
+#[cfg(feature = "dos-console")]
+pub fn create_dos_console_instance() -> Result<NativeApplication, ApplicationFailure> {
+    Ok(NativeApplication::DosConsole(DosConsoleInstance::new()))
 }
 
 fn calculator_controls(bounds: Rect, theme: Theme) -> [(u8, Rect); 13] {

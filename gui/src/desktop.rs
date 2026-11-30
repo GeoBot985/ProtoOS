@@ -28,7 +28,7 @@ const APP_INSTANCE_CAPACITY: usize = WINDOW_CAPACITY - SHELL_WINDOW_CAPACITY;
 const APP_EVENT_QUEUE_CAPACITY: usize = 8;
 const TASKBAR_HEIGHT: u32 = 40;
 const FIRST_APP_WINDOW_ID: u32 = 0x100;
-const MENU_CAPACITY: usize = 9;
+const MENU_CAPACITY: usize = 10;
 const DOUBLE_CLICK_TICKS: u8 = 5; // Existing GUI PIT is 10 Hz: approximately 500 ms.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,7 +138,7 @@ pub struct InteractiveDesktop {
     left_down: bool,
     focus_slot: u8,
     runtime:
-        ApplicationRuntime<NativeApplication, 7, APP_INSTANCE_CAPACITY, APP_EVENT_QUEUE_CAPACITY>,
+        ApplicationRuntime<NativeApplication, 8, APP_INSTANCE_CAPACITY, APP_EVENT_QUEUE_CAPACITY>,
     next_app_window_id: u32,
     task_progress: u8,
     task_active: bool,
@@ -226,7 +226,7 @@ impl InteractiveDesktop {
                 .cast::<core::mem::MaybeUninit<
                 ApplicationRuntime<
                     NativeApplication,
-                    7,
+                    8,
                     APP_INSTANCE_CAPACITY,
                     APP_EVENT_QUEUE_CAPACITY,
                 >,
@@ -268,6 +268,15 @@ impl InteractiveDesktop {
                 crate::applications::create_dos_hello_instance,
             ))
             .expect("DOS Hello fits the GUI application registry");
+        #[cfg(feature = "dos-console")]
+        desktop
+            .runtime
+            .register(RuntimeDefinition::new(
+                definition(crate::applications::DOS_CONSOLE_APP_ID).unwrap(),
+                capabilities,
+                crate::applications::create_dos_console_instance,
+            ))
+            .expect("DOS Console fits the GUI application registry");
         desktop
     }
 
@@ -306,6 +315,67 @@ impl InteractiveDesktop {
             NativeApplication::DosHello(application) => Some(application.result()),
             _ => None,
         }
+    }
+
+    #[cfg(feature = "dos-console")]
+    pub fn dos_console_window(&self) -> Option<WindowId> {
+        let mut first = None;
+        self.windows
+            .windows()
+            .find_map(|window| {
+                let instance = self.runtime.instance_for_window(window.id)?;
+                if self.runtime.application_id(instance).ok()?
+                    != crate::applications::DOS_CONSOLE_APP_ID
+                {
+                    return None;
+                }
+                first.get_or_insert(window.id);
+                self.dos_console_session(window.id)
+                    .is_some_and(crate::dos_execution::DosConsoleSession::active)
+                    .then_some(window.id)
+            })
+            .or(first)
+    }
+
+    #[cfg(feature = "dos-console")]
+    pub fn dos_console_session(
+        &self,
+        window: WindowId,
+    ) -> Option<&crate::dos_execution::DosConsoleSession> {
+        let instance = self.runtime.instance_for_window(window)?;
+        match self.runtime.application(instance).ok()? {
+            NativeApplication::DosConsole(application) => Some(application.session()),
+            _ => None,
+        }
+    }
+
+    #[cfg(feature = "dos-console")]
+    pub fn dos_execution_runnable(&self) -> bool {
+        self.windows.windows().any(|window| {
+            self.dos_console_session(window.id)
+                .is_some_and(crate::dos_execution::DosConsoleSession::work_eligible)
+        })
+    }
+
+    /// Advance at most one bounded slice for the first runnable console.
+    #[cfg(feature = "dos-console")]
+    pub fn advance_dos_session(
+        &mut self,
+    ) -> Option<(WindowId, crate::dos_execution::SessionStatus)> {
+        let window = self.dos_console_window()?;
+        let instance = self.runtime.instance_for_window(window)?;
+        let application = self.runtime.application_mut(instance).ok()?;
+        let NativeApplication::DosConsole(console) = application else {
+            return None;
+        };
+        if !console.session().work_eligible() {
+            return None;
+        }
+        let status = console.session_mut().advance();
+        if let Some(state) = self.windows.get(window) {
+            self.invalidate(content_bounds(state.bounds, Theme::get(self.theme)));
+        }
+        Some((window, status))
     }
 
     pub fn apply_file_explorer_page(
@@ -1558,7 +1628,7 @@ fn draw_interactive_scene(
     active: bool,
     runtime: &ApplicationRuntime<
         NativeApplication,
-        7,
+        8,
         APP_INSTANCE_CAPACITY,
         APP_EVENT_QUEUE_CAPACITY,
     >,
@@ -1958,7 +2028,7 @@ fn draw_managed_window(
     active: bool,
     runtime: &ApplicationRuntime<
         NativeApplication,
-        7,
+        8,
         APP_INSTANCE_CAPACITY,
         APP_EVENT_QUEUE_CAPACITY,
     >,
@@ -3117,7 +3187,13 @@ mod tests {
         desktop.theme = ThemeId::Classic;
         assert_eq!(
             crate::applications::BUILTIN_APPLICATIONS.len(),
-            if cfg!(feature = "dos-hello") { 9 } else { 8 }
+            if cfg!(feature = "dos-console") {
+                10
+            } else if cfg!(feature = "dos-hello") {
+                9
+            } else {
+                8
+            }
         );
         assert_eq!(
             crate::applications::BUILTIN_APPLICATIONS[5].id,
@@ -3183,6 +3259,66 @@ mod tests {
         assert_eq!(result.instructions, 9);
         assert_eq!(result.exit_code, Some(42));
         assert_eq!(desktop.runtime.active_instances(), 1);
+    }
+
+    #[cfg(feature = "dos-console")]
+    #[test]
+    fn dos_console_waits_routes_input_only_to_focus_and_cancels_on_close() {
+        let _guard = crate::dos_execution::test_guard();
+        let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 1280, 720));
+        let console = match desktop.start_menu_action(9) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("DOS Console launch failed: {other:?}"),
+        };
+        assert_eq!(
+            desktop.dos_console_session(console).unwrap().status(),
+            crate::dos_execution::SessionStatus::Running
+        );
+        assert_eq!(
+            desktop.advance_dos_session().unwrap().1,
+            crate::dos_execution::SessionStatus::WaitingForInput
+        );
+        assert!(crate::dos_execution::workspace_active());
+
+        let calculator = match desktop.launch_application(CALCULATOR_APP_ID) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("Calculator launch failed: {other:?}"),
+        };
+        desktop.handle(Event::Key {
+            key: Key::Character('X'),
+            pressed: true,
+        });
+        assert_eq!(
+            desktop
+                .dos_console_session(console)
+                .unwrap()
+                .accepted_input(),
+            0
+        );
+        desktop.windows.focus(console).unwrap();
+        desktop.handle(Event::Key {
+            key: Key::Character('A'),
+            pressed: true,
+        });
+        assert_eq!(
+            desktop
+                .dos_console_session(console)
+                .unwrap()
+                .accepted_input(),
+            1
+        );
+        assert_eq!(
+            desktop.dos_console_session(console).unwrap().queued_input(),
+            1
+        );
+        desktop.windows.focus(calculator).unwrap();
+
+        desktop.close_window(console);
+        assert!(!crate::dos_execution::workspace_active());
+        let replacement = crate::dos_execution::DosConsoleSession::new();
+        assert!(replacement.active());
+        drop(replacement);
+        assert!(!crate::dos_execution::workspace_active());
     }
 
     fn click(desktop: &mut InteractiveDesktop, position: Point) -> Option<DesktopNotice> {
