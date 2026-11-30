@@ -202,8 +202,10 @@ def main() -> None:
         stable = serial.read_text(encoding="utf-8", errors="replace")
         if marker(stable, "GUI|DOS11|INSTRUCTIONS|") != instructions:
             raise RuntimeError("interactive DOS wait spun guest instructions")
-        buffer = send_key(sock, buffer, "a", request)
-        request += 2
+        buffer = gui.qmp_events(sock, buffer, [gui.key_event("shift", True)], request)
+        buffer = send_key(sock, buffer, "a", request + 2)
+        buffer = gui.qmp_events(sock, buffer, [gui.key_event("shift", False)], request + 4)
+        request += 6
         text = wait_marker(serial, "GUI|DOS11|EXIT_CODE|0000000000000000", proc)
         if marker(text, "GUI|DOS11|OUTPUT_LENGTH|") != 32 or marker(text, "GUI|DOS11|OUTPUT_HASH|") != 0xf8e059cd7b882db7:
             raise RuntimeError("Interactive.COM output did not match the scripted input expectation")
