@@ -179,6 +179,9 @@ impl Explorer {
             }
             let mut length = request.path_len as usize;
             if action == FsAction::Navigate {
+                // A child directory always starts at its first page; the
+                // current page belongs to the parent listing only.
+                request.page = 0;
                 if length != 0 {
                     request.path[length] = b'/';
                     length += 1;
@@ -515,7 +518,9 @@ impl Explorer {
     }
 
     pub fn render(&self, surface: &mut Surface<'_>, bounds: Rect, theme: Theme) {
-        let content = content_bounds(bounds, theme);
+        // Runtime rendering receives the compositor's client rectangle.
+        // Hit testing derives the same rectangle from the full window bounds.
+        let content = bounds;
         surface.fill_rect(content, theme.window);
         let path = core::str::from_utf8(self.current_path()).unwrap_or("/");
         surface.text(content.x + 8, content.y + 4, "Up", theme.text);
@@ -786,6 +791,7 @@ impl DocumentViewer {
             || file_offset
                 .checked_add(text.len() as u64)
                 .is_none_or(|end| end > file_len)
+            || (text.is_empty() && file_offset < file_len)
             || core::str::from_utf8(text).is_err()
             || text
                 .iter()
@@ -982,7 +988,8 @@ impl DocumentViewer {
         }
     }
     pub fn render(&self, surface: &mut Surface<'_>, bounds: Rect, theme: Theme) {
-        let content = content_bounds(bounds, theme);
+        // `bounds` is already the compositor-provided client rectangle.
+        let content = bounds;
         surface.fill_rect(content, theme.window);
         let name = core::str::from_utf8(&self.name[..self.name_len as usize]).unwrap_or("Document");
         surface.text(content.x + 8, content.y + 6, name, theme.text);
@@ -1039,31 +1046,48 @@ mod tests {
         page
     }
 
-    fn row_point(explorer: &Explorer, row: usize) -> Point {
-        let content = content_bounds(explorer.bounds, Theme::BLUE);
+    fn row_point_for_theme(explorer: &Explorer, row: usize, theme: Theme) -> Point {
+        let content = content_bounds(explorer.bounds, theme);
         Point {
             x: content.x + 20,
             y: content.y + 70 + row as i32 * 24 + 4,
         }
     }
 
-    fn click_row(explorer: &mut Explorer, row: usize) -> ApplicationOutcome {
-        let position = row_point(explorer, row);
+    fn row_point(explorer: &Explorer, row: usize) -> Point {
+        row_point_for_theme(explorer, row, Theme::BLUE)
+    }
+
+    fn click_row_for_theme(
+        explorer: &mut Explorer,
+        row: usize,
+        theme: Theme,
+    ) -> ApplicationOutcome {
+        let position = row_point_for_theme(explorer, row, theme);
         let outcome = explorer.handle_event(
             Event::PointerButton {
                 position,
                 pressed: true,
             },
-            Theme::BLUE,
+            theme,
         );
         explorer.handle_event(
             Event::PointerButton {
                 position,
                 pressed: false,
             },
-            Theme::BLUE,
+            theme,
         );
         outcome
+    }
+
+    fn click_row(explorer: &mut Explorer, row: usize) -> ApplicationOutcome {
+        click_row_for_theme(explorer, row, Theme::BLUE)
+    }
+
+    fn pixel_rgb(pixels: &[u8], stride: usize, x: i32, y: i32) -> [u8; 3] {
+        let offset = y as usize * stride + x as usize * 3;
+        [pixels[offset], pixels[offset + 1], pixels[offset + 2]]
     }
 
     #[test]
@@ -1088,15 +1112,124 @@ mod tests {
         let next = explorer.request_for(SIGNAL_PAGE, 1).unwrap();
         assert_eq!(next.page, 1);
         assert!(explorer.request_for(SIGNAL_PAGE, 3).is_none());
+        page.page = 1;
+        assert!(explorer.apply_page(b"", page));
         explorer.selected = Some(0);
         let child = explorer.request_for(SIGNAL_NAVIGATE, 0).unwrap();
         assert_eq!(&child.path[..child.path_len as usize], b"D");
+        assert_eq!(child.page, 0, "child navigation must start at page zero");
+
+        let mut small_child = Page::EMPTY;
+        small_child.total = 3;
+        assert!(explorer.apply_page(b"D/SMALL", small_child));
+        assert!(explorer.request_for(SIGNAL_PAGE, 1).is_none());
+        let parent = explorer.request_for(SIGNAL_PARENT, 0).unwrap();
+        assert_eq!(&parent.path[..parent.path_len as usize], b"D");
+        assert_eq!(parent.page, 0, "returning to a parent resets its page");
+
+        let mut large_child = Page::EMPTY;
+        large_child.total = 10;
+        assert!(explorer.apply_page(b"D/MULTI", large_child));
+        assert_eq!(explorer.page().page, 0);
+        assert_eq!(explorer.request_for(SIGNAL_PAGE, 1).unwrap().page, 1);
+
         let mut nested = Page::EMPTY;
         nested.total = 0;
         assert!(explorer.apply_page(b"D", nested));
         let parent = explorer.request_for(SIGNAL_PARENT, 0).unwrap();
         assert_eq!(parent.path_len, 0);
         assert_eq!(parent.path[0], 0);
+    }
+
+    #[test]
+    fn compositor_client_bounds_align_explorer_rows_and_toolbar_in_both_themes() {
+        for theme in [Theme::BLUE, Theme::CLASSIC] {
+            let full_bounds = Rect::new(8, 8, 520, 380);
+            let mut explorer = Explorer::new();
+            explorer.set_bounds(full_bounds);
+            assert!(explorer.apply_page(b"PARENT", page_with_files(2)));
+            let client = content_bounds(full_bounds, theme);
+
+            for row in 0..2 {
+                let selected = click_row_for_theme(&mut explorer, row, theme);
+                assert_eq!(explorer.selected, Some(row as u8));
+                assert_eq!(selected.signal.unwrap().value, row as u64);
+
+                let width = 640usize;
+                let height = 480usize;
+                let stride = width * 3;
+                let mut pixels = vec![0; stride * height];
+                let mut surface = Surface::new(
+                    &mut pixels,
+                    width as u32,
+                    height as u32,
+                    stride,
+                    PixelFormat::Rgb888,
+                )
+                .unwrap();
+                surface.clear(crate::renderer::Color::BLACK);
+                explorer.render(&mut surface, client, theme);
+                assert_eq!(
+                    pixel_rgb(
+                        surface.buffer(),
+                        stride,
+                        client.x + 4,
+                        client.y + 70 + row as i32 * 24,
+                    ),
+                    [theme.focus.r, theme.focus.g, theme.focus.b],
+                    "the selected visible row must be rendered at its hit-tested coordinates"
+                );
+                assert_eq!(
+                    pixel_rgb(surface.buffer(), stride, client.x, client.y),
+                    [theme.window.r, theme.window.g, theme.window.b],
+                    "rendering must fill the supplied client bounds without another inset"
+                );
+
+                let refresh_click = Point {
+                    x: client.x + 62,
+                    y: client.y + 10,
+                };
+                let refresh = explorer.handle_event(
+                    Event::PointerButton {
+                        position: refresh_click,
+                        pressed: true,
+                    },
+                    theme,
+                );
+                assert_eq!(refresh.signal.unwrap().code, SIGNAL_REFRESH);
+            }
+        }
+    }
+
+    #[test]
+    fn document_viewer_renders_inside_compositor_client_bounds_in_both_themes() {
+        for theme in [Theme::BLUE, Theme::CLASSIC] {
+            let full_bounds = Rect::new(8, 8, 520, 380);
+            let client = content_bounds(full_bounds, theme);
+            let mut viewer = DocumentViewer::new();
+            viewer.set_bounds(full_bounds);
+            assert!(viewer.set_document("sample.txt", b"document text"));
+
+            let width = 640usize;
+            let height = 480usize;
+            let stride = width * 3;
+            let mut pixels = vec![0; stride * height];
+            let mut surface = Surface::new(
+                &mut pixels,
+                width as u32,
+                height as u32,
+                stride,
+                PixelFormat::Rgb888,
+            )
+            .unwrap();
+            surface.clear(crate::renderer::Color::BLACK);
+            viewer.render(&mut surface, client, theme);
+            assert_eq!(
+                pixel_rgb(surface.buffer(), stride, client.x, client.y),
+                [theme.window.r, theme.window.g, theme.window.b],
+                "the viewer must render at the client origin without a second title-bar inset"
+            );
+        }
     }
 
     #[test]
@@ -1353,6 +1486,75 @@ mod tests {
             }
         }
         panic!("viewer did not request the next file chunk at EOF of its buffer");
+    }
+
+    #[test]
+    fn document_viewer_rejects_zero_progress_with_remaining_data_and_shows_error() {
+        let mut viewer = DocumentViewer::new();
+        let mut first = [b'A'; DOCUMENT_CAPACITY];
+        for index in (215..first.len()).step_by(216) {
+            first[index] = b'\n';
+        }
+        let file_len = (DOCUMENT_CAPACITY + 1) as u64;
+        assert!(viewer.set_file_chunk(
+            "incomplete.txt",
+            b"PAGINATION/MULTI/INCOMPLETE.TXT",
+            &first,
+            file_len,
+            0,
+        ));
+
+        viewer.scroll = viewer.max_scroll();
+        let signal = viewer
+            .handle_event(Event::Key {
+                key: Key::Down,
+                pressed: true,
+            })
+            .signal
+            .expect("remaining file bytes must request another chunk");
+        let request = viewer.read_request(signal.code, signal.value).unwrap();
+        assert_eq!(request.offset, DOCUMENT_CAPACITY as u64);
+        assert!(
+            !viewer.apply_chunk(request, b"", file_len, request.offset),
+            "a zero-byte response cannot leave a retryable viewer when file bytes remain"
+        );
+        assert!(!viewer.valid);
+
+        let theme = Theme::BLUE;
+        let full_bounds = Rect::new(8, 8, 520, 380);
+        let client = content_bounds(full_bounds, theme);
+        let width = 640usize;
+        let height = 480usize;
+        let stride = width * 3;
+        let mut pixels = vec![0; stride * height];
+        let mut surface = Surface::new(
+            &mut pixels,
+            width as u32,
+            height as u32,
+            stride,
+            PixelFormat::Rgb888,
+        )
+        .unwrap();
+        surface.clear(crate::renderer::Color::BLACK);
+        viewer.render(&mut surface, client, theme);
+        assert_eq!(
+            pixel_rgb(surface.buffer(), stride, client.x, client.y),
+            [theme.window.r, theme.window.g, theme.window.b]
+        );
+        let error_region = Rect::new(client.x + 8, client.y + 32, 40, 16);
+        let error_pixels = (error_region.y..error_region.y + error_region.height as i32)
+            .flat_map(|y| {
+                (error_region.x..error_region.x + error_region.width as i32).map(move |x| (x, y))
+            })
+            .filter(|(x, y)| {
+                pixel_rgb(surface.buffer(), stride, *x, *y)
+                    != [theme.window.r, theme.window.g, theme.window.b]
+            })
+            .count();
+        assert!(
+            error_pixels > 0,
+            "the invalid viewer must paint its controlled error message"
+        );
     }
 
     #[test]
