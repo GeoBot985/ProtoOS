@@ -39,7 +39,8 @@ def main() -> None:
     evidence = args.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     source_sha = gui.git_source_sha()
-    qemu = verify_qemu_version()
+    verify_qemu_version()
+    qemu = qemu_path()
     build = gui.run_build("gui", source_sha)
     image = Path(build["artifact"])
     if build["source_sha"] != source_sha:
