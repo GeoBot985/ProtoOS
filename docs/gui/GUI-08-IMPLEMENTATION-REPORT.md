@@ -6,7 +6,9 @@
 
 **Starting baseline:** `1b46396a4480fc28932dcbd2f3bf0abd9e53b8f1`
 
-**Tested implementation source SHA:** `8f69b3d8ae88e93c834cc2825e69a3b728e84b87`
+**Tested implementation source SHA (focused correction):** `5ce516045061a64df0cb6bac9085e77903e3f240`
+
+**Native QEMU acceptance source SHA:** `8f69b3d8ae88e93c834cc2825e69a3b728e84b87`
 
 **Specification-first commit:** `27d834743d52c9cd37ed485da485d3fa5d4b5fff`
 
@@ -28,8 +30,8 @@ The applicable decisions are AD-001, AD-002, AD-003, AD-004, AD-005, AD-009, AD-
 | G1 — Reuse existing interpreter | PASS | GUI feature uses `protoos-dos16::Machine`; fixture-path and DOS call counters are asserted |
 | G2 — Managed desktop window | PASS | Native QEMU Start-menu launch; move, focus, minimize, restore and close all verified |
 | G3 — Real `.COM`, output and exit | PASS | Fixture loaded, 9 instructions, AH=09h and AH=4Ch once each, 24 output bytes, exit `0x2A` / 42; screenshot text pixels verified |
-| G4 — Controlled failures and relaunch | PASS | GUI host tests cover invalid input, unsupported opcode/service, budget exhaustion, workspace contention, failure cleanup and fresh relaunch |
-| G5 — Desktop/window regressions | PASS | 106 GUI host tests; native desktop theme/window lifecycle plus native Counter increment; one native GUI baseline smoke is included in the focused QEMU scenario |
+| G4 — Controlled failures and relaunch | PASS | GUI host tests cover invalid input, unsupported opcode/service, budget exhaustion, workspace contention, fixture-verification cleanup and fresh relaunch |
+| G5 — Desktop/window regressions | PASS | 107 GUI host tests; native desktop theme/window lifecycle plus native Counter increment; one native GUI baseline smoke is included in the focused QEMU scenario |
 | G6 — Native QEMU and visual evidence | PASS | Windows, QEMU 11.1.0, 256 MiB, serial/QMP; desktop remains responsive, input-drop count zero; five screenshots retained |
 | G7 — Report, evidence and hashes | PASS | This report and native evidence are committed with the tested source SHA and artifact hashes |
 
@@ -41,10 +43,12 @@ All commands below ran on native Windows from the repository root. Exit code was
 |---|---|
 | `python kernel/scripts/verify_gui08_qemu.py` (`PROTOOS_NATIVE_WINDOWS=1`) | PASS; native build and QEMU acceptance; `result.json` records both launches and visual text checks |
 | `python -m unittest discover -s kernel/scripts -p 'test_verify_gui*.py'` | PASS; 29 tests |
-| `cargo test --manifest-path gui/Cargo.toml --features dos-hello` | PASS; 106 tests |
+| `cargo test --manifest-path gui/Cargo.toml --features dos-hello` | PASS; 107 tests, including fixture-verification failure followed by successful workspace reuse |
 | `$env:RUST_MIN_STACK='8388608'; cargo test --manifest-path dos16/Cargo.toml` | PASS; 20 tests |
 | `cargo fmt --manifest-path gui/Cargo.toml -- --check` | PASS |
 | `rustfmt +nightly-2026-11-08 --edition 2024 --check kernel/core/src/arch/x86_64/gui.rs` | PASS |
+
+The focused correction source/test commit is `5ce516045061a64df0cb6bac9085e77903e3f240`. The native QEMU acceptance evidence below remains attributed to `8f69b3d8ae88e93c834cc2825e69a3b728e84b87`; QEMU was not rerun because this correction only changes lease release ordering during a host-tested cleanup path.
 
 The focused native scenario also exercised desktop readiness, Start, a standard native Counter application, theme change, and the DOS window lifecycle. It did not rerun the historical full GUI/OS matrix. The OS main QEMU boot path **PASS** for the GUI image used by this scenario.
 
