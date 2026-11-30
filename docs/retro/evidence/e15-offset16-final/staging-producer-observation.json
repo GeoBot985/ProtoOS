@@ -1,0 +1,28 @@
+{
+  "result": "PARTIAL",
+  "source_linear": "0x00187CDB",
+  "same_run_source_calculation": "DS base 0x00186330 + offset 0x1FAB = 0x00187CDB",
+  "source_byte_at_final_copy": "E0",
+  "destination_linear": "0x001FE010",
+  "destination_before": "00",
+  "destination_after": "E0",
+  "writer": {
+    "cs": "0x0088",
+    "eip_after": "0x0000601B",
+    "instruction_address": "0x00006018",
+    "instruction": "mov byte ptr es:[bx], al",
+    "al": "E0",
+    "bx": "0x0010",
+    "es": "0x01D0",
+    "es_base": "0x001FE000"
+  },
+  "source_write_trace": [
+    {
+      "old": "00",
+      "new": "EC",
+      "path": "mem_writeb_inline"
+    }
+  ],
+  "producer_of_e0": "NOT OBSERVED",
+  "caveat": "The 00-to-EC write is a distinct earlier event. The final source read is E0, but the patch and BPLM did not capture the intervening E0-producing operation. No formula is inferred."
+}

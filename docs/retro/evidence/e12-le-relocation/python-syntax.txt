@@ -1,0 +1,1 @@
+PASS: py -3.13 -m py_compile (exit 0; no diagnostics)

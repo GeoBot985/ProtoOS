@@ -1,0 +1,25 @@
+GUI-07R focused test evidence
+
+Final native source: 76c414963419c5fb12ddbe69c268ca69570775ed
+
+Earlier focused GUI host suite (correction source fa7582653459898ea2190e03349f69253785657c; not rerun for this recovery task):
+  cargo test --manifest-path gui/Cargo.toml --lib -q
+  PASS: 95 tests; exit 0
+  cargo check --manifest-path gui/Cargo.toml --no-default-features
+  PASS; exit 0
+  rustfmt --check --edition 2024 gui/src/desktop.rs gui/src/file_explorer.rs kernel/core/src/arch/x86_64/gui.rs kernel/core/src/arch/x86_64/s01_fs.rs
+  PASS; exit 0
+
+Final-source focused verifier test:
+  python -m unittest discover -s kernel/scripts -p test_verify_gui07r.py
+  PASS: 7 tests; exit 0
+  python -m py_compile kernel/scripts/verify_gui07r_qemu.py kernel/scripts/test_verify_gui07r.py
+  PASS; exit 0
+  git diff --check
+  PASS; exit 0
+
+Attempted kernel Rust host test harness:
+  cargo +nightly-2026-11-08 -Z bindeps test --manifest-path kernel/core/Cargo.toml --features gui
+  NOT TESTED: test harness compilation failed. `core/src/frames.rs` references `Vec` without importing it in the no_std target, and `core/src/main.rs` defines `panic_impl` that conflicts with std's panic implementation. The production GUI kernel build and actual native QEMU scenarios passed; no test configuration or acceptance requirement was weakened.
+
+Final build and native QEMU results are captured separately in build.log, result.json and the two scenario directories.

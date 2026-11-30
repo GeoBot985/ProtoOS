@@ -1,0 +1,190 @@
+{
+  "application_sizes_and_hashes": {
+    "a1": {
+      "bytes": 8736,
+      "sha256": "e0f807a1dc0a6d32fa88fb741d4fde21f4624ccfb75d01817e423402214b3402"
+    },
+    "a2": {
+      "bytes": 4840,
+      "sha256": "1ae3ce4a7d0e9924cf28ac2a65c5ad7a6d5d97b1c0dc720399910d7c77b2ef34"
+    },
+    "fault": {
+      "bytes": 4632,
+      "sha256": "302fb08297b5648aa460bf8d85660ae2edc08c43cdb92f021258575bb7c1231a"
+    }
+  },
+  "baseline": {
+    "kernel_elf_sha256": "4f8a1178ececae4e56b4bce3618e2ffb2f32d7da1f8f666bc3c9aa5c1d9fc67d",
+    "mode": "m03-standard",
+    "sections_bytes": {
+      ".bootloader-config": 133,
+      ".bss": 679976,
+      ".comment": 162,
+      ".data": 3920,
+      ".data.rel.ro": 5064,
+      ".dynamic": 224,
+      ".dynstr": 1,
+      ".dynsym": 24,
+      ".eh_frame": 28,
+      ".eh_frame_hdr": 12,
+      ".gnu.hash": 28,
+      ".got": 720,
+      ".hash": 16,
+      ".rela.dyn": 7248,
+      ".relro_padding": 1672,
+      ".rodata": 14940,
+      ".text": 120863
+    }
+  },
+  "guest_observed_metrics_over_six_success_runs": {
+    "application_frame_limit": [
+      17,
+      17,
+      17,
+      17,
+      17,
+      17
+    ],
+    "application_stack_bytes": [
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096
+    ],
+    "context_switches": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "directory_staging_bytes": [
+      4100,
+      4100,
+      4100,
+      4100,
+      4100,
+      4100
+    ],
+    "guard_bytes_unmapped": [
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096
+    ],
+    "lease_array_bytes": [
+      272,
+      272,
+      272,
+      272,
+      272,
+      272
+    ],
+    "loaded_image_descriptor_bytes": [
+      728,
+      728,
+      728,
+      728,
+      728,
+      728
+    ],
+    "payload_staging_bytes": [
+      65536,
+      65536,
+      65536,
+      65536,
+      65536,
+      65536
+    ],
+    "peak_allocator_leases": [
+      4,
+      4,
+      4,
+      3,
+      3,
+      3
+    ],
+    "timer_irqs": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "tsc_delta_max": [
+      54143117,
+      52891880,
+      49340040,
+      44741040,
+      50798956,
+      45895720
+    ],
+    "tsc_delta_min": [
+      45014803,
+      41994200,
+      42256477,
+      43620000,
+      43100844,
+      43969440
+    ]
+  },
+  "m04": {
+    "boot_image_bytes": 2589696,
+    "boot_image_sha256": "a11b895cb8cb83b6f94042bdee28101802c233185bf40694348852e141b54122",
+    "kernel_elf_sha256": "adf99ab997bddaa494c805eec28d24dee95471745ec0375fa830a3ca153c045c",
+    "mode": "m04",
+    "sections_bytes": {
+      ".bootloader-config": 133,
+      ".bss": 753704,
+      ".comment": 162,
+      ".data": 3920,
+      ".data.rel.ro": 8464,
+      ".dynamic": 224,
+      ".dynstr": 1,
+      ".dynsym": 24,
+      ".eh_frame": 28,
+      ".eh_frame_hdr": 12,
+      ".gnu.hash": 28,
+      ".got": 1528,
+      ".hash": 16,
+      ".rela.dyn": 13104,
+      ".relro_padding": 3064,
+      ".rodata": 17824,
+      ".text": 172047
+    }
+  },
+  "measurement_limits": [
+    "TSC values are QEMU TCG observations, not calibrated hardware latency.",
+    "Allocated stack-page size is measured; maximum stack bytes actually touched are not instrumented.",
+    "Kernel ELF section deltas compare same-source M-03 standard and M-04 build modes.",
+    "No physical power, battery, ARM64, or hostile-binary security measurement is implied."
+  ],
+  "schema": "protoos-m04-resource-measurements-v1",
+  "section_delta_m04_minus_m03": {
+    ".bootloader-config": 0,
+    ".bss": 73728,
+    ".comment": 0,
+    ".data": 0,
+    ".data.rel.ro": 3400,
+    ".dynamic": 0,
+    ".dynstr": 0,
+    ".dynsym": 0,
+    ".eh_frame": 0,
+    ".eh_frame_hdr": 0,
+    ".gnu.hash": 0,
+    ".got": 808,
+    ".hash": 0,
+    ".rela.dyn": 5856,
+    ".relro_padding": 1392,
+    ".rodata": 2884,
+    ".text": 51184
+  },
+  "source_sha": "711559f550e45b137c22a8020a1ce5dbe967a47e",
+  "timestamp_utc": "2026-11-29T12:19:45.841588+00:00"
+}

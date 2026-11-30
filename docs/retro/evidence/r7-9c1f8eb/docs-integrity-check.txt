@@ -1,0 +1,11 @@
+COMMAND: Required project documents exist and are nonempty
+PASS AGENTS.md (7517 bytes)
+PASS docs/FOUNDING_CHARTER.md (10315 bytes)
+PASS docs/ARCHITECTURE_DECISIONS.md (88366 bytes)
+PASS docs/OPEN_QUESTIONS.md (18238 bytes)
+PASS docs/DEVELOPMENT_PLAN.md (9725 bytes)
+PASS docs/INDEPENDENT_REVIEW.md (8306 bytes)
+
+COMMAND: rg -n '^<{7} |^={7}$|^>{7} ' AGENTS.md docs -g '*.md'
+PASS no conflict markers
+Local equivalent of docs-integrity workflow: PASS (not an OS test)

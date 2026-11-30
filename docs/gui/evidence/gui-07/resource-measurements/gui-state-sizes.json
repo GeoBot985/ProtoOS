@@ -1,0 +1,18 @@
+{
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "gui_source_path": "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-07-file-explorer\\gui",
+  "gui_source_sha": "711559f550e45b137c22a8020a1ce5dbe967a47e",
+  "limitations": "Rust host type layout; excludes allocator, kernel stacks, framebuffer and external ramdisk pages.",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-gui07-state-sizes-v1",
+  "sizes_bytes": {
+    "ApplicationRuntime": 100056,
+    "DocumentViewer": 4464,
+    "Entry": 528,
+    "Explorer": 4516,
+    "FsRequest": 266,
+    "InteractiveDesktop": 102880,
+    "NativeApplication": 4520,
+    "Page": 4232
+  }
+}

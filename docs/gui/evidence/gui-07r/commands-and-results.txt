@@ -1,0 +1,45 @@
+GUI-07R final native verification
+
+Tested executable source SHA: 76c414963419c5fb12ddbe69c268ca69570775ed
+Repository: GeoBot985/ProtoOS, branch codex/gui-07-file-explorer, PR #27
+Host: Windows 11 Pro AMD64; QEMU 11.1.0; pinned nightly-2026-11-08 kernel toolchain.
+
+Environment and native verification commands (PowerShell, repository root):
+  $env:PROTOOS_NATIVE_WINDOWS='1'
+  $env:GUI07R_FIXTURE_DIR="$env:LOCALAPPDATA\ProtoOS\gui07r-fixtures"
+  $env:GUI07R_EVIDENCE_DIR="$env:LOCALAPPDATA\ProtoOS\gui07r-boot-diagnostics\final-76c4149"
+  $env:GUI07R_BUILD_CACHE="$env:LOCALAPPDATA\ProtoOS\gui07r-boot-diagnostics\acceptance-build"
+  $env:M01_CACHE_DIR=$env:GUI07R_BUILD_CACHE
+  $env:S01_FAT_TOOLS="$env:USERPROFILE\.cache\protoos-fat-tools\root"
+  python -m unittest discover -s kernel/scripts -p test_verify_gui07r.py
+  python -m py_compile kernel/scripts/verify_gui07r_qemu.py kernel/scripts/test_verify_gui07r.py
+  git diff --check
+  python kernel/scripts/verify_gui07r_qemu.py
+
+Focused verifier tests: PASS, 7 tests. Python syntax compilation: PASS. Diff whitespace check: PASS.
+Kernel GUI build performed by the verifier: PASS, exit 0, target x86_64-unknown-none.
+Scenario A: PASS. Scenario B: PASS. Final structured result: result.json (`result: PASS`).
+QEMU interactive processes are intentionally terminated by the harness after assertions; process status 1 is not interpreted as a guest failure or as a guest exit status.
+
+The verifier now boots the SHA-validated build artifact `m01-bios.img`; the separate FAT16 image is passed as fixture data. QEMU uses `pc-i440fx-8.2`, `tcg,thread=single`, `qemu64`, one vCPU, 256 MiB, std VGA, no network, snapshot mode and `isa-debug-exit`. Complete argument arrays, paths and artifact hashes are in result.json.
+
+Final source-derived results:
+  Boot image SHA-256: 8d7adb3dc25dca8b7997a0480418f93480e4be340db7e1ee73140eabd77ded0f
+  Kernel ELF SHA-256: 5d07e44e5e4b69ed608c8ed50ec82d892df3ac070997661735d2fd0355e36f2b
+  FAT16 fixture SHA-256: 232c4291d86f91b55d6acbee46b5dc105fb442d89438233efd9c628f89217746
+  LARGE.TXT SHA-256: ac32dd6e27e37a6c0861ffd17f13f0801c96e22f60b67ff45c858687d8906eba
+  Serial SHA-256: scenario A 5436337a810b448537ba36bb0918997a4587842d2bb24252bf06c9e8392ed39; scenario B 98136d041ad70e4c38ac2beeedbb42930091411de0614ce5b02b6795c509dc88
+
+Scenario B verifies five transitions: forward to 4096 (4094 bytes), forward to 8190 (4096), backward to 4094 (4096), backward to 0 (4094), and forward again to 4094 (4096). All guest FNV-64 and host SHA-256 source-byte comparisons passed. The second viewer used window 0x103 and matched the SMALL.TXT source SHA recorded in result.json.
+
+Failed attempts remain under failed-attempts/. The first diagnosed boot failure supplied the FAT fixture as BIOS media; the remaining failed attempt records verifier assertion ordering and the bounded backward-read OUT_OF_RANGE defect before correction.
+The kernel crate host `cargo test --features gui` was attempted but is not a valid std test harness for this no_std binary (duplicate panic_impl; existing Vec reference unavailable); this does not replace or weaken the successful build and QEMU scenario results.
+GitHub Actions and broad GUI-07/S-01/M-01–M-04/Retro/DISP-01 regressions were not run.
+
+Boot-stall diagnosis:
+  The failing invocation had used the 8 MiB FAT16 data fixture as the BIOS boot drive. That fixture has no bootloader. The verifier now checks build.artifact_sha256 and boots the build-produced m01-bios.img; the FAT image remains separate fixture data.
+  Controlled QEMU 11.1 comparisons (fresh process and -snapshot, identical pc-i440fx-8.2 / TCG single-thread / qemu64 / 1 vCPU / 256 MiB):
+    prior GUI-07 image bd640076a7607442b471ee00764792530ba14594e5988482b1f59cc1018d6f27: M01 boot, GUI start, and S-01 parser markers; diagnostic QMP-quit exit 0
+    GUI-07R diagnostic image 397fb9f374224f8f414e3168433cb36e6e69ed7950b5f6f5ea20f397a7ae3bd1: same markers; diagnostic QMP-quit exit 0
+    fresh minimal M-01 image 8054fd90eaa56dcc35d421cb5a478c261b5d1e58268363bd62a2c1b5d6aa955a: M01 boot marker; expected isa-debug-exit status 33
+  Exact captured commands, image hashes, firmware provenance, serial and trace outputs: diagnostic-probe/image-comparison/standard-runs.json and traced-runs.json.

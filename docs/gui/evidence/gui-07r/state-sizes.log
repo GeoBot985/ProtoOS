@@ -1,0 +1,15 @@
+GUI-07R state-size measurement
+Command: cargo run --manifest-path C:\Users\Geo\AppData\Local\ProtoOS\gui07r-size-measure\Cargo.toml --quiet
+Measurement source: fa7582653459898ea2190e03349f69253785657c
+Output:
+Explorer=4516
+DocumentViewer=4464
+DocumentReadRequest=336
+InteractiveDesktop=102880
+
+Reference sizes from the GUI-07 report, tested source 7eedb1731cff0867884b9f6167100f7802ea9995:
+Explorer=4516
+DocumentViewer=4464
+InteractiveDesktop=102880
+
+Delta for these structures: 0 bytes. DocumentReadRequest did not have a directly comparable reported prior measurement. These are Rust host `size_of` measurements; no QEMU guest memory or peak stack measurement is claimed.

@@ -1,0 +1,26 @@
+{"timestamp_utc":"2026-11-27T12:40:48.573+00:00","capture_run":"capture-run1","request":"EXEC EV CS EIP AX BX CX DX DS ES SS","response":["EV of 'CS EIP AX BX CX DX DS ES SS' is:","170 1d3f79 8200 8200 2 3c5 178 178 178"]}
+{"timestamp_utc":"2026-11-27T12:40:48.625+00:00","capture_run":"capture-run1","request":"EXEC CPU","response":["cr0:00000011 cr2:00000000 cr3:00000000  cpl=0","eflags:00000217 [vm=0 iopl=0 nt=0]","GDT base=00170010 limit=00003FFF","IDT base=00007650 limit=000007FF","LDT selector=0068, base=00170010 limit=00003FFF*1"]}
+{"timestamp_utc":"2026-11-27T12:40:53.083+00:00","capture_run":"capture-run1","request":"EXEC LDT","response":["01CC: b:001FE000 type: 1B parbg","l:00000019 dpl : 0  10000"]}
+{"timestamp_utc":"2026-11-27T12:40:53.431+00:00","capture_run":"capture-run1","request":"EXEC SELINFO CS","response":["SelectorInfo CS:","CS: b:00000000 type:1A parbg","    l:FFFFFFFF dpl : 0 10011"]}
+{"timestamp_utc":"2026-11-27T12:41:19.754+00:00","capture_run":"capture-run1","request":"EXEC CPU","response":["cr0:00000011 cr2:00000000 cr3:00000000  cpl=0","eflags:00000256 [vm=0 iopl=0 nt=0]","GDT base=00170010 limit=00003FFF","IDT base=00007650 limit=000007FF","LDT selector=0068, base=00170010 limit=00003FFF*1"]}
+{"timestamp_utc":"2026-11-27T12:41:19.806+00:00","capture_run":"capture-run1","request":"EXEC SELINFO CS","response":["SelectorInfo CS:","CS: b:00000000 type:1A parbg","    l:FFFFFFFF dpl : 0 10011"]}
+{"timestamp_utc":"2026-11-27T12:41:19.857+00:00","capture_run":"capture-run1","request":"EXEC SELINFO DS","response":["SelectorInfo DS:","DS: b:00000000 type:12 parbg","    l:FFFFFFFF dpl : 0 10011"]}
+{"timestamp_utc":"2026-11-27T12:41:47.125+00:00","capture_run":"capture-run1","request":"EXEC MEMDUMPBIN 0170:00050B48 20 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:43:08.145+00:00","capture_run":"capture-run1","request":"EXEC EV CS EIP","response":["EV of 'CS EIP' is:","170 1d7a11"]}
+{"timestamp_utc":"2026-11-27T12:43:08.197+00:00","capture_run":"capture-run1","request":"EXEC CPU","response":["cr0:00000011 cr2:00000000 cr3:00000000  cpl=0","eflags:00000256 [vm=0 iopl=0 nt=0]","GDT base=00170010 limit=00003FFF","IDT base=00007650 limit=000007FF","LDT selector=0068, base=00170010 limit=00003FFF*1"]}
+{"timestamp_utc":"2026-11-27T12:43:08.248+00:00","capture_run":"capture-run1","request":"EXEC SELINFO CS","response":["SelectorInfo CS:","CS: b:00000000 type:1A parbg","    l:FFFFFFFF dpl : 0 10011"]}
+{"timestamp_utc":"2026-11-27T12:43:08.299+00:00","capture_run":"capture-run1","request":"EXEC SELINFO DS","response":["SelectorInfo DS:","DS: b:00000000 type:12 parbg","    l:FFFFFFFF dpl : 0 10011"]}
+{"timestamp_utc":"2026-11-27T12:43:19.228+00:00","capture_run":"capture-run1","request":"EXEC MEMDUMPBIN 0170:001D7A11 20 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:43:54.368+00:00","capture_run":"capture-run1","request":"EXEC MEMDUMPBIN 0170:001CB6FB 4 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:44:09.461+00:00","capture_run":"capture-run1","request":"EXEC MEMDUMPBIN 0170:001C3FFE 4 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:44:40.038+00:00","capture_run":"capture-run1","request":"EXEC MEMDUMPBIN 0170:001F8B48 10 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:44:40.090+00:00","capture_run":"capture-run1","request":"EXEC MEMDUMPBIN 0170:001FE000 19 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:44:40.142+00:00","capture_run":"capture-run1","request":"EXEC MEMDUMPBIN 0170:001FF000 20 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:57:58.856+00:00","capture_run":"run3","request":"EXEC EV CS EIP","response":["EV of 'CS EIP' is:","170 1ee9c5"]}
+{"timestamp_utc":"2026-11-27T12:58:04.350+00:00","capture_run":"run3","request":"EXEC MEMDUMPBIN 0170:001EE9C5 20 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:58:35.919+00:00","capture_run":"run3","request":"EXEC MEMDUMPBIN 0170:001F8B48 10 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:58:43.131+00:00","capture_run":"run3","request":"EXEC MEMDUMPBIN 0170:001B8907 4 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:58:50.741+00:00","capture_run":"run3","request":"EXEC MEMDUMPBIN 0170:001B88EE 4 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:58:54.462+00:00","capture_run":"run3","request":"EXEC MEMDUMPBIN 0170:001B88EA 4 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:59:04.186+00:00","capture_run":"run3","request":"EXEC MEMDUMPBIN 0170:001FE000 19 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T12:59:07.493+00:00","capture_run":"run3","request":"EXEC MEMDUMPBIN 0170:001FF000 20 <local-sample-file>","response":["DEBUG: Memory dump binary success."]}

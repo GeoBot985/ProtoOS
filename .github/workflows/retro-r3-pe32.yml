@@ -1,0 +1,177 @@
+name: ProtoOS Retro R3 PE32 verification
+
+on:
+  push:
+    branches: [codex/retro-r3-pe32]
+    paths:
+      - ".github/workflows/retro-r3-pe32.yml"
+  pull_request:
+    branches: [goal/retro-r2-compat32]
+    paths:
+      - "kernel/**"
+      - "pe32/**"
+      - "specimens/retro-r3/**"
+      - "docs/retro/R3-*.md"
+      - "ci/install-pinned-ubuntu-packages.sh"
+      - ".github/workflows/retro-r3-pe32.yml"
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "Use environment to verify the hosted toolchain only; full requires R3 sources and runs all suites."
+        required: true
+        type: choice
+        options:
+          - environment
+          - full
+        default: environment
+
+permissions: {}
+
+jobs:
+  r3:
+    name: Pinned Ubuntu R3 environment and verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      PROTOOS_M01_SOURCE_SHA: ${{ github.sha }}
+      RUSTUP_TOOLCHAIN: nightly-2026-11-08
+    steps:
+      - name: Check out exact source revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Configure isolated evidence paths
+        shell: bash
+        env:
+          R3_REQUESTED_SUITE: ${{ inputs.suite }}
+        run: |
+          set -euo pipefail
+          echo "M01_CACHE_DIR=$RUNNER_TEMP/protoos-r3" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_DIR=$RUNNER_TEMP/protoos-r3/cargo-target" >> "$GITHUB_ENV"
+          echo "R2_EVIDENCE_DIR=$RUNNER_TEMP/protoos-r3/r2-evidence" >> "$GITHUB_ENV"
+          echo "R3_EVIDENCE_DIR=$RUNNER_TEMP/protoos-r3/r3-evidence" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" && -s pe32/Cargo.toml ]] || \
+             [[ "$R3_REQUESTED_SUITE" == "full" ]]; then
+            echo "R3_RUN_FULL_SUITE=true" >> "$GITHUB_ENV"
+          else
+            echo "R3_RUN_FULL_SUITE=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install pinned QEMU and NASM
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18 nasm
+          qemu-system-x86_64 --version
+          nasm -v
+          dpkg-query --show --showformat='${Package} ${Version}\n' qemu-system-x86 nasm
+
+      - name: Install pinned PE32 compiler, linker, and inspection tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ci/install-pinned-ubuntu-packages.sh \
+            clang-18=1:18.1.3-1ubuntu1 \
+            lld-18=1:18.1.3-1ubuntu1 \
+            llvm-18=1:18.1.3-1ubuntu1
+          clang-18 --version
+          lld-link-18 --version
+          llvm-readobj-18 --version
+          llvm-objdump-18 --version
+          dpkg-query --show --showformat='${Package} ${Version}\n' clang-18 lld-18 llvm-18
+
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install nightly-2026-11-08 --profile minimal \
+            --component llvm-tools-preview --component rust-src --component rustfmt \
+            --target x86_64-unknown-none
+          rustc --version --verbose
+          cargo --version
+          python3 --version
+          git rev-parse HEAD
+
+      - name: Verify standalone PE32 parser
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$R3_EVIDENCE_DIR"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/protoos-r3/cargo-target"
+          cargo test --manifest-path pe32/Cargo.toml 2>&1 | tee "$R3_EVIDENCE_DIR/pe32-host-tests.log"
+          cargo check --manifest-path pe32/Cargo.toml --target x86_64-unknown-none \
+            --no-default-features 2>&1 | tee "$R3_EVIDENCE_DIR/pe32-no-std-check.log"
+
+      - name: Build and independently inspect PE32 specimen
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$R3_EVIDENCE_DIR/specimen"
+          export R3_OUTPUT_DIR="$R3_EVIDENCE_DIR/specimen"
+          python3 kernel/scripts/build_r3_fixture.py 2>&1 | tee "$R3_EVIDENCE_DIR/specimen-build.log"
+
+      - name: Require R3 implementation sources for full verification
+        if: env.R3_RUN_FULL_SUITE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in pe32/Cargo.toml kernel/scripts/verify_r3_qemu.py kernel/scripts/test_verify_r3_qemu.py; do
+            test -s "$path" || { echo "Required R3 test source is absent: $path" >&2; exit 1; }
+          done
+          mkdir -p "$R3_EVIDENCE_DIR"
+
+      - name: Verify R3 validator controls and specimen
+        if: env.R3_RUN_FULL_SUITE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 kernel/scripts/test_verify_r3_qemu.py 2>&1 | tee "$R3_EVIDENCE_DIR/validator-controls.log"
+          python3 kernel/scripts/build_r3_fixture.py 2>&1 | tee "$R3_EVIDENCE_DIR/specimen-build.log"
+
+      - name: Run unchanged six-mode R2 regression matrix
+        if: env.R3_RUN_FULL_SUITE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$R2_EVIDENCE_DIR"
+          for mode in r2-positive r2-fault-read r2-fault-write r2-invalid-selector r2-invalid-entry r2-wrong-result; do
+            python3 kernel/scripts/build.py --mode "$mode" 2>&1 | tee "$R2_EVIDENCE_DIR/$mode-build.log"
+            python3 kernel/scripts/verify_r2_qemu.py --mode "$mode" 2>&1 | tee "$R2_EVIDENCE_DIR/$mode-validation.log"
+          done
+
+      - name: Run R3 guest modes (three cold boots each)
+        if: env.R3_RUN_FULL_SUITE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 kernel/scripts/verify_r3_qemu.py --suite all --runs-per-mode 3 \
+            --timeout 30 --evidence-dir "$R3_EVIDENCE_DIR" 2>&1 | tee "$R3_EVIDENCE_DIR/suite.log"
+
+      - name: Run entry-at-unmapped-page-boundary regression (three cold boots)
+        if: env.R3_RUN_FULL_SUITE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 kernel/scripts/test_build_r3_entry_boundary.py 2>&1 | \
+            tee "$R3_EVIDENCE_DIR/entry-boundary-fixture-controls.log"
+          python3 kernel/scripts/test_verify_r3_entry_boundary.py 2>&1 | \
+            tee "$R3_EVIDENCE_DIR/entry-boundary-validator-controls.log"
+          python3 kernel/scripts/verify_r3_entry_boundary.py --runs 3 --timeout 30 \
+            --evidence-dir "$R3_EVIDENCE_DIR/entry-boundary" 2>&1 | \
+            tee "$R3_EVIDENCE_DIR/entry-boundary-suite.log"
+
+      - name: Upload raw verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: retro-r3-pe32-${{ github.sha }}
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            ${{ runner.temp }}/protoos-r3/artifacts/**
+            ${{ runner.temp }}/protoos-r3/r2-evidence/**
+            ${{ runner.temp }}/protoos-r3/r3-evidence/**
+            ${{ runner.temp }}/protoos-apt-package-setup.log

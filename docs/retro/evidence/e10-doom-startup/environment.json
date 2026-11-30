@@ -1,0 +1,58 @@
+{
+  "experiment": "ProtoOS E10 DOS4GW Startup Execution and Service Tracing",
+  "source_base": "d89794e1f271360f4788c8a0ec0ab894dad24c36",
+  "host": {
+    "os": "Windows 11 Pro",
+    "version": "10.0.26300",
+    "build": 26300,
+    "architecture": "64-bit",
+    "python": "3.13.17"
+  },
+  "emulator": {
+    "name": "DOSBox-X",
+    "release": "2026.10.01",
+    "architecture": "x64",
+    "build": "Visual Studio SDL1 64-bit",
+    "source_repository": "https://github.com/joncampbell123/dosbox-x",
+    "source_commit": "b6abbd5980a885f5f310a4088c59a8688d1b116c",
+    "release_url": "https://github.com/joncampbell123/dosbox-x/releases/tag/dosbox-x-v2026.10.01",
+    "release_archive_sha256": "3c50915e63aefe35777d65ebb4391a06b4a2c2342e4c75cbee6bbda4c6916e33",
+    "executable_sha256": "5534a75e0bcb9c725af0f77ce6dec8db422c22552a3d1cacd68ed06badd02110d",
+    "executable_file_version": "2026.10.01"
+  },
+  "specimen": {
+    "game": "Doom 1.9 shareware",
+    "original_archive_name": "doom19s.zip",
+    "executable": {
+      "name": "DOOM.EXE",
+      "size_bytes": 709905,
+      "sha256": "b8020523561a5ad9706e009a52d61c578f37faafd85ac471962308406292ce27"
+    },
+    "data_file": {
+      "name": "DOOM1.WAD",
+      "size_bytes": 4196020,
+      "sha256": "1d7d43be501e67d927e415e0b8f3e29c3bf33075e859721816f652a526cac771"
+    },
+    "repository_inclusion": "Neither game file is included in Git. Both were read from a disposable folder under %LOCALAPPDATA% and mounted read-only."
+  },
+  "trace_configuration": {
+    "dosboxx_debugger_mcp_loopback_port": 58991,
+    "network_redirector": false,
+    "ipx": false,
+    "ne2000": false,
+    "automount": false,
+    "game_volume_read_only": true,
+    "sound_devices_disabled": true,
+    "game_argument": "-nosound"
+  },
+  "emulator_log": {
+    "full_log_local_path": "%LOCALAPPDATA%\\ProtoOS\\e10\\run-pm\\emulator.log",
+    "full_log_size_bytes": 928341,
+    "full_log_sha256": "91693df2fa11b4f0552ddb06770074329e0769a8206021397b25cdbad6065654",
+    "full_log_published": false,
+    "reason_not_published": "Full log header contains the Windows username and absolute paths, plus host display-adapter and screen details. A bounded verbatim extract contains all report-cited events with original log line numbers.",
+    "published_extract": "dosboxx-emulator-events.log",
+    "published_extract_sha256": "dc3443ce37bd619f87e30c6fbacbb787177d0a646f89a5e42e282120bf6ee410",
+    "published_extract_original_line_ranges": ["816-848", "919-960", "17822-17903", "18810-18822", "22206-22213"]
+  }
+}

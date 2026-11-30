@@ -1,0 +1,49 @@
+[sdl]
+fullscreen=false
+output=ttf
+[dosbox]
+title=ProtoOS E10 Doom DPMI trace
+machine=svga_s3
+memsize=16
+fastbioslogo=true
+startbanner=false
+mcp_server=58991
+[log]
+logfile=<E10_RUN_DIR>\emulator.log
+int21=debug
+fileio=debug
+files=debug
+dosmisc=debug
+int10=debug
+vgagfx=debug
+io=debug
+misc=debug
+debuggerrun=debugger
+[cpu]
+core=normal
+cycles=auto
+[dos]
+xms=true
+ems=true
+umb=true
+network redirector=false
+automount=false
+automountall=false
+startcmd=false
+ver=7.1
+ipx=false
+[ne2000]
+ne2000=false
+[mixer]
+nosound=true
+[sblaster]
+sbtype=none
+[midi]
+mpu401=none
+[speaker]
+pcspeaker=false
+[autoexec]
+mount C "<R9_GAME_DIR>" -ro
+C:
+DEBUGBOX DOOM.EXE -nosound
+

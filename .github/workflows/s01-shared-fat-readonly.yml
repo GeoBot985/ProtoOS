@@ -8,6 +8,7 @@ on:
       - "docs/experiments/S-01-FAT-READONLY.md"
       - "docs/milestones/S-01-FAT-READONLY-GOAL.md"
       - ".github/workflows/s01-shared-fat-readonly.yml"
+      - "ci/install-pinned-ubuntu-packages.sh"
   workflow_dispatch:
 
 permissions: {}
@@ -41,8 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install --yes qemu-system-x86=1:8.2.2+ds-0ubuntu1.18 clang-18 dosfstools mtools
+          bash ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18 clang-18 dosfstools mtools
           echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
           qemu-system-x86_64 --version
           clang --version
@@ -150,3 +150,4 @@ jobs:
             ${{ runner.temp }}/protoos-s01/m04-regressions/kernel-build/evidence/**
             ${{ runner.temp }}/protoos-s01/m04-regressions/rollback-build/artifacts/**
             ${{ runner.temp }}/protoos-s01/m04-regressions/rollback-build/evidence/**
+            ${{ runner.temp }}/protoos-apt-package-setup.log

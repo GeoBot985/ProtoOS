@@ -1,0 +1,27 @@
+# GUI-04D reproducible commands — tested source f7bdc9a52ff95f1fa4a6567f45169a722651ea44
+$env:PROTOOS_NATIVE_WINDOWS='1'
+$env:PROTOOS_M01_SOURCE_SHA='f7bdc9a52ff95f1fa4a6567f45169a722651ea44'
+$env:M01_CACHE_DIR="$env:TEMP\ProtoOS-GUI04D-regressions"
+$env:M01_EVIDENCE_DIR="$env:TEMP\ProtoOS-GUI04D-regressions\evidence"
+python kernel/scripts/build.py --mode baseline
+python kernel/scripts/run_qemu.py --runs 3 --timeout 20
+python kernel/scripts/verify_m02.py
+python kernel/scripts/verify_m03.py --runs-per-mode 3 --timeout 20
+$env:M04_CACHE_DIR="$env:TEMP\ProtoOS-GUI04D-regressions\m04"
+$env:M04_ARTIFACT_DIR="$env:M04_CACHE_DIR\artifacts\apps"
+python kernel/scripts/build_m04_apps_windows.py
+$env:M01_CACHE_DIR="$env:M04_CACHE_DIR\kernel-build"
+python kernel/scripts/build.py --mode m04
+python kernel/scripts/verify_m04.py --runs 3 --timeout 20
+python kernel/scripts/verify_m04_rollback.py
+$env:S01_FAT_TOOLS="$env:USERPROFILE\.cache\protoos-fat-tools\root"
+$env:S01_FIXTURE_DIR="$env:TEMP\ProtoOS-GUI04D-regressions\s01-fixtures"
+$env:M01_CACHE_DIR="$env:TEMP\ProtoOS-GUI04D-regressions\s01"
+python fat/scripts/generate_fixtures.py
+cargo test --manifest-path fat/Cargo.toml --locked
+cargo +nightly-2026-11-08 check --manifest-path fat/Cargo.toml --locked --target x86_64-unknown-none
+python kernel/scripts/verify_s01_g0.py
+python kernel/scripts/verify_s01_qemu.py
+python kernel/scripts/verify_r5_qemu.py --suite all --runs 3 --timeout 20 --evidence-dir "$env:TEMP\ProtoOS-GUI04D-regressions\retro\r5"
+python kernel/scripts/verify_r6_qemu.py --suite all --timeout 35 --evidence-dir "$env:TEMP\ProtoOS-GUI04D-regressions\retro\r6"
+python kernel/scripts/verify_r7_qemu.py --timeout 60 --evidence-dir "$env:TEMP\ProtoOS-GUI04D-regressions\retro\r7"

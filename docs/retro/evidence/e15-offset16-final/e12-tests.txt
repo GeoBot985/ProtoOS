@@ -1,0 +1,17 @@
+test_conflicting_overlap_rejected (test_e12_le_relocate.RelocationTests.test_conflicting_overlap_rejected) ... ok
+test_cross_page_signed_duplicate_pair (test_e12_le_relocate.RelocationTests.test_cross_page_signed_duplicate_pair) ... ok
+test_final_legal_destination_range (test_e12_le_relocate.RelocationTests.test_final_legal_destination_range) ... ok
+test_invalid_source_object (test_e12_le_relocate.RelocationTests.test_invalid_source_object) ... ok
+test_invalid_target_object (test_e12_le_relocate.RelocationTests.test_invalid_target_object) ... ok
+test_late_invalid_record_leaves_original_buffers_unchanged (test_e12_le_relocate.RelocationTests.test_late_invalid_record_leaves_original_buffers_unchanged) ... ok
+test_negative_effective_source (test_e12_le_relocate.RelocationTests.test_negative_effective_source) ... ok
+test_offset16_overflow_rejected (test_e12_le_relocate.RelocationTests.test_offset16_overflow_rejected) ... ok
+test_one_past_target_offset_is_encoded_without_dereference (test_e12_le_relocate.RelocationTests.test_one_past_target_offset_is_encoded_without_dereference) ... ok
+test_patch_past_object_end (test_e12_le_relocate.RelocationTests.test_patch_past_object_end) ... ok
+test_truncated_fixup_record_rejected (test_e12_le_relocate.RelocationTests.test_truncated_fixup_record_rejected) ... ok
+test_unsupported_source_encoding_rejected (test_e12_le_relocate.RelocationTests.test_unsupported_source_encoding_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.001s
+
+OK

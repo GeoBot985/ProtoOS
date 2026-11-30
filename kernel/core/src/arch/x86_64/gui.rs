@@ -1,0 +1,843 @@
+//! Feature-gated native GUI framebuffer and legacy PS/2 input experiment.
+//! IRQ, PIC and controller setup here are GUI-mode-only, not system contracts.
+use bootloader_api::info::{FrameBufferInfo, PixelFormat as BootPixelFormat};
+use core::{
+    arch::{asm, global_asm},
+    mem::MaybeUninit,
+    sync::atomic::{AtomicBool, AtomicU32, Ordering},
+};
+use protoos_gui::{
+    desktop::{DesktopNotice, DisplayMetadata, InteractiveDesktop},
+    event::Event,
+    geometry::Rect,
+    input::{InputDevice, InterruptQueue, Ps2Decoder, RawInput},
+    renderer::{PixelFormat, Surface},
+};
+
+const PAGE: u64 = 4096;
+const MAX_FRAMEBUFFER_BYTES: usize = 64 * 1024 * 1024;
+const IRQ_QUEUE_CAPACITY: usize = 256;
+const PIT_DIVISOR: u16 = 11_932; // approximately 10 Hz at 1,193,182 Hz
+static mut FRAMEBUFFER: Option<(u64, FrameBufferInfo)> = None;
+// The fixed-capacity application runtime includes several bounded document
+// and directory models. Keep this single GUI session state out of the small
+// boot stack; the GUI run loop is entered once and never returns.
+static mut GUI_DESKTOP: MaybeUninit<InteractiveDesktop> = MaybeUninit::uninit();
+static INPUT: InterruptQueue<IRQ_QUEUE_CAPACITY> = InterruptQueue::new();
+static TICKS: AtomicU32 = AtomicU32::new(0);
+static KEYBOARD_SEEN: AtomicBool = AtomicBool::new(false);
+static MOUSE_SEEN: AtomicBool = AtomicBool::new(false);
+static DISPATCH_SEEN: AtomicBool = AtomicBool::new(false);
+
+#[repr(C, align(16))]
+struct FxState([u8; 512]);
+#[unsafe(no_mangle)]
+static mut GUI_IRQ_FXSTATE: FxState = FxState([0; 512]);
+
+global_asm!(
+    r#"
+.macro GUI_IRQ_ENTRY name, vector
+.global \name
+\name:
+    push 0
+    push \vector
+    jmp gui_irq_common
+.endm
+GUI_IRQ_ENTRY gui_irq0, 32
+GUI_IRQ_ENTRY gui_irq1, 33
+GUI_IRQ_ENTRY gui_irq12, 44
+
+.global gui_irq_common
+gui_irq_common:
+    cld
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push rbp
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+    fxsave64 [rip + GUI_IRQ_FXSTATE]
+    mov r12, rsp
+    and rsp, -16
+    mov edi, dword ptr [r12 + 120]
+    call gui_irq_dispatch
+    mov rsp, r12
+    fxrstor64 [rip + GUI_IRQ_FXSTATE]
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rbp
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 16
+    iretq
+"#
+);
+
+unsafe extern "C" {
+    fn gui_irq0();
+    fn gui_irq1();
+    fn gui_irq12();
+}
+
+pub fn capture_framebuffer(start: u64, info: FrameBufferInfo) {
+    unsafe {
+        core::ptr::addr_of_mut!(FRAMEBUFFER).write_volatile(Some((start, info)));
+    }
+}
+
+pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
+    crate::serial::line("GUI|START");
+    let Some((start, info)) = (unsafe { core::ptr::addr_of!(FRAMEBUFFER).read_volatile() }) else {
+        fail("FRAMEBUFFER_MISSING")
+    };
+    let format = match (info.pixel_format, info.bytes_per_pixel) {
+        (BootPixelFormat::Rgb, 3) => PixelFormat::Rgb888,
+        (BootPixelFormat::Bgr, 3) => PixelFormat::Bgr888,
+        _ => fail("PIXEL_FORMAT_UNSUPPORTED"),
+    };
+    let stride_bytes = match info.stride.checked_mul(info.bytes_per_pixel) {
+        Some(value) => value,
+        None => fail("STRIDE_OVERFLOW"),
+    };
+    let minimum = match stride_bytes.checked_mul(info.height) {
+        Some(value) => value,
+        None => fail("FRAMEBUFFER_SIZE_OVERFLOW"),
+    };
+    if start == 0
+        || info.width < 320
+        || info.height < 240
+        || info.width > info.stride
+        || info.byte_len == 0
+        || info.byte_len > MAX_FRAMEBUFFER_BYTES
+        || minimum > info.byte_len
+    {
+        fail("FRAMEBUFFER_INFO_INVALID")
+    }
+    let length = info.byte_len as u64;
+    let end = match start.checked_add(length) {
+        Some(value) => value,
+        None => fail("FRAMEBUFFER_RANGE_OVERFLOW"),
+    };
+    let physical = match super::paging::physical_address(start) {
+        Ok(value) => value,
+        Err(_) => fail("FRAMEBUFFER_TRANSLATION"),
+    };
+    if !super::memory::range_is_not_usable(physical, length) {
+        fail("FRAMEBUFFER_OWNERSHIP")
+    }
+    let first = start & !(PAGE - 1);
+    let last = (end - 1) & !(PAGE - 1);
+    let mut page = first;
+    loop {
+        match super::paging::mapping_permissions(page) {
+            Ok((true, false, true)) => {}
+            _ => fail("FRAMEBUFFER_MAPPING_UNSAFE"),
+        }
+        if page == last {
+            break;
+        }
+        page = match page.checked_add(PAGE) {
+            Some(next) => next,
+            None => fail("FRAMEBUFFER_PAGE_OVERFLOW"),
+        }
+    }
+
+    let screen = Rect::new(0, 0, info.width as u32, info.height as u32);
+    let bytes = unsafe { core::slice::from_raw_parts_mut(start as *mut u8, info.byte_len) };
+    let mut surface = match Surface::new(
+        bytes,
+        info.width as u32,
+        info.height as u32,
+        stride_bytes,
+        format,
+    ) {
+        Ok(value) => value,
+        Err(_) => fail("SURFACE_REJECTED"),
+    };
+    let pixel_format = match format {
+        PixelFormat::Rgb888 => "RGB888",
+        PixelFormat::Bgr888 => "BGR888",
+        PixelFormat::Xrgb8888 => "XRGB8888",
+    };
+    let mut desktop = unsafe {
+        let storage = &mut *core::ptr::addr_of_mut!(GUI_DESKTOP);
+        InteractiveDesktop::initialize_at(
+            storage,
+            screen,
+            DisplayMetadata {
+                width: info.width as u32,
+                height: info.height as u32,
+                stride_bytes: stride_bytes as u32,
+                pixel_format,
+            },
+        )
+    };
+    desktop.set_task_active(true);
+    let mut decoder = Ps2Decoder::new(screen);
+    let initial_pointer = decoder.pointer();
+    desktop.handle(Event::PointerMove(initial_pointer));
+    if !desktop.compose(&mut surface) {
+        fail("INITIAL_COMPOSE_MISSING")
+    }
+
+    crate::serial::hex("GUI|DISPLAY|WIDTH|", info.width as u64);
+    crate::serial::hex("GUI|DISPLAY|HEIGHT|", info.height as u64);
+    crate::serial::hex("GUI|DISPLAY|STRIDE_BYTES|", stride_bytes as u64);
+    crate::serial::hex("GUI|DISPLAY|BYTES_PER_PIXEL|", info.bytes_per_pixel as u64);
+    crate::serial::hex("GUI|DISPLAY|BUFFER_BYTES|", info.byte_len as u64);
+    crate::serial::line("GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS");
+    crate::serial::line("GUI|DESKTOP|READY|PASS");
+
+    unsafe {
+        asm!("cli", options(nomem, nostack));
+        crate::arch::x86_64::exceptions::install_gui_irq_vectors();
+        if !initialize_ps2() {
+            fail("PS2_INITIALIZATION_FAILED")
+        }
+        remap_pic_and_mask_gui();
+        program_pit();
+        asm!("sti", options(nomem, nostack));
+    }
+    crate::serial::line("GUI|INPUT|IRQ|READY|PASS");
+    crate::serial::line("GUI|EVENT|DISPATCHER|READY|PASS");
+    crate::serial::hex(
+        "GUI|MEMORY|DESKTOP_STATE_BYTES|",
+        core::mem::size_of::<InteractiveDesktop>() as u64,
+    );
+    crate::serial::hex(
+        "GUI|MEMORY|DESKTOP_STORAGE_BYTES|",
+        core::mem::size_of::<InteractiveDesktop>() as u64,
+    );
+    crate::serial::hex(
+        "GUI|MEMORY|EXPLORER_INSTANCE_BYTES|",
+        core::mem::size_of::<protoos_gui::file_explorer::Explorer>() as u64,
+    );
+    crate::serial::hex(
+        "GUI|MEMORY|DOCUMENT_VIEWER_INSTANCE_BYTES|",
+        core::mem::size_of::<protoos_gui::file_explorer::DocumentViewer>() as u64,
+    );
+    crate::serial::hex(
+        "GUI|MEMORY|IRQ_QUEUE_BYTES|",
+        core::mem::size_of::<InterruptQueue<IRQ_QUEUE_CAPACITY>>() as u64,
+    );
+
+    loop {
+        unsafe { asm!("cli", options(nomem, nostack)) };
+        let work_pending =
+            !INPUT.is_empty() || INPUT.overflow_pending() || TICKS.load(Ordering::Acquire) != 0;
+        if !work_pending {
+            // STI's interrupt shadow covers the following HLT, closing the
+            // check-to-sleep race without spinning or losing a wakeup.
+            unsafe { asm!("sti; hlt", options(nomem, nostack)) };
+            continue;
+        }
+        unsafe { asm!("sti", options(nomem, nostack)) };
+
+        if INPUT.take_overflow() {
+            unsafe { asm!("cli", options(nomem, nostack)) };
+            INPUT.discard_pending();
+            unsafe { asm!("sti", options(nomem, nostack)) };
+            for event in decoder.reset().events.into_iter().flatten() {
+                handle_event(event, &mut desktop, &mut surface, ramdisk_len);
+            }
+            crate::serial::hex(
+                "GUI|INPUT|QUEUE_OVERFLOW_RECOVERED|",
+                INPUT.dropped() as u64,
+            );
+        }
+
+        for _ in 0..128 {
+            let Some(raw) = INPUT.pop() else { break };
+            match raw.device {
+                InputDevice::Keyboard if !KEYBOARD_SEEN.swap(true, Ordering::AcqRel) => {
+                    crate::serial::line("GUI|INPUT|KEYBOARD|PASS")
+                }
+                InputDevice::Mouse if !MOUSE_SEEN.swap(true, Ordering::AcqRel) => {
+                    crate::serial::line("GUI|INPUT|MOUSE|PASS")
+                }
+                _ => {}
+            }
+            let batch = decoder.feed(raw);
+            for event in batch.events.into_iter().take(batch.len).flatten() {
+                if !DISPATCH_SEEN.swap(true, Ordering::AcqRel) {
+                    crate::serial::line("GUI|EVENT|DISPATCHED|PASS");
+                }
+                handle_event(event, &mut desktop, &mut surface, ramdisk_len);
+            }
+        }
+
+        let ticks = TICKS.swap(0, Ordering::AcqRel).min(4);
+        for _ in 0..ticks {
+            desktop.advance_double_click_tick();
+            if let Some(DesktopNotice::WorkAdvanced(progress)) = desktop.advance_task_chunk() {
+                if desktop.compose(&mut surface) {
+                    if progress % 20 == 0 || progress == 100 {
+                        crate::serial::hex("GUI|WORK|PROGRESS|", progress as u64);
+                    }
+                }
+            }
+            if !desktop.task_active() && !desktop.double_click_pending() {
+                mask_timer_irq();
+            }
+            if !desktop.task_active() {
+                crate::serial::line("GUI|WORK|COOPERATIVE|COMPLETE|PASS");
+                let stats = desktop.paint_stats();
+                crate::serial::hex(
+                    "GUI|RENDER|FULL_SCREEN_REPAINTS|",
+                    stats.full_screen_repaints as u64,
+                );
+                crate::serial::hex("GUI|RENDER|DAMAGE_REPAINTS|", stats.damage_repaints as u64);
+                crate::serial::hex("GUI|RENDER|IDLE_REPAINTS|", stats.idle_repaints as u64);
+                crate::serial::hex("GUI|RENDER|PIXELS_WRITTEN|", stats.pixels_written);
+                break;
+            }
+        }
+    }
+}
+
+fn handle_event(
+    event: Event,
+    desktop: &mut InteractiveDesktop,
+    surface: &mut Surface<'_>,
+    ramdisk_len: u64,
+) {
+    let input_marker = match &event {
+        Event::Key { .. } => Some("GUI|INPUT|KEY_EVENT|HANDLED|PASS"),
+        Event::PointerButton { .. } => Some("GUI|INPUT|POINTER_EVENT|HANDLED|PASS"),
+        _ => None,
+    };
+    let notice = desktop.handle(event);
+    let filesystem_window = match notice {
+        Some(DesktopNotice::ApplicationSignal {
+            window,
+            application: 8,
+            ..
+        }) => Some(window),
+        Some(DesktopNotice::AppOpened(window))
+            if desktop
+                .file_explorer_request(window, protoos_gui::file_explorer::SIGNAL_REFRESH, 0)
+                .is_some() =>
+        {
+            Some(window)
+        }
+        _ => None,
+    };
+    if let Some(DesktopNotice::ApplicationSignal {
+        window,
+        application: 8,
+        code,
+        value,
+    }) = notice
+    {
+        if code == protoos_gui::file_explorer::SIGNAL_ITEM_SELECTED {
+            crate::serial::hex("GUI|FILESYSTEM|EXPLORER|ITEM_SELECTED|", value);
+        } else {
+            service_file_explorer(desktop, window, code, value, ramdisk_len);
+        }
+    } else if let Some(DesktopNotice::ApplicationSignal {
+        window,
+        application: 9,
+        code,
+        value,
+    }) = notice
+    {
+        service_document_chunk(desktop, window, code, value, ramdisk_len);
+    } else if let Some(DesktopNotice::AppOpened(window)) = notice {
+        if let Some(request) =
+            desktop.file_explorer_request(window, protoos_gui::file_explorer::SIGNAL_REFRESH, 0)
+        {
+            service_file_explorer(
+                desktop,
+                window,
+                protoos_gui::file_explorer::SIGNAL_REFRESH,
+                0,
+                ramdisk_len,
+            );
+            let _ = request;
+        }
+    }
+    if desktop.double_click_pending() {
+        unmask_timer_irq();
+    }
+    if desktop.compose(surface) {
+        if let Some(window) = filesystem_window {
+            crate::serial::hex("GUI|FILESYSTEM|RENDERED|", window.0 as u64);
+        }
+        match notice {
+            Some(DesktopNotice::WindowMoved(id)) => {
+                crate::serial::hex("GUI|WINDOW|MOVED|", id.0 as u64)
+            }
+            Some(DesktopNotice::WindowResized(id)) => {
+                crate::serial::hex("GUI|WINDOW|RESIZED|", id.0 as u64);
+                if let Some(window) = desktop.windows().find(|window| window.id == id) {
+                    crate::serial::hex("GUI|WINDOW|RESIZE_WIDTH|", window.bounds.width as u64);
+                    crate::serial::hex("GUI|WINDOW|RESIZE_HEIGHT|", window.bounds.height as u64);
+                }
+            }
+            Some(DesktopNotice::WindowFocused(id)) => {
+                crate::serial::hex("GUI|WINDOW|FOCUSED|", id.0 as u64)
+            }
+            Some(DesktopNotice::WindowMinimized(id)) => {
+                crate::serial::hex("GUI|WINDOW|MINIMIZED|", id.0 as u64)
+            }
+            Some(DesktopNotice::WindowRestored(id)) => {
+                crate::serial::hex("GUI|WINDOW|RESTORED|", id.0 as u64)
+            }
+            Some(DesktopNotice::WindowClosed(id)) => {
+                crate::serial::hex("GUI|WINDOW|CLOSED|", id.0 as u64);
+                let stats = desktop.paint_stats();
+                crate::serial::hex("GUI|METRIC|EVENTS_PROCESSED|", desktop.processed_events());
+                crate::serial::hex("GUI|METRIC|QUEUE_HIGH_WATER|", INPUT.high_water() as u64);
+                crate::serial::hex("GUI|METRIC|QUEUE_DROPPED|", INPUT.dropped() as u64);
+                crate::serial::hex(
+                    "GUI|METRIC|FINAL_FULL_SCREEN_REPAINTS|",
+                    stats.full_screen_repaints as u64,
+                );
+                crate::serial::hex(
+                    "GUI|METRIC|FINAL_DAMAGE_REPAINTS|",
+                    stats.damage_repaints as u64,
+                );
+                crate::serial::hex(
+                    "GUI|METRIC|FINAL_IDLE_COMPOSE_CALLS|",
+                    stats.idle_repaints as u64,
+                );
+                crate::serial::hex("GUI|METRIC|FINAL_PIXELS_WRITTEN|", stats.pixels_written);
+            }
+            Some(DesktopNotice::ThemeChanged(theme)) => {
+                crate::serial::hex("GUI|THEME|CHANGED|", theme as u64)
+            }
+            Some(DesktopNotice::StartMenuOpened) => crate::serial::line("GUI|START_MENU|OPEN|PASS"),
+            Some(DesktopNotice::StartMenuClosed) => {
+                crate::serial::line("GUI|START_MENU|CLOSED|PASS")
+            }
+            Some(DesktopNotice::IconSelected(icon)) => {
+                crate::serial::hex("GUI|DESKTOP|ICON|SELECTED|", icon.index() as u64)
+            }
+            Some(DesktopNotice::IconActivated(icon)) => {
+                crate::serial::hex("GUI|DESKTOP|ICON|ACTIVATED|", icon.index() as u64)
+            }
+            Some(DesktopNotice::MenuOpened) => crate::serial::line("GUI|MENU|OPEN|PASS"),
+            Some(DesktopNotice::MenuClosed) => crate::serial::line("GUI|MENU|CLOSED|PASS"),
+            Some(DesktopNotice::DialogOpened) => {
+                crate::serial::line("GUI|DIALOG|OPEN|PASS");
+                match desktop.modal_dialog().map(|dialog| dialog.title) {
+                    Some("About ProtoOS") => crate::serial::line("GUI|DIALOG|ABOUT|PASS"),
+                    Some("Display Information") => {
+                        crate::serial::line("GUI|DIALOG|DISPLAY_INFO|PASS")
+                    }
+                    Some("Confirm Action") => crate::serial::line("GUI|DIALOG|CONFIRMATION|PASS"),
+                    _ => {}
+                }
+            }
+            Some(DesktopNotice::DialogClosed(result)) => {
+                crate::serial::hex("GUI|DIALOG|CLOSED|", result as u64)
+            }
+            Some(DesktopNotice::DesktopRefreshed) => {
+                crate::serial::line("GUI|DESKTOP|REFRESHED|PASS")
+            }
+            Some(DesktopNotice::AppOpened(id)) => {
+                crate::serial::hex("GUI|APP|OPENED|", id.0 as u64);
+                if let Some(window) = desktop.windows().find(|window| window.id == id) {
+                    let packed_bounds = ((window.bounds.x as u16 as u64) << 48)
+                        | ((window.bounds.y as u16 as u64) << 32)
+                        | ((window.bounds.width as u16 as u64) << 16)
+                        | window.bounds.height as u16 as u64;
+                    crate::serial::hex("GUI|APP|BOUNDS|", packed_bounds);
+                }
+            }
+            Some(DesktopNotice::AppLaunchFailed(application)) => {
+                crate::serial::hex("GUI|APP|LAUNCH|FAILED|", application as u64)
+            }
+            Some(DesktopNotice::AppEventRejected(window)) => {
+                crate::serial::hex("GUI|APP|EVENT|REJECTED|", window.0 as u64)
+            }
+            Some(DesktopNotice::ApplicationSignal {
+                window,
+                application,
+                code,
+                value,
+            }) => {
+                crate::serial::hex("GUI|APP|SIGNAL|WINDOW|", window.0 as u64);
+                crate::serial::hex("GUI|APP|SIGNAL|APPLICATION|", application as u64);
+                crate::serial::hex("GUI|APP|SIGNAL|CODE|", code as u64);
+                crate::serial::hex("GUI|APP|SIGNAL|VALUE|", value);
+                // Preserve GUI-03's established Counter marker for its unchanged verifier.
+                if application == 6 && code == 2 {
+                    crate::serial::hex("GUI|APP|COUNTER|VALUE|", value);
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(marker) = input_marker {
+        crate::serial::line(marker);
+    }
+}
+
+fn service_file_explorer(
+    desktop: &mut InteractiveDesktop,
+    window: protoos_gui::window::WindowId,
+    code: u16,
+    value: u64,
+    ramdisk_len: u64,
+) {
+    use protoos_gui::file_explorer::FsAction;
+    let Some(request) = desktop.file_explorer_request(window, code, value) else {
+        desktop.fail_file_explorer_request(window);
+        crate::serial::line("GUI|FILESYSTEM|REQUEST|REJECTED");
+        return;
+    };
+    if ramdisk_len == 0 {
+        desktop.mark_file_explorer_unavailable(window);
+        crate::serial::line("GUI|FILESYSTEM|EXPLORER|UNAVAILABLE");
+        return;
+    }
+    let path = &request.path[..request.path_len as usize];
+    if request.action == FsAction::UnsupportedNameEncoding {
+        desktop.reject_unsupported_filename_encoding(window);
+        crate::serial::line("GUI|FILESYSTEM|UNSUPPORTED_FILENAME_ENCODING");
+        return;
+    }
+    if request.action != FsAction::Open {
+        match crate::arch::x86_64::s01_fs::gui_list(ramdisk_len, path, request.page) {
+            Ok(page) => {
+                if desktop.apply_file_explorer_page(window, path, page) {
+                    crate::serial::line("GUI|FILESYSTEM|DIRECTORY|PASS");
+                    crate::serial::text("GUI|FILESYSTEM|PATH|");
+                    crate::serial::line(if path.is_empty() {
+                        "/"
+                    } else {
+                        core::str::from_utf8(path).unwrap_or("?")
+                    });
+                    crate::serial::hex("GUI|FILESYSTEM|DIRECTORY|ENTRIES|", page.total as u64);
+                } else {
+                    desktop.fail_file_explorer_request(window);
+                    crate::serial::line("GUI|FILESYSTEM|DIRECTORY|APPLY_FAILED");
+                }
+            }
+            Err(error) => {
+                desktop.fail_file_explorer_request(window);
+                crate::serial::line("GUI|FILESYSTEM|DIRECTORY|REJECTED");
+                crate::serial::line(error.code());
+            }
+        }
+        return;
+    }
+    let filename = path.rsplit(|byte| *byte == b'/').next().unwrap_or(path);
+    if filename.len() < 4 || !filename[filename.len() - 4..].eq_ignore_ascii_case(b".TXT") {
+        desktop.fail_file_explorer_request(window);
+        crate::serial::line("GUI|FILESYSTEM|DOCUMENT|UNSUPPORTED_TYPE");
+        return;
+    }
+    let mut text = [0u8; protoos_gui::file_explorer::DOCUMENT_CAPACITY];
+    match crate::arch::x86_64::s01_fs::gui_read_file_chunk(ramdisk_len, path, 0, &mut text) {
+        Ok((length, file_len)) => {
+            let name = core::str::from_utf8(filename).unwrap_or("Document");
+            let hash = text[..length]
+                .iter()
+                .fold(0xcbf2_9ce4_8422_2325u64, |hash, byte| {
+                    (hash ^ *byte as u64).wrapping_mul(0x0000_0100_0000_01b3)
+                });
+            if let Some(viewer_window) =
+                desktop.open_readonly_file(name, path, &text[..length], file_len, 0)
+            {
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|WINDOW|", viewer_window.0 as u64);
+                crate::serial::line("GUI|FILESYSTEM|DOCUMENT|OPENED|PASS");
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|BYTES|", file_len);
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_BYTES|", length as u64);
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_OFFSET|", 0);
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|FNV64|", hash);
+            } else {
+                desktop.fail_file_explorer_request(window);
+                crate::serial::line("GUI|FILESYSTEM|DOCUMENT|REJECTED");
+            }
+        }
+        Err(error) => {
+            desktop.fail_file_explorer_request(window);
+            crate::serial::line("GUI|FILESYSTEM|DOCUMENT|READ_FAILED");
+            crate::serial::line(error.code());
+        }
+    }
+}
+
+fn service_document_chunk(
+    desktop: &mut InteractiveDesktop,
+    window: protoos_gui::window::WindowId,
+    code: u16,
+    value: u64,
+    ramdisk_len: u64,
+) {
+    use protoos_gui::file_explorer::DocumentChunkDirection;
+    let Some(request) = desktop.document_read_request(window, code, value) else {
+        desktop.fail_document_read(window);
+        crate::serial::line("GUI|FILESYSTEM|DOCUMENT|CHUNK_REJECTED");
+        return;
+    };
+    let mut text = [0u8; protoos_gui::file_explorer::DOCUMENT_CAPACITY];
+    let result = match request.direction {
+        DocumentChunkDirection::Forward => crate::arch::x86_64::s01_fs::gui_read_file_chunk(
+            ramdisk_len,
+            &request.path[..request.path_len as usize],
+            request.offset,
+            &mut text,
+        )
+        .map(|(length, file_len)| (length, file_len, request.offset)),
+        DocumentChunkDirection::Backward => {
+            crate::arch::x86_64::s01_fs::gui_read_file_chunk_before(
+                ramdisk_len,
+                &request.path[..request.path_len as usize],
+                request.offset,
+                &mut text,
+            )
+        }
+    };
+    match result {
+        Ok((length, file_len, actual_offset)) => {
+            if desktop.apply_document_chunk(
+                window,
+                request,
+                &text[..length],
+                file_len,
+                actual_offset,
+            ) {
+                crate::serial::line("GUI|FILESYSTEM|DOCUMENT|CHUNK|PASS");
+                crate::serial::line(match request.direction {
+                    DocumentChunkDirection::Forward => {
+                        "GUI|FILESYSTEM|DOCUMENT|CHUNK_DIRECTION|FORWARD"
+                    }
+                    DocumentChunkDirection::Backward => {
+                        "GUI|FILESYSTEM|DOCUMENT|CHUNK_DIRECTION|BACKWARD"
+                    }
+                });
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_WINDOW|", window.0 as u64);
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_OFFSET|", actual_offset);
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_BYTES|", length as u64);
+                let hash = text[..length]
+                    .iter()
+                    .fold(0xcbf2_9ce4_8422_2325u64, |hash, byte| {
+                        (hash ^ *byte as u64).wrapping_mul(0x0000_0100_0000_01b3)
+                    });
+                crate::serial::hex("GUI|FILESYSTEM|DOCUMENT|CHUNK_FNV64|", hash);
+            } else {
+                desktop.fail_document_read(window);
+                crate::serial::line("GUI|FILESYSTEM|DOCUMENT|CHUNK_REJECTED");
+            }
+        }
+        Err(error) => {
+            desktop.fail_document_read(window);
+            crate::serial::line("GUI|FILESYSTEM|DOCUMENT|READ_FAILED");
+            crate::serial::line(error.code());
+        }
+    }
+}
+
+/// Called from the three GUI-only assembly interrupt entries. This routine is
+/// bounded, allocation-free and never touches GUI/window/framebuffer state.
+#[unsafe(no_mangle)]
+pub extern "C" fn gui_irq_dispatch(vector: u32) {
+    match vector {
+        32 => {
+            TICKS.fetch_add(1, Ordering::Release);
+            outb(0x20, 0x20);
+        }
+        33 | 44 => {
+            let status = inb(0x64);
+            if status & 1 != 0 {
+                let byte = inb(0x60);
+                let device = if vector == 44 {
+                    InputDevice::Mouse
+                } else {
+                    InputDevice::Keyboard
+                };
+                INPUT.push_from_irq(RawInput { device, byte });
+            }
+            if vector == 44 {
+                outb(0xa0, 0x20);
+            }
+            outb(0x20, 0x20);
+        }
+        _ => {}
+    }
+}
+
+fn remap_pic_and_mask_gui() {
+    outb(0x20, 0x11);
+    io_wait();
+    outb(0xa0, 0x11);
+    io_wait();
+    outb(0x21, 0x20);
+    io_wait();
+    outb(0xa1, 0x28);
+    io_wait();
+    outb(0x21, 0x04);
+    io_wait();
+    outb(0xa1, 0x02);
+    io_wait();
+    outb(0x21, 0x01);
+    io_wait();
+    outb(0xa1, 0x01);
+    io_wait();
+    outb(0x21, 0xf8); // IRQ0 timer, IRQ1 keyboard, IRQ2 cascade
+    outb(0xa1, 0xef); // IRQ12 mouse through slave IRQ4
+}
+
+fn program_pit() {
+    outb(0x43, 0x36); // channel 0, lo/hi, mode 3, binary
+    outb(0x40, PIT_DIVISOR as u8);
+    outb(0x40, (PIT_DIVISOR >> 8) as u8);
+}
+
+fn mask_timer_irq() {
+    let mask = inb(0x21);
+    outb(0x21, mask | 1);
+}
+
+fn unmask_timer_irq() {
+    let mask = inb(0x21);
+    outb(0x21, mask & !1);
+}
+
+fn initialize_ps2() -> bool {
+    if !wait_input_empty() {
+        return false;
+    }
+    outb(0x64, 0xad); // disable first port
+    if !wait_input_empty() {
+        return false;
+    }
+    outb(0x64, 0xa7); // disable second port
+    if !wait_input_empty() {
+        return false;
+    }
+    for _ in 0..100_000 {
+        if inb(0x64) & 1 == 0 {
+            break;
+        }
+        let _ = inb(0x60);
+    }
+    if inb(0x64) & 1 != 0 {
+        return false;
+    }
+    outb(0x64, 0x20);
+    if !wait_output_full() {
+        return false;
+    }
+    let config = inb(0x60);
+    if !wait_input_empty() {
+        return false;
+    }
+    outb(0x64, 0x60);
+    if !wait_input_empty() {
+        return false;
+    }
+    outb(0x60, (config | 0x03) & !0x30); // IRQ enable; both clocks on
+    if !wait_input_empty() {
+        return false;
+    }
+    outb(0x64, 0xae);
+    if !wait_input_empty() {
+        return false;
+    }
+    outb(0x64, 0xa8);
+    if !wait_input_empty() {
+        return false;
+    }
+    if !device_command(false, 0xf4) {
+        return false;
+    } // keyboard scanning
+    if !device_command(true, 0xf6) {
+        return false;
+    } // mouse defaults
+    if !device_command(true, 0xf4) {
+        return false;
+    } // mouse reporting
+    true
+}
+
+fn device_command(mouse: bool, command: u8) -> bool {
+    for _ in 0..3 {
+        if mouse {
+            if !wait_input_empty() {
+                return false;
+            }
+            outb(0x64, 0xd4);
+        }
+        if !wait_input_empty() {
+            return false;
+        }
+        outb(0x60, command);
+        if !wait_output_full() {
+            return false;
+        }
+        match inb(0x60) {
+            0xfa => return true,
+            0xfe => continue,
+            _ => return false,
+        }
+    }
+    false
+}
+
+fn wait_input_empty() -> bool {
+    for _ in 0..100_000 {
+        if inb(0x64) & 2 == 0 {
+            return true;
+        }
+        core::hint::spin_loop();
+    }
+    false
+}
+
+fn wait_output_full() -> bool {
+    for _ in 0..100_000 {
+        if inb(0x64) & 1 != 0 {
+            return true;
+        }
+        core::hint::spin_loop();
+    }
+    false
+}
+
+fn inb(port: u16) -> u8 {
+    let value: u8;
+    unsafe {
+        asm!("in al, dx", in("dx") port, out("al") value, options(nomem, nostack, preserves_flags));
+    }
+    value
+}
+
+fn outb(port: u16, value: u8) {
+    unsafe {
+        asm!("out dx, al", in("dx") port, in("al") value, options(nomem, nostack, preserves_flags));
+    }
+}
+
+fn io_wait() {
+    outb(0x80, 0);
+}
+
+fn fail(reason: &str) -> ! {
+    crate::serial::line("GUI|FAIL|BEGIN");
+    crate::serial::line(reason);
+    crate::serial::line("GUI|DESKTOP|FAIL");
+    crate::exit_qemu(0x11)
+}

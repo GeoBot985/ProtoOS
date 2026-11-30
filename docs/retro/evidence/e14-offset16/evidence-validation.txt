@@ -1,0 +1,5 @@
+PASS nonempty_required_files=24
+PASS JSON files=6 JSONL files=1
+PASS debugger transcript contains no absolute Windows user paths
+PASS SHA256SUMS entries=21; exact evidence-file coverage, manifest does not self-hash
+PASS external specimen SHA-256 unchanged

@@ -1,0 +1,187 @@
+# Bounded verbatim extract from DOSBox-X emulator.log
+# Original emulator.log SHA-256: 91693df2fa11b4f0552ddb06770074329e0769a8206021397b25cdbad6065654
+# Original log line numbers are retained as six-digit prefixes.
+# Full 928341-byte log remains local at %LOCALAPPDATA%\ProtoOS\e10\run-pm\emulator.log; it is not committed because its header includes host username/path, display adapter, and screen details.
+# Original lines 816-848
+000816:       2838 DEBUG DOSMISC:Executing interrupt 21, ah=4b, al=0
+000817:       2838       FILES:file open command 0 file DOOM.EXE
+000818:       2838 DEBUG FILES:Reading 28 bytes from DOOM.EXE 
+000819:       2838 DEBUG DOSMISC:DOS_AllocateMemory(blocks=0x0047) = 0x0701-0x0747
+000820:       2838 DEBUG DOSMISC:DOS_AllocateMemory(blocks=0x98b6) = 0x0749-0x9ffe
+000821:       2838 DEBUG FILES:Seeking to 512 bytes from position type (0) in DOOM.EXE 
+000822:       2838 DEBUG FILES:Reading 32768 bytes from DOOM.EXE 
+000823:       2838 DEBUG FILES:Reading 29184 bytes from DOOM.EXE 
+000824:       2838 DEBUG FILES:Seeking to 30 bytes from position type (0) in DOOM.EXE 
+000825:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000826:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000827:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000828:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000829:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000830:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000831:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000832:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000833:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000834:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000835:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000836:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000837:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000838:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000839:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000840:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000841:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000842:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000843:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000844:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000845:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000846:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000847:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+000848:       2838 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+# Original lines 919-960
+000919:         21 DEBUG DOSMISC:Executing interrupt 21, ah=4a, al=cf
+000920:         21 DEBUG DOSMISC:DOS_ResizeMemory(seg=0x0749) blocks=0x0f1c
+000921:         71 DEBUG DOSMISC:Executing interrupt 21, ah=30, al=0
+000922:         78 DEBUG DOSMISC:Executing interrupt 21, ah=44, al=0
+000923:         99 DEBUG DOSMISC:Executing interrupt 21, ah=44, al=0
+000924:        120 DEBUG DOSMISC:Executing interrupt 21, ah=44, al=0
+000925:        141 DEBUG DOSMISC:Executing interrupt 21, ah=44, al=0
+000926:        162 DEBUG DOSMISC:Executing interrupt 21, ah=44, al=0
+000927:        185 DEBUG DOSMISC:Executing interrupt 21, ah=30, al=d3
+000928:       1139 DEBUG DOSMISC:Executing interrupt 21, ah=38, al=0
+000929:       1763 DEBUG DOSMISC:Executing interrupt 21, ah=3e, al=ff
+000930:       1775 DEBUG DOSMISC:Executing interrupt 21, ah=3d, al=0
+000931:       1775       FILES:file open command 0 file C:\DOOM.EXE
+000932:       2171 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=16
+000933:       2171 DEBUG FILES:Reading 28 bytes from DOOM.EXE 
+000934:       2262 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=0
+000935:       2262 DEBUG FILES:Seeking to 62116 bytes from position type (0) in DOOM.EXE 
+000936:       2296 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=16
+000937:       2296 DEBUG FILES:Reading 6 bytes from DOOM.EXE 
+000938:       2408 DEBUG DOSMISC:Executing interrupt 21, ah=3d, al=0
+000939:       2408       FILES:file open command 0 file C:\DOOM.ETX
+000940:       2408       FILES:file open command 0 file C:\DOOM.ETX
+000941:       2459 DEBUG DOSMISC:Executing interrupt 21, ah=3e, al=90
+000942:       3824 ERROR BIOS:INT15:Unknown call ax=BFDE
+000943:       3879 DEBUG DOSMISC:DOS:INT 2F Unhandled call AX=1687
+000944:       3902 ERROR BIOS:INT15:Unknown call ax=BFDE
+000945:       3911 DEBUG DOSMISC:Executing interrupt 21, ah=35, al=67
+000946:       4096 DEBUG MISC:MEM_A20_Enable(0)
+000947:       4133 DEBUG MISC:MEM_A20_Enable(1)
+000948:       4276 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=0
+000949:       4276 DEBUG FILES:Seeking to 0 bytes from position type (0) in DOOM.EXE 
+000950:       4307 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+000951:       4307 DEBUG FILES:Reading 176 bytes from DOOM.EXE 
+000952:       4463 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=0
+000953:       4463 DEBUG FILES:Seeking to 62116 bytes from position type (0) in DOOM.EXE 
+000954:       4494 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=a4
+000955:       4494 DEBUG FILES:Reading 176 bytes from DOOM.EXE 
+000956:       4620 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=0
+000957:       4620 DEBUG FILES:Seeking to 152084 bytes from position type (0) in DOOM.EXE 
+000958:       4652 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=74
+000959:       4652 DEBUG FILES:Reading 176 bytes from DOOM.EXE 
+000960:       4971 DEBUG DOSMISC:Executing interrupt 21, ah=4a, al=16
+# Original lines 17822-17903
+017822:      15582 DEBUG DOSMISC:Executing interrupt 21, ah=35, al=15
+017823:      15593 ERROR BIOS:INT15:Unknown call ax=BF01
+017824:     414256 DEBUG DOSMISC:Executing interrupt 21, ah=25, al=15
+017825:     414651 DEBUG DOSMISC:Executing interrupt 21, ah=33, al=0
+017826:     414659 DEBUG DOSMISC:Executing interrupt 21, ah=33, al=1
+017827: DEBUG: Breakpoints deleted.
+017828: Breakpoint list:
+017829: -------------------------------------------------------------------------
+017830:     430392 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=0
+017831:     430392 DEBUG FILES:Seeking to 62116 bytes from position type (0) in DOOM.EXE 
+017832:     430423 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=a4
+017833:     430423 DEBUG FILES:Reading 28 bytes from DOOM.EXE 
+017834:     430468 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=1
+017835:     430468 DEBUG FILES:Reading 4 bytes from DOOM.EXE 
+017836:     430500 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=0
+017837:     430500 DEBUG FILES:Seeking to 62164 bytes from position type (0) in DOOM.EXE 
+017838:     430532 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=28
+017839:     430532 DEBUG FILES:Reading 16 bytes from DOOM.EXE 
+017840:     435849 DEBUG DOSMISC:Executing interrupt 21, ah=4a, al=91
+017841:     435849 DEBUG DOSMISC:DOS_ResizeMemory(seg=0x0749) blocks=0x1198
+017842:     460988 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=0
+017843:     460988 DEBUG FILES:Seeking to 62292 bytes from position type (0) in DOOM.EXE 
+017844:     461294 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=1
+017845:     461294 DEBUG FILES:Seeking to 0 bytes from position type (1) in DOOM.EXE 
+017846:     461355 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=54
+017847:     461355 DEBUG FILES:Reading 7852 bytes from DOOM.EXE 
+017848:     467017 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=1
+017849:     467017 DEBUG FILES:Seeking to 0 bytes from position type (1) in DOOM.EXE 
+017850:     467078 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+017851:     467078 DEBUG FILES:Reading 8192 bytes from DOOM.EXE 
+017852:     472429 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=1
+017853:     472429 DEBUG FILES:Seeking to 0 bytes from position type (1) in DOOM.EXE 
+017854:     472490 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+017855:     472490 DEBUG FILES:Reading 8192 bytes from DOOM.EXE 
+017856:     478360 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=1
+017857:     478360 DEBUG FILES:Seeking to 0 bytes from position type (1) in DOOM.EXE 
+017858:     478421 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+017859:     478421 DEBUG FILES:Reading 8192 bytes from DOOM.EXE 
+017860:     483769 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=1
+017861:     483769 DEBUG FILES:Seeking to 0 bytes from position type (1) in DOOM.EXE 
+017862:     483830 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+017863:     483830 DEBUG FILES:Reading 8192 bytes from DOOM.EXE 
+017864:     489180 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=1
+017865:     489180 DEBUG FILES:Seeking to 0 bytes from position type (1) in DOOM.EXE 
+017866:     489241 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+017867:     489241 DEBUG FILES:Reading 8192 bytes from DOOM.EXE 
+017868:     494895 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=1
+017869:     494895 DEBUG FILES:Seeking to 0 bytes from position type (1) in DOOM.EXE 
+017870:     494956 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+017871:     494956 DEBUG FILES:Reading 8192 bytes from DOOM.EXE 
+017872:     500304 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=1
+017873:     500304 DEBUG FILES:Seeking to 0 bytes from position type (1) in DOOM.EXE 
+017874:     500365 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+017875:     500365 DEBUG FILES:Reading 8192 bytes from DOOM.EXE 
+017876:     505715 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=1
+017877:     505715 DEBUG FILES:Seeking to 0 bytes from position type (1) in DOOM.EXE 
+017878:     505776 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+017879:     505776 DEBUG FILES:Reading 8192 bytes from DOOM.EXE 
+017880:     512675 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=1
+017881:     512675 DEBUG FILES:Seeking to 0 bytes from position type (1) in DOOM.EXE 
+017882:     512736 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+017883:     512736 DEBUG FILES:Reading 8192 bytes from DOOM.EXE 
+017884:     518083 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=1
+017885:     518083 DEBUG FILES:Seeking to 0 bytes from position type (1) in DOOM.EXE 
+017886:     518144 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+017887:     518144 DEBUG FILES:Reading 8192 bytes from DOOM.EXE 
+017888:     526090 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=1
+017889:     526090 DEBUG FILES:Seeking to 0 bytes from position type (1) in DOOM.EXE 
+017890:     526151 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+017891:     526151 DEBUG FILES:Reading 8192 bytes from DOOM.EXE 
+017892:     529482 DEBUG DOSMISC:Executing interrupt 21, ah=3e, al=18
+017893:     529482       FILES:Closing file DOOM.EXE
+017894:     532020 DEBUG DOSMISC:Executing interrupt 21, ah=33, al=0
+017895:     532028 DEBUG DOSMISC:Executing interrupt 21, ah=33, al=1
+017896:     532068 DEBUG DOSMISC:Executing interrupt 21, ah=1a, al=bc
+017897:     544163 DEBUG DOSMISC:Executing interrupt 21, ah=4a, al=49
+017898:     544163 DEBUG DOSMISC:DOS_ResizeMemory(seg=0x0749) blocks=0x06e4
+017899:     544700 DEBUG DOSMISC:Executing interrupt 21, ah=30, al=0
+017900:     548064 DEBUG DOSMISC:Executing interrupt 21, ah=30, al=0
+017901:     549168 DEBUG DOSMISC:Executing interrupt 21, ah=44, al=0
+017902:     549460 DEBUG DOSMISC:Executing interrupt 21, ah=44, al=0
+017903:     549752 DEBUG DOSMISC:Executing interrupt 21, ah=44, al=0
+# Original lines 18810-18822
+018810:    5085361 DEBUG DOSMISC:Executing interrupt 21, ah=44, al=0
+018811:    5087678 DEBUG DOSMISC:Executing interrupt 21, ah=40, al=0
+018812:    5087683 DEBUG FILES:Writing 19 bytes to CON
+018813:    5089012 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+018814:    5089012 DEBUG FILES:Reading 12 bytes from DOOM1.WAD 
+018815:    5089831 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=0
+018816:    5089831 DEBUG FILES:Seeking to 4175796 bytes from position type (0) in DOOM1.WAD 
+018817:    5091001 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+018818:    5091001 DEBUG FILES:Reading 8192 bytes from DOOM1.WAD 
+018819:    5094638 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+018820:    5094638 DEBUG FILES:Reading 8192 bytes from DOOM1.WAD 
+018821:    5097665 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+018822:    5097665 DEBUG FILES:Reading 3840 bytes from DOOM1.WAD 
+# Original lines 22206-22213
+022206:   13814397 DEBUG FILES:Reading 808 bytes from DOOM1.WAD 
+022207:   13821158 DEBUG DOSMISC:Executing interrupt 21, ah=42, al=0
+022208:   13821158 DEBUG FILES:Seeking to 2076472 bytes from position type (0) in DOOM1.WAD 
+022209:   13822254 DEBUG DOSMISC:Executing interrupt 21, ah=3f, al=0
+022210:   13822254 DEBUG FILES:Reading 836 bytes from DOOM1.WAD 
+022211:   13824051       INT10:Set Video Mode 13
+022212:   13824051 DEBUG MISC:Freeing render cache buffer
+022213:   13824051 DEBUG MISC:GFX_SetSize 720x400 flags=0x1188 scale=1.000x1.000

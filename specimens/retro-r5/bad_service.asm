@@ -1,0 +1,4 @@
+bits 16
+org 0x100
+mov ax, 0x7f00
+int 0x21

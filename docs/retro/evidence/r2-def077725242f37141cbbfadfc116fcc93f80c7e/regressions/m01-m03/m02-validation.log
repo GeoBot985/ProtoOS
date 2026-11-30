@@ -1,0 +1,1 @@
+M-02 PASS: 3 source-attributed QEMU runs; same-PFN reuse, zeroing, protection, revocation and cleanup verified. Evidence: /home/geo/.cache/protoos-retro/r2/regressions/evidence/m02-results.json

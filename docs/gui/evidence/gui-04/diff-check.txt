@@ -1,0 +1,6 @@
+Source SHA: 1d86167ef815dc072c55303f5c530a4aca689a76
+Command: git diff --check
+
+warning: in the working copy of 'docs/gui/GUI-04-RUNTIME-DESIGN.md', LF will be replaced by CRLF the next time Git touches it
+
+Exit code: 0

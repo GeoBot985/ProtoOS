@@ -1,0 +1,51 @@
+{
+  "schema": "protoos-gui04b-environment-v1",
+  "tested_source_sha": "7c5d4ff90e185e4d32f99c9b91efd646033bbeb6",
+  "capture_utc": "2026-11-28T20:18:19.5028261Z",
+  "host": {
+    "os": "Microsoft Windows 11 Pro",
+    "version": "10.0.26300",
+    "build": "26300",
+    "architecture": "64-bit",
+    "processor_architecture": "AMD64"
+  },
+  "tools": {
+    "rust_stable": {
+      "path": "C:\\Users\\Geo\\.cargo\\bin\\rustc.exe",
+      "version": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "sha256": "38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db"
+    },
+    "cargo_stable": {
+      "path": "C:\\Users\\Geo\\.cargo\\bin\\cargo.exe",
+      "version": "cargo 1.99.1 (5f94df478 2026-08-27)",
+      "sha256": "38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db"
+    },
+    "rust_pinned": {
+      "path": "C:\\Users\\Geo\\.rustup\\toolchains\\nightly-2026-11-08-x86_64-pc-windows-msvc\\bin\\rustc.exe",
+      "version": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)",
+      "sha256": "4266d242d601dc3a96cd6cb35b2bb2d407edcdf7544146e34803d5bd69e537b5"
+    },
+    "cargo_pinned": {
+      "path": "C:\\Users\\Geo\\.rustup\\toolchains\\nightly-2026-11-08-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+      "version": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+      "sha256": "a8050a57544ae602ce1a0e80f3cc93aabaaf65075de94bf3683767d35dd13e00"
+    },
+    "python": {
+      "path": "C:\\Users\\Geo\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+      "version": "Python 3.13.17",
+      "sha256": "7c2fc2b303a4ee3cc14cc17b47bc6e8bca98c78792edd123b846a560da44b203"
+    },
+    "qemu": {
+      "path": "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+      "version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+      "sha256": "47d57a6072e0bb3bd98f87926eb129eb1736dfe818c67b3b81ef7ce4edd0b3cd"
+    },
+    "nasm": {
+      "path": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\tools\\nasm-2.16.01\\nasm.exe",
+      "version": "NASM version 2.16.01 compiled on Dec 21 2022",
+      "sha256": "edd81d22451246758450f1d5bd7f4c64937ed6cee06f3c2bbbba82401b32c6d4"
+    }
+  },
+  "github_actions": "NOT RUN",
+  "credential_material_recorded": false
+}

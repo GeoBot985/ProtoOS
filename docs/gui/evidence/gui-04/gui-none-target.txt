@@ -1,0 +1,6 @@
+Source SHA: 1d86167ef815dc072c55303f5c530a4aca689a76
+Command: cargo +nightly-2026-11-08 check --manifest-path gui/Cargo.toml --locked --no-default-features --target x86_64-unknown-none
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s
+
+Exit code: 0

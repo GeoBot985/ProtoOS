@@ -15,7 +15,11 @@ from datetime import datetime, timezone
 
 OUT = Path(os.environ.get("S01_FIXTURE_DIR", Path.home() / ".cache/protoos-s01/fixtures"))
 TOOLS = Path(os.environ.get("S01_FAT_TOOLS", Path.home() / ".cache/protoos-fat-tools/root"))
-if (TOOLS / "usr/sbin/mkfs.fat").is_file():
+if (TOOLS / "usr/bin/mkfs.fat.exe").is_file():
+    # Native Windows tools installed from the official MSYS2 package repository.
+    MKFS = TOOLS / "usr/bin/mkfs.fat.exe"
+    MTOOLS = TOOLS / "ucrt64/bin"
+elif (TOOLS / "usr/sbin/mkfs.fat").is_file():
     # Package-extracted root, for unprivileged/local tool installs.
     MKFS = TOOLS / "usr/sbin/mkfs.fat"
     MTOOLS = TOOLS / "usr/bin"
@@ -25,6 +29,11 @@ else:
     MTOOLS = TOOLS / "bin"
 MTOOLSRC = OUT / "mtools.conf"
 COMMANDS: list[dict] = []
+
+
+def mtool(name: str) -> Path:
+    windows_exe = MTOOLS / f"{name}.exe"
+    return windows_exe if windows_exe.is_file() else MTOOLS / name
 
 
 def digest(path: Path) -> str:
@@ -74,9 +83,9 @@ def populate(path: Path, offset_bytes: int, fat_bits: int, big_bytes: int, prefi
             count = min(1024 * 1024, big_bytes - start)
             stream.write(bytes(((i + start) * 29 + 7) & 0xff for i in range(count)))
     image_arg = f"{path}@@{offset_bytes}" if offset_bytes else str(path)
-    mcopy = str(MTOOLS / "mcopy")
-    mmd = str(MTOOLS / "mmd")
-    mdel = str(MTOOLS / "mdel")
+    mcopy = str(mtool("mcopy"))
+    mmd = str(mtool("mmd"))
+    mdel = str(mtool("mdel"))
     run([mmd, "-i", image_arg, "::DIR"])
     run([mmd, "-i", image_arg, "::DIR/SUB"])
     run([mcopy, "-i", image_arg, str(payloads / "nested.txt"), "::DIR/SUB/Long Name.txt"])
@@ -273,10 +282,15 @@ def write_mbr(path: Path, second: tuple[int,int,int] | None = None, kind: int = 
 
 
 def main() -> None:
-    if not MKFS.is_file() or not (MTOOLS / "mcopy").is_file():
-        raise SystemExit("extract official Ubuntu dosfstools and mtools packages; set S01_FAT_TOOLS")
+    if not MKFS.is_file() or not mtool("mcopy").is_file():
+        raise SystemExit("install compatible official dosfstools and mtools tools; set S01_FAT_TOOLS")
+    if os.name == "nt" and MTOOLS.name == "bin":
+        os.environ["PATH"] = str(MTOOLS) + os.pathsep + str(TOOLS / "usr/bin") + os.pathsep + os.environ.get("PATH", "")
     OUT.mkdir(parents=True, exist_ok=True)
-    MTOOLSRC.write_text("drive x: file=\"/dev/null\"\n", encoding="utf-8")
+    if os.name == "nt":
+        MTOOLSRC.write_text("", encoding="utf-8")
+    else:
+        MTOOLSRC.write_text("drive x: file=\"/dev/null\"\n", encoding="utf-8")
     fat16 = OUT / "fat16-raw.img"
     create_image(fat16, 8 * 1024 * 1024, 16)
     pos16 = populate(fat16, 0, 16, 3_500_000, "f16")
@@ -364,8 +378,13 @@ def main() -> None:
     manifest = {
         "schema": "protoos-s01-fixtures-v1", "generated_utc": datetime.now(timezone.utc).isoformat(),
         "tools": {
-            "mkfs.fat": "dosfstools 4.2 (Ubuntu package dosfstools 4.2-1.1build1)",
-            "mcopy": subprocess.check_output([str(MTOOLS / "mcopy"), "-V"], text=True, stderr=subprocess.STDOUT).splitlines()[0],
+            "mkfs.fat": (
+                next(line for line in subprocess.check_output([str(MKFS), "--help"], text=True,
+                                                              stderr=subprocess.STDOUT).splitlines()
+                     if line.lower().startswith("mkfs.fat "))
+                if os.name == "nt" else "dosfstools 4.2 (Ubuntu package dosfstools 4.2-1.1build1)"
+            ),
+            "mcopy": subprocess.check_output([str(mtool("mcopy")), "-V"], text=True, stderr=subprocess.STDOUT).splitlines()[0],
         },
         "positive": {"fat16_raw": pos16, "fat32_raw": pos32, "fat16_mbr_primary_0": pos_mbr},
         "review_fixtures": review_fixtures,

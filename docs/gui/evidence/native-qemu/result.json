@@ -1,0 +1,271 @@
+{
+  "baseline_build": {
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\cache\\gui-foundation\\artifacts\\m01-bios.img",
+    "artifact_bytes": 2589696,
+    "artifact_sha256": "833ddea039f31035d47c13095e88c334add5c3a124f0be6e41398ad142e1596f",
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\cache\\gui-foundation\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "005e9e305be41f81555e862acdfe004b9bd788688c6cc4f712ee1179c194a7a5",
+    "mode": "baseline",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-m01-build-v1",
+    "source_sha": "26dfee2b47ea999e633c77168d08762085c22436",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-11-27T20:32:00.114397+00:00"
+  },
+  "baseline_qemu": {
+    "command": [
+      "qemu-system-x86_64",
+      "-machine",
+      "pc-i440fx-8.2",
+      "-accel",
+      "tcg,thread=single",
+      "-cpu",
+      "qemu64",
+      "-smp",
+      "1,maxcpus=1",
+      "-m",
+      "256M",
+      "-display",
+      "none",
+      "-monitor",
+      "none",
+      "-serial",
+      "file:C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\cache\\gui-foundation\\evidence\\headless.serial.log",
+      "-nic",
+      "none",
+      "-no-reboot",
+      "-device",
+      "isa-debug-exit,iobase=0xf4,iosize=0x04",
+      "-drive",
+      "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\cache\\gui-foundation\\artifacts\\m01-bios.img,if=ide"
+    ],
+    "exit_code": 33,
+    "serial_bytes": 10521,
+    "serial_sha256": "72930c024700e72ba980cc4be8a5856838ac0ca890034544293575a46d951a34",
+    "timed_out": false,
+    "validation": {
+      "all_cases_once_in_order": true,
+      "boot_exception_provenance_valid": true,
+      "completion_test_ids": [
+        2,
+        1,
+        3,
+        4
+      ],
+      "context_cr3": {
+        "A": 17047552,
+        "B": 17051648
+      },
+      "context_frames": {
+        "A": {
+          "code": 17022976,
+          "data": 17031168,
+          "stack": 17055744
+        },
+        "B": {
+          "code": 17027072,
+          "data": 17035264,
+          "stack": 17059840
+        }
+      },
+      "fault_provenance_valid": true,
+      "faults_by_test": {
+        "5": {
+          "cpl": 3,
+          "cr2": 549789380608,
+          "error": 4,
+          "vector": 14
+        },
+        "6": {
+          "cpl": 3,
+          "cr2": 549789380608,
+          "error": 6,
+          "vector": 14
+        },
+        "7": {
+          "cpl": 3,
+          "cr2": 549772603392,
+          "error": 4,
+          "vector": 14
+        },
+        "8": {
+          "cpl": 3,
+          "cr2": 549772603392,
+          "error": 6,
+          "vector": 14
+        },
+        "9": {
+          "cpl": 3,
+          "cr2": 17002496,
+          "error": 5,
+          "vector": 14
+        },
+        "10": {
+          "cpl": 3,
+          "cr2": 17002496,
+          "error": 7,
+          "vector": 14
+        },
+        "11": {
+          "cpl": 3,
+          "cr2": 17002496,
+          "error": 5,
+          "vector": 14
+        },
+        "12": {
+          "cpl": 3,
+          "cr2": 17002496,
+          "error": 7,
+          "vector": 14
+        }
+      },
+      "marker_counts": {
+        "M01|BOOT|LONG_MODE": 1,
+        "M01|BOOT|PASS": 1,
+        "M01|BOOT|SERIAL_OK": 1,
+        "M01|BOOT|START": 1,
+        "M01|CPU|GDT_TSS_IDT|PASS": 1,
+        "M01|EXCEPTION|INT3|CPL0|PASS": 1,
+        "M01|EXCEPTION|PAGE_FAULT|CPL|0000000000000000": 1,
+        "M01|EXCEPTION|PAGE_FAULT|RECOVERED|PASS": 1,
+        "M01|EXCEPTION|PAGE_FAULT|VECTOR|000000000000000e": 1,
+        "M01|MMU|CR3_SWITCHED": 1,
+        "M01|MMU|SUPERVISOR_MAP|PASS": 1,
+        "M01|TEST|01|A1|PRIVATE_READ|ALLOWED|PASS": 1,
+        "M01|TEST|02|B1|PRIVATE_READ|ALLOWED|PASS": 1,
+        "M01|TEST|03|A2|PRIVATE_WRITE|ALLOWED|PASS": 1,
+        "M01|TEST|04|B2|PRIVATE_WRITE|ALLOWED|PASS": 1,
+        "M01|TEST|05|A3|CROSS_READ|DENIED|PASS": 1,
+        "M01|TEST|06|A4|CROSS_WRITE|DENIED|PASS": 1,
+        "M01|TEST|07|B3|CROSS_READ|DENIED|PASS": 1,
+        "M01|TEST|08|B4|CROSS_WRITE|DENIED|PASS": 1,
+        "M01|TEST|09|A5|SUPERVISOR_READ|DENIED|PASS": 1,
+        "M01|TEST|10|A6|SUPERVISOR_WRITE|DENIED|PASS": 1,
+        "M01|TEST|11|B5|SUPERVISOR_READ|DENIED|PASS": 1,
+        "M01|TEST|12|B6|SUPERVISOR_WRITE|DENIED|PASS": 1,
+        "M01|TEST|SENTINELS|INTACT|PASS": 1,
+        "M01|USER|A|CODE_FRAME|": 1,
+        "M01|USER|A|CR3|": 1,
+        "M01|USER|A|DATA_FRAME|": 1,
+        "M01|USER|A|STACK_FRAME|": 1,
+        "M01|USER|B|CODE_FRAME|": 1,
+        "M01|USER|B|CR3|": 1,
+        "M01|USER|B|DATA_FRAME|": 1,
+        "M01|USER|B|STACK_FRAME|": 1,
+        "M01|USER|CONTEXTS|PREPARED": 1,
+        "M01|USER|SUPERVISOR_FRAME|": 1
+      },
+      "markers_in_order": true,
+      "pass": true,
+      "post_fault_continuation_valid": true,
+      "private_frames_distinct": true,
+      "supervisor_frame": 17002496,
+      "test_ids": [
+        "05",
+        "02",
+        "07",
+        "01",
+        "03",
+        "04",
+        "06",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12"
+      ]
+    }
+  },
+  "environment": {
+    "platform": "win32",
+    "python": "3.13.17",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)"
+  },
+  "gui_build": {
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\cache\\gui-foundation\\artifacts\\m01-bios.img",
+    "artifact_bytes": 2589696,
+    "artifact_sha256": "8082d37928d8f10295987ed09dbed50ffc3c1176b7d4a94de0bfd724dffe7abc",
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\cache\\gui-foundation\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "c371a4900c0c92b4fc01ba413f971b1c1d912eaf98a3394d5dcf5c05859947ca",
+    "mode": "gui",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui-build-v1",
+    "source_sha": "26dfee2b47ea999e633c77168d08762085c22436",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-11-27T20:32:02.513977+00:00"
+  },
+  "gui_qemu": {
+    "command": [
+      "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+      "-machine",
+      "pc-i440fx-8.2",
+      "-accel",
+      "tcg,thread=single",
+      "-cpu",
+      "qemu64",
+      "-smp",
+      "1,maxcpus=1",
+      "-m",
+      "256M",
+      "-display",
+      "none",
+      "-vga",
+      "std",
+      "-monitor",
+      "none",
+      "-qmp",
+      "tcp:127.0.0.1:54737,server=on,wait=off",
+      "-serial",
+      "file:C:/Users/Geo/AppData/Local/ProtoOS/cache/gui-foundation/evidence/gui.serial.log",
+      "-nic",
+      "none",
+      "-no-reboot",
+      "-snapshot",
+      "-device",
+      "isa-debug-exit,iobase=0xf4,iosize=0x04",
+      "-drive",
+      "format=raw,file=C:/Users/Geo/AppData/Local/ProtoOS/cache/gui-foundation/artifacts/m01-bios.img,if=ide"
+    ],
+    "exit_is_host_qmp_quit": true,
+    "guest_framebuffer": {
+      "bytes_per_pixel": 3,
+      "height": 720,
+      "stride_bytes": 3840,
+      "width": 1280
+    },
+    "marker_counts": {
+      "GUI|DESKTOP|READY|PASS": 1,
+      "GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS": 1,
+      "M01|BOOT|PASS": 1
+    },
+    "paint_counts": {
+      "damage": 0,
+      "full_screen": 1,
+      "idle": 0
+    },
+    "qemu_capture": {
+      "height": 720,
+      "ppm_bytes": 2764816,
+      "ppm_sha256": "2a5dcf8dfc1772753e921f367995148aca729e7e3258a2b398e79101699a4c4a",
+      "sampled_unique_channel_values": 16,
+      "width": 1280
+    },
+    "qmp_quit_exit_code": 0,
+    "serial_bytes": 11045,
+    "serial_sha256": "a3ad04e13da2c2eb55175a7c010aaa97323e84fb7628930359631eb1290fbbc9",
+    "timed_out": false
+  },
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "schema": "protoos-gui-qemu-v1",
+  "screenshot": {
+    "bytes": 6906,
+    "path": "gui-desktop.png",
+    "sha256": "a1d9113379829906c351f3c86ca8a64bd4199a51f1dfcdf0938d60b65b40d9f5"
+  },
+  "source_sha": "26dfee2b47ea999e633c77168d08762085c22436",
+  "verdict": "PASS"
+}

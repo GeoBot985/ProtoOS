@@ -1,0 +1,20 @@
+[package]
+name = "protoos-pe32"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "inspect-pe32"
+path = "src/bin/inspect.rs"
+required-features = ["std"]
+
+[features]
+default = ["std"]
+std = []
+
+[lints.rust]
+unsafe_code = "forbid"
+

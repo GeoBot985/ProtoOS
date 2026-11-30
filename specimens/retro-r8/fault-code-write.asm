@@ -1,0 +1,6 @@
+BITS 32
+ORG 0x40001000
+
+    mov byte [0x40001000], 0x90
+    mov eax, 0xf0
+    int 0x84

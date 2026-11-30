@@ -1,0 +1,53 @@
+{
+  "source_sha": "76c414963419c5fb12ddbe69c268ca69570775ed",
+  "host_os": "Microsoft Windows 11 Pro",
+  "host_architecture": "AMD64",
+  "host_commands_toolchain": {
+    "rustc": {
+      "path": "C:\\Users\\Geo\\.cargo\\bin\\rustc.exe",
+      "version": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "sha256": "38027D51D69A5D05493627A0634DBEA52D6CD793C8F072D2373D3F4163EEC7DB"
+    },
+    "cargo": {
+      "path": "C:\\Users\\Geo\\.cargo\\bin\\cargo.exe",
+      "version": "cargo 1.99.1 (5f94df478 2026-08-27)"
+    },
+    "selection": "The recorded host test commands invoked the rustup shims with RUSTUP_TOOLCHAIN unset; these resolved to the default stable toolchain."
+  },
+  "kernel_build_toolchain": {
+    "rustc": {
+      "path": "C:\\Users\\Geo\\.rustup\\toolchains\\nightly-2026-11-08-x86_64-pc-windows-msvc\\bin\\rustc.exe",
+      "version": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)",
+      "commit_hash": "f5cedb83a788ea9581097abc36a2a8503a7f541c",
+      "llvm_version": "23.1.5",
+      "sha256": "4266D242D601DC3A96CD6CB35B2BB2D407EDCDF7544146E34803D5BD69E537B5"
+    },
+    "cargo": {
+      "path": "C:\\Users\\Geo\\.rustup\\toolchains\\nightly-2026-11-08-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+      "version": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+      "sha256": "A8050A57544AE602CE1A0E80F3CC93AABAAF65075DE94BF3683767D35DD13E00"
+    },
+    "selection": "Confirmed by the kernel build log and result.json for the native GUI build."
+  },
+  "clang": {
+    "path": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\clang.exe",
+    "version": "clang version 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)",
+    "sha256": "B25538BFA8868CA51D99B0A6B90E21C2052BD14F42CC374D47AD2C10038B83E8"
+  },
+  "lld_link": {
+    "path": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\lld-link.exe",
+    "version": "LLD 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)",
+    "sha256": "EFA3313117AD50954F2545FA00883237B3AFF7741A82DD4285F065F46C66D75F"
+  },
+  "qemu": {
+    "path": "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+    "version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+    "sha256": "47D57A6072E0BB3BD98F87926EB129EB1736DFE818C67B3B81EF7CE4EDD0B3CD"
+  },
+  "python": {
+    "path": "C:\\Users\\Geo\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+    "version": "Python 3.13.17"
+  },
+  "nasm": "not used by GUI-07R",
+  "mtools": "mkfs.fat/mtools used for external FAT16 fixture; exact paths and image hash in fixture/manifest.json"
+}

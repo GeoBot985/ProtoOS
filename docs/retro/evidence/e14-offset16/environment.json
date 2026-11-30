@@ -1,0 +1,64 @@
+{
+  "host": {
+    "os": "Microsoft Windows 11 Pro",
+    "version": "10.0.26300",
+    "build": "26300",
+    "architecture": "AMD64"
+  },
+  "python": {
+    "version": "3.13.17",
+    "architecture": "64-bit"
+  },
+  "specimen": {
+    "name": "Doom 1.9 shareware DOOM.EXE",
+    "size_bytes": 709905,
+    "sha256": "b8020523561a5ad9706e009a52d61c578f37faafd85ac471962308406292ce27",
+    "stored_in_git": false
+  },
+  "baseline": {
+    "e12_commit": "260eb57bc4bda9b4940765aa8046675e2ec17ce1",
+    "e13_commit": "b9bc3e381960ea0357f17776096dd24ef375c4fa",
+    "e14_source_start": "b9bc3e381960ea0357f17776096dd24ef375c4fa"
+  },
+  "emulator": {
+    "name": "DOSBox-X",
+    "product_version": "2026.10.01",
+    "executable_sha256": "5534a75e0bcb9c725af0f77ce6dec8db422c22552a3d1cacd68ed06badd02110d",
+    "release_archive_sha256": "3c50915e63aefe35777d65ebb4391a06b4a2c2342e4c75cbee6bbda4c6916e33",
+    "source_commit": "b6abbd5980a885f5f310a4088c59a8688d1b116c",
+    "configuration": "16 MiB emulated memory; sound/network disabled; specimen directory read-only; DOSBox-X debugger MCP bound to loopback"
+  },
+  "analysis_tools": {
+    "capstone": "5.0.6",
+    "purpose": "Decode a 13-byte captured 16-bit loader-copy instruction context only",
+    "installation": "Temporary Python target under %LOCALAPPDATA%\\ProtoOS\\e14; not a project/runtime dependency"
+  },
+  "e14_run": {
+    "run_id": "run-offset16; isolated config and log under local E14 cache",
+    "commands": [
+      "BPLM 1FE010",
+      "RUN",
+      "CPU",
+      "EV CS EIP AX BX CX DX SI DI DS ES SS",
+      "SELINFO CS",
+      "SELINFO DS",
+      "SELINFO ES",
+      "LDT",
+      "MEMDUMPBIN 0170:001FE000 25 <local-output>",
+      "MEMDUMPBIN 0088:00006000 80 <local-output>"
+    ],
+    "emulator_process_exit": "Intentionally terminated after debugger evidence capture; guest/application exit was not an acceptance assertion",
+    "source_watch_followup": {
+      "address": "0x187CDB",
+      "commands": [
+        "BPLM 187CDB",
+        "BPLM 1FE010",
+        "RUN",
+        "RUN",
+        "BPDEL 0",
+        "RUN"
+      ],
+      "result": "One unrelated 00->EC transition observed during DOOM.EXE read; no E0 transition at that candidate address before WAD reads."
+    }
+  }
+}

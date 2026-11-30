@@ -54,7 +54,13 @@ pub mod serial {
     }
 
     pub fn line(text: &str) {
-        for byte in text.bytes().chain([b'\r', b'\n']) {
+        self::text(text);
+        put(b'\r');
+        put(b'\n');
+    }
+
+    pub fn text(text: &str) {
+        for byte in text.bytes() {
             let mut budget = 100_000u32;
             while unsafe { input(COM1 + 5) } & 0x20 == 0 {
                 if budget == 0 {

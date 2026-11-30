@@ -1,0 +1,2 @@
+S01_RAMDISK_PATH=<cache>/s01-g0-specimen.bin
+python3 kernel/scripts/build.py --mode s01-g0

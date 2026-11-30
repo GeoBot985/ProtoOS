@@ -1,0 +1,49 @@
+{
+  "dosbox_x_state_at_final_object_byte_write": {
+    "cpl": 0,
+    "cr0": "0x00000011",
+    "cr3": "0x00000000",
+    "paging_enabled": false,
+    "cs": "0x0088",
+    "eip_after_write_instruction": "0x0000601B",
+    "cs_descriptor_base": "0x0017A660",
+    "cs_descriptor_limit": "0x0000B6EF",
+    "cs_descriptor_dpl": 0,
+    "cs_descriptor_default_operand_size": 16,
+    "ds": "0x00A0",
+    "ds_descriptor_base": "0x00186330",
+    "ds_descriptor_limit": "0x00007CFF",
+    "es": "0x01D0",
+    "es_descriptor_base": "0x001FE000",
+    "es_descriptor_limit": "0x00001000",
+    "es_descriptor_dpl": 0,
+    "source_selector": "DS:0x1FAB",
+    "source_linear": "0x00187CDB",
+    "source_byte_hex": "E0",
+    "destination_selector": "ES:0x0010",
+    "destination_linear": "0x001FE010",
+    "destination_previous_byte_hex": "00",
+    "destination_written_byte_hex": "E0",
+    "destination_after_sample_25_bytes_hex": "eb010050b00be6a0eb00e4a02e080602e0b020e6a0e62058cf"
+  },
+  "relevant_object_descriptor_from_same_capture": {
+    "selector": "0x01CC",
+    "table": "LDT",
+    "base": "0x001FE000",
+    "limit": "0x00000019",
+    "dpl": 0,
+    "note": "Distinct from the actual copy destination selector ES=0x01D0 (whose observed limit is 0x1000). Descriptor existence alone does not establish the selector used if the object instruction executes."
+  },
+  "writer_instructions_x86_16": [
+    {"offset": "0x600F", "bytes": "8A05", "instruction": "mov al, byte ptr [di]"},
+    {"offset": "0x6011", "bytes": "47", "instruction": "inc di"},
+    {"offset": "0x6012", "bytes": "C45EFC", "instruction": "les bx, ptr [bp - 4]"},
+    {"offset": "0x6015", "bytes": "FF46FC", "instruction": "inc word ptr [bp - 4]"},
+    {"offset": "0x6018", "bytes": "268807", "instruction": "mov byte ptr es:[bx], al"},
+    {"offset": "0x601B", "bytes": "EBEB", "instruction": "jmp 0x6008"}
+  ],
+  "evidence_classification": {
+    "direct": "The BPLM memory-change breakpoint directly observed the destination byte transition 00->E0. Register and selector state identifies the final writer as a generic byte-copy instruction from a staging source into object-2 runtime memory.",
+    "not_demonstrated": "The earlier code that changed or prepared the staging byte to E0; the exact OFFSET16 fixup arithmetic or the selector used when the object instruction executes."
+  }
+}

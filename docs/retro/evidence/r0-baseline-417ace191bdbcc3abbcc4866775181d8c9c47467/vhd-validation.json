@@ -1,0 +1,28 @@
+{
+  "source_raw_image": {
+    "bytes": 2589696,
+    "sha256": "1f92ac45f4aba7a9dd1dcf9812f920d20a0a6b7511f634bb5d786cf580b53973",
+    "boot_signature_offset_510_hex": "55aa"
+  },
+  "conversion_command": "qemu-img convert -f raw -O vpc -o subformat=fixed m01-bios.img m01-bios-fixed.vhd",
+  "format_query_command": "qemu-img info -f vpc --output=json m01-bios-fixed.vhd",
+  "qemu_img_info": {
+    "format": "vpc",
+    "virtual_size": 2611200,
+    "actual_size": 471040,
+    "dirty_flag": false
+  },
+  "vhd_footer": {
+    "cookie_ascii": "conectix",
+    "disk_type_field_offset_60_hex": "00000002",
+    "disk_type": "fixed"
+  },
+  "vhd_file_bytes": 2611712,
+  "vhd_sha256": "93ab042c6387619b085ddaf4cd0e7b6dc83f39e4aa57985efc0966fbfeab6a0d",
+  "roundtrip_command": "qemu-img convert -f vpc -O raw m01-bios-fixed.vhd m01-bios-vhd-roundtrip.img",
+  "roundtrip_raw_bytes": 2611200,
+  "roundtrip_raw_sha256": "11f3386376a46a0916bab3bbe523162fcd61923a9e2fefd7db6b7c38f3073309",
+  "prefix_compare_command": "cmp -n 2589696 m01-bios.img m01-bios-vhd-roundtrip.img",
+  "prefix_compare_exit_code": 0,
+  "qemu_img_check": "Not supported for VPC: qemu-img check reports that this image format does not support checks"
+}

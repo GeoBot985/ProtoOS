@@ -1,0 +1,74 @@
+{
+  "schema": "protoos-r11-environment-v1",
+  "source_sha": "a84b5278c89fd7763f2441be285a9d5487bbc08d",
+  "environment": "Native Windows / QEMU 11.1 experimental acceptance evidence",
+  "host": {
+    "caption": "Microsoft Windows 11 Pro",
+    "version": "10.0.26300",
+    "build": "26300",
+    "architecture": "64-bit",
+    "process_architecture": "AMD64"
+  },
+  "versions": {
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "rustup": "rustup 1.29.3 (edbc831ce 2026-11-02)",
+    "python": "Python 3.13.17",
+    "nasm": "NASM version 2.16.01 compiled on Dec 21 2022",
+    "qemu": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+    "clang": "clang version 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)",
+    "linker": "LLD 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)",
+    "dlltool": "OVERVIEW: llvm-dlltool\r\n\r\nUSAGE: llvm-dlltool [options] file...\r\n\r\nOPTIONS:\r\n  -D <value>              Specify the input DLL Name\r\n  -d <value>              Input .def File\r\n  -f <value>              Assembler Flags\r\n  --identify-strict       Error out if the --identify option detects more than one DLL\r\n  -I <value>              Identify DLL name from import library\r\n  -k                      Kill @n Symbol from export\r\n  -l <value>              Generate an import lib\r\n  -m <value>              Set target machine\r\n  --no-leading-underscore Don't add leading underscores on symbols\r\n  -N <value>              Input native .def File on ARM64EC\r\n  -S <value>              Assembler\r\n  -t <value>              Prefix for temporary files (ignored)\r\n\r\nTARGETS: i386, i386:x86-64, arm, arm64, arm64ec, r4000",
+    "readobj": "LLVM (http://llvm.org/):\r\n  LLVM version 23.1.5\r\n  Optimized build.",
+    "git": "git version 2.55.0.windows.5",
+    "rust_components": "cargo-x86_64-pc-windows-msvc, clippy-x86_64-pc-windows-msvc, llvm-tools-x86_64-pc-windows-msvc, rust-docs-x86_64-pc-windows-msvc, rust-src, rust-std-x86_64-pc-windows-msvc, rust-std-x86_64-unknown-none, rustc-x86_64-pc-windows-msvc, rustfmt-x86_64-pc-windows-msvc",
+    "rust_targets": "x86_64-pc-windows-msvc, x86_64-unknown-none"
+  },
+  "executables": {
+    "rustup": {
+      "path": "C:\\Users\\Geo\\.cargo\\bin\\rustup.exe",
+      "sha256": "38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db"
+    },
+    "dlltool": {
+      "path": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\llvm-dlltool.exe",
+      "sha256": "64af2d3d3a4f4e17cb1098e2931d3fdd47452caebf11d654da37b0e958890f37"
+    },
+    "python": {
+      "path": "C:\\Users\\Geo\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+      "sha256": "7c2fc2b303a4ee3cc14cc17b47bc6e8bca98c78792edd123b846a560da44b203"
+    },
+    "linker": {
+      "path": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\lld-link.exe",
+      "sha256": "efa3313117ad50954f2545fa00883237b3aff7741a82dd4285f065f46c66d75f"
+    },
+    "clang": {
+      "path": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\clang.exe",
+      "sha256": "b25538bfa8868ca51d99b0a6b90e21c2052bd14f42cc374d47ad2c10038b83e8"
+    },
+    "rustc": {
+      "path": "C:\\Users\\Geo\\.rustup\\toolchains\\nightly-2026-11-08-x86_64-pc-windows-msvc\\bin\\rustc.exe",
+      "sha256": "4266d242d601dc3a96cd6cb35b2bb2d407edcdf7544146e34803d5bd69e537b5"
+    },
+    "readobj": {
+      "path": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\llvm-readobj.exe",
+      "sha256": "9e209c0799a99d31d89c4caac6306e09393d948095d6bc5094f3e6d395e4bc65"
+    },
+    "nasm": {
+      "path": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\tools\\nasm-2.16.01\\nasm.exe",
+      "sha256": "edd81d22451246758450f1d5bd7f4c64937ed6cee06f3c2bbbba82401b32c6d4"
+    },
+    "git": {
+      "path": "C:\\Program Files\\Git\\cmd\\git.exe",
+      "sha256": "78211c7ed73988da93a6d8a33d47ec6187f464d7ea2a9a00c182bbd7a1ecf30f"
+    },
+    "cargo": {
+      "path": "C:\\Users\\Geo\\.rustup\\toolchains\\nightly-2026-11-08-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+      "sha256": "a8050a57544ae602ce1a0e80f3cc93aabaaf65075de94bf3683767d35dd13e00"
+    },
+    "qemu": {
+      "path": "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+      "sha256": "47d57a6072e0bb3bd98f87926eb129eb1736dfe818c67b3b81ef7ce4edd0b3cd"
+    }
+  },
+  "qemu_configuration": "pc-i440fx-8.2; qemu64; TCG single thread; 1 vCPU; 256 MiB"
+}

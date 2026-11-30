@@ -1,0 +1,614 @@
+{
+  "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+  "complete": true,
+  "environment": "Windows-11-10.0.26300-SP0",
+  "execution_environment": "native Windows / QEMU 11.1 experimental acceptance evidence",
+  "guest": {
+    "acceleration": "tcg,thread=single",
+    "cpu": "qemu64",
+    "cpus": 1,
+    "machine": "pc-i440fx-8.2",
+    "memory": "256M",
+    "timeout_seconds": 20.0
+  },
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "result": "PASS",
+  "runs": [
+    {
+      "command": [
+        "qemu-system-x86_64",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\m03-evidence\\standard-run-1.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\artifacts\\m01-bios.img,if=ide"
+      ],
+      "elapsed_ns": 1862059300,
+      "exit_code": 33,
+      "expected_exit_code": 33,
+      "image_bytes": 2589696,
+      "image_sha256": "262e5276c9d59287f3b6fdfb9c97d5d674e91e80cba3ce0bfe6cf4f0300610d5",
+      "mode": "standard",
+      "negative_controls": [
+        {
+          "case": "missing-completion",
+          "reasons": [
+            "marker must occur exactly once: M03|BOOT|PASS (found 0)"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "wrong-exit-status",
+          "reasons": [
+            "wrong-qemu-exit:0"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "mismatched-image",
+          "reasons": [
+            "image-sha-mismatch"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "wrong-source-revision",
+          "reasons": [
+            "source-sha-mismatch"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "missing-timer-eoi",
+          "reasons": [
+            "timer-eoi-marker-count"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "missing-post-start-a-preemption",
+          "reasons": [
+            "missing:M03|PREEMPT|A_TO_B",
+            "task-a-not-preempted-after-start",
+            "timer-preemption-directions-missing"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "missing-post-start-b-preemption",
+          "reasons": [
+            "missing:M03|PREEMPT|B_TO_A",
+            "task-b-not-preempted-after-start",
+            "timer-preemption-directions-missing"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "unfair-runnable-wait",
+          "reasons": [
+            "runnable-wait-bound-exceeded"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "missing-zero-blocked-service",
+          "reasons": [
+            "missing-or-duplicate:M03|EVENT|BLOCKED_ZERO_SERVICE|PASS",
+            "marker must occur exactly once: M03|EVENT|BLOCKED_ZERO_SERVICE|PASS (found 0)"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "missing-event-block",
+          "reasons": [
+            "event marker must occur exactly once: BLOCK_TASK (found 0)"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "missing-event-wakeup",
+          "reasons": [
+            "event marker must occur exactly once: WAKE_TASK (found 0)"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "missing-task-termination",
+          "reasons": [
+            "task-terminal-count:B",
+            "missing-or-duplicate:M03|TASK|B|FINISH|PASS",
+            "marker must occur exactly once: M03|TASK|B|FINISH|PASS (found 0)"
+          ],
+          "rejected": true
+        }
+      ],
+      "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+      "run": "standard-run-1",
+      "serial_file": "standard-run-1.serial.log",
+      "serial_sha256": "4992b714403a5c1776be6a304e05530b14540d6c54785599c3f98cee3ec964b3",
+      "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+      "stderr_file": "standard-run-1.qemu-stderr.log",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_file": "standard-run-1.qemu-stdout.log",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timed_out": false,
+      "validation": {
+        "pass": true,
+        "reasons": []
+      }
+    },
+    {
+      "command": [
+        "qemu-system-x86_64",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\m03-evidence\\standard-run-2.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\artifacts\\m01-bios.img,if=ide"
+      ],
+      "elapsed_ns": 1813769500,
+      "exit_code": 33,
+      "expected_exit_code": 33,
+      "image_bytes": 2589696,
+      "image_sha256": "262e5276c9d59287f3b6fdfb9c97d5d674e91e80cba3ce0bfe6cf4f0300610d5",
+      "mode": "standard",
+      "negative_controls": [],
+      "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+      "run": "standard-run-2",
+      "serial_file": "standard-run-2.serial.log",
+      "serial_sha256": "2c69010e4393894533dc5a84f4206b032091f68c8d8cafafbc2c7f1e0b0082f2",
+      "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+      "stderr_file": "standard-run-2.qemu-stderr.log",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_file": "standard-run-2.qemu-stdout.log",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timed_out": false,
+      "validation": {
+        "pass": true,
+        "reasons": []
+      }
+    },
+    {
+      "command": [
+        "qemu-system-x86_64",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\m03-evidence\\standard-run-3.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\artifacts\\m01-bios.img,if=ide"
+      ],
+      "elapsed_ns": 1724483300,
+      "exit_code": 33,
+      "expected_exit_code": 33,
+      "image_bytes": 2589696,
+      "image_sha256": "262e5276c9d59287f3b6fdfb9c97d5d674e91e80cba3ce0bfe6cf4f0300610d5",
+      "mode": "standard",
+      "negative_controls": [],
+      "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+      "run": "standard-run-3",
+      "serial_file": "standard-run-3.serial.log",
+      "serial_sha256": "20278f6c8050e5d873eed19d91e7cbd778a5fc8274cec6e6d7c5bfbf046c0007",
+      "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+      "stderr_file": "standard-run-3.qemu-stderr.log",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_file": "standard-run-3.qemu-stdout.log",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timed_out": false,
+      "validation": {
+        "pass": true,
+        "reasons": []
+      }
+    },
+    {
+      "command": [
+        "qemu-system-x86_64",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\m03-evidence\\idle-run-1.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\artifacts\\m01-bios.img,if=ide"
+      ],
+      "elapsed_ns": 1294675100,
+      "exit_code": 33,
+      "expected_exit_code": 33,
+      "image_bytes": 2589696,
+      "image_sha256": "86f97a99ffcca0560a75e6b386755f13566fd0f2759f9bd800fa1b79d6fe3d24",
+      "mode": "idle",
+      "negative_controls": [
+        {
+          "case": "missing-completion",
+          "reasons": [
+            "marker must occur exactly once: M03|BOOT|PASS (found 0)"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "wrong-exit-status",
+          "reasons": [
+            "wrong-qemu-exit:0"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "mismatched-image",
+          "reasons": [
+            "image-sha-mismatch"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "wrong-source-revision",
+          "reasons": [
+            "source-sha-mismatch"
+          ],
+          "rejected": true
+        }
+      ],
+      "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+      "run": "idle-run-1",
+      "serial_file": "idle-run-1.serial.log",
+      "serial_sha256": "949bf671cb7b49cc7b002054fbf1176f59fa285094c82780b56406e294c3d6a1",
+      "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+      "stderr_file": "idle-run-1.qemu-stderr.log",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_file": "idle-run-1.qemu-stdout.log",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timed_out": false,
+      "validation": {
+        "pass": true,
+        "reasons": []
+      }
+    },
+    {
+      "command": [
+        "qemu-system-x86_64",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\m03-evidence\\idle-run-2.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\artifacts\\m01-bios.img,if=ide"
+      ],
+      "elapsed_ns": 1281754600,
+      "exit_code": 33,
+      "expected_exit_code": 33,
+      "image_bytes": 2589696,
+      "image_sha256": "86f97a99ffcca0560a75e6b386755f13566fd0f2759f9bd800fa1b79d6fe3d24",
+      "mode": "idle",
+      "negative_controls": [],
+      "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+      "run": "idle-run-2",
+      "serial_file": "idle-run-2.serial.log",
+      "serial_sha256": "b360a210d42262d8630cd07f94263567af8a22e5543543f1aa3ad4a1b7024768",
+      "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+      "stderr_file": "idle-run-2.qemu-stderr.log",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_file": "idle-run-2.qemu-stdout.log",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timed_out": false,
+      "validation": {
+        "pass": true,
+        "reasons": []
+      }
+    },
+    {
+      "command": [
+        "qemu-system-x86_64",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\m03-evidence\\idle-run-3.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\artifacts\\m01-bios.img,if=ide"
+      ],
+      "elapsed_ns": 1246144000,
+      "exit_code": 33,
+      "expected_exit_code": 33,
+      "image_bytes": 2589696,
+      "image_sha256": "86f97a99ffcca0560a75e6b386755f13566fd0f2759f9bd800fa1b79d6fe3d24",
+      "mode": "idle",
+      "negative_controls": [],
+      "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+      "run": "idle-run-3",
+      "serial_file": "idle-run-3.serial.log",
+      "serial_sha256": "aecb9010a5b40d1c03a1f36c1598e0293fcdb4777a5dacc72e7ef62c9d0d37d7",
+      "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+      "stderr_file": "idle-run-3.qemu-stderr.log",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_file": "idle-run-3.qemu-stdout.log",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timed_out": false,
+      "validation": {
+        "pass": true,
+        "reasons": []
+      }
+    },
+    {
+      "command": [
+        "qemu-system-x86_64",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\m03-evidence\\fault-run-1.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\artifacts\\m01-bios.img,if=ide"
+      ],
+      "elapsed_ns": 1593230700,
+      "exit_code": 33,
+      "expected_exit_code": 33,
+      "image_bytes": 2589696,
+      "image_sha256": "b797c89137159744af95a656d2721f12e820bdcd196a1ecf6fb05d6229f8d82b",
+      "mode": "fault",
+      "negative_controls": [
+        {
+          "case": "missing-completion",
+          "reasons": [
+            "marker must occur exactly once: M03|BOOT|PASS (found 0)"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "wrong-exit-status",
+          "reasons": [
+            "wrong-qemu-exit:0"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "mismatched-image",
+          "reasons": [
+            "image-sha-mismatch"
+          ],
+          "rejected": true
+        },
+        {
+          "case": "wrong-source-revision",
+          "reasons": [
+            "source-sha-mismatch"
+          ],
+          "rejected": true
+        }
+      ],
+      "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+      "run": "fault-run-1",
+      "serial_file": "fault-run-1.serial.log",
+      "serial_sha256": "386c43524dd39135d120bd6524d8d45c59d94fcb28f627cb82fbeda7f7b6ad46",
+      "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+      "stderr_file": "fault-run-1.qemu-stderr.log",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_file": "fault-run-1.qemu-stdout.log",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timed_out": false,
+      "validation": {
+        "pass": true,
+        "reasons": []
+      }
+    },
+    {
+      "command": [
+        "qemu-system-x86_64",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\m03-evidence\\fault-run-2.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\artifacts\\m01-bios.img,if=ide"
+      ],
+      "elapsed_ns": 1530742200,
+      "exit_code": 33,
+      "expected_exit_code": 33,
+      "image_bytes": 2589696,
+      "image_sha256": "b797c89137159744af95a656d2721f12e820bdcd196a1ecf6fb05d6229f8d82b",
+      "mode": "fault",
+      "negative_controls": [],
+      "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+      "run": "fault-run-2",
+      "serial_file": "fault-run-2.serial.log",
+      "serial_sha256": "5e9a7c211ce236120ffd100852a84427b96c04bef58fc6e5b86010e1db03fc31",
+      "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+      "stderr_file": "fault-run-2.qemu-stderr.log",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_file": "fault-run-2.qemu-stdout.log",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timed_out": false,
+      "validation": {
+        "pass": true,
+        "reasons": []
+      }
+    },
+    {
+      "command": [
+        "qemu-system-x86_64",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\m03-evidence\\fault-run-3.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\artifacts\\m01-bios.img,if=ide"
+      ],
+      "elapsed_ns": 1532782900,
+      "exit_code": 33,
+      "expected_exit_code": 33,
+      "image_bytes": 2589696,
+      "image_sha256": "b797c89137159744af95a656d2721f12e820bdcd196a1ecf6fb05d6229f8d82b",
+      "mode": "fault",
+      "negative_controls": [],
+      "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+      "run": "fault-run-3",
+      "serial_file": "fault-run-3.serial.log",
+      "serial_sha256": "6638a0ddee56bb9c3d4fdfd21e89a3704c9bc968557c17d5c822f328b7b07dd1",
+      "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+      "stderr_file": "fault-run-3.qemu-stderr.log",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_file": "fault-run-3.qemu-stdout.log",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "timed_out": false,
+      "validation": {
+        "pass": true,
+        "reasons": []
+      }
+    }
+  ],
+  "runs_per_mode": 3,
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: x86_64-pc-windows-msvc\nrelease: 1.99.1\nLLVM version: 23.1.1\n",
+  "schema": "protoos-m03-qemu-evidence-v1",
+  "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+  "timestamp_utc": "2026-11-28T21:33:32.903682+00:00"
+}

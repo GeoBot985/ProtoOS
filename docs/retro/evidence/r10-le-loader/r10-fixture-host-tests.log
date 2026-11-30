@@ -1,0 +1,10 @@
+test_direct_mz_link_and_header (tools.retro.test_r10_fixture.FixtureTests.test_direct_mz_link_and_header) ... ok
+test_independent_runtime_relocations (tools.retro.test_r10_fixture.FixtureTests.test_independent_runtime_relocations) ... ok
+test_objects_pages_permissions_and_zero_fill (tools.retro.test_r10_fixture.FixtureTests.test_objects_pages_permissions_and_zero_fill) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.010s
+fixture=C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\retro-r10-le-loader\specimens\retro-r10\synthetic.le
+bytes=8563 sha256=da84524e34ed1f6623e9de19fed87b8cc768e5bac9c51ce2c65151bcf3940a78
+
+OK

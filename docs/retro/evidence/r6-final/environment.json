@@ -1,0 +1,18 @@
+{
+  "source_sha": "e317bc01a1eb3dc8a0e1ee61e0baa3ce4104016f",
+  "host": "Microsoft Windows [Version 10.0.26300.9711]",
+  "python": "3.13.17 (tags/v3.13.17:64e080d, Oct 21 2026, 14:08:53) [MSC v.1944 64 bit (AMD64)]",
+  "python_executable": "C:\\Users\\Geo\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "nasm": "NASM version 2.16.01 compiled on Dec 21 2022",
+  "nasm_path": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\tools\\nasm-2.16.01\\nasm.exe",
+  "nasm_sha256": "edd81d22451246758450f1d5bd7f4c64937ed6cee06f3c2bbbba82401b32c6d4",
+  "qemu": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "qemu_path": "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+  "qemu_sha256": "47d57a6072e0bb3bd98f87926eb129eb1736dfe818c67b3b81ef7ce4edd0b3cd",
+  "image_sha256": "87ac7a966bb35fd66471d87cadef51ef52fcd737ad052603aa632039c320b50a",
+  "specimen_sha256": "4a9fce28c28757f50f80fb425bc04fbcda1c2b3f7735565981f337bf3b7c5668",
+  "g0_pass": true,
+  "pass": true
+}

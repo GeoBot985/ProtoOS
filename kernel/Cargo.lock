@@ -138,9 +138,12 @@ name = "kernel"
 version = "0.1.0"
 dependencies = [
  "bootloader_api",
+ "protoos-dos16",
  "protoos-elf64",
  "protoos-fat-ro",
  "protoos-fwcfg",
+ "protoos-gui",
+ "protoos-pe32",
 ]
 
 [[package]]
@@ -210,6 +213,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "protoos-dos16"
+version = "0.1.0"
+
+[[package]]
 name = "protoos-elf64"
 version = "0.1.0"
 
@@ -219,6 +226,14 @@ version = "0.1.0"
 
 [[package]]
 name = "protoos-fwcfg"
+version = "0.1.0"
+
+[[package]]
+name = "protoos-gui"
+version = "0.1.0"
+
+[[package]]
+name = "protoos-pe32"
 version = "0.1.0"
 
 [[package]]

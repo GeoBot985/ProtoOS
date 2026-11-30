@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timezone
+from protoos_native_toolchain import WINDOWS_NATIVE, qemu_version as get_qemu_version, verify_qemu_version, python_command
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path(os.environ.get("M04_CACHE_DIR", Path.home() / ".cache/protoos-m04"))
@@ -43,6 +44,7 @@ def main() -> int:
     if not app.is_file():
         raise SystemExit(f"missing external application {app}; run scripts/m04/build_apps.sh")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
+    verify_qemu_version()
     records = []
     for stage, mode in STAGES.items():
         build_log = EVIDENCE / f"{stage}.build.log"
@@ -90,7 +92,7 @@ def main() -> int:
         )
         record = {
             "stage": stage, "build_mode": mode, "qemu_command": command,
-            "build_command": ["python3", "kernel/scripts/build.py", "--mode", mode],
+            "build_command": [python_command(), "kernel/scripts/build.py", "--mode", mode],
             "source_sha": SOURCE_SHA, "application_sha256": sha256(app),
             "kernel_sha256": sha256(ARTIFACTS / "kernel.elf"),
             "boot_image_sha256": sha256(ARTIFACTS / "m01-bios.img"),
@@ -108,7 +110,8 @@ def main() -> int:
     evidence = {
         "schema": "protoos-m04-rollback-evidence-v1", "source_sha": SOURCE_SHA,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(), "host": platform.platform(),
-        "qemu_version": subprocess.check_output(["qemu-system-x86_64", "--version"], text=True).splitlines()[0],
+        "qemu_version": get_qemu_version(),
+        "execution_environment": "native Windows / QEMU 11.1 experimental acceptance evidence" if WINDOWS_NATIVE else "Ubuntu / pinned QEMU 8.2.2",
         "result": "PASS", "stages": records,
     }
     output = EVIDENCE / "rollback-results.json"

@@ -1,0 +1,75 @@
+{
+  "source_e12_commit": "260eb57bc4bda9b4940765aa8046675e2ec17ce1",
+  "specimen_sha256": "b8020523561a5ad9706e009a52d61c578f37faafd85ac471962308406292ce27",
+  "emulator": {
+    "name": "DOSBox-X",
+    "version": "2026.10.01",
+    "source_commit": "b6abbd5980a885f5f310a4088c59a8688d1b116c",
+    "executable_sha256": "5534a75e0bcb9c725af0f77ce6dec8db422c22552a3d1cacd68ed06badd02110d",
+    "release_archive_sha256": "3c50915e63aefe35777d65ebb4391a06b4a2c2342e4c75cbee6bbda4c6916e33"
+  },
+  "execution_state": {
+    "cr0": "0x00000011",
+    "cr3": "0x00000000",
+    "paging_enabled": false,
+    "cpl": 0,
+    "cs": "0x0170",
+    "eip": "0x001d7a11",
+    "cs_descriptor_base": "0x00000000",
+    "cs_descriptor_limit": "0xffffffff",
+    "cs_descriptor_dpl": 0,
+    "ds": "0x0178",
+    "ds_descriptor_base": "0x00000000",
+    "ds_descriptor_limit": "0xffffffff",
+    "evidence": "debugger-transcript.jsonl"
+  },
+  "capture_segment": {
+    "selector": "0x0170",
+    "base": "0x00000000",
+    "limit": "0xffffffff",
+    "dpl": 0,
+    "basis": "SELINFO CS reports a flat base-zero descriptor; CR0.PG is clear, so the captured linear address is also the physical address in this emulator state."
+  },
+  "objects": [
+    {
+      "object": 1,
+      "preferred_base": "0x00010000",
+      "linear_base": "0x001b8000",
+      "virtual_size": "0x00044f71",
+      "evidence": "Captured CS:EIP 0170:001d7a11 resolves through CS base 0 to linear 0x1d7a11. Its 32-byte sample occurs exactly once in E12 object 1 at offset 0x1fa11; subtracting yields base 0x1b8000. The runtime entry bytes at base+0x40b48 match the E11/E12 entry specimen."
+    },
+    {
+      "object": 2,
+      "preferred_base": "0x00060000",
+      "linear_base": "0x001fe000",
+      "virtual_size": "0x00000019",
+      "evidence": "E12 record 2285 at object 1 offset 0x136fb contains runtime value 0x1fe019. Subtracting target offset 0x19 gives 0x1fe000. A 25-byte sample at that base matches the reconstructed object except the unique OFFSET16 field. LDT dump also contains selector 0x1cc, base 0x1fe000, limit 0x19, DPL 0."
+    },
+    {
+      "object": 3,
+      "preferred_base": "0x00070000",
+      "linear_base": "0x001ff000",
+      "virtual_size": "0x00085e10",
+      "evidence": "E12 page-split records 738/1133 resolve to object 1 offset 0xbffe; runtime value 0x22519e minus target offset 0x2619e gives base 0x1ff000. A 32-byte initialized data sample at that base matches E12."
+    }
+  ],
+  "address_distinctions": {
+    "linear_equals_physical": "Only for this captured state because CR0.PG=0; no guest paging translation was active.",
+    "preferred_vs_runtime": "All three runtime object bases differ from their LE preferred bases.",
+    "segment_selector_vs_object": "The flat CS selector 0x170 was used for debugger dumps; it is not an LE object selector. Object 2 has a separate LDT descriptor at selector 0x1cc. No selector semantics are inferred for object 3 or the OFFSET16 fixup."
+  },
+  "capture_run_note": "Run1 established the mapping. Independent run3 reproduced the object-1 entry bytes and object-2/object-3 anchors at the same bases; three ordinary OFFSET32 sites were captured in run3.",
+  "additional_capture": {
+    "run": "run3",
+    "timestamp_utc": "2026-11-27T12:57:58.857+00:00",
+    "execution_state": {
+      "cpl": 0,
+      "cs": "0x0170",
+      "eip": "0x001ee9c5",
+      "cr0": "0x00000011",
+      "cr3": "0x00000000",
+      "paging_enabled": false
+    },
+    "corroboration": "The entry sample at 0x1f8b48 and 25/32-byte samples at object 2/3 bases matched run1. Three ordinary OFFSET32 sites were captured in this run."
+  }
+}

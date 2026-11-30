@@ -1,0 +1,15 @@
+COMMAND: cargo run --manifest-path gui/Cargo.toml --example hello
+Hello ProtoOS rendered; button activation dispatched without an application message pump.
+EXIT: 0
+COMMAND: cargo run --manifest-path gui/Cargo.toml --example calculator
+Calculator grid rendered: 16 controls, one application-owned display state.
+EXIT: 0
+COMMAND: cargo run --manifest-path gui/Cargo.toml --example editor
+Text-input reference view rendered; user text stays in app state; file I/O is intentionally absent.
+EXIT: 0
+COMMAND: cargo run --manifest-path gui/Cargo.toml --example canvas
+Custom drawing uses the same bounded software surface.
+EXIT: 0
+COMMAND: cargo run --manifest-path gui/Cargo.toml --example desktop
+rendered 1024x768; full=1 damage=0 idle=0
+EXIT: 0

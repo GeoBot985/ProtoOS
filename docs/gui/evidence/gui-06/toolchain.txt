@@ -1,0 +1,53 @@
+ProtoOS GUI-06 native toolchain provenance
+Tested implementation source SHA: c02f72f8b3496bdf91bcdd94f09c1de08c648db7
+OS: Microsoft Windows 11 Pro 10.0.26300, build 26300, 64-bit x64
+
+Rust compiler: rustc 1.102.0-nightly (f5cedb83a 2026-11-07), toolchain nightly-2026-11-08-x86_64-pc-windows-msvc
+Rust target: x86_64-unknown-none installed (also x86_64-pc-windows-msvc)
+Cargo: 1.102.0-nightly (c07ac2c4d 2026-11-06)
+Rust components: cargo, clippy, llvm-tools-preview, rust-src, rustc, rust-docs, rustfmt; target x86_64-unknown-none installed
+Python: 3.13.17
+QEMU: 11.1.0 (v11.1.0-12130-ge470268ff4), x86_64 executable
+LLVM Clang: 23.1.5
+LLD link: LLD 23.1.5
+LLVM readobj: LLVM 23.1.5
+
+Executable paths and SHA-256:
+C:\Program Files\qemu\qemu-system-x86_64.exe
+  47d57a6072e0bb3bd98f87926eb129eb1736dfe818c67b3b81ef7ce4edd0b3cd
+C:\Users\Geo\AppData\Local\Programs\LLVM\bin\clang.exe
+  b25538bfa8868ca51d99b0a6b90e21c2052bd14f42cc374d47ad2c10038b83e8
+C:\Users\Geo\AppData\Local\Programs\LLVM\bin\lld-link.exe
+  efa3313117ad50954f2545fa00883237b3aff7741a82dd4285f065f46c66d75f
+C:\Users\Geo\AppData\Local\Programs\LLVM\bin\llvm-readobj.exe
+  9e209c0799a99d31d89c4caac6306e09393d948095d6bc5094f3e6d395e4bc65
+C:\Users\Geo\AppData\Local\Programs\LLVM\bin\llvm-size.exe
+  fef8ce2b16f6f2f7223b06b4f65547296d91ce853128d8ee9699994478cf1865
+C:\Users\Geo\.rustup\toolchains\nightly-2026-11-08-x86_64-pc-windows-msvc\bin\rustc.exe
+  4266d242d601dc3a96cd6cb35b2bb2d407edcdf7544146e34803d5bd69e537b5
+C:\Users\Geo\.rustup\toolchains\nightly-2026-11-08-x86_64-pc-windows-msvc\bin\cargo.exe
+  a8050a57544ae602ce1e0e80f3cc93aabaaf65075de94bf3683767d35dd13e00
+C:\Users\Geo\AppData\Local\Programs\Python\Python313\python.exe
+  7c2fc2b303a4ee3cc14cc17b47bc6e8bca98c78792edd123b846a560da44b203
+
+NASM was not found on PATH and was not needed by the GUI image build path. The pinned BIOS bootloader and kernel were built via the Rust artifact-dependency path; no assembly source was introduced by GUI-06. GitHub Actions were not run.
+
+Commands (run from repository root):
+  cargo +nightly-2026-11-08 fmt --manifest-path gui/Cargo.toml -- --check
+  cargo test --manifest-path gui/Cargo.toml --locked
+  cargo check --manifest-path gui/Cargo.toml --locked --no-default-features
+  cargo +nightly-2026-11-08 check --manifest-path gui/Cargo.toml --locked --no-default-features --target x86_64-unknown-none
+  python -m unittest discover -s kernel/scripts -p test_verify_gui_qemu.py -v
+  python -m py_compile kernel/scripts/verify_gui_qemu.py kernel/scripts/test_verify_gui_qemu.py kernel/scripts/probe_gui_resolutions.py
+
+Native QEMU scenario environment:
+  PROTOOS_NATIVE_WINDOWS=1
+  PROTOOS_QEMU=C:\Program Files\qemu\qemu-system-x86_64.exe
+  PROTOOS_LLVM_ROOT=C:\Users\Geo\AppData\Local\Programs\LLVM\bin
+  RUSTUP_TOOLCHAIN=nightly-2026-11-08
+  M01_CACHE_DIR=C:\Users\Geo\Documents\Codex\.cache\protoos-gui06
+  GUI_EVIDENCE_DIR=<external-cache>\evidence-final
+  python kernel/scripts/verify_gui_qemu.py --timeout 90
+
+Native resolution probe:
+  python kernel/scripts/probe_gui_resolutions.py --qemu "C:\Program Files\qemu\qemu-system-x86_64.exe" --image <built-GUI-image> --source-sha c02f72f8b3496bdf91bcdd94f09c1de08c648db7 --out-dir <evidence-dir> --timeout 30

@@ -1,0 +1,4 @@
+COMMAND: py tools/retro/e12_le_relocate.py "$env:LOCALAPPDATA\ProtoOS\e10\game\DOOM.EXE" --output docs/retro/evidence/e12-le-relocation/relocation-summary.json
+EXIT: 0
+STDERR: empty
+STDOUT: redirected to relocation-summary.json

@@ -1,0 +1,51 @@
+{
+  "positive": {
+    "fat16_raw": {
+      "fat_bits": 16,
+      "image": "fat16-raw.img",
+      "image_bytes": 8388608,
+      "image_sha256": "074d7b03aa7b733a56c1a1a8370f5ea67b996c69a3f9e84f7e81dd82a1618485",
+      "big_payload_bytes": 3500000,
+      "big_payload_sha256": "fa95aa69c82666743685f9ff06ecfa3d2c70320c0a37a1b66d89d3a6be8680e3",
+      "nested_payload_sha256": "c091ef3d1667c1efd9d240f9509eb762de88e7b59bd16b08ff082c31c890ed97",
+      "empty_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fragmentation": {
+        "first_cluster": 262,
+        "visited_clusters": 6836,
+        "noncontiguous_transitions": 23
+      }
+    },
+    "fat32_raw": {
+      "fat_bits": 32,
+      "image": "fat32-raw.img",
+      "image_bytes": 67108864,
+      "image_sha256": "c1c59c7471cc1f7bd90cb0826400cf4c436fdff832fa3605a6fce6e64e2b99f6",
+      "big_payload_bytes": 31457280,
+      "big_payload_sha256": "2ac4a9125b422b5c8e8ac45e917184b8ba7609fceab69f949e91db1a9172beaf",
+      "nested_payload_sha256": "c091ef3d1667c1efd9d240f9509eb762de88e7b59bd16b08ff082c31c890ed97",
+      "empty_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fragmentation": {
+        "first_cluster": 102410,
+        "visited_clusters": 61440,
+        "noncontiguous_transitions": 18
+      }
+    },
+    "fat16_mbr_primary_0": {
+      "fat_bits": 16,
+      "image": "mbr-fat16.img",
+      "image_bytes": 9437184,
+      "image_sha256": "de7284ea6b12f88b472e765372069f23df902f3ec32ea97a11110411bbdccb49",
+      "big_payload_bytes": 3500000,
+      "big_payload_sha256": "fa95aa69c82666743685f9ff06ecfa3d2c70320c0a37a1b66d89d3a6be8680e3",
+      "nested_payload_sha256": "c091ef3d1667c1efd9d240f9509eb762de88e7b59bd16b08ff082c31c890ed97",
+      "empty_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fragmentation": {
+        "first_cluster": 262,
+        "visited_clusters": 6836,
+        "noncontiguous_transitions": 23
+      }
+    }
+  },
+  "negative_count": 18,
+  "manifest": "C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI03R-env\\fixtures\\manifest.json"
+}

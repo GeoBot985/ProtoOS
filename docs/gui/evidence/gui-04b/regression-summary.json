@@ -1,0 +1,38 @@
+{
+  "schema": "protoos-gui04b-regression-summary-v1",
+  "tested_source_sha": "7c5d4ff90e185e4d32f99c9b91efd646033bbeb6",
+  "execution_environment": "native Windows 11 x64 / QEMU 11.1.0; experimental, not Ubuntu/QEMU 8.2.2 equivalence",
+  "github_actions": "NOT RUN",
+  "results": {
+    "gui_hosted": {"status": "PASS", "passed": 52, "failed": 0},
+    "gui_no_std_host": {"status": "PASS"},
+    "gui_x86_64_unknown_none": {"status": "PASS", "toolchain": "nightly-2026-11-08"},
+    "gui_native_interactive": {"status": "PASS", "qmp_quit_exit": 0, "timed_out": false, "resolution": "1280x720"},
+    "gui_headless_baseline": {"status": "PASS", "cold_boots": 1, "debug_exit": 33},
+    "m01": {"status": "PASS", "cold_boots": 3, "debug_exit": 33},
+    "m02": {"status": "PASS", "runs": 3},
+    "m03": {"status": "PASS", "runs": 9, "modes": {"standard": 3, "idle": 3, "fault": 3}},
+    "m04": {"status": "PASS", "application_boots": 12, "rollback_injections": 6},
+    "s01_g0": {"status": "PASS", "cold_boots": 3},
+    "s01_fat_and_corruption": {"status": "PASS", "cases": 21, "cold_boots_per_case": 3, "total_cold_boots": 63},
+    "fat_host_tests": {"status": "PASS", "passed": 8, "failed": 0},
+    "fat_x86_64_unknown_none": {"status": "PASS"},
+    "retro_r5": {"status": "PASS", "positive_runs": 3, "bounded_negative_cases": 9},
+    "retro_r6": {"status": "PASS", "g0": true, "input_and_failure_cases": 4},
+    "retro_r7": {"status": "PASS", "interactive_vga_keyboard": true, "unsupported_mode_clean_rejection": true}
+  },
+  "resource_observations": {
+    "interactive_desktop_bytes": 13648,
+    "irq_queue_bytes": 544,
+    "framebuffer_bytes": 2764800,
+    "full_screen_paints": 2,
+    "damage_paints": 617,
+    "idle_compose_calls": 41,
+    "input_events_processed": 313,
+    "input_events_dropped": 0
+  },
+  "limitations": [
+    "Native Windows/QEMU 11.1 experiment only; no equivalence claim for Ubuntu/QEMU 8.2.2.",
+    "No permanent GUI ABI, application process isolation, IPC, executable loading, persistence, or new kernel service is established."
+  ]
+}

@@ -1,9 +1,29 @@
 //! S-01 guest integration for the shared parser. Unsafe code is limited to
 //! reading sectors through the supervisor-only RO/NX ramdisk alias.
+#[cfg(feature = "gui")]
+use core::sync::atomic::{AtomicU64, Ordering};
 use protoos_fat_ro::{BlockRead, Error, FatKind, Selection, Volume};
+#[cfg(feature = "gui")]
+use protoos_gui::file_explorer::{Entry as GuiEntry, PAGE_CAPACITY, Page as GuiPage};
 
 const RAMDISK_BASE: u64 = 0x0000_0200_0000_0000;
 const SECTOR: usize = 512;
+#[cfg(feature = "gui")]
+static GUI_READ_OPERATIONS: AtomicU64 = AtomicU64::new(0);
+#[cfg(feature = "gui")]
+static GUI_READ_BYTES: AtomicU64 = AtomicU64::new(0);
+
+#[cfg(feature = "gui")]
+fn log_gui_read_metrics() {
+    crate::serial::hex(
+        "GUI|FILESYSTEM|READ_OPERATIONS|",
+        GUI_READ_OPERATIONS.load(Ordering::Relaxed),
+    );
+    crate::serial::hex(
+        "GUI|FILESYSTEM|READ_BYTES|",
+        GUI_READ_BYTES.load(Ordering::Relaxed),
+    );
+}
 
 struct RamDisk {
     base: *const u8,
@@ -28,6 +48,11 @@ impl BlockRead for RamDisk {
             .ok_or(Error::Overflow)?;
         if output.len() != byte_count || end > self.byte_len {
             return Err(Error::OutOfRange);
+        }
+        #[cfg(feature = "gui")]
+        {
+            GUI_READ_OPERATIONS.fetch_add(1, Ordering::Relaxed);
+            GUI_READ_BYTES.fetch_add(byte_count as u64, Ordering::Relaxed);
         }
         unsafe {
             core::ptr::copy_nonoverlapping(
@@ -196,6 +221,218 @@ pub fn run(length: u64) -> ! {
     crate::serial::line("S01|FS|READ_ONLY|PASS");
     crate::serial::line("S01|FS|PASS");
     crate::exit_qemu(0x10)
+}
+
+/// GUI-07 combined-boot probe. The optional filesystem is validated and read
+/// through the same S-01 parser before the desktop enters its normal event loop.
+/// This proves transport coexistence and validates a small sample access before
+/// the desktop begins servicing user-originated filesystem requests.
+#[cfg(feature = "gui")]
+pub fn run_gui(length: u64) {
+    if length == 0 {
+        crate::serial::line("GUI|FILESYSTEM|UNAVAILABLE|NO_RAMDISK");
+        return;
+    }
+    if length % SECTOR as u64 != 0 || length > 64 * 1024 * 1024 {
+        crate::serial::line("GUI|FILESYSTEM|FAIL|RAMDISK_BOUNDS");
+        crate::exit_qemu(0x11)
+    }
+    let mut disk = RamDisk {
+        base: RAMDISK_BASE as *const u8,
+        byte_len: length,
+    };
+    let mut volume = match Volume::mount(&mut disk, Selection::Raw) {
+        Ok(volume) => volume,
+        Err(error) => {
+            crate::serial::line("GUI|FILESYSTEM|UNAVAILABLE|MOUNT_REJECTED");
+            crate::serial::line(error.code());
+            return;
+        }
+    };
+    let kind = match volume.geometry().kind {
+        FatKind::Fat16 => "FAT16",
+        FatKind::Fat32 => "FAT32",
+    };
+    crate::serial::line("GUI|FILESYSTEM|MOUNTED");
+    crate::serial::line(kind);
+    let mut scratch = [0u16; 260];
+    let count = match volume.enumerate_directory("", &mut scratch, |name, entry| {
+        crate::serial::text("GUI|FILESYSTEM|ROOT|");
+        for unit in name {
+            if *unit <= 0x7f {
+                let byte = [*unit as u8];
+                crate::serial::text(core::str::from_utf8(&byte).unwrap_or("?"));
+            } else {
+                crate::serial::text("?");
+            }
+        }
+        crate::serial::line(if entry.is_directory { "|DIR" } else { "|FILE" });
+        true
+    }) {
+        Ok(count) => count,
+        Err(error) => {
+            crate::serial::line("GUI|FILESYSTEM|UNAVAILABLE|ROOT_REJECTED");
+            crate::serial::line(error.code());
+            return;
+        }
+    };
+    crate::serial::hex("GUI|FILESYSTEM|ROOT_COUNT|", count as u64);
+    let mut file = match volume.open_file("README.TXT", &mut scratch) {
+        Ok(file) => file,
+        Err(error) => {
+            crate::serial::line("GUI|FILESYSTEM|UNAVAILABLE|SAMPLE_MISSING");
+            crate::serial::line(error.code());
+            return;
+        }
+    };
+    let mut content = [0u8; 128];
+    let read = match file.read(&mut content) {
+        Ok(read) => read,
+        Err(error) => {
+            crate::serial::line("GUI|FILESYSTEM|UNAVAILABLE|SAMPLE_READ_FAILED");
+            crate::serial::line(error.code());
+            return;
+        }
+    };
+    crate::serial::hex("GUI|FILESYSTEM|SAMPLE_BYTES|", read as u64);
+    crate::serial::line("GUI|FILESYSTEM|S01_PARSER|PASS");
+    log_gui_read_metrics();
+}
+
+/// Perform one bounded directory-page read through the S-01 parser.
+#[cfg(feature = "gui")]
+pub fn gui_list(length: u64, path: &[u8], requested_page: u16) -> Result<GuiPage, Error> {
+    let path = core::str::from_utf8(path).map_err(|_| Error::UnsupportedNameEncoding)?;
+    if !path.is_ascii() {
+        return Err(Error::UnsupportedNameEncoding);
+    }
+    let mut disk = checked_gui_disk(length)?;
+    let mut volume = Volume::mount(&mut disk, Selection::Raw)?;
+    let mut scratch = [0u16; 260];
+    let mut page = GuiPage {
+        page: requested_page,
+        ..GuiPage::EMPTY
+    };
+    let start = requested_page as usize * PAGE_CAPACITY;
+    let end = start.checked_add(PAGE_CAPACITY).ok_or(Error::Overflow)?;
+    let mut index = 0usize;
+    volume.enumerate_directory(path, &mut scratch, |name, entry| {
+        if index >= start && index < end {
+            if let Some(converted) = GuiEntry::from_utf16(name, entry.size, entry.is_directory) {
+                let _ = page.push(converted);
+            }
+        }
+        index = index.saturating_add(1);
+        true
+    })?;
+    page.total = u32::try_from(index).map_err(|_| Error::Overflow)?;
+    if start > index {
+        return Err(Error::OutOfRange);
+    }
+    log_gui_read_metrics();
+    Ok(page)
+}
+
+/// Read one bounded UTF-8 chunk from a read-only file. A trailing incomplete
+/// UTF-8 code point is left for the next request by returning its valid prefix.
+#[cfg(feature = "gui")]
+pub fn gui_read_file_chunk(
+    length: u64,
+    path: &[u8],
+    offset: u64,
+    output: &mut [u8],
+) -> Result<(usize, u64), Error> {
+    let path = core::str::from_utf8(path).map_err(|_| Error::UnsupportedNameEncoding)?;
+    if !path.is_ascii() {
+        return Err(Error::UnsupportedNameEncoding);
+    }
+    let mut disk = checked_gui_disk(length)?;
+    let mut volume = Volume::mount(&mut disk, Selection::Raw)?;
+    let mut scratch = [0u16; 260];
+    let mut file = volume.open_file(path, &mut scratch)?;
+    let file_len = file.len();
+    file.seek(offset)?;
+    let read = file.read(output)?;
+    let valid = match core::str::from_utf8(&output[..read]) {
+        Ok(_) => read,
+        Err(error) if error.error_len().is_none() && offset + (read as u64) < file_len => {
+            error.valid_up_to()
+        }
+        Err(_) => return Err(Error::UnsupportedNameEncoding),
+    };
+    log_gui_read_metrics();
+    Ok((valid, file_len))
+}
+
+/// Reconstruct the prior UTF-8-safe chunk boundary with at most four bounded
+/// reads. The search is limited to the suffix lengths an incomplete UTF-8
+/// scalar can leave behind; it retains no document history or filesystem cache.
+#[cfg(feature = "gui")]
+pub fn gui_read_file_chunk_before(
+    length: u64,
+    path: &[u8],
+    end_offset: u64,
+    output: &mut [u8],
+) -> Result<(usize, u64, u64), Error> {
+    let path = core::str::from_utf8(path).map_err(|_| Error::UnsupportedNameEncoding)?;
+    if !path.is_ascii() || output.is_empty() || end_offset == 0 {
+        return Err(Error::OutOfRange);
+    }
+    let mut disk = checked_gui_disk(length)?;
+    let mut volume = Volume::mount(&mut disk, Selection::Raw)?;
+    let mut scratch = [0u16; 260];
+    let mut file = volume.open_file(path, &mut scratch)?;
+    let file_len = file.len();
+    if end_offset > file_len {
+        return Err(Error::OutOfRange);
+    }
+    let earliest = end_offset.saturating_sub(output.len() as u64);
+    let latest = earliest.saturating_add(3).min(end_offset - 1);
+    for candidate in earliest..=latest {
+        file.seek(candidate)?;
+        let remaining = end_offset.checked_sub(candidate).ok_or(Error::OutOfRange)?;
+        let read_len = (remaining.min(output.len() as u64)) as usize;
+        if read_len == 0 {
+            return Err(Error::OutOfRange);
+        }
+        let read = file.read(&mut output[..read_len])?;
+        let valid = match core::str::from_utf8(&output[..read]) {
+            Ok(_) => read,
+            Err(error) if error.error_len().is_none() && candidate + (read as u64) < file_len => {
+                error.valid_up_to()
+            }
+            // The earliest candidate can point at a UTF-8 continuation byte.
+            // Try the next bounded candidate; malformed data after a valid
+            // prefix is a real file error and must not be skipped.
+            Err(error) if error.valid_up_to() == 0 => continue,
+            Err(_) => return Err(Error::UnsupportedNameEncoding),
+        };
+        if valid != 0 && candidate.checked_add(valid as u64) == Some(end_offset) {
+            log_gui_read_metrics();
+            return Ok((valid, file_len, candidate));
+        }
+    }
+    Err(Error::OutOfRange)
+}
+
+#[cfg(feature = "gui")]
+pub fn gui_read_file(length: u64, path: &[u8], output: &mut [u8]) -> Result<usize, Error> {
+    let (read, file_len) = gui_read_file_chunk(length, path, 0, output)?;
+    if file_len > output.len() as u64 {
+        return Err(Error::FileTooLarge);
+    }
+    Ok(read)
+}
+
+#[cfg(feature = "gui")]
+fn checked_gui_disk(length: u64) -> Result<RamDisk, Error> {
+    if length == 0 || length % SECTOR as u64 != 0 || length > 64 * 1024 * 1024 {
+        return Err(Error::OutOfRange);
+    }
+    Ok(RamDisk {
+        base: RAMDISK_BASE as *const u8,
+        byte_len: length,
+    })
 }
 
 fn emit_rejection(error: Error) {

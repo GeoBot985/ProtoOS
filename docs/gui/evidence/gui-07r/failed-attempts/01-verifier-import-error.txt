@@ -1,0 +1,7 @@
+GUI-07R verifier harness invocation 1
+Source HEAD: 36217fc55a6e6b18291e495b3fb920ebf219cbc6
+Command: python kernel/scripts/verify_gui07r_qemu.py
+Result: FAIL before either QEMU scenario launched (exit 1).
+Error: AttributeError: module 'verify_gui07_qemu' has no attribute 'launch_gui'
+Cause: the new verifier imported the higher-level GUI-07 acceptance driver instead of the shared QMP helper module. No guest execution or QEMU command occurred.
+Correction: import verify_gui_qemu as gui. This harness-only correction is committed separately and the two scenarios are rerun against the corrected source.

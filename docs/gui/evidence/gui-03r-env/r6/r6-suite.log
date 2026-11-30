@@ -1,0 +1,11 @@
+COMMAND: python kernel/scripts/verify_r6_qemu.py --suite all --timeout 35 --evidence-dir C:\Users\Geo\AppData\Local\Temp\ProtoOS-GUI03R-env\evidence\r6
+SOURCE_SHA=cb2407319db7efb054351b59f19302af2c480aee
+QEMU=QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)
+NASM=C:\Users\Geo\AppData\Local\ProtoOS\tools\nasm-2.16.01\nasm.exe
+R6 G0 framebuffer/PS2 mapping: PASS
+R6 positive-A: PASS exit=33
+R6 positive-B: PASS exit=33
+R6 unsupported: PASS exit=35
+R6 timeout: PASS exit=35
+R6 suite: PASS (4 graphical input/failure cases)
+EXIT_CODE=0

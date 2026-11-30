@@ -1,0 +1,8 @@
+[package]
+name = "gui04b-size-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+protoos-gui = { path = "../../../../../gui" }

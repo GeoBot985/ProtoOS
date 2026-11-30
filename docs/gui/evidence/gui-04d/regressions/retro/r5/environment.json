@@ -1,0 +1,21 @@
+{
+  "python": "3.13.17 (tags/v3.13.17:64e080d, Oct 21 2026, 14:08:53) [MSC v.1944 64 bit (AMD64)]",
+  "python_executable": "C:\\Users\\Geo\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+  "nasm": "NASM version 2.16.01 compiled on Dec 21 2022",
+  "nasm_path": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\tools\\nasm-2.16.01\\nasm.exe",
+  "qemu": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "qemu_path": "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+  "rustup_toolchain": "nightly-2026-11-08",
+  "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "clang": "clang version 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)",
+  "clang_path": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\clang.EXE",
+  "lld": "LLD 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117) (compatible with GNU linkers)",
+  "lld_path": "C:\\Users\\Geo\\AppData\\Local\\Programs\\LLVM\\bin\\ld.lld.EXE",
+  "host": "Microsoft Windows [Version 10.0.26300.9711]",
+  "clang_sha256": "b25538bfa8868ca51d99b0a6b90e21c2052bd14f42cc374d47ad2c10038b83e8",
+  "lld_sha256": "efa3313117ad50954f2545fa00883237b3aff7741a82dd4285f065f46c66d75f",
+  "nasm_sha256": "edd81d22451246758450f1d5bd7f4c64937ed6cee06f3c2bbbba82401b32c6d4",
+  "qemu_sha256": "47d57a6072e0bb3bd98f87926eb129eb1736dfe818c67b3b81ef7ce4edd0b3cd"
+}

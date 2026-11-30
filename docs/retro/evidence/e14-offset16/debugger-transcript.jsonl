@@ -1,0 +1,10 @@
+{"timestamp_utc":"2026-11-27T13:40:00.259+00:00","request":"EXEC BPLM 1FE010","response":["BEGIN 3 OK","DEBUG: Set linear memory breakpoint at 001FE010"]}
+{"timestamp_utc":"2026-11-27T13:41:35.793+00:00","request":"EXEC BPLIST","response":["BEGIN 12 OK","Breakpoint list:","-------------------------------------------------------------------------","00. BPLM 001FE010 (E0)"]}
+{"timestamp_utc":"2026-11-27T13:41:35.740+00:00","request":"EXEC CPU","response":["BEGIN 11 OK","cr0:00000011 cr2:00000000 cr3:00000000  cpl=0","eflags:00000206 [vm=0 iopl=0 nt=0]","GDT base=00170010 limit=00003FFF","IDT base=00007650 limit=000007FF","TR selector=0000, base=00000015 limit=00000000*1","LDT selector=0068, base=00170010 limit=00003FFF*1"]}
+{"timestamp_utc":"2026-11-27T13:41:47.817+00:00","request":"EXEC EV CS EIP AX BX CX DX SI DI DS ES SS","response":["BEGIN 14 OK","EV of 'CS EIP AX BX CX DX SI DI DS ES SS' is:","88 601b e0 10 e000 1d0 0 1fac a0 1d0 b8"]}
+{"timestamp_utc":"2026-11-27T13:41:47.869+00:00","request":"EXEC SELINFO CS","response":["BEGIN 15 OK","SelectorInfo CS:","CS: b:0017A660 type:1A parbg","    l:0000B6EF dpl : 0 10000"]}
+{"timestamp_utc":"2026-11-27T13:43:24.830+00:00","request":"EXEC SELINFO DS","response":["BEGIN 20 OK","SelectorInfo DS:","DS: b:00186330 type:12 parbg","    l:00007CFF dpl : 0 10000"]}
+{"timestamp_utc":"2026-11-27T13:43:24.881+00:00","request":"EXEC SELINFO ES","response":["BEGIN 21 OK","SelectorInfo ES:","ES: b:001FE000 type:12 parbg","    l:00001000 dpl : 0 10000"]}
+{"timestamp_utc":"2026-11-27T13:41:59.229+00:00","request":"EXEC MEMDUMPBIN 0170:001FE000 25 <local-output>","response":["BEGIN 17 OK","DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T13:41:59.280+00:00","request":"EXEC MEMDUMPBIN 0088:00006000 80 <local-output>","response":["BEGIN 18 OK","DEBUG: Memory dump binary success."]}
+{"timestamp_utc":"2026-11-27T13:41:48.125+00:00","request":"EXEC LDT (filtered selector 01CC)","response":["01CC: b:001FE000 type: 1B parbg","      l:00000019 dpl : 0  10000"]}

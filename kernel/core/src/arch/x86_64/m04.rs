@@ -425,6 +425,13 @@ unsafe fn read_target_payload() -> Result<usize, Failure> {
     Ok(target.size)
 }
 
+/// R3 reuses the bounded named fw_cfg transport while keeping PE validation
+/// and mapping independent from the ELF64 loader.
+pub unsafe fn read_r3_payload() -> Result<&'static [u8], Failure> {
+    let size = unsafe { read_target_payload()? };
+    Ok(unsafe { &PAYLOAD[..size] })
+}
+
 unsafe fn read_item(selector: u16, output: &mut [u8]) {
     unsafe {
         select(selector);

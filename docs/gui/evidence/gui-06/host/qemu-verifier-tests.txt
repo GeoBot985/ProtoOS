@@ -1,0 +1,14 @@
+test_decodes_bounds_after_matching_open_marker (test_verify_gui_qemu.ApplicationBoundsEvidenceTests.test_decodes_bounds_after_matching_open_marker) ... ok
+test_rejects_bounds_marker_unrelated_to_an_open_event (test_verify_gui_qemu.ApplicationBoundsEvidenceTests.test_rejects_bounds_marker_unrelated_to_an_open_event) ... ok
+test_rejects_open_event_without_following_bounds (test_verify_gui_qemu.ApplicationBoundsEvidenceTests.test_rejects_open_event_without_following_bounds) ... ok
+test_complete_marker_line_is_ready (test_verify_gui_qemu.SerialMarkerReadinessTests.test_complete_marker_line_is_ready) ... ok
+test_marker_before_requested_offset_is_ignored (test_verify_gui_qemu.SerialMarkerReadinessTests.test_marker_before_requested_offset_is_ignored) ... ok
+test_marker_count_ignores_partial_lines (test_verify_gui_qemu.SerialMarkerReadinessTests.test_marker_count_ignores_partial_lines) ... ok
+test_mouse_button_supports_primary_and_secondary_buttons (test_verify_gui_qemu.SerialMarkerReadinessTests.test_mouse_button_supports_primary_and_secondary_buttons) ... ok
+test_partial_marker_prefix_is_not_ready (test_verify_gui_qemu.SerialMarkerReadinessTests.test_partial_marker_prefix_is_not_ready) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.001s
+
+OK
+EXIT_CODE=0

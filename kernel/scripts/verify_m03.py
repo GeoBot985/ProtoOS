@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
+from protoos_native_toolchain import WINDOWS_NATIVE, verify_qemu_version
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -79,11 +80,21 @@ def marker(text: str, value: str) -> int:
     return positions[0]
 
 
-def first_marker(text: str, value: str) -> int:
-    match = re.search(rf"^{re.escape(value)}\r?$", text, re.MULTILINE)
-    if match is None:
-        raise ValueError(f"marker missing: {value}")
-    return match.start()
+def marker_positions(text: str, value: str) -> list[int]:
+    return [m.start() for m in re.finditer(rf"^{re.escape(value)}\r?$", text, re.MULTILINE)]
+
+
+def has_marker_between(text: str, value: str, start: int, end: int) -> bool:
+    return any(start < position < end for position in marker_positions(text, value))
+
+
+def event_task_marker(text: str, name: str, expected_task: int) -> int:
+    matches = list(re.finditer(rf"^M03\|EVENT\|{re.escape(name)}\|([0-9a-f]{{16}})\r?$", text, re.MULTILINE))
+    if len(matches) != 1:
+        raise ValueError(f"event marker must occur exactly once: {name} (found {len(matches)})")
+    if int(matches[0].group(1), 16) != expected_task:
+        raise ValueError(f"wrong event task identity: {name}")
+    return matches[0].start()
 
 
 def validate(serial: str, mode: str, exit_code: int | None, timed_out: bool,
@@ -172,12 +183,26 @@ def validate(serial: str, mode: str, exit_code: int | None, timed_out: bool,
             if serial.count(value) < 1:
                 reasons.append(f"missing:{value}")
         try:
-            order = [first_marker(serial, value) for value in (
-                "M03|TASK|A|START", "M03|PREEMPT|A_TO_B", "M03|TASK|B|START",
-                "M03|PREEMPT|B_TO_A", "M03|CPU|B|NONCOOP_DONE",
-                "M03|CPU|A|NONCOOP_DONE", "M03|EVENT|BLOCKED_ZERO_SERVICE|PASS",
-                "M03|TASK|B|FINISH|PASS", "M03|TASK|A|FINISH|PASS",
-            )]
+            a_start = marker(serial, "M03|TASK|A|START")
+            b_start = marker(serial, "M03|TASK|B|START")
+            b_done = marker(serial, "M03|CPU|B|NONCOOP_DONE")
+            a_done = marker(serial, "M03|CPU|A|NONCOOP_DONE")
+            blocked_zero = marker(serial, "M03|EVENT|BLOCKED_ZERO_SERVICE|PASS")
+            b_finish = marker(serial, "M03|TASK|B|FINISH|PASS")
+            a_finish = marker(serial, "M03|TASK|A|FINISH|PASS")
+            # IRQ0 may preempt the first CPL3 task before its first test-trap
+            # emits TASK|A|START. That marker means the guest reached its test
+            # trap, not that CPL3 execution began. Require each task to be
+            # preempted after its own start and before completion instead of
+            # ordering the first preemption against these later debug markers.
+            if not has_marker_between(serial, "M03|PREEMPT|A_TO_B", a_start, a_done):
+                reasons.append("task-a-not-preempted-after-start")
+            if not has_marker_between(serial, "M03|PREEMPT|B_TO_A", b_start, b_done):
+                reasons.append("task-b-not-preempted-after-start")
+            block_task = event_task_marker(serial, "BLOCK_TASK", 1)
+            wake_task = event_task_marker(serial, "WAKE_TASK", 1)
+            signal_generation = marker(serial, "M03|EVENT|SIGNAL_GENERATION|0000000000000001")
+            order = [b_done, block_task, a_done, signal_generation, blocked_zero, wake_task, b_finish, a_finish]
             if order != sorted(order):
                 reasons.append("noncooperative-or-event-order")
             if serial.count("M03|PREEMPT|A_TO_B") < 1 or serial.count("M03|PREEMPT|B_TO_A") < 1:
@@ -264,12 +289,59 @@ def negative_controls(serial: str, mode: str, image_sha: str) -> list[dict]:
         if result["pass"]:
             raise RuntimeError("missing timer EOI marker was accepted")
         controls.append({"case": "missing-timer-eoi", "rejected": True, "reasons": result["reasons"]})
-        candidate = serial.replace("M03|PREEMPT|A_TO_B", "M03|PREEMPT|MISSING", 1)
-        result = validate(candidate, mode, SUCCESS_EXIT, False, SOURCE_SHA, image_sha, image_sha)
-        if result["pass"]:
-            raise RuntimeError("cooperative-only evidence was accepted")
-        controls.append({"case": "missing-noncooperative-preemption", "rejected": True, "reasons": result["reasons"]})
+        def replace_after_start(value: str, start: str, target: str) -> str:
+            lines = value.splitlines(keepends=True)
+            started = False
+            for index, line in enumerate(lines):
+                if line.rstrip("\r\n") == start:
+                    started = True
+                elif started and line.rstrip("\r\n") == target:
+                    lines[index] = line.replace(target, "M03|PREEMPT|MISSING")
+            return "".join(lines)
+
+        mutations = [
+            ("missing-post-start-a-preemption", replace_after_start(
+                serial, "M03|TASK|A|START", "M03|PREEMPT|A_TO_B")),
+            ("missing-post-start-b-preemption", replace_after_start(
+                serial, "M03|TASK|B|START", "M03|PREEMPT|B_TO_A")),
+            ("unfair-runnable-wait", re.sub(r"^M03\|SCHED\|MAX_WAIT_A\|[0-9a-f]{16}$",
+                                               "M03|SCHED|MAX_WAIT_A|0000000000000002", serial, count=1,
+                                               flags=re.MULTILINE)),
+            ("missing-zero-blocked-service", serial.replace(
+                "M03|EVENT|BLOCKED_ZERO_SERVICE|PASS", "M03|EVENT|BLOCKED_ZERO_SERVICE|MISSING", 1)),
+            ("missing-event-block", re.sub(r"^M03\|EVENT\|BLOCK_TASK\|[0-9a-f]{16}\r?\n?", "", serial,
+                                            count=1, flags=re.MULTILINE)),
+            ("missing-event-wakeup", re.sub(r"^M03\|EVENT\|WAKE_TASK\|[0-9a-f]{16}\r?\n?", "", serial,
+                                             count=1, flags=re.MULTILINE)),
+            ("missing-task-termination", serial.replace("M03|TASK|B|FINISH|PASS", "M03|TASK|B|FINISH|MISSING", 1)),
+        ]
+        for name, candidate in mutations:
+            result = validate(candidate, mode, SUCCESS_EXIT, False, SOURCE_SHA, image_sha, image_sha)
+            if result["pass"]:
+                raise RuntimeError(f"negative control was accepted: {name}")
+            controls.append({"case": name, "rejected": True, "reasons": result["reasons"]})
     return controls
+
+
+def write_evidence(output: Path, result: str, records: list[dict], qemu_version: str,
+                   runs_per_mode: int, timeout_seconds: float) -> None:
+    document = {
+        "schema": "protoos-m03-qemu-evidence-v1",
+        "source_sha": SOURCE_SHA,
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "environment": platform.platform(),
+        "rustc": subprocess.check_output(["rustc", "--version", "--verbose"], text=True),
+        "cargo": subprocess.check_output(["cargo", "--version"], text=True).strip(),
+        "qemu_version": qemu_version,
+        "execution_environment": "native Windows / QEMU 11.1 experimental acceptance evidence" if WINDOWS_NATIVE else "Ubuntu / pinned QEMU 8.2.2",
+        "guest": {"machine": "pc-i440fx-8.2", "cpu": "qemu64", "acceleration": "tcg,thread=single",
+                  "cpus": 1, "memory": "256M", "timeout_seconds": timeout_seconds},
+        "runs_per_mode": runs_per_mode,
+        "result": result,
+        "complete": result == "PASS",
+        "runs": records,
+    }
+    output.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def main() -> None:
@@ -288,10 +360,9 @@ def main() -> None:
         raise SystemExit(f"source SHA mismatch: git HEAD={actual_head}, configured={SOURCE_SHA}")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    qemu_version = subprocess.check_output(["qemu-system-x86_64", "--version"], text=True).splitlines()[0]
-    if not qemu_version.startswith("QEMU emulator version 8.2.2"):
-        raise SystemExit(f"expected QEMU 8.2.2, found {qemu_version}")
+    qemu_version = verify_qemu_version()
     records = []
+    output = EVIDENCE / "m03-qemu-evidence.json"
     for mode in MODES:
         build_log = EVIDENCE / f"{mode}-build.log"
         env = os.environ.copy()
@@ -335,9 +406,7 @@ def main() -> None:
             stderr_path.write_bytes(stderr)
             serial = serial_path.read_text(errors="replace") if serial_path.exists() else ""
             result = validate(serial, mode, exit_code, timed_out, SOURCE_SHA, image_sha, sha256(image))
-            if not result["pass"]:
-                raise RuntimeError(f"{stem} failed: {json.dumps(result, sort_keys=True)}")
-            controls = negative_controls(serial, mode, image_sha) if index == 1 else []
+            controls = negative_controls(serial, mode, image_sha) if index == 1 and result["pass"] else []
             records.append({"run": stem, "mode": mode, "source_sha": SOURCE_SHA,
                             "image_sha256": image_sha, "image_bytes": image.stat().st_size,
                             "qemu_version": qemu_version, "command": command, "exit_code": exit_code,
@@ -347,17 +416,12 @@ def main() -> None:
                             "stderr_file": stderr_path.name, "stderr_sha256": sha256(stderr_path),
                             "elapsed_ns": time.perf_counter_ns() - started,
                             "validation": result, "negative_controls": controls})
+            write_evidence(output, "FAIL" if not result["pass"] else "IN_PROGRESS", records,
+                           qemu_version, args.runs_per_mode, args.timeout)
+            if not result["pass"]:
+                raise RuntimeError(f"{stem} failed: {json.dumps(result, sort_keys=True)}")
             print(f"PASS {stem} image={image_sha} elapsed_ns={records[-1]['elapsed_ns']}", flush=True)
-    result_doc = {"schema": "protoos-m03-qemu-evidence-v1", "source_sha": SOURCE_SHA,
-                  "timestamp_utc": datetime.now(timezone.utc).isoformat(), "environment": platform.platform(),
-                  "rustc": subprocess.check_output(["rustc", "--version", "--verbose"], text=True),
-                  "cargo": subprocess.check_output(["cargo", "--version"], text=True).strip(),
-                  "qemu_version": qemu_version,
-                  "guest": {"machine": "pc-i440fx-8.2", "cpu": "qemu64", "acceleration": "tcg,thread=single",
-                            "cpus": 1, "memory": "256M", "timeout_seconds": args.timeout},
-                  "runs_per_mode": args.runs_per_mode, "result": "PASS", "runs": records}
-    output = EVIDENCE / "m03-qemu-evidence.json"
-    output.write_text(json.dumps(result_doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    write_evidence(output, "PASS", records, qemu_version, args.runs_per_mode, args.timeout)
     print(f"PASS all 9 native M-03 boots; evidence={output}")
 
 

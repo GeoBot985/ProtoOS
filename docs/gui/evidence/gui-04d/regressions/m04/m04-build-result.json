@@ -1,0 +1,15 @@
+{
+  "artifact": "C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\m04\\kernel-build\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "dcc983d13fc7aff62dd20f66fdabc66579e3b58c78dfcc540dc9e6f8ee875c7e",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\Temp\\ProtoOS-GUI04D-regressions\\m04\\kernel-build\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "1b7262735462c0ee227aad7f8e219114a9d7219c4cb135c8dbe7d96c4d2a4e5d",
+  "mode": "m04-fail-registration",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-m04-build-v1",
+  "source_sha": "f7bdc9a52ff95f1fa4a6567f45169a722651ea44",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-11-28T21:45:23.720474+00:00"
+}
