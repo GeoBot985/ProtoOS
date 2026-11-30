@@ -61,6 +61,18 @@ def wait_marker(path: Path, text: str, proc: subprocess.Popen, timeout: float = 
     raise TimeoutError(f"timed out waiting for {text!r}")
 
 
+def wait_marker_count(path: Path, marker_text: str, count: int, proc: subprocess.Popen) -> str:
+    deadline = time.monotonic() + TIMEOUT
+    while time.monotonic() < deadline:
+        current = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+        if current.count(marker_text) >= count:
+            return current
+        if proc.poll() is not None:
+            raise RuntimeError(f"QEMU exited before {count} occurrences of {marker_text!r}")
+        time.sleep(0.05)
+    raise TimeoutError(f"timed out waiting for {count} occurrences of {marker_text!r}")
+
+
 def click(sock: socket.socket, buffer: bytes, origin: tuple[int, int], target: tuple[int, int], request: int) -> bytes:
     return gui.qmp_click_at(sock, buffer, origin, target, request)
 
@@ -183,10 +195,17 @@ def main() -> None:
                                                 "vga_fnv1a64": f"{initial_hash:016x}"}
 
         # An unfocused key is ignored; only the following focused keys count.
+        gui.wait_serial(serial, "GUI|WINDOW|FOCUSED|0000000000000101", proc, TIMEOUT)
+        key_marker = "GUI|INPUT|KEY_EVENT|HANDLED|PASS"
+        prior_keys = serial.read_text(encoding="utf-8", errors="replace").count(key_marker)
         buffer = send_key(sock, buffer, "d", 80)
+        text = wait_marker_count(serial, key_marker, prior_keys + 2, proc)
+        if marker(text, "GUI|DOS10|ACCEPTED_INPUT|") != 0:
+            raise RuntimeError("an unfocused key reached the DOS VGA input queue")
         title = (bounds[0] + 80, bounds[1] + 12)
         buffer = click(sock, buffer, pointer, title, 90)
         pointer = title
+        gui.wait_serial(serial, "GUI|WINDOW|FOCUSED|0000000000000100", proc, TIMEOUT)
         request = 100
         for key in ("d", "d", "d", "d", "s", "s"):
             buffer = send_key(sock, buffer, key, request)
@@ -204,7 +223,21 @@ def main() -> None:
         interactions["moved_guest_square"] = {"guest_xy": [156, 94], "screen_bbox": moved_red,
                                                "vga_fnv1a64": f"{moved_hash:016x}"}
 
-        buffer = send_key(sock, buffer, "esc", request + 3)
+        minimize = (bounds[0] + bounds[2] - 59, bounds[1] + 13)
+        buffer = click(sock, buffer, pointer, minimize, request + 2)
+        pointer = minimize
+        wait_marker(serial, "GUI|WINDOW|MINIMIZED|0000000000000100", proc)
+        buffer = click(sock, buffer, pointer, (400, SCREEN[1] - 20), request + 12)
+        pointer = (400, SCREEN[1] - 20)
+        wait_marker(serial, "GUI|WINDOW|RESTORED|0000000000000100", proc)
+        time.sleep(0.1)
+        buffer, screenshots["restored"], pixels = screenshot(sock, buffer, "gui-10-03-restored", request + 22)
+        restored_red = red_bounds(pixels, bounds)
+        if restored_red != moved_red:
+            raise RuntimeError(f"VGA frame changed across minimize/restore: {moved_red} -> {restored_red}")
+        interactions["minimize_restore_preserves_frame"] = True
+
+        buffer = send_key(sock, buffer, "esc", request + 32)
         text = wait_marker(serial, "GUI|DOS10|STATUS|COMPLETED", proc)
         if marker(text, "GUI|DOS10|VIDEO_MODE|") != 3 or marker(text, "GUI|DOS10|AH08_CALLS|") != 7:
             raise RuntimeError("R7 did not restore Mode 03h after seven AH=08h input calls")
@@ -214,11 +247,15 @@ def main() -> None:
 
         # Reopening then closing while waiting verifies fresh state and cancellation.
         offset = gui.serial_offset(serial)
+        prior_presented = serial.read_text(encoding="utf-8", errors="replace").count(
+            f"GUI|DOS10|FRAME_PRESENTED|{initial_hash:016x}"
+        )
         buffer, pointer = menu_click(sock, buffer, pointer, VGA_MENU_ROW, request + 10)
         text = gui.wait_serial_after(serial, "GUI|DOS10|WINDOW|", offset, proc, TIMEOUT)
         window = marker(text, "GUI|DOS10|WINDOW|")
         if window != 0x102:
             raise RuntimeError("VGA relaunch did not allocate the next managed window")
+        wait_marker_count(serial, f"GUI|DOS10|FRAME_PRESENTED|{initial_hash:016x}", prior_presented + 1, proc)
         wait_marker(serial, "GUI|DOS10|STATUS|WAITING", proc)
         bounds2 = gui.app_bounds_from_serial(text, window)
         close = (bounds2[0] + bounds2[2] - 15, bounds2[1] + 13)
