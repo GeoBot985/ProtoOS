@@ -1,9 +1,13 @@
 # ProtoOS GUI-08 — Implementation Report
 
-**Verdict:** PASS — all GUI-08 gates G0–G7 completed  
-**Implementation branch:** `codex/gui-08-windowed-dos` (not merged)  
-**Starting baseline:** `1b46396a4480fc28932dcbd2f3bf0abd9e53b8f1`  
-**Tested implementation source SHA:** `8f69b3d8ae88e93c834cc2825e69a3b728e84b87`  
+**Verdict:** PASS — all GUI-08 gates G0–G7 completed
+
+**Implementation branch:** `codex/gui-08-windowed-dos` (not merged)
+
+**Starting baseline:** `1b46396a4480fc28932dcbd2f3bf0abd9e53b8f1`
+
+**Tested implementation source SHA:** `8f69b3d8ae88e93c834cc2825e69a3b728e84b87`
+
 **Specification-first commit:** `27d834743d52c9cd37ed485da485d3fa5d4b5fff`
 
 ## What changed
