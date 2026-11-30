@@ -1,0 +1,263 @@
+{
+  "archive_sha256": "fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c",
+  "executables": [
+    {
+      "archive_path": "_p_.exe",
+      "inspection": {
+        "execution_performed": false,
+        "extended_header": {
+          "cpu_type": 2,
+          "entry_object": 1,
+          "entry_offset": 213668,
+          "file_offset": 10832,
+          "flags": 512,
+          "format": "LE",
+          "format_level": 0,
+          "metadata_validation": "fixed header and declared object/page-map extents are in file",
+          "object_count": 2,
+          "object_table_file_offset": 11028,
+          "os_type": 1,
+          "outside_declared_mz_image": true,
+          "page_count": 88,
+          "page_map_entry_size": 4,
+          "page_map_file_offset": 11076,
+          "page_size": 4096,
+          "stack_object": 2,
+          "stack_offset": 177152
+        },
+        "file": {
+          "configured_max_size": 134217728,
+          "name": "_p_.exe",
+          "sha256": "a7d15ebd9d2c5e970b7386a08feebdc80d76900286a4a880b80050543dbeded6",
+          "size": 487871
+        },
+        "heuristics": [
+          "bytes follow the declared MZ image; these may be overlay/trailing data"
+        ],
+        "mz": {
+          "actual_file_size_bytes": 487871,
+          "checksum": 0,
+          "declared_file_size_bytes": 10830,
+          "dos_stub_file_range": [
+            96,
+            10830
+          ],
+          "dos_stub_present": true,
+          "header_size_bytes": 96,
+          "initial_cs_ip": {
+            "cs": 0,
+            "ip": 782
+          },
+          "initial_ss_sp": {
+            "sp": 2048,
+            "ss": 677
+          },
+          "load_image_file_range": [
+            96,
+            10830
+          ],
+          "maximum_allocation_paragraphs": 65535,
+          "minimum_allocation_paragraphs": 135,
+          "overlay_number": 0,
+          "relocation_count": 6,
+          "relocation_table_file_range": [
+            64,
+            88
+          ],
+          "trailing_bytes_after_declared_image": 477041
+        },
+        "schema": "protoos-dos-executable-inspection-v1",
+        "signatures": [
+          {
+            "kind": "DOS/4G string",
+            "meaning": "byte-string match only; not proof of dependency",
+            "offset": 487197
+          }
+        ],
+        "structural_identification": {
+          "chained_format": "LE",
+          "chained_format_confidence": "confirmed signature at MZ e_lfanew",
+          "confidence": "confirmed",
+          "format": "DOS MZ"
+        },
+        "unsupported_or_ambiguous": []
+      },
+      "inspector_exit_code": 0,
+      "sha256": "a7d15ebd9d2c5e970b7386a08feebdc80d76900286a4a880b80050543dbeded6",
+      "size_bytes": 487871
+    },
+    {
+      "archive_path": "dos4gw.exe",
+      "inspection": {
+        "execution_performed": false,
+        "file": {
+          "configured_max_size": 134217728,
+          "name": "dos4gw.exe",
+          "sha256": "dd9f4f342533f99570475b62e53231a468de2e3d83e4fc31e80c27d3a7d6b49c",
+          "size": 265420
+        },
+        "heuristics": [
+          "bytes follow the declared MZ image; these may be overlay/trailing data"
+        ],
+        "mz": {
+          "actual_file_size_bytes": 265420,
+          "checksum": 63437,
+          "declared_file_size_bytes": 62580,
+          "header_size_bytes": 512,
+          "initial_cs_ip": {
+            "cs": 445,
+            "ip": 9090
+          },
+          "initial_ss_sp": {
+            "sp": 832,
+            "ss": 289
+          },
+          "load_image_file_range": [
+            512,
+            62580
+          ],
+          "maximum_allocation_paragraphs": 65535,
+          "minimum_allocation_paragraphs": 1,
+          "overlay_number": 0,
+          "relocation_count": 78,
+          "relocation_table_file_range": [
+            30,
+            342
+          ],
+          "trailing_bytes_after_declared_image": 202840
+        },
+        "schema": "protoos-dos-executable-inspection-v1",
+        "signatures": [
+          {
+            "kind": "DOS4GW string",
+            "meaning": "byte-string match only; not proof of dependency",
+            "offset": 206212
+          },
+          {
+            "kind": "DOS/4G string",
+            "meaning": "byte-string match only; not proof of dependency",
+            "offset": 604
+          }
+        ],
+        "structural_identification": {
+          "confidence": "confirmed",
+          "format": "DOS MZ"
+        },
+        "unsupported_or_ambiguous": [
+          {
+            "kind": "MZ extended-header pointer candidate",
+            "offset": 162791424,
+            "reason": "candidate is outside the actual file; ignored as an unconfirmed reserved-field value"
+          }
+        ]
+      },
+      "inspector_exit_code": 0,
+      "sha256": "dd9f4f342533f99570475b62e53231a468de2e3d83e4fc31e80c27d3a7d6b49c",
+      "size_bytes": 265420
+    },
+    {
+      "archive_path": "install.exe",
+      "inspection": {
+        "execution_performed": false,
+        "file": {
+          "configured_max_size": 134217728,
+          "name": "install.exe",
+          "sha256": "e71d800c801bb1ff5e992fa917a9604e6007f0745d9b60e93ad95573b276b33b",
+          "size": 77546
+        },
+        "heuristics": [],
+        "mz": {
+          "actual_file_size_bytes": 77546,
+          "checksum": 0,
+          "declared_file_size_bytes": 77546,
+          "header_size_bytes": 512,
+          "initial_cs_ip": {
+            "cs": 4773,
+            "ip": 16
+          },
+          "initial_ss_sp": {
+            "sp": 128,
+            "ss": 5332
+          },
+          "load_image_file_range": [
+            512,
+            77546
+          ],
+          "maximum_allocation_paragraphs": 65535,
+          "minimum_allocation_paragraphs": 989,
+          "overlay_number": 0,
+          "relocation_count": 0,
+          "relocation_table_file_range": [
+            30,
+            30
+          ],
+          "trailing_bytes_after_declared_image": 0
+        },
+        "schema": "protoos-dos-executable-inspection-v1",
+        "signatures": [],
+        "structural_identification": {
+          "confidence": "confirmed",
+          "format": "DOS MZ"
+        },
+        "unsupported_or_ambiguous": []
+      },
+      "inspector_exit_code": 0,
+      "sha256": "e71d800c801bb1ff5e992fa917a9604e6007f0745d9b60e93ad95573b276b33b",
+      "size_bytes": 77546
+    },
+    {
+      "archive_path": "PSYCHOTR.EXE",
+      "inspection": {
+        "execution_performed": false,
+        "file": {
+          "configured_max_size": 134217728,
+          "name": "PSYCHOTR.EXE",
+          "sha256": "4d48d2697e7988a4967ffc6f25c4b34d384ed74c41bed5e0e1c0b70be4f6397c",
+          "size": 2192
+        },
+        "heuristics": [],
+        "mz": {
+          "actual_file_size_bytes": 2192,
+          "checksum": 0,
+          "declared_file_size_bytes": 2192,
+          "header_size_bytes": 32,
+          "initial_cs_ip": {
+            "cs": 0,
+            "ip": 0
+          },
+          "initial_ss_sp": {
+            "sp": 768,
+            "ss": 168
+          },
+          "load_image_file_range": [
+            32,
+            2192
+          ],
+          "maximum_allocation_paragraphs": 58,
+          "minimum_allocation_paragraphs": 58,
+          "overlay_number": 0,
+          "relocation_count": 0,
+          "relocation_table_file_range": [
+            0,
+            0
+          ],
+          "trailing_bytes_after_declared_image": 0
+        },
+        "schema": "protoos-dos-executable-inspection-v1",
+        "signatures": [],
+        "structural_identification": {
+          "confidence": "confirmed",
+          "format": "DOS MZ"
+        },
+        "unsupported_or_ambiguous": []
+      },
+      "inspector_exit_code": 0,
+      "sha256": "4d48d2697e7988a4967ffc6f25c4b34d384ed74c41bed5e0e1c0b70be4f6397c",
+      "size_bytes": 2192
+    }
+  ],
+  "execution_performed": false,
+  "inspection_method": "Corrected inspector CLI; files extracted to external temporary storage; no executable launched",
+  "schema": "protoos-gui12r-executable-inspections-v1",
+  "source_sha": "d33812b7c5ddc346c6ec9393360af072bad3a7f0"
+}

@@ -1,0 +1,332 @@
+{
+  "archive_sha256": "fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c",
+  "batch_commands": {
+    "help.bat": [
+      "install cfg\\f_help.cfg",
+      "ECHO Tapez PSYCHO (Enter) pour jouer!",
+      "ECHO Tapez HELP (Enter) pour voir Aide",
+      "ECHO Tapez SOUND (Enter) pour relancer config. son"
+    ],
+    "next.bat": [
+      "C:\\install CFG\\f_end.cfg"
+    ],
+    "psycho.bat": [
+      "SET BLASTER=A220 I5 D1",
+      "_P_.EXE"
+    ],
+    "sound.bat": [
+      "install cfg\\f_sound.cfg",
+      "ECHO Tapez PSYCHO (Enter) pour jouer!",
+      "ECHO Tapez HELP (Enter) pour voir Aide",
+      "ECHO Tapez SOUND (Enter) pour relancer config. son"
+    ]
+  },
+  "findings": [
+    {
+      "finding": "help.bat displays \u201cTapez PSYCHO (Enter) pour jouer\u201d; user-facing launch command is PSYCHO",
+      "from": "help.bat",
+      "id": "L1",
+      "status": "confirmed from batch text",
+      "to": "psycho.bat via user prompt"
+    },
+    {
+      "finding": "sets BLASTER=A220 I5 D1 and invokes _P_.EXE",
+      "from": "psycho.bat",
+      "id": "L2",
+      "status": "confirmed from batch text",
+      "to": "_P_.EXE"
+    },
+    {
+      "finding": "MZ pointer at 0x3c resolves to LE signature at file offset 0x2a50; LE CPU type 2, 88 pages, two objects, 4096-byte pages",
+      "from": "_P_.EXE",
+      "id": "L3",
+      "status": "confirmed structurally",
+      "to": "LE image"
+    },
+    {
+      "finding": "DOS/4G string occurs at file offset 487197; archive also contains dos4gw.exe with DOS4GW and DOS/4G string matches",
+      "from": "_P_.EXE",
+      "id": "L4",
+      "status": "probable association; static data does not prove the executable loading relationship",
+      "to": "DOS/4GW runtime"
+    },
+    {
+      "finding": "invokes install cfg/f_sound.cfg; sound config offers no sound, internal speaker, Sound Blaster variants and Gravis Ultrasound/Max settings; selection commands modify CONTROL.BIN",
+      "from": "sound.bat",
+      "id": "L5",
+      "status": "confirmed configuration options; actual gameplay sound requirements unknown",
+      "to": "install.exe + cfg/f_sound.cfg"
+    },
+    {
+      "finding": "invokes installer/config utility with help configuration",
+      "from": "help.bat",
+      "id": "L6",
+      "status": "confirmed from batch text",
+      "to": "install.exe + cfg/f_help.cfg"
+    },
+    {
+      "finding": "uses absolute C:\\install path; installation layout assumption",
+      "from": "next.bat",
+      "id": "L7",
+      "status": "confirmed from batch text",
+      "to": "C:\\install.exe + cfg/f_end.cfg"
+    },
+    {
+      "finding": "graphics, titles, fmv, sound, and other data files are packaged alongside the launch chain; direct game open references are unavailable",
+      "from": "archive resource directories",
+      "id": "L8",
+      "status": "candidate resource relationships only",
+      "to": "_P_.EXE"
+    },
+    {
+      "finding": "DOS MZ utility candidate is not referenced by the inspected batch scripts/configuration",
+      "from": "PSYCHOTR.EXE",
+      "id": "L9",
+      "status": "unresolved role",
+      "to": "unknown"
+    },
+    {
+      "finding": "referenced by help.bat, sound.bat and next.bat; binary is DOS MZ and was not executed",
+      "from": "install.exe",
+      "id": "L10",
+      "status": "confirmed as invoked utility; internal role inferred from configs",
+      "to": "installer/configuration"
+    }
+  ],
+  "provenance": "UNVERIFIED",
+  "resource_groups": {
+    "fmv": [
+      "fmv/*.vhi"
+    ],
+    "graphics": [
+      "graphics/*.gfx",
+      "graphics/*.bin"
+    ],
+    "other": [
+      "other/block1.bin",
+      "other/block2.bin",
+      "other/block3.bin",
+      "other/block4.bin",
+      "other/table*.bin",
+      "other/*.bin"
+    ],
+    "root": [
+      "control.bin"
+    ],
+    "sound": [
+      "sound/*.mus",
+      "sound/*.sfx"
+    ],
+    "titles": [
+      "titles/*.gfx",
+      "titles/*.bin"
+    ]
+  },
+  "schema": "protoos-gui12r-launch-dependency-analysis-v1",
+  "source_sha": "d33812b7c5ddc346c6ec9393360af072bad3a7f0",
+  "text_files": [
+    {
+      "archive_path": "cfg/e_end.cfg",
+      "sha256": "1a78739945e87653be8f331654ebc973d0bf8908b7238ac40b57ddfc1f1362fe",
+      "size_bytes": 522
+    },
+    {
+      "archive_path": "cfg/e_getset.cfg",
+      "sha256": "03fe3f1bd58016e92fefc699ef1c3b07ea250c9dcfab9558aec8076cead43334",
+      "size_bytes": 2171
+    },
+    {
+      "archive_path": "cfg/e_help.cfg",
+      "sha256": "2b9cc3ba5e12055807797266ca48019d25072cad0e3dd76477a5f50a6e74433e",
+      "size_bytes": 440
+    },
+    {
+      "archive_path": "cfg/e_help.txt",
+      "sha256": "2b22dc19ef0e55922ccb6cd2bd1d57a19067bfe6dcd0de205165e813596c983e",
+      "size_bytes": 10134
+    },
+    {
+      "archive_path": "cfg/e_setbla.cfg",
+      "sha256": "65c00d0954ed1fe5ea538405cb15b29880e7e4f0b5e7b7984f062da8610832bb",
+      "size_bytes": 688
+    },
+    {
+      "archive_path": "cfg/e_setult.cfg",
+      "sha256": "324475ceb086e3fe20898caace5d394cd696f88aa4b3eb4a897c3bd037371218",
+      "size_bytes": 692
+    },
+    {
+      "archive_path": "cfg/e_sound.cfg",
+      "sha256": "05ede09e38a4775ba7d24d146f2d9b39ea92a4b9b2cec996caf5c63cc5e87f46",
+      "size_bytes": 1392
+    },
+    {
+      "archive_path": "cfg/f_end.cfg",
+      "sha256": "d9530714b70546b79000692bc03ebe8e647c941e2cdb601161b58d20941e0ff1",
+      "size_bytes": 516
+    },
+    {
+      "archive_path": "cfg/f_getset.cfg",
+      "sha256": "bf1bdc97999ad139b2c8a83fa99f5160b222b3d27ae0a3d2b003026650cf7f98",
+      "size_bytes": 2112
+    },
+    {
+      "archive_path": "cfg/f_help.cfg",
+      "sha256": "b1806bb17e5a7b818dc3a0ee016678d7cf9d76033180ebbb3cf60e5881607590",
+      "size_bytes": 438
+    },
+    {
+      "archive_path": "cfg/f_help.txt",
+      "sha256": "ea1d054b840501659a7f92bddbf240da6bb32ae05f773a7b76f01f0060afca20",
+      "size_bytes": 10607
+    },
+    {
+      "archive_path": "cfg/f_setbla.cfg",
+      "sha256": "91718126063560a68d72bb1f2d3bd542933082b74967a860b5f939df7c42d73c",
+      "size_bytes": 668
+    },
+    {
+      "archive_path": "cfg/f_setult.cfg",
+      "sha256": "31e8ec9225ff5e4d099023d8644a875caef71185c2a793ae28605910d6440656",
+      "size_bytes": 686
+    },
+    {
+      "archive_path": "cfg/f_sound.cfg",
+      "sha256": "dd5465440ea5eb9d77091221112209ccbbd28732d1d28f2488b6bb720c765a03",
+      "size_bytes": 1372
+    },
+    {
+      "archive_path": "cfg/g_end.cfg",
+      "sha256": "d2f1778d5df9ca056b56158a9f21590fedd533b0f04e07b74ec9cf8dbda0e5c5",
+      "size_bytes": 516
+    },
+    {
+      "archive_path": "cfg/g_getset.cfg",
+      "sha256": "1a69ca123a068daf1ecf94de241741a8e700634dd6936eeff44f013c937265b3",
+      "size_bytes": 2182
+    },
+    {
+      "archive_path": "cfg/g_help.cfg",
+      "sha256": "6aaf187f70303fbefd3cba0e0bc4c25e21ea1b74b9e4da4164befba0bce64a88",
+      "size_bytes": 444
+    },
+    {
+      "archive_path": "cfg/g_help.txt",
+      "sha256": "069cfd5ab3183d14286652c5fcbb0e4c9a21223b07373950c601cb50bcc67940",
+      "size_bytes": 10896
+    },
+    {
+      "archive_path": "cfg/g_setbla.cfg",
+      "sha256": "2f356460498704cee2a31d927d10c8e31d87c9f25ebeceaa2170f0dcff904eb8",
+      "size_bytes": 683
+    },
+    {
+      "archive_path": "cfg/g_setult.cfg",
+      "sha256": "979eab3cd747c4ecb44b6c1f692c53d1b083421ca9ff9e8d673ca58c77d9c131",
+      "size_bytes": 687
+    },
+    {
+      "archive_path": "cfg/g_sound.cfg",
+      "sha256": "b53f2db4ba32fdda021d829383f7e3cb39406c4db6abe339e3d8406109bad684",
+      "size_bytes": 1381
+    },
+    {
+      "archive_path": "cfg/i_end.cfg",
+      "sha256": "6ec17d83cdb653560e6695acef08f7aaa1908b1b2c735916336877d276fa6142",
+      "size_bytes": 534
+    },
+    {
+      "archive_path": "cfg/i_getset.cfg",
+      "sha256": "dbfb70c555c8e7164ff9c493a787ae94a08b33dcbed66dbabefdad886449cfe1",
+      "size_bytes": 2180
+    },
+    {
+      "archive_path": "cfg/i_help.cfg",
+      "sha256": "c2ba5271762d1a937a90ccda84fc7a98a3fb9142983a1862d298ebdf5f65b081",
+      "size_bytes": 435
+    },
+    {
+      "archive_path": "cfg/i_help.txt",
+      "sha256": "87fe9c83877bddd379c2494059daa27d51677faf94f78fb72a3942ee9b45874d",
+      "size_bytes": 10742
+    },
+    {
+      "archive_path": "cfg/i_setbla.cfg",
+      "sha256": "192c8a5dc5f6daba6f0a92e2d46f5679c4e632a9a0e4480214e9137a2c5870d5",
+      "size_bytes": 700
+    },
+    {
+      "archive_path": "cfg/i_setult.cfg",
+      "sha256": "443fc68b1b45f654052e134f534f59da1a0c0998d07e70debbac984642f06bf1",
+      "size_bytes": 706
+    },
+    {
+      "archive_path": "cfg/i_sound.cfg",
+      "sha256": "bd8ecc289d030a35e70e7b3465f49490112d42c62c42a90aa3247639f39ca326",
+      "size_bytes": 1424
+    },
+    {
+      "archive_path": "cfg/s_end.cfg",
+      "sha256": "51a91f0392923d74d02cf654e1c1422755493f5faa3db447f8764bcbe8d855f3",
+      "size_bytes": 532
+    },
+    {
+      "archive_path": "cfg/s_getset.cfg",
+      "sha256": "ae1fd7a5ff1eb4543d521162100d7527b56dfa8eb229148ac403fb042ae59c04",
+      "size_bytes": 2259
+    },
+    {
+      "archive_path": "cfg/s_help.cfg",
+      "sha256": "c20c07ee9651892f415a31d58fcae2bcf771dfcfbfb39a549f81e2a4763e8d3d",
+      "size_bytes": 446
+    },
+    {
+      "archive_path": "cfg/s_help.txt",
+      "sha256": "a257b5460400ba70359a0543c04f545e58fd8fc33957edb7e73e3a649adb1555",
+      "size_bytes": 10295
+    },
+    {
+      "archive_path": "cfg/s_setbla.cfg",
+      "sha256": "1659480303fe442b21fd553dab74f7dd9c235b8086ce574ca88f4b33d49198d5",
+      "size_bytes": 719
+    },
+    {
+      "archive_path": "cfg/s_setult.cfg",
+      "sha256": "59a2b20dbf6523f9c903213c51b97089b93610ad13298f8755559b4f4f84d922",
+      "size_bytes": 712
+    },
+    {
+      "archive_path": "cfg/s_sound.cfg",
+      "sha256": "3063706ca0521bf86c0085766259b407ff7929d2a966b59d2f953989b0c0ff6d",
+      "size_bytes": 1470
+    },
+    {
+      "archive_path": "help.bat",
+      "sha256": "526da32c261a1a56245e3d1642520abd44ce047b32e077822ad16ac39a22baa4",
+      "size_bytes": 166
+    },
+    {
+      "archive_path": "next.bat",
+      "sha256": "7c7bd3b5910c52de829944ad7f4397c3756e3a41cfaac449df14b141ef5e75aa",
+      "size_bytes": 37
+    },
+    {
+      "archive_path": "psycho.bat",
+      "sha256": "ad70ad944d24dc5e4a813c4ba787c87efac2b1dec75001b5e2b4b0d90628b372",
+      "size_bytes": 46
+    },
+    {
+      "archive_path": "sound.bat",
+      "sha256": "1a2b94dcb5aa94d5deff626f7b2ca7cf3d560d76c6131b12be78e7719e95cb93",
+      "size_bytes": 167
+    }
+  ],
+  "unresolved": [
+    "exact game open/read/seek calls",
+    "whether dos4gw.exe is loaded or merely distributed",
+    "PSYCHOTR.EXE purpose",
+    "save/high-score write paths",
+    "actual VGA mode/register access",
+    "keyboard/timing/audio runtime behavior"
+  ]
+}

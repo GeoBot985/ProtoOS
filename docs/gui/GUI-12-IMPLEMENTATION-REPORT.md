@@ -1,50 +1,55 @@
-# GUI-12 — Implementation Report
+# GUI-12R — Implementation Report
 
-**Verdict:** PARTIAL — static inspection tooling and bounded public research are complete; Psycho Pinball-specific static inventory and runtime validation are blocked pending provenance confirmation.  
-**Branch:** `codex/gui-12-psycho-recon`  
-**Approved baseline:** `4506186016405a700d0995216e2a7ab70cff88f7`  
-**Specification-first commit:** `be80b32ad3da946baceca28563ade9e15e4b18ab`  
-**Tested implementation source SHA:** `dcfa951ff4b5a92d40b2436fdfe77cb5ae107fa9`  
-**Evidence commits:** documentation and derived evidence follow the tested source snapshot; source hash above is unchanged by the evidence commit(s).
+**Static reconnaissance: PASS for stated scope; game runtime: BLOCKED pending provenance assessment.**
+**Branch:** `codex/gui-12-psycho-recon`
+**PR:** #32, draft
+**Approved baseline:** `4506186016405a700d0995216e2a7ab70cff88f7`
+**Specification-first commit:** `be80b32ad3da946baceca28563ade9e15e4b18ab`
+**Tested implementation source SHA:** `d33812b7c5ddc346c6ec9393360af072bad3a7f0`
+**Evidence commit:** subsequent documentation/evidence commit; no source changes after the tested source SHA.
 
 ## What changed
 
-Added `tools/dos_executable_inspector.py`, a host-only, read-only inspector for raw `.COM` candidates, DOS MZ headers and structurally chained NE/PE/LE/LX headers. It reports MZ file/header and load-image extents, relocations, initial registers, memory allocation fields, overlays and trailing data; validates bounded LE/LX fixed-header and table extents; records extender string matches only as signatures. It never executes input. Seven tests use synthetic fixtures and do not represent Psycho Pinball.
+Corrected MZ extended-header handling: the inspector reads the pointer candidate at `0x3c` only when the declared MZ header includes the full 64-byte layout, and only recognizes a chained format when a known signature is present at a bounded actual-file offset. It accepts a structurally pointed LE image located just beyond the MZ-declared DOS stub, as found in `_P_.EXE`; it treats ordinary MZ reserved-field values as ambiguous instead of rejecting the DOS image. It no longer labels an ordinary MZ load image as a DOS stub. Added the CLI/API `--max-input-size` limit (default 64 MiB; positive value configurable).
 
-Added the reconnaissance report, compatibility matrix, feasibility roadmap, and synthetic inspector output. No game bytes or archive metadata were read or committed. A matching-named archive has unconfirmed provenance; it remains unopened and unhashed. As a result, the dependency graph and all game-specific format/runtime requirements remain unknown. The external DOSBox compatibility page is identified as a community report, not primary evidence about the owner's copy.
+Statically inventoried the existing local ZIP (6,376,670 bytes; ZIP; SHA-256 `fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c`), listing all 120 entries after path/decompression checks. Extracted only text/config/help files and four executable candidates to a temporary location outside Git. The likely launch executable `_P_.EXE` is MZ + LE, with 386 CPU metadata and a DOS/4G string. `psycho.bat` directly invokes it after setting `BLASTER=A220 I5 D1`. A sibling `dos4gw.exe` is present, but the exact external extender relationship remains unresolved. No installer/game binary was executed, no game bytes were committed, and provenance remains unverified.
 
-## Decisions and open questions
+Updated the [reconnaissance](../retro/PSYCHO-PINBALL-RECONNAISSANCE.md), [compatibility matrix](../retro/PSYCHO-PINBALL-COMPATIBILITY-MATRIX.md), [feasibility roadmap](../retro/GUI-12-FEASIBILITY-ROADMAP.md), and structured evidence under `docs/gui/evidence/gui-12/`.
 
-This work follows AD-005/AD-009's bounded evidence-first prototype process, AD-006's selective compatibility scope, AD-008's core/auxiliary boundary, AD-011's claim-specific evidence policy, and the existing isolation principles in AD-003. These decisions were respected: no loader, protected-mode DOS process, ABI, device contract or kernel mechanism was added or selected. AD-002 is relevant only insofar as the report compares with the existing shared GUI; no GUI changes were made.
+## Decision and open-question status
 
-Relevant open questions including OQ-3 (native execution/loading contract), OQ-4 (resource authority mechanics), OQ-6 (address-space details), OQ-23 (memory/driver implementation details) and OQ-30 (auxiliary placement/communication mechanics) remain open. GUI-12 does not resolve them. No new owner approval is required for this static tool or evidence analysis. A later implementation experiment or reference execution of the commercial binary requires separate scope/approval as stated in the roadmap.
+This work respects AD-003 (isolation), AD-005/AD-009 (bounded evidence-led prototype), AD-006 (selective compatibility), AD-008 (core/auxiliary boundary), and AD-011 (claim-specific evidence). AD-002 is unchanged; no GUI code changed. There is no new loader, DPMI, process, ABI, DOS filesystem, VGA, sound, or kernel implementation and no permanent architecture choice.
+
+OQ-3, OQ-4, OQ-6, OQ-23 and OQ-30 remain open. Runtime work remains unperformed because the ZIP's source/release provenance is not established. No new architectural approval is required for the static inventory; an execution-architecture implementation is outside this task.
 
 ## Acceptance gates
 
 | Gate | Result | Evidence |
 |---|---|---|
-| G0 — Baseline and design | PASS | Branch/worktree is based on approved GUI-11 integration SHA; spec-first commit `be80b32…`; architecture files unchanged. |
-| G1 — Static inspector | PASS (tool capability) | Seven focused tests; MZ/relocation checks; pointed LE/LX structures; LE 4-byte vs LX 8-byte map bounds; COM/extender heuristics; controlled malformed-file rejection. Synthetic inspection only. |
-| G2 — Software inventory | PARTIAL / BLOCKED on provenance | Candidate archive has not been opened, hashed or inventoried. No game-specific binaries/dependencies are claimed. |
-| G3 — Reference runtime | BLOCKED | No provenance-verified package; no DOSBox run or game execution. |
-| G4 — Compatibility analysis | PARTIAL | ProtoOS present capabilities are compared with unknown game requirements; matrix marks unsupported observations as unknown. |
-| G5 — Architecture comparison | PASS (comparison only) | Interpreter, isolated native guest, and hybrid candidates are compared without selecting a permanent design. |
-| G6 — Roadmap | PARTIAL | Three bounded candidate experiments and dependency order are documented; implementation is not authorized. |
-| G7 — Documentation/regression | PARTIAL | Reports, environment record, synthetic JSON and manifest are source-pinned. Focused host tests pass; GUI-11 was not changed, so GUI/QEMU regression was not indicated. Actions were not run. |
+| G0 — Baseline/design | PASS | Approved main baseline retained; spec-first commit retained; branch/worktree isolated. |
+| G1 — Inspector | PASS | 13 focused tests cover ordinary short/full MZ, ignored reserved-field pointers, malformed/truncated chains, LE/LX extents, LE/LX page-map sizes, extender-string heuristics and API/CLI size limits. |
+| G2 — Software inventory | PASS for static inventory | ZIP identity/hash, all 120 entries and four executable hashes/formats recorded. Provenance remains unverified; that is a separate limitation. |
+| G3 — Reference runtime | BLOCKED | No installer/game execution or DOSBox-X run; provenance not established. |
+| G4 — Compatibility analysis | PARTIAL | Launcher, format, 386 declaration, sound setup choices and packaged resources confirmed; runtime APIs, VGA, input, timing, DPMI and file access remain unknown. |
+| G5 — Architecture comparison | PASS (analysis only) | Interpreter/native/hybrid candidates compared, none selected. |
+| G6 — Roadmap | PASS for bounded static result | Provenance gate, DOSBox-X candidate configuration, and bounded follow-up observations documented. |
+| G7 — Evidence/regression | PASS for static scope | JSON inventory, executable inspections, launcher graph, source-pinned test log and manifest. GUI-11 code untouched; no GUI/QEMU regression run. |
 
 ## Commands and results
 
-Native Windows host, Python version recorded in `docs/gui/evidence/gui-12/environment.json`.
+Commands ran on native Windows. The host Python version and source SHA are recorded in `docs/gui/evidence/gui-12/environment.json`.
 
 | Command | Result |
 |---|---|
-| `python -m unittest discover -s tools -p 'test_dos_executable_inspector.py' -v` | PASS — 7 tests |
+| `python -m unittest discover -s tools -p 'test_dos_executable_inspector.py' -v` | PASS — 13 tests |
 | `python -m py_compile tools/dos_executable_inspector.py tools/test_dos_executable_inspector.py` | PASS |
-| GUI-11 GUI host tests / native QEMU | Not run; no GUI/DOS execution code changed, and no game-specific runtime specimen was approved/available. |
-| GitHub Actions | Not run |
+| `python tools/dos_executable_inspector.py <external extracted candidate> --max-input-size 134217728` | PASS — `_p_.exe`, `dos4gw.exe`, `install.exe`, `PSYCHOTR.EXE`; JSON retained. No candidate executed. |
+| Archive inventory/decompression/path validation script | PASS — 120/120 entries; 11,937,247 aggregate declared bytes; zero unsafe members; only selected text/executable analysis files extracted outside Git. |
+| GUI-11 host tests / native QEMU | Not run — no GUI code changed; no game runtime is in scope until provenance is assessed. |
+| GitHub Actions | Not run; repository Actions remain disabled. |
 
-## Resource, test and evidence limits
+## Evidence, resources and limits
 
-The inspector reads the explicitly supplied file into host memory; it does not claim a whole-disk scanner, sandbox, disassembler, loader or execution environment. Test inputs are small synthetic byte arrays. No ProtoOS RAM high-water, latency, power, frame-rate or game performance measurement was made. No copyrighted file was added. Evidence files under `docs/gui/evidence/gui-12/` include an explicitly synthetic MZ JSON record and Python environment information; they must not be mistaken for game evidence.
+The ZIP expanded to about 11.4 MiB within the strict extraction limits; selected inspection inputs were well below the inspector's configurable 128 MiB per-entry limit. No RAM high-water, power, latency, frame-rate or game-performance measurement was made. The extracted temporary files remain outside the repository under a GUI-12R temporary directory. Evidence JSON contains only archive metadata, paths, hashes, parser fields and derived launcher facts; no commercial payload is committed.
 
-**NOT APPLICABLE — no kernel/boot path is in scope.** The GUI-11 QEMU boot path was not rerun because this milestone changed only host analysis tooling and documentation.
+`main` was not modified. The original unrelated untracked workspace artifact was not touched. All 11 GitHub Actions workflows remain disabled and no run was triggered. **NOT APPLICABLE — no kernel/boot path is in scope.** GUI-11's QEMU baseline was not rerun.
