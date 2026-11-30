@@ -172,12 +172,11 @@ def main() -> None:
         dos_window = 0x100
         dos_bounds = gui.app_bounds_from_serial(text, dos_window)
         first_record = require_execution_record(text, 1, 0x100)
-        pointer_after_open = (pointer[0] + 3, pointer[1] + 3)
         offset = gui.serial_offset(serial)
-        buffer = gui.qmp_move_pointer(sock, buffer, pointer, pointer_after_open, 29)
-        pointer = pointer_after_open
-        gui.wait_serial_after(serial, "GUI|INPUT|POINTER_EVENT|HANDLED|PASS", offset, process, TIMEOUT)
-        buffer, screenshots["dos_hello"], dos_pixels = save_screenshot(sock, buffer, "gui-08-02-dos-hello", 30)
+        buffer = gui.qmp_events(sock, buffer, [gui.key_event("tab", True)], 29)
+        buffer = gui.qmp_events(sock, buffer, [gui.key_event("tab", False)], 30)
+        gui.wait_serial_after(serial, "GUI|INPUT|KEY_EVENT|HANDLED|PASS", offset, process, TIMEOUT)
+        buffer, screenshots["dos_hello"], dos_pixels = save_screenshot(sock, buffer, "gui-08-02-dos-hello", 31)
         visible_output = require_visible_dos_text(dos_pixels, SCREEN[0], dos_bounds, "HELLO FROM PROTOOS DOS", 40)
         visible_exit = require_visible_dos_text(dos_pixels, SCREEN[0], dos_bounds, "EXIT CODE: 0X2A (42)", 68)
         interactions["visible_text_pixels"] = {"output": visible_output, "exit": visible_exit}
