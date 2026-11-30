@@ -89,12 +89,12 @@ def main() -> None:
         # title (34) + border (2), and row zero begins 70 px below the client top.
         x, y, _, _ = parent_bounds
         second_page_row_zero = (x + 70, y + 36 + 70 + 8)
-        session.click(second_page_row_zero)
         selected_offset = len(session.serial.read_text(encoding="utf-8", errors="replace"))
+        session.click(second_page_row_zero)
         text = after(session, "GUI|FILESYSTEM|EXPLORER|ITEM_SELECTED|0000000000000000", selected_offset)
         screenshots["parent-page-2-row-zero-selected"] = session.screenshot("pagination-parent-page-2-row-zero")
-        session.press("ret")
         open_multi_offset = len(session.serial.read_text(encoding="utf-8", errors="replace"))
+        session.press("ret")
         text = after(session, "GUI|FILESYSTEM|PATH|PAGINATION/MULTI", open_multi_offset)
         if last_hex(text, "GUI|FILESYSTEM|DIRECTORY|ENTRIES|") != 9:
             raise RuntimeError("MULTI must have 9 entries and therefore multiple pages")
@@ -111,8 +111,9 @@ def main() -> None:
             raise RuntimeError("the first child page did not expose FIRST.TXT")
         screenshots["first-child-document"] = session.screenshot("pagination-first-child-document")
         checks.append("child opened at page zero and displayed FIRST.TXT")
+        close_viewer_offset = len(session.serial.read_text(encoding="utf-8", errors="replace"))
         session.press("esc")
-        after(session, "GUI|WINDOW|CLOSED|0000000000000101", len(session.serial.read_text(encoding="utf-8", errors="replace")))
+        after(session, "GUI|WINDOW|CLOSED|0000000000000101", close_viewer_offset)
 
         child_page = len(session.serial.read_text(encoding="utf-8", errors="replace"))
         session.press("right")
@@ -137,15 +138,18 @@ def main() -> None:
         if last_hex(text, "GUI|FILESYSTEM|DIRECTORY|ENTRIES|") != 3:
             raise RuntimeError("SMALL child should contain exactly three entries")
         checks.append("small child (3 entries) opened after parent reset")
+        small_parent_offset = len(session.serial.read_text(encoding="utf-8", errors="replace"))
         session.press("backspace")
-        after(session, "GUI|FILESYSTEM|PATH|PAGINATION", len(session.serial.read_text(encoding="utf-8", errors="replace")))
+        after(session, "GUI|FILESYSTEM|PATH|PAGINATION", small_parent_offset)
 
         # Re-enter MULTI from the second parent page and open its last entry.
+        parent_multi_page_offset = len(session.serial.read_text(encoding="utf-8", errors="replace"))
         session.press("right")
-        multi_page = len(session.serial.read_text(encoding="utf-8", errors="replace"))
+        after(session, "GUI|FILESYSTEM|PATH|PAGINATION", parent_multi_page_offset)
         session.press("down")
+        multi_enter_offset = len(session.serial.read_text(encoding="utf-8", errors="replace"))
         session.press("ret")
-        text = after(session, "GUI|FILESYSTEM|PATH|PAGINATION/MULTI", multi_page)
+        text = after(session, "GUI|FILESYSTEM|PATH|PAGINATION/MULTI", multi_enter_offset)
         session.press("right")
         session.press("down")
         bad_open = len(session.serial.read_text(encoding="utf-8", errors="replace"))
