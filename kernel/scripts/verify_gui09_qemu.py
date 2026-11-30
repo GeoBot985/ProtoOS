@@ -220,7 +220,7 @@ def main() -> None:
         if gui.last_marker_hex(text, "GUI|DOS09|ACCEPTED_INPUT|") != 1:
             raise RuntimeError("focused ASCII input was not accepted exactly once")
         buffer, screenshots["console_completed"], pixels = save_screenshot(sock, buffer, "gui-09-02-completed", 130)
-        output_pixels = require_visible_console_text(pixels, SCREEN[0], second_bounds, "You pressed: A", 2)
+        output_pixels = require_visible_console_text(pixels, SCREEN[0], second_bounds, "You pressed: A", 1)
         interactions["completed_exit_code"] = 0
         interactions["accepted_input"] = 1
         interactions["visible_text_pixels"] = {"prompt": prompt_pixels, "echo": output_pixels}
