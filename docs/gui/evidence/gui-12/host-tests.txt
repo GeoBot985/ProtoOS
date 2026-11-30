@@ -1,0 +1,24 @@
+Source SHA: d33812b7c5ddc346c6ec9393360af072bad3a7f0
+Test input: synthetic fixtures only; no game executable run
+
+test_cli_enforces_configured_input_size_before_inspection (test_dos_executable_inspector.InspectorTests.test_cli_enforces_configured_input_size_before_inspection) ... ok
+test_configurable_input_size_limit (test_dos_executable_inspector.InspectorTests.test_configurable_input_size_limit) ... ok
+test_le_signature_is_only_confirmed_when_pointed_to_and_bounded (test_dos_executable_inspector.InspectorTests.test_le_signature_is_only_confirmed_when_pointed_to_and_bounded) ... ok
+test_lx_page_map_extent_uses_eight_byte_entries (test_dos_executable_inspector.InspectorTests.test_lx_page_map_extent_uses_eight_byte_entries) ... ok
+test_mz_reports_header_load_range_registers_and_relocations (test_dos_executable_inspector.InspectorTests.test_mz_reports_header_load_range_registers_and_relocations) ... ok
+test_ordinary_64_byte_mz_with_zero_e_lfanew_has_no_stub (test_dos_executable_inspector.InspectorTests.test_ordinary_64_byte_mz_with_zero_e_lfanew_has_no_stub) ... ok
+test_ordinary_short_header_does_not_treat_load_bytes_as_e_lfanew (test_dos_executable_inspector.InspectorTests.test_ordinary_short_header_does_not_treat_load_bytes_as_e_lfanew) ... ok
+test_out_of_file_reserved_pointer_is_ambiguous_not_mz_failure (test_dos_executable_inspector.InspectorTests.test_out_of_file_reserved_pointer_is_ambiguous_not_mz_failure) ... ok
+test_pointer_inside_header_is_ignored_for_ordinary_mz (test_dos_executable_inspector.InspectorTests.test_pointer_inside_header_is_ignored_for_ordinary_mz) ... ok
+test_raw_com_and_extender_string_remain_heuristic (test_dos_executable_inspector.InspectorTests.test_raw_com_and_extender_string_remain_heuristic) ... ok
+test_rejects_relocation_table_outside_header (test_dos_executable_inspector.InspectorTests.test_rejects_relocation_table_outside_header) ... ok
+test_truncated_chained_header_rejected (test_dos_executable_inspector.InspectorTests.test_truncated_chained_header_rejected) ... ok
+test_unknown_format_is_not_promoted_by_extender_string (test_dos_executable_inspector.InspectorTests.test_unknown_format_is_not_promoted_by_extender_string) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.090s
+
+OK
+
+Command: python -m py_compile tools/dos_executable_inspector.py tools/test_dos_executable_inspector.py
+Result: PASS
