@@ -1,9 +1,9 @@
 # GUI-11 — DOS Compatibility Lab Implementation Report
 
-**Implementation status:** Complete for the approved GUI-11 specimen set; ready for independent review  
-**Integrated baseline:** `4c769a8c40e827d166ea329d7ee6a237cab1a05c` (GUI-10, PR #30 merged)  
-**Specification-first commit:** `d0b0fcdf2cee5c0dae599c057a4db6cac386a62c`  
-**Tested implementation source:** `4c4e91164d7761022082b98eb7ea5b7229b3e0f0`  
+**Implementation status:** Complete for the approved GUI-11 specimen set; ready for independent review
+**Integrated baseline:** `4c769a8c40e827d166ea329d7ee6a237cab1a05c` (GUI-10, PR #30 merged)
+**Specification-first commit:** `d0b0fcdf2cee5c0dae599c057a4db6cac386a62c`
+**Tested implementation source:** `4c4e91164d7761022082b98eb7ea5b7229b3e0f0`
 **Branch:** `codex/gui-11-dos-compatibility`
 
 ## Summary
