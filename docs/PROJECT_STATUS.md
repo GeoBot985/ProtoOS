@@ -5,7 +5,7 @@
 
 ## Current GUI milestone (2026-11-30)
 
-GUI-08 is integrated on `main` at `d077d5950902591cda2a32cbcf33761110f8f08b` (PR #28 merged). GUI-09 Interactive DOS Console is locally accepted on `codex/gui-09-interactive-dos`; native Windows/QEMU 11.1 acceptance and focused tests are attributed to `cc0a52c90b352db81edf0eb9de4c332202e28e5f`. Its implementation report and artifacts are `docs/gui/GUI-09-IMPLEMENTATION-REPORT.md` and `docs/gui/evidence/gui-09/`. The review branch is being prepared for a draft PR; no direct `main` changes are part of GUI-09. All 11 GitHub Actions workflows remain disabled and no Actions runs were initiated.
+GUI-08 is integrated on `main` at `d077d5950902591cda2a32cbcf33761110f8f08b` (PR #28 merged). GUI-09 Interactive DOS Console is locally accepted on `codex/gui-09-interactive-dos`; native Windows/QEMU 11.1 acceptance and focused tests are attributed to `cc0a52c90b352db81edf0eb9de4c332202e28e5f`. Its implementation report and artifacts are `docs/gui/GUI-09-IMPLEMENTATION-REPORT.md` and `docs/gui/evidence/gui-09/`. The review branch is pushed at `455476934955069cc147ebc7e3a4b082055f9ff9`; draft PR #29 is open against `main` for independent review. No Actions runs were triggered, and all 11 workflows remain disabled. No direct `main` changes are part of GUI-09. All 11 GitHub Actions workflows remain disabled and no Actions runs were initiated.
 
 
 ## Storage readiness and owner authorization (2026-11-10)
