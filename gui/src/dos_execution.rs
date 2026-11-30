@@ -6,7 +6,7 @@
 
 use core::cell::UnsafeCell;
 use core::hint::spin_loop;
-use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
 use protoos_dos16::{Error as DosError, Machine, ResultRecord, SliceOutcome};
 
@@ -14,11 +14,20 @@ pub const DISPLAY_OUTPUT_CAPACITY: usize = 64;
 pub const DOS_CONSOLE_OUTPUT_CAPACITY: usize = 128;
 pub const DOS_INPUT_CAPACITY: usize = 32;
 pub const DOS_SLICE_OPERATION_BUDGET: u32 = 32;
+pub const DOS_VGA_SLICE_OPERATION_BUDGET: u32 = 4096;
+pub const DOS_VGA_TOTAL_OPERATION_BUDGET: u32 = 250_000;
+pub const DOS_VGA_FRAME_BYTES: usize = protoos_dos16::VGA_VISIBLE_BYTES;
 pub const DOS_HELLO_COM: &[u8] = include_bytes!("../../specimens/retro-r5/hello.com");
 pub const DOS_HELLO_OUTPUT: &[u8] = b"Hello from ProtoOS DOS\r\n";
 pub const DOS_HELLO_EXIT_CODE: u8 = 0x2a;
 pub const DOS_CONSOLE_COM: &[u8] = include_bytes!("../../specimens/retro-r6/interactive.com");
 pub const DOS_CONSOLE_OUTPUT: &[u8] = b"Press a key: A\r\nYou pressed: A\r\n";
+pub const DOS_VGA_COM: &[u8] = include_bytes!("../../specimens/retro-r7/graphics.com");
+
+static VGA_SNAPSHOT_GENERATION: AtomicU32 = AtomicU32::new(0);
+static VGA_SNAPSHOT_VALID: AtomicBool = AtomicBool::new(false);
+static VGA_SNAPSHOT: [AtomicU8; DOS_VGA_FRAME_BYTES] =
+    [const { AtomicU8::new(0) }; DOS_VGA_FRAME_BYTES];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExecutionStatus {
@@ -181,6 +190,175 @@ pub struct DosConsoleSession {
     accepted_input: u32,
     rejected_input: u32,
     ignored_input: u32,
+}
+
+/// Small per-window controller; the 64,000-byte snapshot is shared globally
+/// and tagged with this session generation.
+pub struct DosVgaSession {
+    generation: u32,
+    active: bool,
+    input: ByteQueue,
+    status: SessionStatus,
+    error: Option<DosError>,
+    exit_code: Option<u8>,
+    instructions: u32,
+    mode13_set_count: u32,
+    vga_write_count: u32,
+    video_mode: u8,
+    ah08_calls: u32,
+    ah4c_calls: u32,
+    last_vga_write_count: u32,
+    accepted_input: u32,
+    rejected_input: u32,
+    frame_copies: u32,
+    frame_hash: u64,
+}
+
+impl DosVgaSession {
+    pub fn new() -> Self {
+        let mut session = Self {
+            generation: 0,
+            active: false,
+            input: ByteQueue::new(),
+            status: SessionStatus::WorkspaceOccupied,
+            error: None,
+            exit_code: None,
+            instructions: 0,
+            mode13_set_count: 0,
+            vga_write_count: 0,
+            video_mode: 3,
+            ah08_calls: 0,
+            ah4c_calls: 0,
+            last_vga_write_count: 0,
+            accepted_input: 0,
+            rejected_input: 0,
+            frame_copies: 0,
+            frame_hash: 0,
+        };
+        match DOS_WORKSPACE.begin_vga(DOS_VGA_COM) {
+            Ok(generation) => {
+                session.generation = generation;
+                session.active = true;
+                session.status = SessionStatus::Running;
+            }
+            Err(BeginError::WorkspaceOccupied) => {}
+            Err(BeginError::Load(error)) => {
+                session.status = SessionStatus::Error;
+                session.error = Some(error);
+            }
+        }
+        session
+    }
+
+    pub const fn status(&self) -> SessionStatus {
+        self.status
+    }
+    pub const fn active(&self) -> bool {
+        self.active
+    }
+    pub const fn instructions(&self) -> u32 {
+        self.instructions
+    }
+    pub const fn mode13_set_count(&self) -> u32 {
+        self.mode13_set_count
+    }
+    pub const fn vga_write_count(&self) -> u32 {
+        self.vga_write_count
+    }
+    pub const fn video_mode(&self) -> u8 {
+        self.video_mode
+    }
+    pub const fn ah08_calls(&self) -> u32 {
+        self.ah08_calls
+    }
+    pub const fn ah4c_calls(&self) -> u32 {
+        self.ah4c_calls
+    }
+    pub const fn exit_code(&self) -> Option<u8> {
+        self.exit_code
+    }
+    pub const fn error(&self) -> Option<DosError> {
+        self.error
+    }
+    pub const fn accepted_input(&self) -> u32 {
+        self.accepted_input
+    }
+    pub const fn rejected_input(&self) -> u32 {
+        self.rejected_input
+    }
+    pub const fn frame_copies(&self) -> u32 {
+        self.frame_copies
+    }
+    pub const fn frame_hash(&self) -> u64 {
+        self.frame_hash
+    }
+    pub const fn adapter_bytes() -> usize {
+        core::mem::size_of::<Self>()
+    }
+
+    pub fn work_eligible(&self) -> bool {
+        self.active
+            && (self.status == SessionStatus::Running
+                || (self.status == SessionStatus::WaitingForInput && self.input.length != 0))
+    }
+
+    pub fn enqueue_byte(&mut self, byte: u8) -> InputResult {
+        if !self.active
+            || !matches!(
+                self.status,
+                SessionStatus::Running | SessionStatus::WaitingForInput
+            )
+        {
+            return InputResult::Inactive;
+        }
+        match self.input.push(byte) {
+            Ok(()) => {
+                self.accepted_input = self.accepted_input.saturating_add(1);
+                InputResult::Accepted
+            }
+            Err(()) => {
+                self.rejected_input = self.rejected_input.saturating_add(1);
+                InputResult::QueueFull
+            }
+        }
+    }
+
+    pub fn advance(&mut self) -> SessionStatus {
+        if !self.active {
+            return SessionStatus::Stale;
+        }
+        DOS_WORKSPACE.advance_vga(self)
+    }
+
+    /// Read one indexed pixel only when the current VGA session owns the frame.
+    pub fn snapshot_pixel(&self, index: usize) -> Option<u8> {
+        if index >= DOS_VGA_FRAME_BYTES
+            || !matches!(
+                self.status,
+                SessionStatus::Running | SessionStatus::WaitingForInput | SessionStatus::Completed
+            )
+            || !VGA_SNAPSHOT_VALID.load(Ordering::Acquire)
+            || VGA_SNAPSHOT_GENERATION.load(Ordering::Acquire) != self.generation
+        {
+            return None;
+        }
+        Some(VGA_SNAPSHOT[index].load(Ordering::Relaxed))
+    }
+}
+
+impl Drop for DosVgaSession {
+    fn drop(&mut self) {
+        if self.active {
+            DOS_WORKSPACE.cancel_vga(self.generation);
+            self.active = false;
+        }
+    }
+}
+
+impl Default for DosVgaSession {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl DosConsoleSession {
@@ -467,6 +645,40 @@ impl Workspace {
         Ok(generation)
     }
 
+    fn begin_vga(&self, bytes: &[u8]) -> Result<u32, BeginError> {
+        if self
+            .leased
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            return Err(BeginError::WorkspaceOccupied);
+        }
+        let access = self.access();
+        let machine = unsafe { &mut *self.machine.get() };
+        machine.reset();
+        machine.set_budget(DOS_VGA_TOTAL_OPERATION_BUDGET);
+        let generation = self
+            .generation
+            .fetch_add(1, Ordering::AcqRel)
+            .wrapping_add(1);
+        VGA_SNAPSHOT_VALID.store(false, Ordering::Release);
+        let result = machine.load_com(bytes).and_then(|()| {
+            machine
+                .verify_loaded_com(bytes)
+                .then_some(())
+                .ok_or(DosError::Truncated)
+        });
+        if let Err(error) = result {
+            machine.reset();
+            self.generation.fetch_add(1, Ordering::AcqRel);
+            drop(access);
+            self.leased.store(false, Ordering::Release);
+            return Err(BeginError::Load(error));
+        }
+        drop(access);
+        Ok(generation)
+    }
+
     fn advance(&self, session: &mut DosConsoleSession) -> SessionStatus {
         let access = self.access();
         if !self.leased.load(Ordering::Acquire)
@@ -518,6 +730,104 @@ impl Workspace {
             self.leased.store(false, Ordering::Release);
         }
         status
+    }
+
+    fn advance_vga(&self, session: &mut DosVgaSession) -> SessionStatus {
+        let access = self.access();
+        if !self.leased.load(Ordering::Acquire)
+            || self.generation.load(Ordering::Acquire) != session.generation
+        {
+            session.active = false;
+            session.status = SessionStatus::Stale;
+            return SessionStatus::Stale;
+        }
+        let machine = unsafe { &mut *self.machine.get() };
+        let outcome = machine
+            .execute_slice_with_io(DOS_VGA_SLICE_OPERATION_BUDGET, || Ok(session.input.pop()));
+        session.instructions = machine.instruction_count();
+        let writes = machine.vga_write_count();
+        session.mode13_set_count = machine.mode13_set_count();
+        session.vga_write_count = writes;
+        session.video_mode = machine.video_mode();
+        session.ah08_calls = machine.ah08_calls();
+        session.ah4c_calls = machine.ah4c_calls();
+        let presentation_boundary = matches!(
+            outcome,
+            SliceOutcome::WaitingForInput | SliceOutcome::Terminated(_)
+        );
+        if presentation_boundary
+            && machine.video_mode() == 0x13
+            && writes != session.last_vga_write_count
+        {
+            if let Some(memory) = machine.vga_memory() {
+                VGA_SNAPSHOT_VALID.store(false, Ordering::Release);
+                let mut hash = 0xcbf29ce484222325u64;
+                for (target, source) in VGA_SNAPSHOT
+                    .iter()
+                    .zip(memory.iter())
+                    .take(DOS_VGA_FRAME_BYTES)
+                {
+                    target.store(*source, Ordering::Relaxed);
+                    hash = (hash ^ *source as u64).wrapping_mul(0x100000001b3);
+                }
+                session.frame_hash = hash;
+                session.last_vga_write_count = writes;
+                session.frame_copies = session.frame_copies.saturating_add(1);
+                VGA_SNAPSHOT_GENERATION.store(session.generation, Ordering::Release);
+                VGA_SNAPSHOT_VALID.store(true, Ordering::Release);
+            }
+        }
+        let failed = match outcome {
+            SliceOutcome::Yielded => {
+                session.status = SessionStatus::Running;
+                false
+            }
+            SliceOutcome::WaitingForInput => {
+                session.status = SessionStatus::WaitingForInput;
+                false
+            }
+            SliceOutcome::Terminated(record) => {
+                session.status = SessionStatus::Completed;
+                session.exit_code = Some(record.exit_code);
+                session.active = false;
+                false
+            }
+            SliceOutcome::Failed(error) => {
+                session.status = SessionStatus::Error;
+                session.error = Some(error);
+                session.active = false;
+                true
+            }
+        };
+        let finished = !session.active;
+        if failed || finished {
+            machine.reset();
+            if failed {
+                self.generation.fetch_add(1, Ordering::AcqRel);
+            }
+        }
+        let status = session.status;
+        drop(access);
+        if failed || finished {
+            self.leased.store(false, Ordering::Release);
+        }
+        status
+    }
+
+    fn cancel_vga(&self, generation: u32) {
+        let access = self.access();
+        let release = self.leased.load(Ordering::Acquire)
+            && self.generation.load(Ordering::Acquire) == generation;
+        if release {
+            let machine = unsafe { &mut *self.machine.get() };
+            machine.reset();
+            self.generation.fetch_add(1, Ordering::AcqRel);
+            VGA_SNAPSHOT_VALID.store(false, Ordering::Release);
+        }
+        drop(access);
+        if release {
+            self.leased.store(false, Ordering::Release);
+        }
     }
 
     fn cancel(&self, generation: u32) {
@@ -603,6 +913,46 @@ pub const fn session_adapter_bytes() -> usize {
 
 pub const fn input_queue_bytes() -> usize {
     core::mem::size_of::<ByteQueue>()
+}
+
+pub const fn vga_snapshot_bytes() -> usize {
+    DOS_VGA_FRAME_BYTES
+}
+pub const fn vga_session_adapter_bytes() -> usize {
+    DosVgaSession::adapter_bytes()
+}
+
+pub fn palette_rgb(index: u8) -> (u8, u8, u8) {
+    const EGA: [[u8; 3]; 16] = [
+        [0, 0, 0],
+        [0, 0, 42],
+        [0, 42, 0],
+        [0, 42, 42],
+        [42, 0, 0],
+        [42, 0, 42],
+        [42, 21, 0],
+        [42, 42, 42],
+        [21, 21, 21],
+        [21, 21, 63],
+        [21, 63, 21],
+        [21, 63, 63],
+        [63, 21, 21],
+        [63, 21, 63],
+        [63, 63, 21],
+        [63, 63, 63],
+    ];
+    let values = if index < 16 {
+        EGA[index as usize]
+    } else if index < 232 {
+        const LEVELS: [u8; 6] = [0, 12, 24, 36, 48, 63];
+        let cube = (index - 16) as usize;
+        [LEVELS[cube / 36], LEVELS[(cube / 6) % 6], LEVELS[cube % 6]]
+    } else {
+        let gray = ((index - 232) as u16 * 63 / 23) as u8;
+        [gray; 3]
+    };
+    let expand = |channel: u8| ((channel as u16 * 255 + 31) / 63) as u8;
+    (expand(values[0]), expand(values[1]), expand(values[2]))
 }
 
 #[cfg(test)]
@@ -729,5 +1079,63 @@ mod tests {
             crate::runtime::instance_slot_bytes::<crate::applications::NativeApplication, 8>()
                 < 20 * 1024
         );
+    }
+
+    #[test]
+    fn r7_vga_session_slices_draws_moves_terminates_and_releases_for_relaunch() {
+        let _guard = test_guard();
+        let mut session = DosVgaSession::new();
+        assert!(session.active());
+        assert_eq!(session.status(), SessionStatus::Running);
+        let mut prior = 0;
+        for _ in 0..32 {
+            if session.advance() == SessionStatus::WaitingForInput {
+                break;
+            }
+            assert!(session.instructions().saturating_sub(prior) <= DOS_VGA_SLICE_OPERATION_BUDGET);
+            prior = session.instructions();
+        }
+        assert_eq!(session.status(), SessionStatus::WaitingForInput);
+        assert_eq!(session.mode13_set_count(), 1);
+        assert!(session.vga_write_count() >= DOS_VGA_FRAME_BYTES as u32);
+        assert_eq!(session.frame_copies(), 1);
+        assert_eq!(session.snapshot_pixel(92 * 320 + 152), Some(0x0c));
+        assert_eq!(session.snapshot_pixel(0), Some(0));
+
+        for key in [b'd', b'd', b'd', b'd', b's', b's'] {
+            assert_eq!(session.enqueue_byte(key), InputResult::Accepted);
+            for _ in 0..3 {
+                if session.advance() == SessionStatus::WaitingForInput {
+                    break;
+                }
+            }
+            assert_eq!(session.status(), SessionStatus::WaitingForInput);
+        }
+        assert_eq!(session.snapshot_pixel(94 * 320 + 156), Some(0x0c));
+        assert_eq!(session.frame_copies(), 7);
+        assert_eq!(session.enqueue_byte(0x1b), InputResult::Accepted);
+        for _ in 0..4 {
+            if session.advance() == SessionStatus::Completed {
+                break;
+            }
+        }
+        assert_eq!(session.status(), SessionStatus::Completed);
+        assert_eq!(session.exit_code(), Some(0));
+        assert!(!workspace_active());
+        assert_eq!(session.snapshot_pixel(94 * 320 + 156), Some(0x0c));
+        drop(session);
+
+        let mut fresh = DosVgaSession::new();
+        assert!(fresh.active());
+        assert_eq!(fresh.snapshot_pixel(94 * 320 + 156), None);
+        assert_eq!(fresh.advance(), SessionStatus::Running);
+        drop(fresh);
+        assert!(!workspace_active());
+    }
+
+    #[test]
+    fn fixed_r7_palette_preserves_black_and_red_entries() {
+        assert_eq!(palette_rgb(0), (0, 0, 0));
+        assert_eq!(palette_rgb(0x0c), (255, 85, 85));
     }
 }

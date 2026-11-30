@@ -1,10 +1,10 @@
 # ProtoOS — GUI-10 Implementation Specification
 ## Windowed DOS VGA Mode 13h
 
-**Status:** Approved specification; GUI-09 integration confirmed  
-**Dependency:** GUI-09 must first be merged into `main`  
-**Implementation baseline:** `6decf1813c3eb5c1b1048957b8c86f6cde9a7e24` (GUI-09 integrated into `main`)  
-**Implementation branch:** `codex/gui-10-windowed-vga`  
+**Status:** Approved specification; GUI-09 integration confirmed
+**Dependency:** GUI-09 must first be merged into `main`
+**Implementation baseline:** `6decf1813c3eb5c1b1048957b8c86f6cde9a7e24` (GUI-09 integrated into `main`)
+**Implementation branch:** `codex/gui-10-windowed-vga`
 **Environment:** Native Windows, pinned Rust toolchain and QEMU 11.1
 
 ## 1. Objective
@@ -169,7 +169,9 @@ Use one of these bounded approaches:
 
 Alternatively, render from a borrowed guest-memory region if the existing ownership and execution guards make that safe without holding a machine lock during an expensive desktop render.
 
-For GUI-10, use the preferred single static 64,000-byte indexed framebuffer snapshot. The active session generation owns its validity. Copy only when the guest VGA write counter has changed, at the end of a bounded execution slice, while the workspace machine-access guard is held. Rendering uses this snapshot after releasing the guard. Invalidate it on session cancellation, termination, or relaunch. Never copy per instruction.\n\nThe snapshot approach must:
+For GUI-10, use the preferred single static 64,000-byte indexed framebuffer snapshot. The active session generation owns its validity. Copy only when the guest VGA write counter has changed and the guest reaches an input-wait or termination boundary, while the workspace machine-access guard is held. Rendering uses this snapshot after releasing the guard. Keep the final snapshot available to the completed window, and invalidate it on session cancellation or relaunch. Never copy per instruction.
+
+The snapshot approach must:
 
 - Copy only validated visible VGA bytes.
 - Copy while machine access is exclusively held.

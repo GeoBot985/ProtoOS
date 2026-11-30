@@ -28,7 +28,7 @@ const APP_INSTANCE_CAPACITY: usize = WINDOW_CAPACITY - SHELL_WINDOW_CAPACITY;
 const APP_EVENT_QUEUE_CAPACITY: usize = 8;
 const TASKBAR_HEIGHT: u32 = 40;
 const FIRST_APP_WINDOW_ID: u32 = 0x100;
-const MENU_CAPACITY: usize = 10;
+const MENU_CAPACITY: usize = 12;
 const DOUBLE_CLICK_TICKS: u8 = 5; // Existing GUI PIT is 10 Hz: approximately 500 ms.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,7 +138,7 @@ pub struct InteractiveDesktop {
     left_down: bool,
     focus_slot: u8,
     runtime:
-        ApplicationRuntime<NativeApplication, 8, APP_INSTANCE_CAPACITY, APP_EVENT_QUEUE_CAPACITY>,
+        ApplicationRuntime<NativeApplication, 16, APP_INSTANCE_CAPACITY, APP_EVENT_QUEUE_CAPACITY>,
     next_app_window_id: u32,
     task_progress: u8,
     task_active: bool,
@@ -226,7 +226,7 @@ impl InteractiveDesktop {
                 .cast::<core::mem::MaybeUninit<
                 ApplicationRuntime<
                     NativeApplication,
-                    8,
+                    16,
                     APP_INSTANCE_CAPACITY,
                     APP_EVENT_QUEUE_CAPACITY,
                 >,
@@ -277,6 +277,15 @@ impl InteractiveDesktop {
                 crate::applications::create_dos_console_instance,
             ))
             .expect("DOS Console fits the GUI application registry");
+        #[cfg(feature = "dos-console")]
+        desktop
+            .runtime
+            .register(RuntimeDefinition::new(
+                definition(crate::applications::DOS_VGA_APP_ID).unwrap(),
+                capabilities,
+                crate::applications::create_dos_vga_instance,
+            ))
+            .expect("DOS VGA fits the GUI application registry");
         desktop
     }
 
@@ -354,7 +363,22 @@ impl InteractiveDesktop {
         self.windows.windows().any(|window| {
             self.dos_console_session(window.id)
                 .is_some_and(crate::dos_execution::DosConsoleSession::work_eligible)
+                || self
+                    .dos_vga_session(window.id)
+                    .is_some_and(crate::dos_execution::DosVgaSession::work_eligible)
         })
+    }
+
+    #[cfg(feature = "dos-console")]
+    pub fn dos_vga_session(
+        &self,
+        window: WindowId,
+    ) -> Option<&crate::dos_execution::DosVgaSession> {
+        let instance = self.runtime.instance_for_window(window)?;
+        match self.runtime.application(instance).ok()? {
+            NativeApplication::DosVga(application) => Some(application.session()),
+            _ => None,
+        }
     }
 
     /// Advance at most one bounded slice for the first runnable console.
@@ -362,16 +386,26 @@ impl InteractiveDesktop {
     pub fn advance_dos_session(
         &mut self,
     ) -> Option<(WindowId, crate::dos_execution::SessionStatus)> {
-        let window = self.dos_console_window()?;
+        let window = self
+            .windows
+            .windows()
+            .find_map(|window| {
+                self.dos_vga_session(window.id)
+                    .filter(|session| session.work_eligible())
+                    .map(|_| window.id)
+            })
+            .or_else(|| self.dos_console_window())?;
         let instance = self.runtime.instance_for_window(window)?;
         let application = self.runtime.application_mut(instance).ok()?;
-        let NativeApplication::DosConsole(console) = application else {
-            return None;
+        let status = match application {
+            NativeApplication::DosConsole(console) if console.session().work_eligible() => {
+                console.session_mut().advance()
+            }
+            NativeApplication::DosVga(vga) if vga.session().work_eligible() => {
+                vga.session_mut().advance()
+            }
+            _ => return None,
         };
-        if !console.session().work_eligible() {
-            return None;
-        }
-        let status = console.session_mut().advance();
         if let Some(state) = self.windows.get(window) {
             self.invalidate(content_bounds(state.bounds, Theme::get(self.theme)));
         }
@@ -1241,7 +1275,7 @@ impl InteractiveDesktop {
             let _ = self.runtime.close_instance(instance);
             return DesktopNotice::AppLaunchFailed(application_id);
         };
-        let bounds = if matches!(application_id, 8 | 9) {
+        let bounds = if matches!(application_id, 8 | 9 | 12) {
             let width = (self.screen.width * 7 / 10).clamp(220, 760);
             let height = (self.screen.height * 7 / 10).clamp(160, 560);
             Rect::new(
@@ -1628,7 +1662,7 @@ fn draw_interactive_scene(
     active: bool,
     runtime: &ApplicationRuntime<
         NativeApplication,
-        8,
+        16,
         APP_INSTANCE_CAPACITY,
         APP_EVENT_QUEUE_CAPACITY,
     >,
@@ -2028,7 +2062,7 @@ fn draw_managed_window(
     active: bool,
     runtime: &ApplicationRuntime<
         NativeApplication,
-        8,
+        16,
         APP_INSTANCE_CAPACITY,
         APP_EVENT_QUEUE_CAPACITY,
     >,
@@ -3188,7 +3222,7 @@ mod tests {
         assert_eq!(
             crate::applications::BUILTIN_APPLICATIONS.len(),
             if cfg!(feature = "dos-console") {
-                10
+                11
             } else if cfg!(feature = "dos-hello") {
                 9
             } else {
@@ -3318,6 +3352,40 @@ mod tests {
         let replacement = crate::dos_execution::DosConsoleSession::new();
         assert!(replacement.active());
         drop(replacement);
+        assert!(!crate::dos_execution::workspace_active());
+    }
+
+    #[cfg(feature = "dos-console")]
+    #[test]
+    fn dos_vga_is_managed_routes_focus_keys_and_cancels_on_close() {
+        let _guard = crate::dos_execution::test_guard();
+        let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 1280, 720));
+        let window = match desktop.launch_application(crate::applications::DOS_VGA_APP_ID) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("DOS VGA launch failed: {other:?}"),
+        };
+        assert_eq!(
+            desktop
+                .windows()
+                .find(|item| item.id == window)
+                .unwrap()
+                .title,
+            "DOS — VGA Demo.COM"
+        );
+        assert_eq!(
+            crate::applications::definition(crate::applications::DOS_VGA_APP_ID)
+                .unwrap()
+                .menu_label,
+            "DOS VGA Demo"
+        );
+        assert!(desktop.dos_vga_session(window).unwrap().active());
+        desktop.handle(Event::Key {
+            key: Key::Character('D'),
+            pressed: true,
+        });
+        assert_eq!(desktop.dos_vga_session(window).unwrap().accepted_input(), 1);
+        assert!(crate::dos_execution::workspace_active());
+        desktop.close_window(window);
         assert!(!crate::dos_execution::workspace_active());
     }
 

@@ -47,8 +47,8 @@ class DosExecutionEvidenceTests(unittest.TestCase):
         self.assertEqual(result["exit_code"], 42)
 
     def test_dos_hello_remains_the_ninth_start_menu_item(self):
-        self.assertEqual(start_menu_item_center(720, 8), 626)
-        self.assertEqual(start_menu_item_center(720, 9), 656)
+        self.assertEqual(start_menu_item_center(720, 8), 596)
+        self.assertEqual(start_menu_item_center(720, 9), 626)
 
     def test_screenshot_must_contain_text_pixels_inside_the_guest_window(self):
         width, height = 120, 140

@@ -25,6 +25,8 @@ pub const DOCUMENT_VIEWER_APP_ID: u16 = 9;
 pub const DOS_HELLO_APP_ID: u16 = 10;
 #[cfg(feature = "dos-console")]
 pub const DOS_CONSOLE_APP_ID: u16 = 11;
+#[cfg(feature = "dos-console")]
+pub const DOS_VGA_APP_ID: u16 = 12;
 
 pub const BUILTIN_APPLICATIONS: &[ApplicationDefinition] = &[
     ApplicationDefinition {
@@ -88,6 +90,13 @@ pub const BUILTIN_APPLICATIONS: &[ApplicationDefinition] = &[
         identity: "org.protoos.dos-console-experiment",
         title: "DOS — Interactive.COM",
         menu_label: "DOS Console",
+    },
+    #[cfg(feature = "dos-console")]
+    ApplicationDefinition {
+        id: DOS_VGA_APP_ID,
+        identity: "org.protoos.dos-vga-demo",
+        title: "DOS — VGA Demo.COM",
+        menu_label: "DOS VGA Demo",
     },
 ];
 
@@ -302,12 +311,136 @@ pub enum NativeApplication {
     DosHello(DosHelloInstance),
     #[cfg(feature = "dos-console")]
     DosConsole(DosConsoleInstance),
+    #[cfg(feature = "dos-console")]
+    DosVga(DosVgaInstance),
 }
 
 #[cfg(feature = "dos-console")]
 pub struct DosConsoleInstance {
     bounds: Rect,
     session: crate::dos_execution::DosConsoleSession,
+}
+
+#[cfg(feature = "dos-console")]
+pub struct DosVgaInstance {
+    bounds: Rect,
+    session: crate::dos_execution::DosVgaSession,
+}
+
+#[cfg(feature = "dos-console")]
+impl DosVgaInstance {
+    pub fn new() -> Self {
+        Self {
+            bounds: Rect::new(0, 0, 680, 540),
+            session: crate::dos_execution::DosVgaSession::new(),
+        }
+    }
+    pub fn session(&self) -> &crate::dos_execution::DosVgaSession {
+        &self.session
+    }
+    pub fn session_mut(&mut self) -> &mut crate::dos_execution::DosVgaSession {
+        &mut self.session
+    }
+
+    fn render(&self, surface: &mut Surface<'_>, content: Rect, theme: Theme) {
+        use crate::{dos_execution::SessionStatus, renderer::Color};
+        surface.fill_rect(content, Color::rgb(8, 8, 12));
+        if self.session.snapshot_pixel(0).is_none() {
+            let label = match self.session.status() {
+                SessionStatus::Running => "Starting DOS VGA execution...",
+                SessionStatus::WaitingForInput => "Waiting for A/D/W/S or Escape",
+                SessionStatus::Completed => "DOS program completed",
+                SessionStatus::Error => "DOS program error",
+                SessionStatus::WorkspaceOccupied => "DOS workspace is occupied",
+                SessionStatus::Stale => "DOS session ended",
+            };
+            surface.text(content.x + 12, content.y + 12, label, theme.focus);
+            return;
+        }
+        let display = mode13_display_rect(content);
+        for y in 0..display.height {
+            let source_y = (y as u64 * 200 / display.height.max(1) as u64) as usize;
+            for x in 0..display.width {
+                let source_x = (x as u64 * 320 / display.width.max(1) as u64) as usize;
+                let index = self
+                    .session
+                    .snapshot_pixel(source_y.min(199) * 320 + source_x.min(319))
+                    .unwrap_or(0);
+                let (r, g, b) = crate::dos_execution::palette_rgb(index);
+                surface.set_pixel(
+                    display.x + x as i32,
+                    display.y + y as i32,
+                    Color::rgb(r, g, b),
+                );
+            }
+        }
+        if self.session.status() == SessionStatus::Completed {
+            let bar = Rect::new(content.x, content.y, content.width, 18);
+            surface.fill_rect(bar, Color::BLACK);
+            let mut text = [0u8; 48];
+            let length = append_console_text(&mut text, 0, b"Completed; exit code ");
+            let length = append_console_decimal(
+                &mut text,
+                length,
+                self.session.exit_code().unwrap_or(0) as u32,
+            );
+            if let Ok(label) = core::str::from_utf8(&text[..length]) {
+                surface.text(content.x + 6, content.y + 5, label, Color::WHITE);
+            }
+        }
+    }
+
+    fn handle_event(&mut self, event: Event) -> ApplicationOutcome {
+        match event {
+            Event::Close { .. } => return ApplicationOutcome::request_close(),
+            Event::Key {
+                key: Key::Escape,
+                pressed: true,
+            } => {
+                self.session.enqueue_byte(0x1b);
+            }
+            Event::Key {
+                key: Key::Character(ch),
+                pressed: true,
+            } => {
+                let byte = match ch.to_ascii_lowercase() {
+                    'a' | 'd' | 'w' | 's' => ch.to_ascii_lowercase() as u8,
+                    _ => {
+                        return ApplicationOutcome::no_action();
+                    }
+                };
+                self.session.enqueue_byte(byte);
+            }
+            Event::Key { pressed: false, .. } => return ApplicationOutcome::no_action(),
+            Event::Resize { bounds, .. } => self.bounds = bounds,
+            _ => return ApplicationOutcome::no_action(),
+        }
+        ApplicationOutcome {
+            state_changed: true,
+            view_invalidated: true,
+            ..ApplicationOutcome::no_action()
+        }
+    }
+}
+
+/// Fits the Mode 13h image into its client rectangle as a 4:3 display.
+pub fn mode13_display_rect(content: Rect) -> Rect {
+    if content.is_empty() {
+        return Rect::new(content.x, content.y, 0, 0);
+    }
+    let max_width = content.width as u64;
+    let max_height = content.height as u64;
+    let (width, height) = if max_width * 3 <= max_height * 4 {
+        (max_width as u32, ((max_width * 3) / 4) as u32)
+    } else {
+        (((max_height * 4) / 3) as u32, max_height as u32)
+    };
+    Rect::new(
+        content.x + (content.width.saturating_sub(width) / 2) as i32,
+        content.y + (content.height.saturating_sub(height) / 2) as i32,
+        width,
+        height,
+    )
 }
 
 #[cfg(feature = "dos-console")]
@@ -1119,6 +1252,8 @@ impl RuntimeApplication for NativeApplication {
             }
             #[cfg(feature = "dos-console")]
             Self::DosConsole(dos) => dos.handle_event(event),
+            #[cfg(feature = "dos-console")]
+            Self::DosVga(dos) => dos.handle_event(event),
         };
         if outcome.close_requested {
             outcome.action = Some(Action::CloseRequested);
@@ -1138,6 +1273,8 @@ impl RuntimeApplication for NativeApplication {
             Self::DosHello(dos) => dos.bounds = bounds,
             #[cfg(feature = "dos-console")]
             Self::DosConsole(dos) => dos.bounds = bounds,
+            #[cfg(feature = "dos-console")]
+            Self::DosVga(dos) => dos.bounds = bounds,
         }
     }
 
@@ -1153,6 +1290,8 @@ impl RuntimeApplication for NativeApplication {
             Self::DosHello(dos) => dos.render(surface, bounds, theme),
             #[cfg(feature = "dos-console")]
             Self::DosConsole(dos) => dos.render(surface, bounds, theme),
+            #[cfg(feature = "dos-console")]
+            Self::DosVga(dos) => dos.render(surface, bounds, theme),
         }
     }
 
@@ -1168,6 +1307,8 @@ impl RuntimeApplication for NativeApplication {
             Self::DosHello(dos) => dos.bounds,
             #[cfg(feature = "dos-console")]
             Self::DosConsole(dos) => dos.bounds,
+            #[cfg(feature = "dos-console")]
+            Self::DosVga(dos) => dos.bounds,
         }
     }
 }
@@ -1206,6 +1347,11 @@ pub fn create_dos_hello_instance() -> Result<NativeApplication, ApplicationFailu
 #[cfg(feature = "dos-console")]
 pub fn create_dos_console_instance() -> Result<NativeApplication, ApplicationFailure> {
     Ok(NativeApplication::DosConsole(DosConsoleInstance::new()))
+}
+
+#[cfg(feature = "dos-console")]
+pub fn create_dos_vga_instance() -> Result<NativeApplication, ApplicationFailure> {
+    Ok(NativeApplication::DosVga(DosVgaInstance::new()))
 }
 
 fn calculator_controls(bounds: Rect, theme: Theme) -> [(u8, Rect); 13] {
@@ -1369,6 +1515,20 @@ mod tests {
         assert!(editor.backspace());
         assert!(!editor.backspace());
         assert_eq!(editor.text(), "");
+    }
+
+    #[test]
+    fn mode13_display_fit_preserves_four_to_three_and_letterboxes() {
+        let wide = mode13_display_rect(Rect::new(10, 20, 800, 480));
+        assert_eq!(wide, Rect::new(90, 20, 640, 480));
+        assert_eq!(wide.width as u64 * 3, wide.height as u64 * 4);
+        let square = mode13_display_rect(Rect::new(0, 0, 300, 300));
+        assert_eq!(square, Rect::new(0, 37, 300, 225));
+        assert_eq!(square.width as u64 * 3, square.height as u64 * 4);
+        assert_eq!(
+            mode13_display_rect(Rect::new(1, 2, 0, 20)),
+            Rect::new(1, 2, 0, 0)
+        );
     }
 
     #[test]

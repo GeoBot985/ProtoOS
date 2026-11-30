@@ -254,6 +254,10 @@ impl Machine {
         self.video_mode
     }
 
+    pub fn mode13_set_count(&self) -> u32 {
+        self.mode13_set_count
+    }
+
     pub fn vga_memory(&self) -> Option<&[u8]> {
         (self.video_mode == 0x13)
             .then(|| &self.mem[VGA_MEMORY_BASE..VGA_MEMORY_BASE + VGA_MEMORY_SIZE])
