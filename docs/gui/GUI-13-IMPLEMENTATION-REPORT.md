@@ -2,11 +2,11 @@
 
 **Disposition: PREPARATION COMPLETE; RUNTIME BLOCKED by unavailable isolation tooling.**
 **Branch:** `codex/gui-13-psycho-reference`
-**PR:** not opened yet
+**PR:** [#33 — GUI-13: Psycho Pinball reference runtime analysis](https://github.com/GeoBot985/ProtoOS/pull/33), draft
 **Integrated baseline:** `1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f`
 **Specification-first commit:** `92cd594ee17f7a11217f21018d8354edc4be3403`
 **Implementation source SHA:** `1ef2ddeac50dce3ea3b7891cbf775d66b7ce268f` (no code changed in GUI-13)
-**Evidence/report commit:** pending; documentation is being added after the spec-first commit.
+**Evidence/report commit:** `e39985c0f26b012be8fc4ee89e389b6813cd12e0` (documentation/evidence only; PR metadata is recorded in the follow-up report edit).
 
 ## Result
 
