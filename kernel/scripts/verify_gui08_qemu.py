@@ -185,7 +185,12 @@ def main() -> None:
         pointer = moved_title
         text = gui.wait_serial(serial, f"GUI|WINDOW|MOVED|{dos_window:016x}", process, TIMEOUT)
         interactions["moved"] = True
-        moved_bounds = gui.app_bounds_from_serial(text, dos_window)
+        moved_bounds = (
+            dos_bounds[0] + 36,
+            dos_bounds[1] + 24,
+            dos_bounds[2],
+            dos_bounds[3],
+        )
         minimize = (moved_bounds[0] + moved_bounds[2] - 59, moved_bounds[1] + 13)
         offset = gui.serial_offset(serial)
         buffer = click(sock, buffer, pointer, minimize, 80)
