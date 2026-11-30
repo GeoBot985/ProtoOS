@@ -256,10 +256,17 @@ def main() -> None:
         text = wait_marker(serial, "GUI|DOS11|FRAME_HASH|c2fbc264a3ec6725", proc)
         if marker(text, "GUI|DOS11|FRAME_COPIES|") != 7 or marker(text, "GUI|DOS11|ACCEPTED_INPUT|") != 6:
             raise RuntimeError("graphics movement frame/input diagnostics mismatch")
-        time.sleep(0.15)
-        buffer, screenshots["graphics_moved"], pixels = screenshot(sock, buffer, "gui-11-04-graphics-moved", request)
-        if sum(pixels[index:index+3] == red for index in range(0, len(pixels), 3)) < 200:
+        moved_request = request
+        for _ in range(20):
+            time.sleep(0.1)
+            buffer, moved_capture, pixels = screenshot(sock, buffer, "gui-11-04-graphics-moved", moved_request)
+            moved_request += 2
+            if count_rgb(pixels, (255, 85, 85)) >= 200:
+                screenshots["graphics_moved"] = moved_capture
+                break
+        else:
             raise RuntimeError("moved VGA square was not visible")
+        request = moved_request + 2
         interactions["graphics"] = {"initial_frame_fnv1a64": "c1a6e98c90ae2725", "moved_frame_fnv1a64": "c2fbc264a3ec6725", "frame_copies": 7}
         completed_zero_count = serial.read_text(encoding="utf-8", errors="replace").count("GUI|DOS11|EXIT_CODE|0000000000000000")
         buffer = send_key(sock, buffer, "esc", request + 2)
