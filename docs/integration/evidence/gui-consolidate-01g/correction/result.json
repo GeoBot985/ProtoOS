@@ -1,0 +1,129 @@
+{
+  "bios_image": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui-consolidate-01g-d073638\\build-cache\\artifacts\\m01-bios.img",
+  "bios_image_sha256": "793d01b7645b54292611468c1f68733da068469671c4128a4fd16bca8c1e8ae2",
+  "build_command": [
+    "C:\\Users\\Geo\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+    "kernel/scripts/build.py",
+    "--mode",
+    "gui"
+  ],
+  "checks": [
+    "parent has 9 entries",
+    "page-2 row zero selected MULTI and entered it",
+    "child opened at page zero and displayed FIRST.TXT",
+    "multi-entry child pagination advances and returns",
+    "parent navigation restored page zero",
+    "small child (3 entries) opened after parent reset",
+    "incomplete UTF-8 at physical EOF rejected and viewer shows controlled error"
+  ],
+  "fat_fixture": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui-consolidate-01g-14accd5\\fixtures\\gui07-fat16.img",
+  "fat_fixture_sha256": "8438de9c4b44e95ef81025ad9649a8dbe3b513ae7aeee8f687045ed42ef3814c",
+  "fixture_manifest": {
+    "document": "DOCUMENTS/PROJECTS/PROTOOS.TXT",
+    "document_bytes": 3480,
+    "document_sha256": "f652cc6ed35e2239515ac805c7f053026906d3ce45edb5ce184f0586b3104271",
+    "filesystem": "FAT16",
+    "generator_tools": {
+      "mcopy": "C:\\Users\\Geo\\.cache\\protoos-fat-tools\\root\\ucrt64\\bin\\mcopy.exe",
+      "mkfs.fat": "C:\\Users\\Geo\\.cache\\protoos-fat-tools\\root\\usr\\bin\\mkfs.fat.exe",
+      "mmd": "C:\\Users\\Geo\\.cache\\protoos-fat-tools\\root\\ucrt64\\bin\\mmd.exe"
+    },
+    "image": "gui07-fat16.img",
+    "image_bytes": 8388608,
+    "image_sha256": "8438de9c4b44e95ef81025ad9649a8dbe3b513ae7aeee8f687045ed42ef3814c",
+    "incomplete_utf8_eof_bytes": 4097,
+    "incomplete_utf8_eof_document": "PAGINATION/MULTI/INCOMPLETE.TXT",
+    "large_document": "EXAMPLES/LARGE.TXT",
+    "large_document_bytes": 20200,
+    "large_document_sha256": "ac32dd6e27e37a6c0861ffd17f13f0801c96e22f60b67ff45c858687d8906eba",
+    "large_document_source": "GUI07_LARGE_DOCUMENT_SOURCE",
+    "page_reset_multi_child": "PAGINATION/MULTI",
+    "page_reset_multi_child_entries": 9,
+    "page_reset_parent": "PAGINATION",
+    "page_reset_parent_entries": 9,
+    "page_reset_small_child": "PAGINATION/SMALL",
+    "page_reset_small_child_entries": 3,
+    "pagination_directory": "MANYFILES",
+    "pagination_entries": 20,
+    "schema": "protoos-gui07-fat-fixture-v1"
+  },
+  "harness_terminated_interactive_guest": true,
+  "kernel_elf_sha256": "46871074402afd06735bc1c13b62992bc3bec36e1cfcd52aec24fca1334a6476",
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:51957,server=on,wait=off",
+    "-serial",
+    "file:C:/Users/Geo/AppData/Local/ProtoOS/gui-consolidate-01g-14accd5/gui07r/pagination-rendering-and-utf8-eof/serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-device",
+    "isa-debug-exit,iobase=0xf4,iosize=0x04",
+    "-drive",
+    "format=raw,file=C:/Users/Geo/AppData/Local/ProtoOS/gui-consolidate-01g-d073638/build-cache/artifacts/m01-bios.img,if=ide"
+  ],
+  "qemu_process_exit_code": 1,
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "result": "PASS",
+  "schema": "protoos-gui-consolidate-01r-native-v1",
+  "screenshots": {
+    "first-child-document": {
+      "height": 720,
+      "path": "pagination-first-child-document.png",
+      "sha256": "c1d236f3920d7c94e79ba72583b022fa13bbd1602bf5697fa2c20b455f543830",
+      "width": 1280
+    },
+    "incomplete-eof-before-read": {
+      "height": 720,
+      "path": "incomplete-eof-before-read.png",
+      "sha256": "c570cd8a36913fab17ecdc783bb8ff83749c3ec76043267c6e78a07392bd38e3",
+      "width": 1280
+    },
+    "incomplete-eof-controlled-error": {
+      "height": 720,
+      "path": "incomplete-eof-controlled-error.png",
+      "sha256": "38c17f4f5144d64006b0c7ab49c3d12bf83ecb666792e56726a29d4a759a6425",
+      "width": 1280
+    },
+    "multi-child-page-2": {
+      "height": 720,
+      "path": "pagination-multi-child-page-2.png",
+      "sha256": "a0e3b58d6dddb0547ba570128e0758a16c7757511645e2d1e8ee15fd1d3f1ff0",
+      "width": 1280
+    },
+    "parent-page-2": {
+      "height": 720,
+      "path": "pagination-parent-page-2.png",
+      "sha256": "5ac28e72fb2318c2095b24cb75a1a161f1d02b29c84eb758c8f266695c2a14aa",
+      "width": 1280
+    },
+    "parent-page-2-row-zero-selected": {
+      "height": 720,
+      "path": "pagination-parent-page-2-row-zero.png",
+      "sha256": "56df056ccbb2f4cc5025444f58f9942695957205fe3f1cc579339ac2883feb0d",
+      "width": 1280
+    }
+  },
+  "serial_sha256": "25b908b7f5b3879ab495b0a16c3ee74f8a8fce92db929908d64a503d3d0dbc91",
+  "source_sha": "14accd5db034bf470b9b2e3e232239f750ac4461",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

@@ -22,3 +22,4 @@ docs/gui/evidence/gui-04c/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-
 docs/retro/evidence/e15-offset16-final/dosbox-x-e15-diagnostic.patch whitespace=-space-before-tab,-blank-at-eol,-blank-at-eof,cr-at-eol
 docs/gui/evidence/gui-04d/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
 docs/gui/evidence/gui-05/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+docs/integration/evidence/gui-consolidate-01g/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
