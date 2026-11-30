@@ -42,6 +42,7 @@ class InspectorTests(unittest.TestCase):
         data[2:4] = struct.pack("<H", len(data))
         data[0x3c:0x40] = struct.pack("<I", ext)
         data[ext:ext + 2] = b"LE"
+        struct.pack_into("<I", data, ext + 0x28, 4096)
         result = inspector.inspect(bytes(data))
         self.assertEqual(result["extended_header"]["format"], "LE")
         self.assertEqual(result["structural_identification"]["chained_format_confidence"],
@@ -66,6 +67,7 @@ class InspectorTests(unittest.TestCase):
         struct.pack_into("<I", data, ext + 0x40, 0xC4)  # object table
         struct.pack_into("<I", data, ext + 0x44, 1)  # objects
         struct.pack_into("<I", data, ext + 0x48, map_offset)
+        struct.pack_into("<I", data, ext + 0x28, 4096)
         valid = inspector.inspect(bytes(data))
         self.assertEqual(valid["extended_header"]["page_map_entry_size"], 8)
         truncated = bytearray(data[:-1])

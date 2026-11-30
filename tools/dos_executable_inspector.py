@@ -104,6 +104,8 @@ def inspect(data: bytes, filename: str = "") -> dict:
 
         ext_offset = u32(data, 0x3c, "MZ extended-header offset") if len(data) >= 0x40 else 0
         if ext_offset:
+            if ext_offset < header_size or ext_offset >= declared_size:
+                raise FormatError("MZ extended-header offset is outside the declared load file")
             require(data, ext_offset, 2, "extended executable signature")
             sig = data[ext_offset:ext_offset + 2]
             names = {b"NE": "NE", b"PE": "PE", b"LE": "LE", b"LX": "LX"}
@@ -124,6 +126,12 @@ def inspect(data: bytes, filename: str = "") -> dict:
                     page_size = u32(data, ext_offset + 0x28, f"{fmt} page size")
                     if object_count > 1_000_000 or page_count > 10_000_000:
                         raise FormatError(f"unreasonable {fmt} table count")
+                    if page_size == 0:
+                        raise FormatError(f"invalid zero {fmt} page size")
+                    if object_count and object_offset < 0xC4:
+                        raise FormatError(f"{fmt} object table overlaps its fixed header")
+                    if page_count and map_offset < 0xC4:
+                        raise FormatError(f"{fmt} page map overlaps its fixed header")
                     if object_count:
                         require(data, ext_offset + object_offset, object_count * 24, f"{fmt} object table")
                     page_map_entry_size = 8 if fmt == "LX" else 4
