@@ -1489,6 +1489,38 @@ mod tests {
     }
 
     #[test]
+    fn document_viewer_accepts_utf8_scalar_split_at_chunk_boundary() {
+        let mut source = vec![b'A'; DOCUMENT_CAPACITY + 4];
+        source[DOCUMENT_CAPACITY - 1..DOCUMENT_CAPACITY + 2].copy_from_slice("€".as_bytes());
+        source[DOCUMENT_CAPACITY + 2] = b'Z';
+
+        let file_len = source.len() as u64;
+        let mut viewer = DocumentViewer::new();
+        assert!(viewer.set_file_chunk(
+            "utf8.txt",
+            b"PAGINATION/MULTI/UTF8.TXT",
+            &source[..DOCUMENT_CAPACITY - 1],
+            file_len,
+            0,
+        ));
+        let outcome = viewer.handle_event(Event::Key {
+            key: Key::Down,
+            pressed: true,
+        });
+        let request = viewer
+            .read_request(outcome.signal.unwrap().code, outcome.signal.unwrap().value)
+            .unwrap();
+        assert_eq!(request.offset, (DOCUMENT_CAPACITY - 1) as u64);
+        assert!(viewer.apply_chunk(
+            request,
+            &source[DOCUMENT_CAPACITY - 1..],
+            file_len,
+            request.offset,
+        ));
+        assert_eq!(&viewer.text[..4], "€Z".as_bytes());
+    }
+
+    #[test]
     fn document_viewer_rejects_zero_progress_with_remaining_data_and_shows_error() {
         let mut viewer = DocumentViewer::new();
         let mut first = [b'A'; DOCUMENT_CAPACITY];
