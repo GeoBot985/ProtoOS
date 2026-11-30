@@ -231,6 +231,9 @@ version = "0.1.0"
 [[package]]
 name = "protoos-gui"
 version = "0.1.0"
+dependencies = [
+ "protoos-dos16",
+]
 
 [[package]]
 name = "protoos-pe32"
