@@ -11,6 +11,10 @@ import socket
 import sys
 import time
 
+# Select the pinned native Windows tool profile before importing its QEMU adapter.
+if os.name == "nt":
+    os.environ.setdefault("PROTOOS_NATIVE_WINDOWS", "1")
+
 import verify_gui_qemu as gui
 from protoos_native_toolchain import qemu_path, qemu_version, verify_qemu_version
 
