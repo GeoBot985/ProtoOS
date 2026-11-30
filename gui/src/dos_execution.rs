@@ -139,8 +139,8 @@ impl Workspace {
         };
         if is_fixture && !machine.verify_loaded_com(DOS_HELLO_COM) {
             let result = ExecutionResult::failed(DosError::Truncated, false, machine);
-            drop(lease);
             machine.reset();
+            drop(lease);
             return result;
         }
         let result = machine.run();
@@ -202,6 +202,26 @@ mod tests {
             assert_eq!(result.ah4c_calls, 1);
             assert!(result.fixture_loaded);
         }
+    }
+
+    #[test]
+    fn fixture_verification_failure_resets_before_workspace_reuse() {
+        let _guard = test_guard();
+
+        let invalid_fixture = DOS_WORKSPACE.run(&[0x0f], true);
+        assert_eq!(invalid_fixture.status, ExecutionStatus::Error);
+        assert_eq!(invalid_fixture.error, Some(DosError::Truncated));
+        assert!(!invalid_fixture.fixture_loaded);
+        assert!(!DOS_WORKSPACE.occupied.load(Ordering::Acquire));
+
+        let relaunched = run_hello();
+        assert_eq!(relaunched.status, ExecutionStatus::Completed);
+        assert_eq!(
+            &relaunched.output[..relaunched.output_len],
+            DOS_HELLO_OUTPUT
+        );
+        assert_eq!(relaunched.exit_code, Some(DOS_HELLO_EXIT_CODE));
+        assert!(relaunched.fixture_loaded);
     }
 
     #[test]
