@@ -204,6 +204,8 @@ def main() -> None:
             gui.wait_serial_after(serial, "GUI|DOS09|STATUS|WAITING", offset, process, TIMEOUT)
         second_window = 0x102
         second_bounds = gui.app_bounds_from_serial(text, second_window)
+        buffer, screenshots["console_relaunched"], pixels = save_screenshot(sock, buffer, "gui-09-02-relaunched", 115)
+        require_visible_console_text(pixels, SCREEN[0], second_bounds, "Press a key:")
         title = (second_bounds[0] + 46, second_bounds[1] + 12)
         buffer = click(sock, buffer, pointer, title, 110)
         pointer = title
@@ -219,7 +221,8 @@ def main() -> None:
             raise RuntimeError("interactive DOS fixture did not service AH=01 exactly once")
         if gui.last_marker_hex(text, "GUI|DOS09|ACCEPTED_INPUT|") != 1:
             raise RuntimeError("focused ASCII input was not accepted exactly once")
-        buffer, screenshots["console_completed"], pixels = save_screenshot(sock, buffer, "gui-09-02-completed", 130)
+        time.sleep(0.2)
+        buffer, screenshots["console_completed"], pixels = save_screenshot(sock, buffer, "gui-09-03-completed", 130)
         output_pixels = require_visible_console_text(pixels, SCREEN[0], second_bounds, "You pressed: A", 1)
         interactions["completed_exit_code"] = 0
         interactions["accepted_input"] = 1
