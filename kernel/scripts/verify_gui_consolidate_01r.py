@@ -158,13 +158,20 @@ def main() -> None:
         if last_hex(text, "GUI|FILESYSTEM|DOCUMENT|BYTES|") != 4097:
             raise RuntimeError("incomplete UTF-8 specimen file length must be 4097 bytes")
         screenshots["incomplete-eof-before-read"] = session.screenshot("incomplete-eof-before-read")
-        # The first 4096 bytes have 19+ lines. Scroll to the final viewport
-        # line and request the trailing byte, which is an incomplete UTF-8 lead.
-        for _ in range(4):
+        # The first 4096 bytes have more than one viewport of lines. Scroll
+        # until the guest requests the final byte; detect the error in the
+        # same event window because the service emits it synchronously.
+        text = ""
+        read_failure_offset: int | None = None
+        for _ in range(8):
+            event_offset = len(session.serial.read_text(encoding="utf-8", errors="replace"))
             session.press("down")
-        read_failure_offset = len(session.serial.read_text(encoding="utf-8", errors="replace"))
-        session.press("down")
-        text = after(session, "GUI|FILESYSTEM|DOCUMENT|READ_FAILED", read_failure_offset)
+            text = session.serial.read_text(encoding="utf-8", errors="replace")
+            if "GUI|FILESYSTEM|DOCUMENT|READ_FAILED" in text[event_offset:]:
+                read_failure_offset = event_offset
+                break
+        if read_failure_offset is None:
+            raise RuntimeError("scrolling to the incomplete final UTF-8 scalar did not produce a read failure")
         if "UNSUPPORTED_NAME_ENCODING" not in text[read_failure_offset:]:
             raise RuntimeError("incomplete final UTF-8 scalar was not rejected as a controlled read error")
         screenshots["incomplete-eof-controlled-error"] = session.screenshot("incomplete-eof-controlled-error")
