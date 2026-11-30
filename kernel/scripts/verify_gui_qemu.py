@@ -677,7 +677,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         start4_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (54, menu_calc_y), (sx, sy), 100)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", start4_offset, proc, timeout)
-        calculator_menu_y = menu_y + 6 + 30 + 14
+        calculator_menu_y = start_menu_item_center(height, 1)
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, calculator_menu_y), 110)
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000103", proc, timeout)
         calculator2_bounds = wait_app_bounds(serial, 0x103, proc, timeout)
@@ -793,7 +793,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         start5_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, calc2_digit2, (sx, sy), 320)
         text = wait_serial_after(serial, "GUI|START_MENU|OPEN|PASS", start5_offset, proc, timeout)
-        editor_menu_y = menu_y + 6 + 2 * 30 + 14
+        editor_menu_y = start_menu_item_center(height, 2)
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, editor_menu_y), 330)
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000104", proc, timeout)
         editor1_bounds = wait_app_bounds(serial, 0x104, proc, timeout)
