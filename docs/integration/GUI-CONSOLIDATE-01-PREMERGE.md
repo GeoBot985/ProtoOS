@@ -1,6 +1,6 @@
 # GUI-CONSOLIDATE-01 Premerge Report
 
-**Verdict: PREPARED / AWAITING OWNER APPROVAL**
+**Verdict: BLOCKED — GUI-CONSOLIDATE-01F correction passed focused checks; consolidated native acceptance failed before completion**
 **Review date:** 2026-11-30
 **Repository:** `GeoBot985/ProtoOS`
 **Original `origin/main`:** `eee34b766e0f0015785f7e4ef7221185b6cafc5a`
@@ -99,4 +99,22 @@ The candidate is based on `origin/main` at `eee34b766e0f0015785f7e4ef7221185b6ca
 
 Before any eventual integration, fetch `main`, reconfirm the approved base and candidate provenance, and obtain owner approval for the exact operation. If fast-forwarded, rollback must use a revert commit rather than rewriting published history.
 
-**Current disposition:** corrected GUI-07 source is pushed; the three relevant PR #27 threads are resolved; focused host checks and the native GUI scenario pass; and the refreshed staging tree matches corrected GUI-07 source except for this staging-only report. The candidate is **prepared and awaiting explicit owner approval**. No architecture decisions changed. `main` remains untouched, GitHub Actions were not run, and GUI-08 has not begun.
+**Historical disposition at initial report publication:** the corrected GUI-07 source was pushed, the three relevant PR #27 threads were resolved, and the refreshed candidate was prepared for owner review. The later GUI-CONSOLIDATE-01F attempt and current disposition are recorded in Section 7.
+
+## 7. GUI-CONSOLIDATE-01F correction and final acceptance attempt
+
+The initial staging candidate `2868ac7c10b2261bf1b1cd84274352130906049e` had a duplicate M-01 boot success marker: GUI's feature-specific block emitted `M01|BOOT|SERIAL_OK` and `M01|BOOT|PASS`, then the generic success block emitted both again. The correction adds `feature = "gui"` to the generic block's `not(any(...))` exclusions. GUI-specific reporting and all non-GUI configurations retain their existing reporting. `verify_gui_qemu.py` now requires exactly one of both M-01 success markers and the existing framebuffer, desktop-ready and input-ready markers. A host regression rejects missing and duplicate boot markers.
+
+Correction commit and tested source: `2732cb56d6a1a4d8ca30f52b4658d5cc99586e9a`, pushed to `codex/gui-consolidate-01`. Changed source paths: `kernel/core/src/main.rs`, `kernel/scripts/verify_gui_qemu.py`, `kernel/scripts/test_verify_gui_qemu.py`.
+
+Focused verifier tests passed (9/9); Python syntax, edited-file Rust formatting (`rustfmt --check --config skip_children=true`), and `git diff --check` passed. Recursive rustfmt on `main.rs` also traversed unrelated existing R10/R11 modules and reported pre-existing formatting differences; no unrelated files were changed.
+
+On native Windows with QEMU 11.1.0, the baseline M-01 smoke completed and passed its existing validator. The GUI image built from the exact tested source and booted to desktop-ready. Its serial log reports exactly one each of `M01|BOOT|PASS`, `M01|BOOT|SERIAL_OK`, `GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS` and `GUI|DESKTOP|READY|PASS`. QMP interaction moved Settings, changed the theme, opened Start and launched Counter window `0x100`.
+
+**The consolidated acceptance did not pass.** The scripted Counter-button click did not produce the expected value-1 serial marker within 35 seconds, so the verifier terminated QEMU during cleanup (the GUI run's natural exit status was not observed). Calculator, Counter multi-instance checks after the first click, Editor, Notes, File Explorer/FAT16 navigation, pagination, timed double-click, document opening and bidirectional streaming, closing behavior, GUI-07R, and GUI-CONSOLIDATE-01R were not reached and are NOT TESTED in this run. The interaction failure's cause is unresolved; evidence does not yet distinguish guest behavior from a QMP interaction/harness issue. No additional GUI behavior changes were made.
+
+Raw serial logs, stdout/stderr, build provenance, QEMU screenshots, checksums and the complete orchestrator log are committed under `docs/integration/evidence/gui-consolidate-01f-attempt-2732cb5/`. QEMU command details, the dynamic (unpersisted) QMP port limitation, image/kernel/log hashes and actual results are recorded in that directory's `ATTEMPT.md`; the initial failed duplicate-marker attempt remains preserved locally under `%LOCALAPPDATA%\\ProtoOS\\gui-consolidate-01-final\\`.
+
+The test used `pc-i440fx-8.2`, TCG single-thread, `qemu64`, one vCPU and 256 MiB configured guest RAM. Guest memory high-water/resource measurements were not captured because the acceptance verifier stopped at Counter activation. GitHub Actions were not run. `main` remains at `eee34b766e0f0015785f7e4ef7221185b6cafc5a`; no merge was performed and GUI-08 has not begun.
+
+**Disposition:** the marker correction is ready for review, but this staging candidate is **not ready for integration** until the Counter interaction failure is resolved and the full required consolidated scenario passes against one final source SHA.
