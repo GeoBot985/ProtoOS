@@ -143,7 +143,14 @@ def inspect(data: bytes, filename: str = "", max_input_size: int = DEFAULT_MAX_I
                     if data[ext_offset + 2] != 0 or data[ext_offset + 3] != 0:
                         raise FormatError(f"unsupported {fmt} byte or word order")
                     cpu = u16(data, ext_offset + 8, f"{fmt} CPU type")
+                    os_type = u16(data, ext_offset + 10, f"{fmt} OS type")
+                    format_level = u32(data, ext_offset + 4, f"{fmt} format level")
+                    flags = u32(data, ext_offset + 0x10, f"{fmt} flags")
                     page_count = u32(data, ext_offset + 0x14, f"{fmt} page count")
+                    entry_object = u32(data, ext_offset + 0x18, f"{fmt} entry object")
+                    entry_offset = u32(data, ext_offset + 0x1c, f"{fmt} entry offset")
+                    stack_object = u32(data, ext_offset + 0x20, f"{fmt} stack object")
+                    stack_offset = u32(data, ext_offset + 0x24, f"{fmt} stack offset")
                     object_offset = u32(data, ext_offset + 0x40, f"{fmt} object table offset")
                     object_count = u32(data, ext_offset + 0x44, f"{fmt} object count")
                     map_offset = u32(data, ext_offset + 0x48, f"{fmt} page map offset")
@@ -162,7 +169,10 @@ def inspect(data: bytes, filename: str = "", max_input_size: int = DEFAULT_MAX_I
                     if page_count:
                         require(data, ext_offset + map_offset, page_count * page_map_entry_size,
                                 f"{fmt} page map")
-                    result["extended_header"].update({"cpu_type": cpu, "page_count": page_count,
+                    result["extended_header"].update({"format_level": format_level, "cpu_type": cpu,
+                        "os_type": os_type, "flags": flags, "entry_object": entry_object,
+                        "entry_offset": entry_offset, "stack_object": stack_object,
+                        "stack_offset": stack_offset, "page_count": page_count,
                         "object_count": object_count, "page_size": page_size,
                         "page_map_entry_size": page_map_entry_size,
                         "object_table_file_offset": ext_offset + object_offset,
