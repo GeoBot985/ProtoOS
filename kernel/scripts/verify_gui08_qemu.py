@@ -167,6 +167,10 @@ def main() -> None:
         offset = gui.serial_offset(serial)
         buffer = click(sock, buffer, pointer, appearance, 50)
         pointer = appearance
+        gui.wait_serial_after(serial, "GUI|APP|OPENED|0000000000000002", offset, process, TIMEOUT)
+        for key_name, request in (("tab", 55), ("ret", 57)):
+            buffer = gui.qmp_events(sock, buffer, [gui.key_event(key_name, True)], request)
+            buffer = gui.qmp_events(sock, buffer, [gui.key_event(key_name, False)], request + 1)
         text = gui.wait_serial_after(serial, "GUI|THEME|CHANGED|", offset, process, TIMEOUT)
         interactions["theme_change"] = gui.last_marker_hex(text, "GUI|THEME|CHANGED|")
         buffer, screenshots["dos_hello_theme_changed"], _ = save_screenshot(sock, buffer, "gui-08-03-theme", 60)
@@ -270,7 +274,8 @@ def main() -> None:
         (EVIDENCE / "commands.json").write_text(
             json.dumps({"build": command, "qemu": qemu_command,
                         "flow": ["boot GUI", "open DOS Hello from Start", "require loaded-fixture/instruction/INT/output/exit markers",
-                                 "capture output and exit status", "change theme", "move, minimize, restore and close DOS window",
+                                 "capture output and exit status", "open Appearance and change theme with Tab+Enter",
+                                 "move, minimize, restore and close DOS window",
                                  "increment native Counter", "relaunch DOS Hello and require a second fresh execution"]},
                        sort_keys=True, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(result, sort_keys=True, indent=2))

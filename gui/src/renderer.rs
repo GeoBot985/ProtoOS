@@ -210,11 +210,16 @@ impl<'a> Surface<'a> {
 
     pub fn text(&mut self, x: i32, y: i32, text: &str, color: Color) {
         let mut cursor = x;
-        for character in text.bytes() {
-            if character == b'\n' {
+        for character in text.chars() {
+            if character == '\n' {
                 cursor = x;
                 continue;
             }
+            let character = match character {
+                '—' => b'-',
+                character if character.is_ascii() => character as u8,
+                _ => b'?',
+            };
             let rows = glyph(character);
             for (row, bits) in rows.iter().copied().enumerate() {
                 for col in 0..5 {
@@ -316,6 +321,8 @@ fn glyph(character: u8) -> [u8; 7] {
         b'.' => [0, 0, 0, 0, 0, 12, 12],
         b',' => [0, 0, 0, 0, 4, 4, 8],
         b':' => [0, 12, 12, 0, 12, 12, 0],
+        b'(' => [2, 4, 8, 8, 8, 4, 2],
+        b')' => [8, 4, 2, 2, 2, 4, 8],
         b'-' => [0, 0, 0, 31, 0, 0, 0],
         b'/' => [1, 2, 2, 4, 8, 8, 16],
         b'?' => [14, 17, 1, 2, 4, 0, 4],
@@ -355,6 +362,25 @@ mod tests {
         assert_eq!(&bytes[3..6], &[7, 8, 9]);
         assert_eq!(&bytes[6..12], &[0x55; 6]);
         assert_eq!(&bytes[12..15], &[3, 2, 1]);
+    }
+
+    #[test]
+    fn text_renders_the_em_dash_and_parentheses_used_by_dos_hello() {
+        let mut ascii = [0u8; 6 * 8 * 3];
+        let mut unicode = [0u8; 6 * 8 * 3];
+        Surface::new(&mut ascii, 6, 8, 18, PixelFormat::Rgb888)
+            .unwrap()
+            .text(0, 0, "-", Color::WHITE);
+        Surface::new(&mut unicode, 6, 8, 18, PixelFormat::Rgb888)
+            .unwrap()
+            .text(0, 0, "—", Color::WHITE);
+        assert_eq!(ascii, unicode);
+
+        let mut parentheses = [0u8; 12 * 8 * 3];
+        Surface::new(&mut parentheses, 12, 8, 36, PixelFormat::Rgb888)
+            .unwrap()
+            .text(0, 0, "()", Color::WHITE);
+        assert!(parentheses.iter().any(|byte| *byte != 0));
     }
     #[test]
     fn clips_negative_and_oversized_rectangles_without_touching_guards() {
