@@ -1,0 +1,50 @@
+{
+  "execution_performed": false,
+  "file": {
+    "name": "synthetic-mz-fixture.exe",
+    "sha256": "b56ca91751b983fe0fc4ae8504ec67d72435433b3ffadbf9d243a181761437f5",
+    "size": 80
+  },
+  "fixture_provenance": "generated in memory by the GUI-12 focused tests; not Psycho Pinball and not executable",
+  "heuristics": [],
+  "mz": {
+    "actual_file_size_bytes": 80,
+    "checksum": 0,
+    "declared_file_size_bytes": 80,
+    "dos_stub_file_range": [
+      64,
+      80
+    ],
+    "dos_stub_present": true,
+    "header_size_bytes": 64,
+    "initial_cs_ip": {
+      "cs": 39612,
+      "ip": 22136
+    },
+    "initial_ss_sp": {
+      "sp": 512,
+      "ss": 4660
+    },
+    "load_image_file_range": [
+      64,
+      80
+    ],
+    "maximum_allocation_paragraphs": 65535,
+    "minimum_allocation_paragraphs": 2,
+    "overlay_number": 0,
+    "relocation_count": 1,
+    "relocation_table_file_range": [
+      28,
+      32
+    ],
+    "trailing_bytes_after_declared_image": 0
+  },
+  "schema": "protoos-dos-executable-inspection-v1",
+  "signatures": [],
+  "source_sha": "dcfa951ff4b5a92d40b2436fdfe77cb5ae107fa9",
+  "structural_identification": {
+    "confidence": "confirmed",
+    "format": "DOS MZ"
+  },
+  "unsupported_or_ambiguous": []
+}

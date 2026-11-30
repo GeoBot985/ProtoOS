@@ -1,0 +1,15 @@
+test_le_signature_is_only_confirmed_when_pointed_to_and_bounded (test_dos_executable_inspector.InspectorTests.test_le_signature_is_only_confirmed_when_pointed_to_and_bounded) ... ok
+test_lx_page_map_extent_uses_eight_byte_entries (test_dos_executable_inspector.InspectorTests.test_lx_page_map_extent_uses_eight_byte_entries) ... ok
+test_mz_reports_header_load_range_registers_and_relocations (test_dos_executable_inspector.InspectorTests.test_mz_reports_header_load_range_registers_and_relocations) ... ok
+test_raw_com_and_extender_string_remain_heuristic (test_dos_executable_inspector.InspectorTests.test_raw_com_and_extender_string_remain_heuristic) ... ok
+test_rejects_relocation_table_outside_header (test_dos_executable_inspector.InspectorTests.test_rejects_relocation_table_outside_header) ... ok
+test_truncated_chained_header_rejected (test_dos_executable_inspector.InspectorTests.test_truncated_chained_header_rejected) ... ok
+test_unknown_format_is_not_promoted_by_extender_string (test_dos_executable_inspector.InspectorTests.test_unknown_format_is_not_promoted_by_extender_string) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.001s
+
+OK
+
+Command: python -m py_compile tools/dos_executable_inspector.py tools/test_dos_executable_inspector.py
+Result: PASS

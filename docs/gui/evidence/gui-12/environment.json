@@ -1,0 +1,7 @@
+{
+  "github_actions": "not run",
+  "host": "Windows",
+  "python": "3.13.17",
+  "qemu": "not used; game binary/provenance unavailable",
+  "source_sha": "dcfa951ff4b5a92d40b2436fdfe77cb5ae107fa9"
+}
