@@ -42,6 +42,7 @@ pub struct ResultRecord {
     pub output_len: usize,
     pub exit_code: u8,
     pub instructions: u32,
+    pub operations: u32,
     pub ax: u16,
     pub ah09_calls: u32,
     pub ah01_calls: u32,
@@ -52,6 +53,36 @@ pub struct ResultRecord {
     pub video_mode: u8,
     pub mode13_set_count: u32,
     pub vga_write_count: u32,
+}
+
+/// Small bounded snapshot of the most recent execution failure.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FailureDiagnostic {
+    pub instruction_cs: u16,
+    pub instruction_ip: u16,
+    pub instruction_bytes: [u8; 8],
+    pub instruction_bytes_len: u8,
+    pub opcode: Option<u8>,
+    pub interrupt: Option<u8>,
+    pub dos_service: Option<u8>,
+    pub registers_ax_bx_cx_dx: [u16; 4],
+    pub instruction_count: u32,
+}
+
+impl FailureDiagnostic {
+    pub const fn empty() -> Self {
+        Self {
+            instruction_cs: 0,
+            instruction_ip: 0,
+            instruction_bytes: [0; 8],
+            instruction_bytes_len: 0,
+            opcode: None,
+            interrupt: None,
+            dos_service: None,
+            registers_ax_bx_cx_dx: [0; 4],
+            instruction_count: 0,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -104,6 +135,7 @@ pub struct Machine {
     output_len: usize,
     loaded_len: usize,
     instructions: u32,
+    operations: u32,
     budget: u32,
     terminated: bool,
     exit_code: u8,
@@ -119,6 +151,9 @@ pub struct Machine {
     video_mode: u8,
     mode13_set_count: u32,
     vga_write_count: u32,
+    last_instruction_ip: u16,
+    last_instruction_opcode: Option<u8>,
+    failure_diagnostic: FailureDiagnostic,
 }
 
 impl Machine {
@@ -139,6 +174,7 @@ impl Machine {
             output_len: 0,
             loaded_len: 0,
             instructions: 0,
+            operations: 0,
             budget: DEFAULT_BUDGET,
             terminated: false,
             exit_code: 0,
@@ -154,6 +190,9 @@ impl Machine {
             video_mode: 0x03,
             mode13_set_count: 0,
             vga_write_count: 0,
+            last_instruction_ip: 0x0100,
+            last_instruction_opcode: None,
+            failure_diagnostic: FailureDiagnostic::empty(),
         }
     }
 
@@ -175,6 +214,7 @@ impl Machine {
         self.output_len = 0;
         self.loaded_len = 0;
         self.instructions = 0;
+        self.operations = 0;
         self.budget = DEFAULT_BUDGET;
         self.terminated = false;
         self.exit_code = 0;
@@ -190,6 +230,9 @@ impl Machine {
         self.video_mode = 0x03;
         self.mode13_set_count = 0;
         self.vga_write_count = 0;
+        self.last_instruction_ip = 0x0100;
+        self.last_instruction_opcode = None;
+        self.failure_diagnostic = FailureDiagnostic::empty();
     }
 
     pub fn load_com(&mut self, bytes: &[u8]) -> Result<(), Error> {
@@ -215,8 +258,20 @@ impl Machine {
         self.instructions
     }
 
+    pub fn operation_count(&self) -> u32 {
+        self.operations
+    }
+
+    pub fn failure_diagnostic(&self) -> FailureDiagnostic {
+        self.failure_diagnostic
+    }
+
     pub fn ah01_calls(&self) -> u32 {
         self.ah01_calls
+    }
+
+    pub fn ah02_calls(&self) -> u32 {
+        self.ah02_calls
     }
 
     pub fn ah08_calls(&self) -> u32 {
@@ -252,6 +307,10 @@ impl Machine {
 
     pub fn video_mode(&self) -> u8 {
         self.video_mode
+    }
+
+    pub fn exit_code(&self) -> Option<u8> {
+        self.terminated.then_some(self.exit_code)
     }
 
     pub fn mode13_set_count(&self) -> u32 {
@@ -373,6 +432,7 @@ impl Machine {
                 self.ah01_calls += 1;
                 match input()? {
                     Some(byte) => {
+                        self.operations = self.operations.saturating_add(1);
                         self.complete_input(byte, PendingInput::WithEcho, output)?;
                         Ok(InterruptOutcome::Completed)
                     }
@@ -395,6 +455,7 @@ impl Machine {
                 }
                 match input()? {
                     Some(byte) => {
+                        self.operations = self.operations.saturating_add(1);
                         self.complete_input(byte, PendingInput::WithoutEcho, output)?;
                         Ok(InterruptOutcome::Completed)
                     }
@@ -480,6 +541,7 @@ impl Machine {
             output_len: self.output_len,
             exit_code: self.exit_code,
             instructions: self.instructions,
+            operations: self.operations,
             ax: self.ax(),
             ah09_calls: self.ah09_calls,
             ah01_calls: self.ah01_calls,
@@ -491,6 +553,38 @@ impl Machine {
             mode13_set_count: self.mode13_set_count,
             vga_write_count: self.vga_write_count,
         }
+    }
+
+    fn capture_failure_diagnostic(&mut self, error: Error) {
+        let mut snapshot = FailureDiagnostic::empty();
+        snapshot.instruction_cs = self.cs;
+        snapshot.instruction_ip = self.last_instruction_ip;
+        snapshot.instruction_count = self.instructions;
+        snapshot.registers_ax_bx_cx_dx = [self.r[0], self.r[3], self.r[1], self.r[2]];
+        let image_offset = self.last_instruction_ip.saturating_sub(0x0100) as usize;
+        let available = self.loaded_len.saturating_sub(image_offset).min(8);
+        if available != 0 {
+            let start = Self::linear(PSP_SEGMENT, self.last_instruction_ip).unwrap_or(PSP_BASE);
+            snapshot.instruction_bytes[..available]
+                .copy_from_slice(&self.mem[start..start + available]);
+            snapshot.instruction_bytes_len = available as u8;
+        }
+        match error {
+            Error::UnsupportedOpcode(opcode) => snapshot.opcode = Some(opcode),
+            Error::UnsupportedInterrupt(number) => snapshot.interrupt = Some(number),
+            Error::UnsupportedDosFunction(function) => {
+                snapshot.interrupt = Some(0x21);
+                snapshot.dos_service = Some(function);
+            }
+            Error::UnsupportedVideoMode(_) | Error::UnsupportedVideoFunction(_) => {
+                snapshot.interrupt = Some(0x10);
+            }
+            _ => {}
+        }
+        if snapshot.opcode.is_none() && matches!(error, Error::UnsupportedOpcode(_)) {
+            snapshot.opcode = self.last_instruction_opcode;
+        }
+        self.failure_diagnostic = snapshot;
     }
 
     fn append_output(&mut self, byte: u8) -> Result<(), Error> {
@@ -581,12 +675,21 @@ impl Machine {
         FOut: FnMut(u8) -> Result<(), Error>,
         FPresent: FnMut(&[u8]) -> Result<(), Error>,
     {
-        match self.execute_slice_core(operation_allowance, &mut input, &mut output, &mut present) {
+        let outcome = match self.execute_slice_core(
+            operation_allowance,
+            &mut input,
+            &mut output,
+            &mut present,
+        ) {
             Ok(SliceProgress::Yielded) => SliceOutcome::Yielded,
             Ok(SliceProgress::WaitingForInput) => SliceOutcome::WaitingForInput,
             Ok(SliceProgress::Terminated(record)) => SliceOutcome::Terminated(record),
             Err(error) => SliceOutcome::Failed(error),
+        };
+        if let SliceOutcome::Failed(error) = outcome {
+            self.capture_failure_diagnostic(error);
         }
+        outcome
     }
 
     fn execute_slice_core<FIn, FOut, FPresent>(
@@ -616,11 +719,13 @@ impl Machine {
                 self.complete_input(byte, mode, output)?;
                 self.pending_input = None;
                 slice_operations += 1;
+                self.operations = self.operations.saturating_add(1);
                 continue;
             }
             if self.pending_string.is_some() {
                 self.advance_ah09(output)?;
                 slice_operations += 1;
+                self.operations = self.operations.saturating_add(1);
                 continue;
             }
             if self.rep_stosb_pending {
@@ -629,6 +734,7 @@ impl Machine {
                 }
                 self.instructions += 1;
                 slice_operations += 1;
+                self.operations = self.operations.saturating_add(1);
                 self.write_byte(self.es, self.r[7], self.r[0] as u8)?;
                 self.r[7] = self.r[7].wrapping_add(1);
                 self.r[1] -= 1;
@@ -640,7 +746,11 @@ impl Machine {
             }
             self.instructions += 1;
             slice_operations += 1;
+            self.operations = self.operations.saturating_add(1);
+            self.last_instruction_ip = self.ip;
+            self.last_instruction_opcode = None;
             let op = self.fetch()?;
+            self.last_instruction_opcode = Some(op);
             match op {
                 0xb8..=0xbf => {
                     let reg = (op - 0xb8) as usize;
@@ -838,10 +948,15 @@ impl Machine {
                     let n = self.fetch()?;
                     if n == 0x21 && (self.r[0] >> 8) as u8 == 0x09 {
                         self.start_ah09();
-                    } else if self.interrupt_with_io(n, input, output, present)?
-                        == InterruptOutcome::WaitingForInput
-                    {
-                        return Ok(SliceProgress::WaitingForInput);
+                    } else {
+                        let operations_before_interrupt = self.operations;
+                        let interrupt = self.interrupt_with_io(n, input, output, present)?;
+                        slice_operations = slice_operations.saturating_add(
+                            self.operations.saturating_sub(operations_before_interrupt),
+                        );
+                        if interrupt == InterruptOutcome::WaitingForInput {
+                            return Ok(SliceProgress::WaitingForInput);
+                        }
                     }
                 }
                 0x50..=0x57 => {

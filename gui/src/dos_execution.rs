@@ -8,6 +8,7 @@ use core::cell::UnsafeCell;
 use core::hint::spin_loop;
 use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
+use crate::dos_catalog::{DosSpecimen, ExecutionProfile, ExpectedResult};
 use protoos_dos16::{Error as DosError, Machine, ResultRecord, SliceOutcome};
 
 pub const DISPLAY_OUTPUT_CAPACITY: usize = 64;
@@ -212,6 +213,321 @@ pub struct DosVgaSession {
     rejected_input: u32,
     frame_copies: u32,
     frame_hash: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ObservedOutcome {
+    NotRun,
+    Running,
+    WaitingForInput,
+    Terminated,
+    UnsupportedOpcode,
+    UnsupportedInterrupt,
+    UnsupportedDosService,
+    BudgetExceeded,
+    Error,
+    Cancelled,
+    WorkspaceOccupied,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExpectationResult {
+    NotAssessed,
+    Pass,
+    ExpectedFailure,
+    Mismatch,
+}
+
+/// Bounded catalog-selected execution state. The DOS `Machine` remains in the
+/// single shared workspace; this adapter stores only captured presentation and
+/// diagnostic data.
+pub struct DosLabSession {
+    specimen_id: &'static str,
+    generation: u32,
+    active: bool,
+    input: ByteQueue,
+    output: [u8; protoos_dos16::MAX_OUTPUT],
+    output_len: usize,
+    output_seen: usize,
+    status: SessionStatus,
+    observed: ObservedOutcome,
+    expectation: ExpectationResult,
+    error: Option<DosError>,
+    diagnostic: protoos_dos16::FailureDiagnostic,
+    exit_code: Option<u8>,
+    instructions: u32,
+    operations: u32,
+    ah01_calls: u32,
+    ah02_calls: u32,
+    ah08_calls: u32,
+    ah09_calls: u32,
+    ah4c_calls: u32,
+    video_mode: u8,
+    vga_write_count: u32,
+    accepted_input: u32,
+    rejected_input: u32,
+    peak_queued_input: u32,
+    frame_copies: u32,
+    frame_hash: u64,
+    initial_frame_hash: Option<u64>,
+    last_frame_write_count: u32,
+}
+
+impl DosLabSession {
+    pub fn new(specimen: &'static DosSpecimen) -> Self {
+        let mut session = Self {
+            specimen_id: specimen.id,
+            generation: 0,
+            active: false,
+            input: ByteQueue::new(),
+            output: [0; protoos_dos16::MAX_OUTPUT],
+            output_len: 0,
+            output_seen: 0,
+            status: SessionStatus::WorkspaceOccupied,
+            observed: ObservedOutcome::WorkspaceOccupied,
+            expectation: ExpectationResult::NotAssessed,
+            error: None,
+            diagnostic: protoos_dos16::FailureDiagnostic::empty(),
+            exit_code: None,
+            instructions: 0,
+            operations: 0,
+            ah01_calls: 0,
+            ah02_calls: 0,
+            ah08_calls: 0,
+            ah09_calls: 0,
+            ah4c_calls: 0,
+            video_mode: 3,
+            vga_write_count: 0,
+            accepted_input: 0,
+            rejected_input: 0,
+            peak_queued_input: 0,
+            frame_copies: 0,
+            frame_hash: 0,
+            initial_frame_hash: None,
+            last_frame_write_count: 0,
+        };
+        match DOS_WORKSPACE.begin_lab(specimen) {
+            Ok(generation) => {
+                session.generation = generation;
+                session.active = true;
+                session.status = SessionStatus::Running;
+                session.observed = ObservedOutcome::Running;
+            }
+            Err(BeginError::WorkspaceOccupied) => {}
+            Err(BeginError::Load(error)) => {
+                session.status = SessionStatus::Error;
+                session.observed = ObservedOutcome::Error;
+                session.error = Some(error);
+            }
+        }
+        session
+    }
+
+    pub const fn specimen_id(&self) -> &'static str {
+        self.specimen_id
+    }
+    pub const fn status(&self) -> SessionStatus {
+        self.status
+    }
+    pub const fn observed(&self) -> ObservedOutcome {
+        self.observed
+    }
+    pub const fn expectation(&self) -> ExpectationResult {
+        self.expectation
+    }
+    pub const fn error(&self) -> Option<DosError> {
+        self.error
+    }
+    pub const fn diagnostic(&self) -> protoos_dos16::FailureDiagnostic {
+        self.diagnostic
+    }
+    pub const fn exit_code(&self) -> Option<u8> {
+        self.exit_code
+    }
+    pub const fn instructions(&self) -> u32 {
+        self.instructions
+    }
+    pub const fn operations(&self) -> u32 {
+        self.operations
+    }
+    pub const fn ah01_calls(&self) -> u32 {
+        self.ah01_calls
+    }
+    pub const fn ah02_calls(&self) -> u32 {
+        self.ah02_calls
+    }
+    pub const fn ah08_calls(&self) -> u32 {
+        self.ah08_calls
+    }
+    pub const fn ah09_calls(&self) -> u32 {
+        self.ah09_calls
+    }
+    pub const fn ah4c_calls(&self) -> u32 {
+        self.ah4c_calls
+    }
+    pub const fn video_mode(&self) -> u8 {
+        self.video_mode
+    }
+    pub const fn vga_write_count(&self) -> u32 {
+        self.vga_write_count
+    }
+    pub const fn accepted_input(&self) -> u32 {
+        self.accepted_input
+    }
+    pub const fn rejected_input(&self) -> u32 {
+        self.rejected_input
+    }
+    pub const fn peak_queued_input(&self) -> u32 {
+        self.peak_queued_input
+    }
+    pub const fn queued_input(&self) -> usize {
+        self.input.length
+    }
+    pub const fn frame_hash(&self) -> u64 {
+        self.frame_hash
+    }
+    pub const fn initial_frame_hash(&self) -> Option<u64> {
+        self.initial_frame_hash
+    }
+    pub const fn frame_copies(&self) -> u32 {
+        self.frame_copies
+    }
+    pub const fn active(&self) -> bool {
+        self.active
+    }
+    pub fn output(&self) -> &[u8] {
+        &self.output[..self.output_len]
+    }
+    pub const fn adapter_bytes() -> usize {
+        core::mem::size_of::<Self>()
+    }
+    pub fn work_eligible(&self) -> bool {
+        self.active
+            && (self.status == SessionStatus::Running
+                || (self.status == SessionStatus::WaitingForInput && self.input.length != 0))
+    }
+    pub fn enqueue_byte(&mut self, byte: u8) -> InputResult {
+        if !self.active
+            || !matches!(
+                self.status,
+                SessionStatus::Running | SessionStatus::WaitingForInput
+            )
+        {
+            return InputResult::Inactive;
+        }
+        match self.input.push(byte) {
+            Ok(()) => {
+                self.accepted_input = self.accepted_input.saturating_add(1);
+                self.peak_queued_input = self.peak_queued_input.max(self.input.length as u32);
+                InputResult::Accepted
+            }
+            Err(()) => {
+                self.rejected_input = self.rejected_input.saturating_add(1);
+                InputResult::QueueFull
+            }
+        }
+    }
+    pub fn advance(&mut self, specimen: &'static DosSpecimen) -> SessionStatus {
+        if !self.active || specimen.id != self.specimen_id {
+            return SessionStatus::Stale;
+        }
+        DOS_WORKSPACE.advance_lab(self, specimen)
+    }
+    pub fn stop(&mut self) {
+        if self.active {
+            DOS_WORKSPACE.cancel_lab(self.generation);
+            self.active = false;
+        }
+        self.status = SessionStatus::Stale;
+        self.observed = ObservedOutcome::Cancelled;
+        self.expectation = ExpectationResult::NotAssessed;
+    }
+    pub fn snapshot_pixel(&self, index: usize) -> Option<u8> {
+        if index >= DOS_VGA_FRAME_BYTES
+            || self.frame_copies == 0
+            || !VGA_SNAPSHOT_VALID.load(Ordering::Acquire)
+            || VGA_SNAPSHOT_GENERATION.load(Ordering::Acquire) != self.generation
+        {
+            return None;
+        }
+        Some(VGA_SNAPSHOT[index].load(Ordering::Relaxed))
+    }
+}
+
+impl Drop for DosLabSession {
+    fn drop(&mut self) {
+        if self.active {
+            DOS_WORKSPACE.cancel_lab(self.generation);
+            self.active = false;
+        }
+    }
+}
+
+fn assess_expectation(
+    specimen: &'static DosSpecimen,
+    session: &DosLabSession,
+    failure: Option<DosError>,
+) -> ExpectationResult {
+    match specimen.expected {
+        ExpectedResult::ExitAndOutput { code, output } => {
+            if failure.is_none() && session.exit_code == Some(code) && session.output() == output {
+                ExpectationResult::Pass
+            } else {
+                ExpectationResult::Mismatch
+            }
+        }
+        ExpectedResult::InteractiveText { code, output, .. } => {
+            if failure.is_none()
+                && session.exit_code == Some(code)
+                && session.output() == output
+                && session.accepted_input != 0
+            {
+                ExpectationResult::Pass
+            } else {
+                ExpectationResult::Mismatch
+            }
+        }
+        ExpectedResult::Graphics {
+            code,
+            initial_fnv1a64,
+        } => {
+            if failure.is_none()
+                && session.exit_code == Some(code)
+                && session.initial_frame_hash == Some(initial_fnv1a64)
+                && session.frame_copies > 0
+            {
+                ExpectationResult::Pass
+            } else {
+                ExpectationResult::Mismatch
+            }
+        }
+        ExpectedResult::UnsupportedOpcode(expected) => {
+            if failure == Some(DosError::UnsupportedOpcode(expected))
+                && session.diagnostic.opcode == Some(expected)
+            {
+                ExpectationResult::ExpectedFailure
+            } else {
+                ExpectationResult::Mismatch
+            }
+        }
+        ExpectedResult::UnsupportedDosService(expected) => {
+            if failure == Some(DosError::UnsupportedDosFunction(expected))
+                && session.diagnostic.interrupt == Some(0x21)
+                && session.diagnostic.dos_service == Some(expected)
+            {
+                ExpectationResult::ExpectedFailure
+            } else {
+                ExpectationResult::Mismatch
+            }
+        }
+        ExpectedResult::InstructionBudget => {
+            if failure == Some(DosError::InstructionBudget) {
+                ExpectationResult::ExpectedFailure
+            } else {
+                ExpectationResult::Mismatch
+            }
+        }
+    }
 }
 
 impl DosVgaSession {
@@ -679,6 +995,40 @@ impl Workspace {
         Ok(generation)
     }
 
+    fn begin_lab(&self, specimen: &'static DosSpecimen) -> Result<u32, BeginError> {
+        if self
+            .leased
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            return Err(BeginError::WorkspaceOccupied);
+        }
+        let access = self.access();
+        let machine = unsafe { &mut *self.machine.get() };
+        machine.reset();
+        machine.set_budget(specimen.total_budget);
+        let generation = self
+            .generation
+            .fetch_add(1, Ordering::AcqRel)
+            .wrapping_add(1);
+        VGA_SNAPSHOT_VALID.store(false, Ordering::Release);
+        let result = machine.load_com(specimen.bytes).and_then(|()| {
+            machine
+                .verify_loaded_com(specimen.bytes)
+                .then_some(())
+                .ok_or(DosError::Truncated)
+        });
+        if let Err(error) = result {
+            machine.reset();
+            self.generation.fetch_add(1, Ordering::AcqRel);
+            drop(access);
+            self.leased.store(false, Ordering::Release);
+            return Err(BeginError::Load(error));
+        }
+        drop(access);
+        Ok(generation)
+    }
+
     fn advance(&self, session: &mut DosConsoleSession) -> SessionStatus {
         let access = self.access();
         if !self.leased.load(Ordering::Acquire)
@@ -814,6 +1164,141 @@ impl Workspace {
         status
     }
 
+    fn advance_lab(
+        &self,
+        session: &mut DosLabSession,
+        specimen: &'static DosSpecimen,
+    ) -> SessionStatus {
+        let access = self.access();
+        if !self.leased.load(Ordering::Acquire)
+            || self.generation.load(Ordering::Acquire) != session.generation
+        {
+            session.active = false;
+            session.status = SessionStatus::Stale;
+            session.observed = ObservedOutcome::Error;
+            return SessionStatus::Stale;
+        }
+        let machine = unsafe { &mut *self.machine.get() };
+        let slice = match specimen.profile {
+            ExecutionProfile::Text | ExecutionProfile::Negative => specimen.slice_budget,
+            ExecutionProfile::Graphics => specimen.slice_budget,
+        };
+        let outcome = machine.execute_slice_with_graphics_io(
+            slice,
+            || Ok(session.input.pop()),
+            |_| Ok(()),
+            |_| Ok(()),
+        );
+        let available = machine.output_len().min(session.output.len());
+        if available > session.output_seen {
+            session.output[session.output_seen..available]
+                .copy_from_slice(&machine.output[session.output_seen..available]);
+            session.output_len = available;
+            session.output_seen = available;
+        }
+        session.instructions = machine.instruction_count();
+        session.operations = machine.operation_count();
+        session.ah01_calls = machine.ah01_calls();
+        session.ah02_calls = machine.ah02_calls();
+        session.ah08_calls = machine.ah08_calls();
+        session.ah09_calls = machine.ah09_calls();
+        session.ah4c_calls = machine.ah4c_calls();
+        session.video_mode = machine.video_mode();
+        session.vga_write_count = machine.vga_write_count();
+        let writes = machine.vga_write_count();
+        let present_boundary = matches!(
+            outcome,
+            SliceOutcome::WaitingForInput | SliceOutcome::Terminated(_)
+        );
+        if specimen.profile == ExecutionProfile::Graphics
+            && present_boundary
+            && machine.video_mode() == 0x13
+            && writes != session.last_frame_write_count
+        {
+            if let Some(memory) = machine.vga_memory() {
+                let mut hash = 0xcbf29ce484222325u64;
+                for (target, source) in VGA_SNAPSHOT
+                    .iter()
+                    .zip(memory.iter())
+                    .take(DOS_VGA_FRAME_BYTES)
+                {
+                    target.store(*source, Ordering::Relaxed);
+                    hash = (hash ^ *source as u64).wrapping_mul(0x100000001b3);
+                }
+                session.frame_hash = hash;
+                session.frame_copies = session.frame_copies.saturating_add(1);
+                if session.initial_frame_hash.is_none() {
+                    session.initial_frame_hash = Some(hash);
+                }
+                session.last_frame_write_count = writes;
+                VGA_SNAPSHOT_GENERATION.store(session.generation, Ordering::Release);
+                VGA_SNAPSHOT_VALID.store(true, Ordering::Release);
+            }
+        }
+        let release = match outcome {
+            SliceOutcome::Yielded => {
+                session.status = SessionStatus::Running;
+                session.observed = ObservedOutcome::Running;
+                false
+            }
+            SliceOutcome::WaitingForInput => {
+                session.status = SessionStatus::WaitingForInput;
+                session.observed = ObservedOutcome::WaitingForInput;
+                false
+            }
+            SliceOutcome::Terminated(record) => {
+                session.status = SessionStatus::Completed;
+                session.observed = ObservedOutcome::Terminated;
+                session.exit_code = Some(record.exit_code);
+                session.active = false;
+                session.expectation = assess_expectation(specimen, session, None);
+                true
+            }
+            SliceOutcome::Failed(error) => {
+                session.status = SessionStatus::Error;
+                session.error = Some(error);
+                session.diagnostic = machine.failure_diagnostic();
+                session.observed = match error {
+                    DosError::UnsupportedOpcode(_) => ObservedOutcome::UnsupportedOpcode,
+                    DosError::UnsupportedInterrupt(_) => ObservedOutcome::UnsupportedInterrupt,
+                    DosError::UnsupportedDosFunction(_) | DosError::UnsupportedVideoFunction(_) => {
+                        ObservedOutcome::UnsupportedDosService
+                    }
+                    DosError::InstructionBudget => ObservedOutcome::BudgetExceeded,
+                    _ => ObservedOutcome::Error,
+                };
+                session.active = false;
+                session.expectation = assess_expectation(specimen, session, Some(error));
+                true
+            }
+        };
+        if release {
+            machine.reset();
+        }
+        let status = session.status;
+        drop(access);
+        if release {
+            self.leased.store(false, Ordering::Release);
+        }
+        status
+    }
+
+    fn cancel_lab(&self, generation: u32) {
+        let access = self.access();
+        let release = self.leased.load(Ordering::Acquire)
+            && self.generation.load(Ordering::Acquire) == generation;
+        if release {
+            let machine = unsafe { &mut *self.machine.get() };
+            machine.reset();
+            self.generation.fetch_add(1, Ordering::AcqRel);
+            VGA_SNAPSHOT_VALID.store(false, Ordering::Release);
+        }
+        drop(access);
+        if release {
+            self.leased.store(false, Ordering::Release);
+        }
+    }
+
     fn cancel_vga(&self, generation: u32) {
         let access = self.access();
         let release = self.leased.load(Ordering::Acquire)
@@ -920,6 +1405,10 @@ pub const fn vga_snapshot_bytes() -> usize {
 }
 pub const fn vga_session_adapter_bytes() -> usize {
     DosVgaSession::adapter_bytes()
+}
+
+pub const fn dos_lab_session_adapter_bytes() -> usize {
+    DosLabSession::adapter_bytes()
 }
 
 pub fn palette_rgb(index: u8) -> (u8, u8, u8) {
@@ -1137,5 +1626,142 @@ mod tests {
     fn fixed_r7_palette_preserves_black_and_red_entries() {
         assert_eq!(palette_rgb(0), (0, 0, 0));
         assert_eq!(palette_rgb(0x0c), (255, 85, 85));
+    }
+
+    #[test]
+    fn gui11_catalog_executes_positive_interactive_and_negative_fixtures_then_reuses_workspace() {
+        let _guard = test_guard();
+        let hello = crate::dos_catalog::get(0).unwrap();
+        let mut session = DosLabSession::new(hello);
+        for _ in 0..8 {
+            if session.advance(hello) == SessionStatus::Completed {
+                break;
+            }
+        }
+        assert_eq!(session.output(), b"Hello from ProtoOS DOS\r\n");
+        assert_eq!(session.exit_code(), Some(42));
+        assert_eq!(session.expectation(), ExpectationResult::Pass);
+        assert!(!workspace_active());
+
+        let interactive = crate::dos_catalog::get(1).unwrap();
+        let mut session = DosLabSession::new(interactive);
+        for _ in 0..8 {
+            if session.advance(interactive) == SessionStatus::WaitingForInput {
+                break;
+            }
+        }
+        assert_eq!(session.status(), SessionStatus::WaitingForInput);
+        let waiting_instructions = session.instructions();
+        for _ in 0..3 {
+            assert_eq!(session.advance(interactive), SessionStatus::WaitingForInput);
+        }
+        assert_eq!(session.instructions(), waiting_instructions);
+        assert_eq!(session.enqueue_byte(b'A'), InputResult::Accepted);
+        for _ in 0..8 {
+            if session.advance(interactive) == SessionStatus::Completed {
+                break;
+            }
+        }
+        assert_eq!(session.output(), b"Press a key: A\r\nYou pressed: A\r\n");
+        assert_eq!(session.expectation(), ExpectationResult::Pass);
+        assert!(!workspace_active());
+
+        let opcode = crate::dos_catalog::get(3).unwrap();
+        let mut session = DosLabSession::new(opcode);
+        assert_eq!(session.advance(opcode), SessionStatus::Error);
+        assert_eq!(session.observed(), ObservedOutcome::UnsupportedOpcode);
+        assert_eq!(session.expectation(), ExpectationResult::ExpectedFailure);
+        assert_eq!(session.diagnostic().opcode, Some(0x0f));
+        assert_eq!(
+            session.diagnostic().instruction_cs,
+            protoos_dos16::PSP_SEGMENT
+        );
+        assert_eq!(session.diagnostic().instruction_ip, 0x0100);
+        assert_eq!(session.diagnostic().instruction_bytes_len, 1);
+        assert!(!workspace_active());
+
+        let service = crate::dos_catalog::get(4).unwrap();
+        let mut session = DosLabSession::new(service);
+        assert_eq!(session.advance(service), SessionStatus::Error);
+        assert_eq!(session.observed(), ObservedOutcome::UnsupportedDosService);
+        assert_eq!(session.expectation(), ExpectationResult::ExpectedFailure);
+        assert_eq!(session.diagnostic().interrupt, Some(0x21));
+        assert_eq!(session.diagnostic().dos_service, Some(0xff));
+        assert_eq!(session.diagnostic().instruction_ip, 0x0102);
+        assert!(!workspace_active());
+
+        let budget = crate::dos_catalog::get(5).unwrap();
+        let mut session = DosLabSession::new(budget);
+        for _ in 0..4 {
+            if session.advance(budget) == SessionStatus::Error {
+                break;
+            }
+        }
+        assert_eq!(session.observed(), ObservedOutcome::BudgetExceeded);
+        assert_eq!(session.expectation(), ExpectationResult::ExpectedFailure);
+        assert_eq!(session.instructions(), 64);
+        assert!(!workspace_active());
+        assert_eq!(run_hello().exit_code, Some(42));
+    }
+
+    #[test]
+    fn gui11_reports_workspace_contention_without_terminating_existing_console() {
+        let _guard = test_guard();
+        let mut console = DosConsoleSession::new();
+        assert_eq!(console.advance(), SessionStatus::WaitingForInput);
+        let hello = crate::dos_catalog::get(0).unwrap();
+        let lab = DosLabSession::new(hello);
+        assert_eq!(lab.status(), SessionStatus::WorkspaceOccupied);
+        assert_eq!(lab.observed(), ObservedOutcome::WorkspaceOccupied);
+        assert!(console.active());
+        assert_eq!(console.status(), SessionStatus::WaitingForInput);
+        drop(lab);
+        assert!(workspace_active());
+        drop(console);
+        assert!(!workspace_active());
+    }
+
+    #[test]
+    fn gui11_graphics_uses_shared_frame_snapshot_and_cancellation_releases_workspace() {
+        let _guard = test_guard();
+        let graphics = crate::dos_catalog::get(2).unwrap();
+        let mut session = DosLabSession::new(graphics);
+        for _ in 0..32 {
+            if session.advance(graphics) == SessionStatus::WaitingForInput {
+                break;
+            }
+        }
+        assert_eq!(session.status(), SessionStatus::WaitingForInput);
+        assert_eq!(session.initial_frame_hash(), Some(0xc1a6_e98c_90ae_2725));
+        assert_eq!(session.snapshot_pixel(92 * 320 + 152), Some(0x0c));
+        for key in b"ddddss\x1b" {
+            assert_eq!(session.enqueue_byte(*key), InputResult::Accepted);
+            for _ in 0..40 {
+                if matches!(
+                    session.advance(graphics),
+                    SessionStatus::WaitingForInput | SessionStatus::Completed
+                ) {
+                    break;
+                }
+            }
+        }
+        assert_eq!(session.status(), SessionStatus::Completed);
+        assert_eq!(session.exit_code(), Some(0));
+        assert_eq!(session.expectation(), ExpectationResult::Pass);
+        assert_eq!(session.frame_copies(), 7);
+        assert_eq!(session.snapshot_pixel(94 * 320 + 156), Some(0x0c));
+        assert!(!workspace_active());
+
+        let mut waiting = DosLabSession::new(graphics);
+        for _ in 0..32 {
+            if waiting.advance(graphics) == SessionStatus::WaitingForInput {
+                break;
+            }
+        }
+        assert!(workspace_active());
+        waiting.stop();
+        assert_eq!(waiting.observed(), ObservedOutcome::Cancelled);
+        assert!(!workspace_active());
+        assert_eq!(run_hello().exit_code, Some(42));
     }
 }

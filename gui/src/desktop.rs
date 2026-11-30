@@ -286,6 +286,15 @@ impl InteractiveDesktop {
                 crate::applications::create_dos_vga_instance,
             ))
             .expect("DOS VGA fits the GUI application registry");
+        #[cfg(feature = "dos-console")]
+        desktop
+            .runtime
+            .register(RuntimeDefinition::new(
+                definition(crate::applications::DOS_LAB_APP_ID).unwrap(),
+                capabilities,
+                crate::applications::create_dos_lab_instance,
+            ))
+            .expect("DOS Compatibility Lab fits the GUI application registry");
         desktop
     }
 
@@ -297,6 +306,12 @@ impl InteractiveDesktop {
     }
     pub fn windows(&self) -> impl Iterator<Item = Window> + '_ {
         self.windows.windows()
+    }
+
+    #[cfg(feature = "dos-console")]
+    pub fn application_id(&self, window: WindowId) -> Option<u16> {
+        let instance = self.runtime.instance_for_window(window)?;
+        self.runtime.application_id(instance).ok()
     }
 
     /// GUI-07 private bridge used by the kernel event loop to perform one
@@ -366,6 +381,9 @@ impl InteractiveDesktop {
                 || self
                     .dos_vga_session(window.id)
                     .is_some_and(crate::dos_execution::DosVgaSession::work_eligible)
+                || self
+                    .dos_lab_session(window.id)
+                    .is_some_and(crate::dos_execution::DosLabSession::work_eligible)
         })
     }
 
@@ -381,20 +399,35 @@ impl InteractiveDesktop {
         }
     }
 
+    #[cfg(feature = "dos-console")]
+    pub fn dos_lab_session(
+        &self,
+        window: WindowId,
+    ) -> Option<&crate::dos_execution::DosLabSession> {
+        let instance = self.runtime.instance_for_window(window)?;
+        match self.runtime.application(instance).ok()? {
+            NativeApplication::DosLab(application) => application.session(),
+            _ => None,
+        }
+    }
+
     /// Advance at most one bounded slice for the first runnable console.
     #[cfg(feature = "dos-console")]
     pub fn advance_dos_session(
         &mut self,
     ) -> Option<(WindowId, crate::dos_execution::SessionStatus)> {
-        let window = self
-            .windows
-            .windows()
-            .find_map(|window| {
-                self.dos_vga_session(window.id)
-                    .filter(|session| session.work_eligible())
-                    .map(|_| window.id)
-            })
-            .or_else(|| self.dos_console_window())?;
+        let window = self.windows.windows().find_map(|window| {
+            (self
+                .dos_vga_session(window.id)
+                .is_some_and(crate::dos_execution::DosVgaSession::work_eligible)
+                || self
+                    .dos_console_session(window.id)
+                    .is_some_and(crate::dos_execution::DosConsoleSession::work_eligible)
+                || self
+                    .dos_lab_session(window.id)
+                    .is_some_and(crate::dos_execution::DosLabSession::work_eligible))
+            .then_some(window.id)
+        })?;
         let instance = self.runtime.instance_for_window(window)?;
         let application = self.runtime.application_mut(instance).ok()?;
         let (status, visible_changed) = match application {
@@ -414,6 +447,27 @@ impl InteractiveDesktop {
                 (
                     status,
                     status != old_status || vga.session().frame_copies() != old_copies,
+                )
+            }
+            NativeApplication::DosLab(lab)
+                if lab
+                    .session()
+                    .is_some_and(crate::dos_execution::DosLabSession::work_eligible) =>
+            {
+                let old_status = lab
+                    .session()
+                    .map(crate::dos_execution::DosLabSession::status);
+                let old_operations = lab
+                    .session()
+                    .map(crate::dos_execution::DosLabSession::operations);
+                let status = lab.advance_session()?;
+                (
+                    status,
+                    Some(status) != old_status
+                        || lab
+                            .session()
+                            .map(crate::dos_execution::DosLabSession::operations)
+                            != old_operations,
                 )
             }
             _ => return None,
@@ -1289,7 +1343,7 @@ impl InteractiveDesktop {
             let _ = self.runtime.close_instance(instance);
             return DesktopNotice::AppLaunchFailed(application_id);
         };
-        let bounds = if matches!(application_id, 8 | 9 | 12) {
+        let bounds = if matches!(application_id, 8 | 9 | 12 | 13) {
             let width = (self.screen.width * 7 / 10).clamp(220, 760);
             let height = (self.screen.height * 7 / 10).clamp(160, 560);
             Rect::new(
@@ -3236,7 +3290,7 @@ mod tests {
         assert_eq!(
             crate::applications::BUILTIN_APPLICATIONS.len(),
             if cfg!(feature = "dos-console") {
-                11
+                12
             } else if cfg!(feature = "dos-hello") {
                 9
             } else {
@@ -3400,6 +3454,83 @@ mod tests {
         assert_eq!(desktop.dos_vga_session(window).unwrap().accepted_input(), 1);
         assert!(crate::dos_execution::workspace_active());
         desktop.close_window(window);
+        assert!(!crate::dos_execution::workspace_active());
+    }
+
+    #[cfg(feature = "dos-console")]
+    #[test]
+    fn dos_compatibility_lab_launches_catalog_runs_and_reuses_after_expected_failure() {
+        use crate::dos_execution::{ExpectationResult, ObservedOutcome, SessionStatus};
+        let _guard = crate::dos_execution::test_guard();
+        let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 1280, 720));
+        let lab = match desktop.start_menu_action(11) {
+            DesktopNotice::AppOpened(window) => window,
+            other => panic!("DOS Compatibility Lab launch failed: {other:?}"),
+        };
+        assert_eq!(
+            desktop
+                .windows()
+                .find(|window| window.id == lab)
+                .unwrap()
+                .title,
+            "DOS Compatibility Lab"
+        );
+        assert_eq!(crate::dos_catalog::CATALOG.len(), 6);
+        assert!(desktop.dos_lab_session(lab).is_none());
+
+        desktop.handle(Event::Key {
+            key: Key::Enter,
+            pressed: true,
+        });
+        assert!(crate::dos_execution::workspace_active());
+        for _ in 0..8 {
+            if desktop.advance_dos_session().is_none() {
+                break;
+            }
+        }
+        let hello = desktop.dos_lab_session(lab).unwrap();
+        assert_eq!(hello.status(), SessionStatus::Completed);
+        assert_eq!(hello.output(), b"Hello from ProtoOS DOS\r\n");
+        assert_eq!(hello.exit_code(), Some(42));
+        assert_eq!(hello.expectation(), ExpectationResult::Pass);
+        assert!(!crate::dos_execution::workspace_active());
+
+        for _ in 0..3 {
+            desktop.handle(Event::Key {
+                key: Key::Down,
+                pressed: true,
+            });
+        }
+        desktop.handle(Event::Key {
+            key: Key::Enter,
+            pressed: true,
+        });
+        assert_eq!(
+            desktop.advance_dos_session().unwrap().1,
+            SessionStatus::Error
+        );
+        let negative = desktop.dos_lab_session(lab).unwrap();
+        assert_eq!(negative.observed(), ObservedOutcome::UnsupportedOpcode);
+        assert_eq!(negative.expectation(), ExpectationResult::ExpectedFailure);
+        assert_eq!(negative.diagnostic().opcode, Some(0x0f));
+        assert!(!crate::dos_execution::workspace_active());
+
+        for _ in 0..3 {
+            desktop.handle(Event::Key {
+                key: Key::Up,
+                pressed: true,
+            });
+        }
+        desktop.handle(Event::Key {
+            key: Key::Enter,
+            pressed: true,
+        });
+        for _ in 0..8 {
+            if desktop.advance_dos_session().is_none() {
+                break;
+            }
+        }
+        assert_eq!(desktop.dos_lab_session(lab).unwrap().exit_code(), Some(42));
         assert!(!crate::dos_execution::workspace_active());
     }
 

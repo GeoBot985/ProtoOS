@@ -32,6 +32,8 @@ static DISPATCH_SEEN: AtomicBool = AtomicBool::new(false);
 static DOS09_WINDOW: AtomicU32 = AtomicU32::new(0);
 #[cfg(feature = "gui")]
 static DOS10_WINDOW: AtomicU32 = AtomicU32::new(0);
+#[cfg(feature = "gui")]
+static DOS11_WINDOW: AtomicU32 = AtomicU32::new(0);
 
 #[repr(C, align(16))]
 struct FxState([u8; 512]);
@@ -497,6 +499,13 @@ fn handle_event(
                     );
                     DOS10_WINDOW.store(0, Ordering::Release);
                 }
+                if DOS11_WINDOW.load(Ordering::Acquire) == id.0 as u32 {
+                    crate::serial::hex(
+                        "GUI|DOS11|WORKSPACE_ACTIVE_AFTER_CLOSE|",
+                        protoos_gui::dos_execution::workspace_active() as u64,
+                    );
+                    DOS11_WINDOW.store(0, Ordering::Release);
+                }
                 let stats = desktop.paint_stats();
                 crate::serial::hex("GUI|METRIC|EVENTS_PROCESSED|", desktop.processed_events());
                 crate::serial::hex("GUI|METRIC|QUEUE_HIGH_WATER|", INPUT.high_water() as u64);
@@ -563,6 +572,42 @@ fn handle_event(
                         protoos_gui::dos_execution::DOS_VGA_COM.len() as u64,
                     );
                     crate::serial::hex("GUI|DOS10|FIXTURE_VERIFIED|", 1);
+                }
+                #[cfg(feature = "gui")]
+                if desktop.application_id(id) == Some(protoos_gui::applications::DOS_LAB_APP_ID) {
+                    DOS11_WINDOW.store(id.0 as u32, Ordering::Release);
+                    crate::serial::hex("GUI|DOS11|WINDOW|", id.0 as u64);
+                    crate::serial::hex(
+                        "GUI|DOS11|CATALOG_COUNT|",
+                        protoos_gui::dos_catalog::CATALOG.len() as u64,
+                    );
+                    crate::serial::hex(
+                        "GUI|DOS11|CATALOG_METADATA_BYTES|",
+                        protoos_gui::dos_catalog::metadata_bytes() as u64,
+                    );
+                    crate::serial::hex(
+                        "GUI|DOS11|WORKSPACE_BYTES|",
+                        protoos_gui::dos_execution::workspace_bytes() as u64,
+                    );
+                    crate::serial::hex(
+                        "GUI|DOS11|VGA_SNAPSHOT_BYTES|",
+                        protoos_gui::dos_execution::vga_snapshot_bytes() as u64,
+                    );
+                    crate::serial::hex(
+                        "GUI|DOS11|INPUT_QUEUE_BYTES|",
+                        protoos_gui::dos_execution::input_queue_bytes() as u64,
+                    );
+                    crate::serial::hex(
+                        "GUI|DOS11|LAB_ADAPTER_BYTES|",
+                        protoos_gui::dos_execution::dos_lab_session_adapter_bytes() as u64,
+                    );
+                    crate::serial::hex(
+                        "GUI|DOS11|APP_SLOT_BYTES|",
+                        protoos_gui::runtime::instance_slot_bytes::<
+                            protoos_gui::applications::NativeApplication,
+                            8,
+                        >() as u64,
+                    );
                 }
                 if let Some(window) = desktop.windows().find(|window| window.id == id) {
                     let packed_bounds = ((window.bounds.x as u16 as u64) << 48)
@@ -647,14 +692,21 @@ fn service_dos_slice(
 )> {
     let advanced = desktop.advance_dos_session()?;
     crate::serial::line(
-        match (source, desktop.dos_vga_session(advanced.0).is_some()) {
-            ("EVENT", true) => "GUI|DOS10|SLICE|EVENT",
-            (_, true) => "GUI|DOS10|SLICE|TICK",
-            ("EVENT", false) => "GUI|DOS09|SLICE|EVENT",
+        match (
+            source,
+            desktop.dos_lab_session(advanced.0).is_some(),
+            desktop.dos_vga_session(advanced.0).is_some(),
+        ) {
+            ("EVENT", true, _) => "GUI|DOS11|SLICE|EVENT",
+            (_, true, _) => "GUI|DOS11|SLICE|TICK",
+            ("EVENT", false, true) => "GUI|DOS10|SLICE|EVENT",
+            (_, false, true) => "GUI|DOS10|SLICE|TICK",
+            ("EVENT", false, false) => "GUI|DOS09|SLICE|EVENT",
             _ => "GUI|DOS09|SLICE|TICK",
         },
     );
     log_dos09_session(desktop, advanced.0, "STATE");
+    log_dos11_session(desktop, advanced.0);
     if let Some(session) = desktop.dos_vga_session(advanced.0) {
         use protoos_gui::dos_execution::SessionStatus;
         let status = match session.status() {
@@ -766,6 +818,143 @@ fn log_dos09_session(
         && session.exit_code() == Some(0)
         && session.output() == protoos_gui::dos_execution::DOS_CONSOLE_OUTPUT;
     crate::serial::hex("GUI|DOS09|OUTPUT_MATCH|", complete as u64);
+}
+
+#[cfg(feature = "gui")]
+fn log_dos11_session(desktop: &InteractiveDesktop, window: protoos_gui::window::WindowId) {
+    use protoos_gui::dos_execution::{ExpectationResult, ObservedOutcome, SessionStatus};
+    let Some(session) = desktop.dos_lab_session(window) else {
+        return;
+    };
+    let status = match session.status() {
+        SessionStatus::Running => "RUNNING",
+        SessionStatus::WaitingForInput => "WAITING",
+        SessionStatus::Completed => "COMPLETED",
+        SessionStatus::Error => "ERROR",
+        SessionStatus::WorkspaceOccupied => "OCCUPIED",
+        SessionStatus::Stale => "STALE",
+    };
+    crate::serial::line(match status {
+        "RUNNING" => "GUI|DOS11|STATUS|RUNNING",
+        "WAITING" => "GUI|DOS11|STATUS|WAITING",
+        "COMPLETED" => "GUI|DOS11|STATUS|COMPLETED",
+        "ERROR" => "GUI|DOS11|STATUS|ERROR",
+        "OCCUPIED" => "GUI|DOS11|STATUS|OCCUPIED",
+        _ => "GUI|DOS11|STATUS|STALE",
+    });
+    let observed = match session.observed() {
+        ObservedOutcome::NotRun => "NOT_RUN",
+        ObservedOutcome::Running => "RUNNING",
+        ObservedOutcome::WaitingForInput => "WAITING_FOR_INPUT",
+        ObservedOutcome::Terminated => "TERMINATED",
+        ObservedOutcome::UnsupportedOpcode => "UNSUPPORTED_OPCODE",
+        ObservedOutcome::UnsupportedInterrupt => "UNSUPPORTED_INTERRUPT",
+        ObservedOutcome::UnsupportedDosService => "UNSUPPORTED_DOS_SERVICE",
+        ObservedOutcome::BudgetExceeded => "BUDGET_EXCEEDED",
+        ObservedOutcome::Error => "ERROR",
+        ObservedOutcome::Cancelled => "CANCELLED",
+        ObservedOutcome::WorkspaceOccupied => "WORKSPACE_OCCUPIED",
+    };
+    crate::serial::line(match observed {
+        "TERMINATED" => "GUI|DOS11|OBSERVED|TERMINATED",
+        "UNSUPPORTED_OPCODE" => "GUI|DOS11|OBSERVED|UNSUPPORTED_OPCODE",
+        "UNSUPPORTED_INTERRUPT" => "GUI|DOS11|OBSERVED|UNSUPPORTED_INTERRUPT",
+        "UNSUPPORTED_DOS_SERVICE" => "GUI|DOS11|OBSERVED|UNSUPPORTED_DOS_SERVICE",
+        "BUDGET_EXCEEDED" => "GUI|DOS11|OBSERVED|BUDGET_EXCEEDED",
+        "CANCELLED" => "GUI|DOS11|OBSERVED|CANCELLED",
+        "WAITING_FOR_INPUT" => "GUI|DOS11|OBSERVED|WAITING_FOR_INPUT",
+        "RUNNING" => "GUI|DOS11|OBSERVED|RUNNING",
+        "WORKSPACE_OCCUPIED" => "GUI|DOS11|OBSERVED|WORKSPACE_OCCUPIED",
+        _ => "GUI|DOS11|OBSERVED|ERROR",
+    });
+    crate::serial::line(match session.expectation() {
+        ExpectationResult::NotAssessed => "GUI|DOS11|EXPECTATION|NOT_ASSESSED",
+        ExpectationResult::Pass => "GUI|DOS11|EXPECTATION|PASS",
+        ExpectationResult::ExpectedFailure => "GUI|DOS11|EXPECTATION|EXPECTED_FAILURE",
+        ExpectationResult::Mismatch => "GUI|DOS11|EXPECTATION|MISMATCH",
+    });
+    let id = session.specimen_id().as_bytes();
+    crate::serial::hex(
+        "GUI|DOS11|SPECIMEN|",
+        id.get(4).copied().unwrap_or(0).saturating_sub(b'0') as u64 * 10
+            + id.get(5).copied().unwrap_or(0).saturating_sub(b'0') as u64,
+    );
+    crate::serial::hex("GUI|DOS11|INSTRUCTIONS|", session.instructions() as u64);
+    crate::serial::hex("GUI|DOS11|OPERATIONS|", session.operations() as u64);
+    crate::serial::hex("GUI|DOS11|AH01_CALLS|", session.ah01_calls() as u64);
+    crate::serial::hex("GUI|DOS11|AH02_CALLS|", session.ah02_calls() as u64);
+    crate::serial::hex("GUI|DOS11|AH08_CALLS|", session.ah08_calls() as u64);
+    crate::serial::hex("GUI|DOS11|AH09_CALLS|", session.ah09_calls() as u64);
+    crate::serial::hex("GUI|DOS11|AH4C_CALLS|", session.ah4c_calls() as u64);
+    crate::serial::hex("GUI|DOS11|VIDEO_MODE|", session.video_mode() as u64);
+    crate::serial::hex("GUI|DOS11|VGA_WRITES|", session.vga_write_count() as u64);
+    crate::serial::hex("GUI|DOS11|OUTPUT_LENGTH|", session.output().len() as u64);
+    let output_hash = session
+        .output()
+        .iter()
+        .fold(0xcbf29ce484222325u64, |hash, byte| {
+            (hash ^ *byte as u64).wrapping_mul(0x100000001b3)
+        });
+    crate::serial::hex("GUI|DOS11|OUTPUT_HASH|", output_hash);
+    crate::serial::hex("GUI|DOS11|FRAME_COPIES|", session.frame_copies() as u64);
+    crate::serial::hex("GUI|DOS11|FRAME_HASH|", session.frame_hash());
+    crate::serial::hex(
+        "GUI|DOS11|INITIAL_FRAME_HASH|",
+        session.initial_frame_hash().unwrap_or(0),
+    );
+    crate::serial::hex("GUI|DOS11|ACCEPTED_INPUT|", session.accepted_input() as u64);
+    crate::serial::hex("GUI|DOS11|REJECTED_INPUT|", session.rejected_input() as u64);
+    crate::serial::hex(
+        "GUI|DOS11|INPUT_QUEUE_PEAK|",
+        session.peak_queued_input() as u64,
+    );
+    crate::serial::hex(
+        "GUI|DOS11|WORKSPACE_ACTIVE|",
+        protoos_gui::dos_execution::workspace_active() as u64,
+    );
+    crate::serial::hex(
+        "GUI|DOS11|FOCUSED|",
+        (desktop.focused() == Some(window)) as u64,
+    );
+    if let Some(code) = session.exit_code() {
+        crate::serial::hex("GUI|DOS11|EXIT_CODE|", code as u64);
+    }
+    if let Some(error) = session.error() {
+        crate::serial::hex("GUI|DOS11|ERROR_CODE|", error_code(error) as u64);
+    }
+    let fault = session.diagnostic();
+    crate::serial::hex("GUI|DOS11|FAULT_CS|", fault.instruction_cs as u64);
+    crate::serial::hex("GUI|DOS11|FAULT_IP|", fault.instruction_ip as u64);
+    crate::serial::hex("GUI|DOS11|FAULT_OPCODE|", fault.opcode.unwrap_or(0) as u64);
+    crate::serial::hex(
+        "GUI|DOS11|FAULT_INTERRUPT|",
+        fault.interrupt.unwrap_or(0) as u64,
+    );
+    crate::serial::hex(
+        "GUI|DOS11|FAULT_SERVICE|",
+        fault.dos_service.unwrap_or(0) as u64,
+    );
+    crate::serial::hex(
+        "GUI|DOS11|FAULT_BYTES_LENGTH|",
+        fault.instruction_bytes_len as u64,
+    );
+    let mut bytes = 0u64;
+    for (index, byte) in fault.instruction_bytes.iter().take(8).enumerate() {
+        bytes |= (*byte as u64) << (index * 8);
+    }
+    crate::serial::hex("GUI|DOS11|FAULT_BYTES|", bytes);
+}
+
+#[cfg(feature = "gui")]
+fn error_code(error: protoos_dos16::Error) -> u16 {
+    use protoos_dos16::Error;
+    match error {
+        Error::UnsupportedOpcode(op) => 0x100 | op as u16,
+        Error::UnsupportedInterrupt(number) => 0x200 | number as u16,
+        Error::UnsupportedDosFunction(function) => 0x300 | function as u16,
+        Error::InstructionBudget => 0x400,
+        _ => 0x500,
+    }
 }
 
 #[cfg(feature = "gui")]

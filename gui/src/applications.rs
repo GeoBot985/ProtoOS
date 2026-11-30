@@ -27,6 +27,8 @@ pub const DOS_HELLO_APP_ID: u16 = 10;
 pub const DOS_CONSOLE_APP_ID: u16 = 11;
 #[cfg(feature = "dos-console")]
 pub const DOS_VGA_APP_ID: u16 = 12;
+#[cfg(feature = "dos-console")]
+pub const DOS_LAB_APP_ID: u16 = 13;
 
 pub const BUILTIN_APPLICATIONS: &[ApplicationDefinition] = &[
     ApplicationDefinition {
@@ -97,6 +99,12 @@ pub const BUILTIN_APPLICATIONS: &[ApplicationDefinition] = &[
         identity: "org.protoos.dos-vga-demo",
         title: "DOS — VGA Demo.COM",
         menu_label: "DOS VGA Demo",
+    },
+    ApplicationDefinition {
+        id: DOS_LAB_APP_ID,
+        identity: "org.protoos.dos-compatibility-lab",
+        title: "DOS Compatibility Lab",
+        menu_label: "DOS Compatibility Lab",
     },
 ];
 
@@ -313,6 +321,8 @@ pub enum NativeApplication {
     DosConsole(DosConsoleInstance),
     #[cfg(feature = "dos-console")]
     DosVga(DosVgaInstance),
+    #[cfg(feature = "dos-console")]
+    DosLab(DosLabInstance),
 }
 
 #[cfg(feature = "dos-console")]
@@ -325,6 +335,459 @@ pub struct DosConsoleInstance {
 pub struct DosVgaInstance {
     bounds: Rect,
     session: crate::dos_execution::DosVgaSession,
+}
+
+#[cfg(feature = "dos-console")]
+pub struct DosLabInstance {
+    bounds: Rect,
+    selected: usize,
+    session: Option<crate::dos_execution::DosLabSession>,
+}
+
+#[cfg(feature = "dos-console")]
+impl DosLabInstance {
+    pub fn new() -> Self {
+        Self {
+            bounds: Rect::new(0, 0, 900, 620),
+            selected: 0,
+            session: None,
+        }
+    }
+
+    pub fn session(&self) -> Option<&crate::dos_execution::DosLabSession> {
+        self.session.as_ref()
+    }
+
+    pub fn session_mut(&mut self) -> Option<&mut crate::dos_execution::DosLabSession> {
+        self.session.as_mut()
+    }
+
+    pub fn advance_session(&mut self) -> Option<crate::dos_execution::SessionStatus> {
+        let session = self.session.as_mut()?;
+        let specimen = crate::dos_catalog::CATALOG
+            .iter()
+            .find(|item| item.id == session.specimen_id())?;
+        Some(session.advance(specimen))
+    }
+
+    fn selected_specimen(&self) -> &'static crate::dos_catalog::DosSpecimen {
+        &crate::dos_catalog::CATALOG[self.selected]
+    }
+
+    fn run_selected(&mut self) {
+        self.session.take();
+        self.session = Some(crate::dos_execution::DosLabSession::new(
+            self.selected_specimen(),
+        ));
+    }
+
+    fn select(&mut self, index: usize) {
+        if index >= crate::dos_catalog::CATALOG.len() || index == self.selected {
+            return;
+        }
+        let was_active = self
+            .session
+            .as_ref()
+            .is_some_and(crate::dos_execution::DosLabSession::active);
+        self.session.take();
+        self.selected = index;
+        if was_active {
+            self.run_selected();
+        }
+    }
+
+    fn render(&self, surface: &mut Surface<'_>, content: Rect, theme: Theme) {
+        use crate::{
+            dos_execution::{ExpectationResult, ObservedOutcome, SessionStatus},
+            renderer::Color,
+        };
+        surface.fill_rect(content, Color::rgb(24, 28, 36));
+        let catalog = Rect::new(
+            content.x + 6,
+            content.y + 28,
+            206,
+            content.height.saturating_sub(36),
+        );
+        surface.text(catalog.x, content.y + 10, "PROGRAM CATALOG", theme.focus);
+        for (index, specimen) in crate::dos_catalog::CATALOG.iter().enumerate() {
+            let row = Rect::new(
+                catalog.x,
+                catalog.y + (index as i32 * 34),
+                catalog.width,
+                30,
+            );
+            if index == self.selected {
+                surface.fill_rect(row, theme.focus);
+            }
+            surface.text(row.x + 4, row.y + 4, specimen.name, theme.text);
+            surface.text(row.x + 4, row.y + 17, specimen.category, theme.text);
+        }
+        surface.stroke_rect(catalog, 1, theme.frame);
+
+        let main_x = content.x + 222;
+        draw_button(
+            surface,
+            Rect::new(main_x, content.y + 4, 56, 22),
+            "Run",
+            theme,
+            VisualState::Normal,
+        );
+        draw_button(
+            surface,
+            Rect::new(main_x + 62, content.y + 4, 56, 22),
+            "Stop",
+            theme,
+            VisualState::Normal,
+        );
+        draw_button(
+            surface,
+            Rect::new(main_x + 124, content.y + 4, 56, 22),
+            "Reset",
+            theme,
+            VisualState::Normal,
+        );
+        surface.text(
+            main_x,
+            content.y + 34,
+            self.selected_specimen().id,
+            theme.focus,
+        );
+        let display = Rect::new(
+            main_x,
+            content.y + 52,
+            content.width.saturating_sub(232).min(450),
+            content.height.saturating_sub(200),
+        );
+        surface.fill_rect(display, Color::rgb(8, 10, 12));
+        if self.selected_specimen().profile == crate::dos_catalog::ExecutionProfile::Graphics {
+            if let Some(session) = self.session.as_ref() {
+                if session.snapshot_pixel(0).is_some() {
+                    let area = mode13_display_rect(display);
+                    for y in 0..area.height {
+                        for x in 0..area.width {
+                            let sx = (x as u64 * 320 / area.width.max(1) as u64) as usize;
+                            let sy = (y as u64 * 200 / area.height.max(1) as u64) as usize;
+                            let pixel = session
+                                .snapshot_pixel(sy.min(199) * 320 + sx.min(319))
+                                .unwrap_or(0);
+                            let (r, g, b) = crate::dos_execution::palette_rgb(pixel);
+                            surface.set_pixel(
+                                area.x + x as i32,
+                                area.y + y as i32,
+                                Color::rgb(r, g, b),
+                            );
+                        }
+                    }
+                } else {
+                    surface.text(
+                        display.x + 8,
+                        display.y + 10,
+                        "VGA frame not captured",
+                        theme.text,
+                    );
+                }
+            } else {
+                surface.text(
+                    display.x + 8,
+                    display.y + 10,
+                    "Select Run to execute",
+                    theme.text,
+                );
+            }
+        } else if let Some(session) = self.session.as_ref() {
+            let mut x = display.x + 8;
+            let mut y = display.y + 10;
+            for &byte in session.output() {
+                if byte == b'\n' {
+                    y += 14;
+                    x = display.x + 8;
+                    continue;
+                }
+                if byte == b'\r' {
+                    continue;
+                }
+                let ch = if byte.is_ascii_graphic() || byte == b' ' {
+                    byte as char
+                } else {
+                    '?'
+                };
+                surface.text(
+                    x,
+                    y,
+                    core::str::from_utf8(&[ch as u8]).unwrap_or("?"),
+                    Color::rgb(185, 255, 190),
+                );
+                x += 7;
+                if x > display.x + display.width as i32 - 8 {
+                    y += 14;
+                    x = display.x + 8;
+                }
+                if y > display.y + display.height as i32 - 14 {
+                    break;
+                }
+            }
+        } else {
+            surface.text(
+                display.x + 8,
+                display.y + 10,
+                "Select Run to execute",
+                theme.text,
+            );
+        }
+        surface.stroke_rect(display, 1, theme.frame);
+
+        let diag_y = display.y + display.height as i32 + 8;
+        surface.text(main_x, diag_y, "DIAGNOSTICS", theme.focus);
+        let (
+            state,
+            observed,
+            expectation,
+            instructions,
+            operations,
+            video,
+            writes,
+            accepted,
+            rejected,
+            code,
+        ) = if let Some(s) = self.session.as_ref() {
+            (
+                match s.status() {
+                    SessionStatus::Running => "RUNNING",
+                    SessionStatus::WaitingForInput => "WAITING",
+                    SessionStatus::Completed => "COMPLETE",
+                    SessionStatus::Error => "ERROR",
+                    SessionStatus::WorkspaceOccupied => "OCCUPIED",
+                    SessionStatus::Stale => "STOPPED",
+                },
+                match s.observed() {
+                    ObservedOutcome::NotRun => "NOT_RUN",
+                    ObservedOutcome::Running => "RUNNING",
+                    ObservedOutcome::WaitingForInput => "WAITING",
+                    ObservedOutcome::Terminated => "TERMINATED",
+                    ObservedOutcome::UnsupportedOpcode => "UNSUPPORTED_OPCODE",
+                    ObservedOutcome::UnsupportedInterrupt => "UNSUPPORTED_INTERRUPT",
+                    ObservedOutcome::UnsupportedDosService => "UNSUPPORTED_DOS_SERVICE",
+                    ObservedOutcome::BudgetExceeded => "BUDGET_EXCEEDED",
+                    ObservedOutcome::Error => "ERROR",
+                    ObservedOutcome::Cancelled => "CANCELLED",
+                    ObservedOutcome::WorkspaceOccupied => "WORKSPACE_OCCUPIED",
+                },
+                match s.expectation() {
+                    ExpectationResult::NotAssessed => "NOT_ASSESSED",
+                    ExpectationResult::Pass => "PASS",
+                    ExpectationResult::ExpectedFailure => "EXPECTED_FAILURE",
+                    ExpectationResult::Mismatch => "MISMATCH",
+                },
+                s.instructions(),
+                s.operations(),
+                s.video_mode(),
+                s.vga_write_count(),
+                s.accepted_input(),
+                s.rejected_input(),
+                s.exit_code(),
+            )
+        } else {
+            ("NOT_RUN", "NOT_RUN", "NOT_ASSESSED", 0, 0, 3, 0, 0, 0, None)
+        };
+        let mut text = [0u8; 128];
+        let mut len = append_console_text(&mut text, 0, b"State: ");
+        len = append_console_text(&mut text, len, state.as_bytes());
+        len = append_console_text(&mut text, len, b"  Observed: ");
+        len = append_console_text(&mut text, len, observed.as_bytes());
+        len = append_console_text(&mut text, len, b"  Expected: ");
+        len = append_console_text(&mut text, len, expectation.as_bytes());
+        if let Ok(line) = core::str::from_utf8(&text[..len]) {
+            surface.text(main_x, diag_y + 18, line, theme.text);
+        }
+        let mut counts = [0u8; 128];
+        let mut len = append_console_text(&mut counts, 0, b"Instructions: ");
+        len = append_console_decimal(&mut counts, len, instructions);
+        len = append_console_text(&mut counts, len, b"  Operations: ");
+        len = append_console_decimal(&mut counts, len, operations);
+        len = append_console_text(&mut counts, len, b"  INT21 01/02/08/09/4C: ");
+        if let Some(s) = self.session.as_ref() {
+            for (index, count) in [
+                s.ah01_calls(),
+                s.ah02_calls(),
+                s.ah08_calls(),
+                s.ah09_calls(),
+                s.ah4c_calls(),
+            ]
+            .iter()
+            .enumerate()
+            {
+                if index != 0 {
+                    len = append_console_text(&mut counts, len, b"/");
+                }
+                len = append_console_decimal(&mut counts, len, *count);
+            }
+        } else {
+            len = append_console_text(&mut counts, len, b"0/0/0/0/0");
+        }
+        if let Ok(line) = core::str::from_utf8(&counts[..len]) {
+            surface.text(main_x, diag_y + 34, line, theme.text);
+        }
+        let mut video_line = [0u8; 128];
+        let mut len = append_console_text(&mut video_line, 0, b"Video: ");
+        len = append_console_decimal(&mut video_line, len, video as u32);
+        len = append_console_text(&mut video_line, len, b"  VGA writes: ");
+        len = append_console_decimal(&mut video_line, len, writes);
+        len = append_console_text(&mut video_line, len, b"  Input +/rejected: ");
+        len = append_console_decimal(&mut video_line, len, accepted);
+        len = append_console_text(&mut video_line, len, b"/");
+        len = append_console_decimal(&mut video_line, len, rejected);
+        len = append_console_text(&mut video_line, len, b"  Exit: ");
+        len = if let Some(value) = code {
+            append_console_decimal(&mut video_line, len, value as u32)
+        } else {
+            append_console_text(&mut video_line, len, b"-")
+        };
+        if let Ok(line) = core::str::from_utf8(&video_line[..len]) {
+            surface.text(main_x, diag_y + 50, line, theme.text);
+        }
+        let mut lifecycle = [0u8; 128];
+        let mut len = append_console_text(&mut lifecycle, 0, b"Captured output: ");
+        len = append_console_decimal(
+            &mut lifecycle,
+            len,
+            self.session.as_ref().map_or(0, |s| s.output().len()) as u32,
+        );
+        len = append_console_text(&mut lifecycle, len, b"  Queue: ");
+        len = append_console_decimal(
+            &mut lifecycle,
+            len,
+            self.session.as_ref().map_or(0, |s| s.queued_input()) as u32,
+        );
+        len = append_console_text(&mut lifecycle, len, b"/");
+        len = append_console_decimal(
+            &mut lifecycle,
+            len,
+            self.session.as_ref().map_or(0, |s| s.peak_queued_input()),
+        );
+        len = append_console_text(&mut lifecycle, len, b"  Workspace: ");
+        len = append_console_text(
+            &mut lifecycle,
+            len,
+            if self
+                .session
+                .as_ref()
+                .is_some_and(crate::dos_execution::DosLabSession::active)
+            {
+                b"OWNED"
+            } else {
+                b"RELEASED"
+            },
+        );
+        if let Ok(line) = core::str::from_utf8(&lifecycle[..len]) {
+            surface.text(main_x, diag_y + 66, line, theme.text);
+        }
+        if let Some(session) = self.session.as_ref() {
+            let diag = session.diagnostic();
+            if diag.opcode.is_some() || diag.interrupt.is_some() {
+                let mut fault = [0u8; 96];
+                let mut len = append_console_text(&mut fault, 0, b"Fault CS:IP ");
+                len = append_console_hex(&mut fault, len, diag.instruction_cs);
+                len = append_console_text(&mut fault, len, b":");
+                len = append_console_hex(&mut fault, len, diag.instruction_ip);
+                if let Some(op) = diag.opcode {
+                    len = append_console_text(&mut fault, len, b" opcode ");
+                    len = append_console_hex(&mut fault, len, op as u16);
+                }
+                if let Some(int) = diag.interrupt {
+                    len = append_console_text(&mut fault, len, b" INT ");
+                    len = append_console_hex(&mut fault, len, int as u16);
+                }
+                if let Some(svc) = diag.dos_service {
+                    len = append_console_text(&mut fault, len, b" AH=");
+                    len = append_console_hex(&mut fault, len, svc as u16);
+                }
+                if let Ok(line) = core::str::from_utf8(&fault[..len]) {
+                    surface.text(main_x, diag_y + 82, line, theme.focus);
+                }
+            }
+        }
+    }
+
+    fn handle_event(&mut self, event: Event) -> ApplicationOutcome {
+        use crate::dos_catalog::CATALOG;
+        match event {
+            Event::Close { .. } => return ApplicationOutcome::request_close(),
+            Event::Resize { bounds, .. } => self.bounds = bounds,
+            Event::Key {
+                key: Key::Up,
+                pressed: true,
+            } => self.select(self.selected.saturating_sub(1)),
+            Event::Key {
+                key: Key::Down,
+                pressed: true,
+            } => self.select((self.selected + 1).min(CATALOG.len() - 1)),
+            Event::Key {
+                key: Key::Enter,
+                pressed: true,
+            } => self.run_selected(),
+            Event::Key {
+                key: Key::Character(ch),
+                pressed: true,
+            } => {
+                let graphics = self.selected_specimen().profile
+                    == crate::dos_catalog::ExecutionProfile::Graphics;
+                if let Some(session) = self.session.as_mut() {
+                    if ch.is_ascii() {
+                        let byte = if graphics {
+                            ch.to_ascii_lowercase() as u8
+                        } else {
+                            ch as u8
+                        };
+                        session.enqueue_byte(byte);
+                    }
+                }
+            }
+            Event::Key {
+                key: Key::Backspace,
+                pressed: true,
+            } => {
+                if let Some(s) = self.session.as_mut() {
+                    s.enqueue_byte(8);
+                }
+            }
+            Event::Key {
+                key: Key::Escape,
+                pressed: true,
+            } => {
+                if let Some(s) = self.session.as_mut() {
+                    s.enqueue_byte(0x1b);
+                }
+            }
+            Event::PointerButton {
+                position,
+                pressed: true,
+            } => {
+                let local_x = position.x - self.bounds.x;
+                let local_y = position.y - self.bounds.y;
+                if local_y >= 28 && local_x >= 6 && local_x < 212 {
+                    let row = ((local_y - 28) / 34) as usize;
+                    self.select(row);
+                } else if (4..26).contains(&local_y) {
+                    if (222..278).contains(&local_x) {
+                        self.run_selected();
+                    } else if (284..340).contains(&local_x) {
+                        if let Some(s) = self.session.as_mut() {
+                            s.stop();
+                        }
+                    } else if (346..402).contains(&local_x) {
+                        self.session.take();
+                    }
+                }
+            }
+            Event::Key { pressed: false, .. } | Event::PointerButton { pressed: false, .. } => {}
+            _ => {}
+        }
+        ApplicationOutcome {
+            state_changed: true,
+            view_invalidated: true,
+            ..ApplicationOutcome::no_action()
+        }
+    }
 }
 
 #[cfg(feature = "dos-console")]
@@ -636,6 +1099,18 @@ fn append_console_decimal(out: &mut [u8], at: usize, value: u32) -> usize {
         end += 1;
     }
     end
+}
+
+#[cfg(feature = "dos-hello")]
+fn append_console_hex(out: &mut [u8], mut at: usize, value: u16) -> usize {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    for shift in [12, 8, 4, 0] {
+        if at < out.len() {
+            out[at] = DIGITS[((value >> shift) & 0xf) as usize];
+            at += 1;
+        }
+    }
+    at
 }
 
 #[cfg(feature = "dos-hello")]
@@ -1254,6 +1729,8 @@ impl RuntimeApplication for NativeApplication {
             Self::DosConsole(dos) => dos.handle_event(event),
             #[cfg(feature = "dos-console")]
             Self::DosVga(dos) => dos.handle_event(event),
+            #[cfg(feature = "dos-console")]
+            Self::DosLab(dos) => dos.handle_event(event),
         };
         if outcome.close_requested {
             outcome.action = Some(Action::CloseRequested);
@@ -1275,6 +1752,8 @@ impl RuntimeApplication for NativeApplication {
             Self::DosConsole(dos) => dos.bounds = bounds,
             #[cfg(feature = "dos-console")]
             Self::DosVga(dos) => dos.bounds = bounds,
+            #[cfg(feature = "dos-console")]
+            Self::DosLab(dos) => dos.bounds = bounds,
         }
     }
 
@@ -1292,6 +1771,8 @@ impl RuntimeApplication for NativeApplication {
             Self::DosConsole(dos) => dos.render(surface, bounds, theme),
             #[cfg(feature = "dos-console")]
             Self::DosVga(dos) => dos.render(surface, bounds, theme),
+            #[cfg(feature = "dos-console")]
+            Self::DosLab(dos) => dos.render(surface, bounds, theme),
         }
     }
 
@@ -1309,6 +1790,8 @@ impl RuntimeApplication for NativeApplication {
             Self::DosConsole(dos) => dos.bounds,
             #[cfg(feature = "dos-console")]
             Self::DosVga(dos) => dos.bounds,
+            #[cfg(feature = "dos-console")]
+            Self::DosLab(dos) => dos.bounds,
         }
     }
 }
@@ -1352,6 +1835,11 @@ pub fn create_dos_console_instance() -> Result<NativeApplication, ApplicationFai
 #[cfg(feature = "dos-console")]
 pub fn create_dos_vga_instance() -> Result<NativeApplication, ApplicationFailure> {
     Ok(NativeApplication::DosVga(DosVgaInstance::new()))
+}
+
+#[cfg(feature = "dos-console")]
+pub fn create_dos_lab_instance() -> Result<NativeApplication, ApplicationFailure> {
+    Ok(NativeApplication::DosLab(DosLabInstance::new()))
 }
 
 fn calculator_controls(bounds: Rect, theme: Theme) -> [(u8, Rect); 13] {
