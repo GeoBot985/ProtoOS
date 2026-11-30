@@ -454,7 +454,7 @@ fn handle_event(
             Some(DesktopNotice::WindowClosed(id)) => {
                 crate::serial::hex("GUI|WINDOW|CLOSED|", id.0 as u64);
                 #[cfg(feature = "gui")]
-                if DOS09_WINDOW.load(Ordering::Acquire) == id.0 {
+                if DOS09_WINDOW.load(Ordering::Acquire) == id.0 as u32 {
                     crate::serial::hex(
                         "GUI|DOS09|WORKSPACE_ACTIVE_AFTER_CLOSE|",
                         protoos_gui::dos_execution::workspace_active() as u64,
@@ -515,7 +515,7 @@ fn handle_event(
                 crate::serial::hex("GUI|APP|OPENED|", id.0 as u64);
                 #[cfg(feature = "gui")]
                 if desktop.dos_console_session(id).is_some() {
-                    DOS09_WINDOW.store(id.0, Ordering::Release);
+                    DOS09_WINDOW.store(id.0 as u32, Ordering::Release);
                     crate::serial::hex("GUI|DOS09|WINDOW|", id.0 as u64);
                     log_dos09_session(desktop, id, "OPEN");
                 }
