@@ -1,0 +1,16 @@
+GUI-17 — focused host verification
+Source under test: 46949aab2377226238f7c991a8ffa12dcae7f794
+Host: Windows 11 (10.0.26300), Python 3.13.17
+GitHub Actions: no workflows run; all 11 are disabled_manually.
+
+PASS — py -m unittest discover -s tools -p 'test_le_complete_relocation.py' -v
+Ran 18 tests in 0.012s; OK; exit 0.
+PASS — py -m unittest discover -s tools -p 'test_le_fixup_decoder.py' -v
+Ran 26 tests in 0.013s; OK; exit 0.
+PASS — py -m unittest discover -s tools -p 'test_le_image_layout.py' -v
+Ran 17 tests in 0.003s; OK; exit 0.
+PASS — py -m unittest discover -s tools -p 'test_dos_executable_inspector.py' -v
+Ran 13 tests in 0.094s; OK; exit 0.
+
+Total focused tests: 74 passed; 0 failed.
+No kernel/QEMU boot, DOSBox, DOS/4GW or game instruction execution was performed. The commercial relocation evidence is a bounded host-only bytearray experiment. No GitHub Actions run was requested or started.
