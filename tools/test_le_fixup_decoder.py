@@ -168,7 +168,7 @@ class LeFixupDecoderTests(unittest.TestCase):
         _, layout, analysis = setup_image()
         pair = analysis["records"][3]
         self.assertFalse(pair["supported_for_relocation"])
-        self.assertIn("cross-page fixup application is not independently verified for LE",
+        self.assertIn("cross-page relocation is outside the experimental application subset",
                       pair["unsupported_features"])
         with self.assertRaisesRegex(RelocationError, "unsupported"):
             plan_relocations(analysis, layout, PLACEMENT_A, {3})
@@ -200,12 +200,28 @@ class LeFixupDecoderTests(unittest.TestCase):
             plan_relocations(changed, layout, PLACEMENT_A)
 
     def test_selector_source_is_classified_as_unsupported(self):
-        data, layout, analysis = setup_image()
-        changed = edit_record(data, analysis, 0, 0, b"\x02")
-        result = decoder.decode(changed, layout)
+        data = build_specimen(selector_first=True)
+        layout = le_image_layout.build_load_plan(data, "gui16-selector.le")
+        result = decoder.decode(data, layout)
         self.assertEqual(result["status"], "DECODE_COMPLETE_WITH_UNSUPPORTED_TYPES")
         self.assertEqual(result["records"][0]["source_type"], "selector16")
+        self.assertEqual(result["records"][0]["record_length"], 5)
+        self.assertIsNone(result["records"][0]["target_offset"])
+        self.assertEqual(result["records"][1]["record_file_offset"],
+                         result["records"][0]["record_file_offset"] + 5)
         self.assertFalse(result["records"][0]["supported_for_relocation"])
+
+    def test_truncated_selector_target_object_stops_at_exact_boundary(self):
+        data = build_specimen(selector_first=True)
+        layout = le_image_layout.build_load_plan(data, "gui16-selector.le")
+        changed_layout = copy.deepcopy(layout)
+        start, _ = changed_layout["fixups"]["page_ranges"][0]
+        changed_layout["fixups"]["page_ranges"][0] = [start, start + 4]
+        result = decoder.decode(data, changed_layout)
+        self.assertEqual(result["status"], "MALFORMED_FIXUP_STREAM")
+        self.assertEqual(result["errors"][0]["record_file_offset"],
+                         layout["fixups"]["record_table_file_offset"] + start)
+        self.assertIn("truncated internal target object", result["errors"][0]["reason"])
 
     def test_overlapping_and_duplicate_relocations_are_rejected(self):
         _, layout, analysis = setup_image()

@@ -52,7 +52,7 @@ def _page_owners(plan: dict) -> dict[int, tuple[dict, int]]:
 
 
 def _target_payload(data: bytes, pos: int, end: int, target_type: int,
-                    flags: int) -> tuple[dict, int]:
+                    flags: int, source_type: int) -> tuple[dict, int]:
     object_width = 2 if flags & 0x40 else 1
     offset_width = 4 if flags & 0x10 else 2
     add_width = 4 if flags & 0x20 else 2
@@ -60,7 +60,10 @@ def _target_payload(data: bytes, pos: int, end: int, target_type: int,
                      "target_type_value": target_type}
     if target_type == 0:
         payload["target_object"], pos = _u(data, pos, object_width, end, "internal target object")
-        payload["target_offset"], pos = _u(data, pos, offset_width, end, "internal target offset")
+        if source_type == 2:  # 16-bit selector fixup carries no target offset.
+            payload["target_offset"] = None
+        else:
+            payload["target_offset"], pos = _u(data, pos, offset_width, end, "internal target offset")
     elif target_type == 1:
         payload["import_module_ordinal"], pos = _u(data, pos, object_width, end, "import module ordinal")
         ordinal_width = 1 if flags & 0x80 else offset_width
@@ -96,7 +99,7 @@ def _decode_one(data: bytes, start: int, end: int, logical_page: int,
         raw, pos = _u(data, pos, 2, end, "source offset")
         offsets = [raw - 0x10000 if raw & 0x8000 else raw]
         count = 1
-    target, pos = _target_payload(data, pos, end, target_type, target_flags)
+    target, pos = _target_payload(data, pos, end, target_type, target_flags, source_type)
     if source_list:
         offsets = []
         for _ in range(count):
@@ -237,7 +240,7 @@ def decode(data: bytes, plan: dict, max_input_size: int = mz.DEFAULT_MAX_INPUT_S
         if record["target_type_value"] == 0:
             if target_object not in object_by_index:
                 issues.append(f"target object {target_object} is outside object table")
-            elif record["target_offset"] > object_by_index[target_object]["virtual_size"]:
+            elif record["target_offset"] is not None and record["target_offset"] > object_by_index[target_object]["virtual_size"]:
                 issues.append(f"target offset exceeds object {target_object} virtual size")
         source_object = record.get("source_object")
         if record["source_type_value"] in (5, 7) and source_object in object_by_index:
@@ -251,7 +254,7 @@ def decode(data: bytes, plan: dict, max_input_size: int = mz.DEFAULT_MAX_INPUT_S
                 elif destination < 0 or destination > object_size or width > object_size - destination:
                     issues.append(f"source range [{destination},{destination + width}) exceeds object {source_object}")
                 elif source_offset < 0 or source_offset + width > page_size:
-                    issues.append("cross-page fixup application is not independently verified for LE")
+                    issues.append("cross-page relocation is outside the experimental application subset")
         if not record["source_offsets"]:
             issues.append("source list contains zero locations")
         record["semantic_errors"] = issues

@@ -23,9 +23,11 @@ def record(source_flags: int, target_flags: int, source: int,
     return bytes((source_flags, target_flags)) + source_field + target_payload + tail
 
 
-def build_specimen() -> bytes:
+def build_specimen(selector_first: bool = False) -> bytes:
+    first_record = (record(2, 0x10, 0x100, bytes((2,))) if selector_first else
+                    record(7, 0x10, 0x100, bytes((2,)) + struct.pack("<I", 0x1234)))
     page1 = b"".join((
-        record(7, 0x10, 0x100, bytes((2,)) + struct.pack("<I", 0x1234)),
+        first_record,
         record(5, 0x04, 0x200, bytes((2,)) + struct.pack("<HH", 0x100, 3)),
         record(0x27, 0x10, 0, bytes((1,)) + struct.pack("<I", 0x40), (0x20, 0x30)),
         record(7, 0x10, PAGE - 2, bytes((2,)) + struct.pack("<I", 0x200)),
