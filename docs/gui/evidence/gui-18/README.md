@@ -8,7 +8,9 @@
 - Final acceptance: GUI-18 QEMU 8/8; unchanged R11 positive QEMU 1/1; host tests 76 + Rust parser tests 13 + R11 fixture tests 3.
 - QEMU: native Windows QEMU 11.1.0, executable SHA-256 `47d57a6072e0bb3bd98f87926eb129eb1736dfe818c67b3b81ef7ce4edd0b3cd`; 256 MiB, one TCG vCPU, 60-second host timeout, network disabled, QEMU snapshot changes, no host shares or passthrough.
 
-`qemu/summary.json` records every case's command, exit code, fixture/kernel hashes, and raw serial/stdout/stderr hashes. `qemu/host-reference.json` records the GUI-17 reference relocation at two object placements and selector maps. `r11-positive/summary.json` records the unchanged R11 positive regression. The adjacent test logs contain the actual local command output. No QEMU timeout is counted as success; all controlled exits use the expected debug-exit code 33.
+`qemu/summary.json` records every case's command, exit code, fixture/kernel hashes, and raw serial/stdout/stderr hashes. `qemu/host-reference.json` records the GUI-17 reference relocation at two object placements and selector maps. `r11-positive/summary.json` records the unchanged R11 positive regression. The adjacent `.log` files contain the raw serial transcripts, build output, fixture generation output, and QEMU stdout/stderr; the `.txt` files contain actual local test output. The narrowly scoped `.gitignore` exception includes only logs under this GUI-18 evidence directory. No QEMU timeout is counted as success; all controlled exits use the expected debug-exit code 33.
+
+The SHA-256 manifest is generated and verified against Git tree blob bytes, so the digests describe the committed files rather than checkout-specific line endings.
 
 Commercial executables and archives are not part of this evidence. The generated binary fixtures are self-authored and reproducible from `fixtures/retro-gui18-app.asm` and `tools/retro/generate_r11_fixture.py`.
 
