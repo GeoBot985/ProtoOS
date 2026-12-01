@@ -11,6 +11,7 @@ import le_image_layout
 from fixtures.generate_gui16_le_specimen import build_specimen
 from le_relocation_experiment import (RelocationError, apply_relocations,
     plan_relocations, run_synthetic, verify_independently)
+import le_relocation_experiment as relocation
 
 PLACEMENT_A = {1: 0x10000, 2: 0x20000}
 PLACEMENT_B = {1: 0x30000, 2: 0x50000}
@@ -171,6 +172,16 @@ class LeFixupDecoderTests(unittest.TestCase):
                       pair["unsupported_features"])
         with self.assertRaisesRegex(RelocationError, "unsupported"):
             plan_relocations(analysis, layout, PLACEMENT_A, {3})
+
+    def test_page_boundary_operation_cap_is_enforced(self):
+        _, layout, analysis = setup_image()
+        original = relocation.MAX_PAGE_BOUNDARY_OPERATIONS
+        relocation.MAX_PAGE_BOUNDARY_OPERATIONS = 0
+        try:
+            with self.assertRaisesRegex(RelocationError, "page-boundary operation count"):
+                plan_relocations(analysis, layout, PLACEMENT_A, {3})
+        finally:
+            relocation.MAX_PAGE_BOUNDARY_OPERATIONS = original
 
     def test_invalid_and_out_of_object_source_ranges_rejected(self):
         _, layout, analysis = setup_image()

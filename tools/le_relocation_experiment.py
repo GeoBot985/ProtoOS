@@ -51,6 +51,17 @@ def plan_relocations(decoded: dict, layout: dict,
         if obj["virtual_size"] > U32_MAX + 1 - base:
             raise RelocationError(f"object {number} placement overflows 32-bit address space")
 
+    selected_records = [r for r in decoded["records"]
+                        if record_indices is None or r["record_index"] in record_indices]
+    page_size = layout["header"]["page_size"]
+    boundary_count = sum(
+        1 for record in selected_records
+        for source_offset in record["source_offsets"]
+        if source_offset < 0 or source_offset + (2 if record["source_type_value"] == 5 else 4) > page_size)
+    if boundary_count > MAX_PAGE_BOUNDARY_OPERATIONS:
+        raise RelocationError(f"page-boundary operation count {boundary_count} exceeds "
+                              f"{MAX_PAGE_BOUNDARY_OPERATIONS}")
+
     page_owner = {}
     for obj in layout["objects"]:
         for local in range(obj["page_map_count"]):
