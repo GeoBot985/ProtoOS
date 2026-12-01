@@ -120,6 +120,7 @@ class LeCompleteRelocationTests(unittest.TestCase):
         changed = copy.deepcopy(decoded)
         changed["records"].pop(3)
         changed["coverage"]["records_decoded"] -= 1
+        changed["coverage"]["source_rows_emitted"] -= 1
         with self.assertRaisesRegex(RelocationError, "no cross-page continuation"):
             plan_complete_relocations(changed, layout, PLACEMENTS_A, SELECTORS_A)
 
@@ -139,6 +140,7 @@ class LeCompleteRelocationTests(unittest.TestCase):
         duplicate["source_offsets"] = [0x102]
         changed["records"].append(duplicate)
         changed["coverage"]["records_decoded"] += 1
+        changed["coverage"]["source_rows_emitted"] += 1
         with self.assertRaisesRegex(RelocationError, "conflicting overlapping"):
             plan_complete_relocations(changed, layout, PLACEMENTS_A, SELECTORS_A)
 
