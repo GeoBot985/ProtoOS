@@ -305,9 +305,12 @@ def build_load_plan(data: bytes, filename: str = "", max_input_size: int = mz_in
         base["entry"] = {"object_index": entry_object, "offset": entry_offset,
                           "declared_linear_address": entry_obj["relocation_base"] + entry_offset,
                           "within_executable_object": bool(entry_obj["flags"] & 4)}
+        stack_address = stack_obj["relocation_base"] + stack_offset
+        if stack_address > U32_MAX:
+            base["unsupported_features"].append("declared stack boundary is one-past the 32-bit linear address space")
         base["stack"] = {"object_index": stack_object, "offset": stack_offset,
                           "one_past_object_end": stack_offset == stack_obj["virtual_size"],
-                          "declared_linear_address": stack_obj["relocation_base"] + stack_offset,
+                          "declared_linear_address": stack_address,
                           "within_writable_object": bool(stack_obj["flags"] & 2)}
 
         fixup_detail = _validate_fixups(data, h, page_count, fixup_size,

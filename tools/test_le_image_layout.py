@@ -106,11 +106,13 @@ class LeImageLayoutTests(unittest.TestCase):
         buf = bytearray(build_specimen()); put32(buf, LE + 0x30, 8)
         self.assertEqual(plan(bytes(buf))["status"], "MALFORMED_LAYOUT")
 
-    def test_over_limit_virtual_size_rejected_before_mapping(self):
-        buf = bytearray(build_specimen()); put32(buf, OBJ, 64 * 1024 * 1024 + 1)
-        result = plan(bytes(buf))
-        self.assertEqual(result["status"], "MALFORMED_LAYOUT")
-        self.assertEqual(result["page_mappings"], [])
+    def test_over_limit_and_overflow_virtual_sizes_rejected_before_mapping(self):
+        for base, size in ((0x10000, 64 * 1024 * 1024 + 1), (0xFFFFFFF0, 0x1100)):
+            with self.subTest(base=base, size=size):
+                buf = bytearray(build_specimen()); put32(buf, OBJ + 4, base); put32(buf, OBJ, size)
+                result = plan(bytes(buf))
+                self.assertEqual(result["status"], "MALFORMED_LAYOUT")
+                self.assertEqual(result["page_mappings"], [])
 
     def test_overlapping_objects_are_explicitly_unsupported(self):
         buf = bytearray(build_specimen()); put32(buf, OBJ + 24 + 4, 0x10800)
