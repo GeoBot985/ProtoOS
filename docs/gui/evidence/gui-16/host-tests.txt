@@ -22,11 +22,12 @@ test_source_list_and_internal_additive_are_structured (test_le_fixup_decoder.LeF
 test_source_list_limit_is_enforced (test_le_fixup_decoder.LeFixupDecoderTests.test_source_list_limit_is_enforced) ... ok
 test_target_address_overflow_rejected (test_le_fixup_decoder.LeFixupDecoderTests.test_target_address_overflow_rejected) ... ok
 test_target_offset_must_fit_target_object (test_le_fixup_decoder.LeFixupDecoderTests.test_target_offset_must_fit_target_object) ... ok
+test_truncated_selector_target_object_stops_at_exact_boundary (test_le_fixup_decoder.LeFixupDecoderTests.test_truncated_selector_target_object_stops_at_exact_boundary) ... ok
 test_truncated_source_field_is_malformed_without_resynchronization (test_le_fixup_decoder.LeFixupDecoderTests.test_truncated_source_field_is_malformed_without_resynchronization) ... ok
 test_truncated_source_list_is_malformed (test_le_fixup_decoder.LeFixupDecoderTests.test_truncated_source_list_is_malformed) ... ok
 
 ----------------------------------------------------------------------
-Ran 25 tests in 0.010s
+Ran 26 tests in 0.010s
 
 OK
 
@@ -50,7 +51,7 @@ test_valid_single_object (test_le_image_layout.LeImageLayoutTests.test_valid_sin
 test_valid_two_object_sparse_address_layout_partial_page_and_zero_fill (test_le_image_layout.LeImageLayoutTests.test_valid_two_object_sparse_address_layout_partial_page_and_zero_fill) ... ok
 
 ----------------------------------------------------------------------
-Ran 17 tests in 0.002s
+Ran 17 tests in 0.003s
 
 OK
 
@@ -70,6 +71,6 @@ test_truncated_chained_header_rejected (test_dos_executable_inspector.InspectorT
 test_unknown_format_is_not_promoted_by_extender_string (test_dos_executable_inspector.InspectorTests.test_unknown_format_is_not_promoted_by_extender_string) ... ok
 
 ----------------------------------------------------------------------
-Ran 13 tests in 0.093s
+Ran 13 tests in 0.088s
 
 OK

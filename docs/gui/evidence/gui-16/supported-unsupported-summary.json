@@ -1,5 +1,5 @@
 {
-  "candidate_records": 15596,
+  "candidate_records": 15667,
   "counts_by_logical_page": {
     "1": 210,
     "10": 237,
@@ -39,14 +39,14 @@
     "41": 313,
     "42": 313,
     "43": 302,
-    "44": 232,
+    "44": 233,
     "45": 103,
     "46": 177,
     "47": 206,
     "48": 205,
     "49": 197,
     "5": 132,
-    "50": 123,
+    "50": 125,
     "51": 208,
     "52": 86,
     "53": 75,
@@ -75,257 +75,63 @@
     "9": 188
   },
   "counts_by_referenced_object": {
-    "0": 4,
-    "1": 1137,
-    "100": 1,
-    "114": 1,
-    "120": 1,
-    "122": 1,
-    "137": 1,
-    "147": 1,
-    "161": 1,
-    "175": 1,
-    "178": 1,
-    "1792": 3,
-    "2": 14487,
-    "208": 1,
-    "211": 1,
-    "228": 1,
-    "24": 1,
-    "244": 1,
-    "39": 1,
-    "48": 1,
-    "64": 1,
-    "7": 3,
-    "88": 1,
-    "95": 1
+    "1": 1144,
+    "2": 14556
   },
   "counts_by_source_type": {
-    "byte": 15,
-    "offset16": 1,
-    "offset32": 15621,
-    "pointer16_16": 3,
-    "pointer16_32": 3,
-    "selector16": 22,
-    "self_relative32": 2,
-    "undefined_1": 2,
-    "undefined_4": 6,
-    "unknown": 22
+    "offset32": 15693,
+    "selector16": 7
   },
   "counts_by_target_flags": {
-    "0x00": 11723,
-    "0x01": 1,
-    "0x02": 11,
-    "0x06": 1,
-    "0x07": 2,
-    "0x09": 1,
-    "0x0a": 1,
-    "0x0c": 1,
-    "0x0d": 3,
-    "0x0f": 1,
-    "0x10": 3917,
-    "0x18": 1,
-    "0x1c": 1,
-    "0x1f": 3,
-    "0x24": 1,
-    "0x34": 1,
-    "0x42": 1,
-    "0x5e": 1,
-    "0x61": 14,
-    "0x81": 1,
-    "0x90": 3,
-    "0x94": 1,
-    "0xaa": 1,
-    "0xac": 1,
-    "0xb6": 1,
-    "0xcd": 1,
-    "0xe4": 1,
-    "0xec": 1,
-    "0xf4": 1
+    "0x00": 11713,
+    "0x10": 3987
   },
   "counts_by_target_type": {
-    "import_name": 17,
-    "import_ordinal": 21,
-    "internal_entry_ordinal": 6,
-    "internal_object": 15653
+    "internal_object": 15700
   },
   "coverage": {
     "complete_pages": 88,
     "pages_total": 88,
-    "potentially_relocatable_rows": 15596,
+    "potentially_relocatable_rows": 15667,
     "record_bytes_decoded": 117860,
     "record_bytes_total": 117860,
-    "records_decoded": 15697,
-    "semantic_issue_records": 57,
-    "source_rows_emitted": 15719
+    "records_decoded": 15700,
+    "semantic_issue_records": 26,
+    "source_rows_emitted": 15700
   },
+  "decoded_unsupported_records": 33,
   "executable_sha256": "a7d15ebd9d2c5e970b7386a08feebdc80d76900286a4a880b80050543dbeded6",
-  "interpretation": "Counts describe static decoding and candidate classification only. No commercial relocation or execution was performed.",
+  "independent_reference_commit": "c15bbe6280b61a04baa62157c71962578f8f2827",
+  "independent_verification": {
+    "decoder_record_count": 15700,
+    "first_mismatches": [],
+    "matching_records": true,
+    "reference_record_count": 15700
+  },
+  "interpretation": "Record coverage and field parity are independently checked; relocation eligibility is a conservative candidate classification only. The commercial image was not relocated or executed.",
+  "interpretation_classes": {
+    "decoded_but_outside_relocation_subset": 33,
+    "eligible_for_experimental_relocation": 15667,
+    "independently_verified": 15700,
+    "structurally_parsed": 15700
+  },
   "malformed_records": 0,
-  "noncandidate_records": 101,
-  "schema": "protoos-gui16-supported-unsupported-summary-v1",
-  "source_sha": "5f794af2b6030e853d8dda09bf93bb4fb33182a4",
+  "previous_false_out_of_table_references": {
+    "actual_out_of_table_references": 0,
+    "all_started_inside_reference_records": 29,
+    "count": 29
+  },
+  "schema": "protoos-gui16-supported-unsupported-summary-v2",
   "status": "DECODE_COMPLETE_WITH_UNSUPPORTED_TYPES",
+  "tested_source_sha": "3f7821337dfba26c40a76cca9f6956840bd6e07e",
   "unsupported_feature_record_counts": [
     {
-      "feature": "alias-dependent target semantics",
-      "record_rows": 27
-    },
-    {
-      "feature": "cross-page fixup application is not independently verified for LE",
-      "record_rows": 25
-    },
-    {
-      "feature": "internal additive relocation arithmetic is not independently verified for LE",
-      "record_rows": 9
-    },
-    {
-      "feature": "internal chaining is not implemented",
-      "record_rows": 17
-    },
-    {
-      "feature": "reserved source flag bits are set",
-      "record_rows": 27
-    },
-    {
-      "feature": "source list contains zero locations",
-      "record_rows": 2
-    },
-    {
-      "feature": "source offset -19454 cannot describe a page-local field",
-      "record_rows": 1
-    },
-    {
-      "feature": "source type byte is not implemented",
-      "record_rows": 15
-    },
-    {
-      "feature": "source type pointer16_16 is not implemented",
-      "record_rows": 3
-    },
-    {
-      "feature": "source type pointer16_32 is not implemented",
-      "record_rows": 3
+      "feature": "cross-page relocation is outside the experimental application subset",
+      "record_rows": 26
     },
     {
       "feature": "source type selector16 is not implemented",
-      "record_rows": 22
-    },
-    {
-      "feature": "source type self_relative32 is not implemented",
-      "record_rows": 2
-    },
-    {
-      "feature": "source type undefined_1 is not implemented",
-      "record_rows": 2
-    },
-    {
-      "feature": "source type undefined_4 is not implemented",
-      "record_rows": 6
-    },
-    {
-      "feature": "source type unknown is not implemented",
-      "record_rows": 22
-    },
-    {
-      "feature": "target object 0 is outside object table",
-      "record_rows": 4
-    },
-    {
-      "feature": "target object 100 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 114 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 120 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 122 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 137 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 147 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 161 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 175 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 178 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 1792 is outside object table",
-      "record_rows": 3
-    },
-    {
-      "feature": "target object 208 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 211 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 228 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 24 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 244 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 39 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 48 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 64 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 7 is outside object table",
-      "record_rows": 3
-    },
-    {
-      "feature": "target object 88 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target object 95 is outside object table",
-      "record_rows": 1
-    },
-    {
-      "feature": "target type import_name is not implemented",
-      "record_rows": 17
-    },
-    {
-      "feature": "target type import_ordinal is not implemented",
-      "record_rows": 21
-    },
-    {
-      "feature": "target type internal_entry_ordinal is not implemented",
-      "record_rows": 6
+      "record_rows": 7
     }
   ]
 }

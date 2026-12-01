@@ -1,38 +1,45 @@
-# LE Fixup Decoding Feasibility — GUI-16
+# LE Fixup Decoding Feasibility — GUI-16R
 
-**Tested source:** `5f794af2b6030e853d8dda09bf93bb4fb33182a4`
+**Corrected tested source:** `3f7821337dfba26c40a76cca9f6956840bd6e07e`
 **Implementation:** `tools/le_fixup_decoder.py`
 **Schema:** `protoos-le-fixup-analysis-v1`
 
-## Record model and evidence
+## Independent reference and limits
 
-The decoder follows Open Watcom's `bld/exedump/c/wdfix.c`, whose fixup dump routines identify NE/LE/LX and read source flags, target flags, source-list count, target payload, then source-list offsets. Open Watcom's `bld/watcom/h/exeflat.h` supplies the flag/type declarations. These are used as the LE wire-format basis; references: [Open Watcom fixup dump](https://github.com/open-watcom/open-watcom-v2/blob/master/bld/exedump/c/wdfix.c) and [Open Watcom executable declarations](https://github.com/open-watcom/open-watcom-v2/blob/master/bld/watcom/h/exeflat.h).
+The record stream was captured using the separately implemented DOS LE parser [`tools/le/le_parse.py`](https://github.com/sp00nznet/pcrecomp/blob/c15bbe6280b61a04baa62157c71962578f8f2827/tools/le/le_parse.py) from `sp00nznet/pcrecomp`, pinned to commit `c15bbe6280b61a04baa62157c71962578f8f2827`, SHA-256 `4fd5e119881e0502179b7dc6b040a4fac277a532e9ef0c110412d530b9b470d8`. Its parser iterates real DOS LE page records, decodes their internal object fields, source offsets and target widths, and exposes its own consumed cursor. The capture harness checks that cursor against every page's declared record end and records exact starts, lengths and next boundaries. The reference parser's own source says it uses IBM's LX description. It is independent corroboration for this DOS LE specimen, not a normative LE specification.
 
-The [IBM Revision 10 document](https://openwatcom.org/ftp/devel/docs/lxomf.pdf) is explicitly an LX format document. It is not treated as proof that any LE-only behavior matches LX. In particular, this work does not promote additive internal relocation or page-crossing application to supported LE behavior solely from that document.
+The [IBM Revision 10 document](https://openwatcom.org/ftp/devel/docs/lxomf.pdf) describes LX. It is used as a cross-check only. Open Watcom's [LE/NE/LX fixup dumper](https://github.com/open-watcom/open-watcom-v2/blob/master/bld/exedump/c/wdfix.c) is also useful format context, but GUI-16R's independent comparison is against the separate DOS LE parser above. No LX-only rule is silently asserted as normative LE behavior.
 
-The decoder consumes only GUI-15's validated LE fixup section and page ranges. Source records are decoded in declared order; an unknown target kind whose payload length cannot be determined or a truncated field stops that page at the exact file offset. The parser never scans forward for another plausible record. All page stream bytes must be accounted for before a complete decode status is emitted.
+## Corrected selector interpretation
 
-## Supported decode versus supported relocation
+For an internal target, the 16-bit selector source type (`SRC=0x02`) carries the source offset and target object, but no target offset. The pinned DOS LE parser skips the target-offset field for this type. The GUI-16 decoder had been consuming a target offset anyway. Starting at the first selector record on a page, that two-byte over-read shifted subsequent interpretations through the remainder of the page's declared stream.
 
-| Feature | Decoded | Relocation applied | Basis / limit |
-|---|---:|---:|---|
-| Internal object target, 8-bit object index | Yes | Yes for selected OFFSET32 fixture records | Object existence, target range and explicit placement checked. |
-| Internal target offset width 16/32 | Yes | 32-bit address form exercised; OFFSET16 form parsed but not applied | OFFSET16 arithmetic awaits independent LE-specific verification. |
-| Source OFFSET16/OFFSET32 | Yes | OFFSET32 exercised; OFFSET16 width/overflow checks exercised in a deliberately constructed planner case | No real game relocation is attempted. |
-| Source-offset list | Yes | Yes for a two-site synthetic record | Source rows follow target payload per Open Watcom's dumper. |
-| Additive payload | Yes, where its width flag is known | No for internal object references | Open Watcom's internal-reference dumper does not consume/apply additive data; LE application semantics remain unresolved. |
-| Signed page-boundary source representation | Yes | No | Cross-page application is classified unsupported; source bytes are never truncated to page bounds. |
-| Imported ordinal/name, internal entry ordinal | Bounded payload decoding | No | Module/import/entry resolution is outside the subset. |
-| Alias, chain, selector/pointer, reserved/unknown source kinds | Classified or structurally decoded when record size is known | No | No fallback to ordinary internal OFFSET32. |
+The independent parser found seven selector records on pages 44, 46 and 50. All have target type internal, target flags `0x00`, object 2, and no target offset. Once the decoder stopped consuming nonexistent target-offset bytes, the two parsers agreed on all 15,700 record starts, lengths, source/target fields, and next-record boundaries.
 
-Limits are fixed: existing 64 MiB input limit, 32,768 records, 128 offsets per source list, 32,768 writes, 8 MiB aggregate synthetic object buffers, 256 page-boundary operations, and 32,768 JSON record rows.
+The prior GUI-16 report's 29 out-of-table object references were artifacts of those shifted boundaries. Independent reconciliation found all 29 alleged starts were inside a reference parser record, with none at an actual record boundary. They cluster on pages 44 (1), 46 (9), and 50 (19), the pages where the old decoder first over-read selector records. The corrected parse has zero target object references outside the declared two-object table. See the per-row reconciliation in `docs/gui/evidence/gui-16/independent-reference-audit.json`.
 
-## Real image result
+## Interpretation classes
 
-For archive executable `_P_.EXE` (SHA-256 `a7d15ebd9d2c5e970b7386a08feebdc80d76900286a4a880b80050543dbeded6`), all 88 page ranges and all 117,860 fixup bytes decoded into 15,697 records and 15,719 source rows. No malformed or undecodable record stopped the stream. The decoder marked 15,596 records/source rows as candidates for the experimental relocation subset and classified 101 records as not suitable for that subset. This count does not mean they have been applied or that the image is loadable.
+| Class | Result for `_P_.EXE` |
+|---|---|
+| Structurally parsed by independent reference | 15,700 records; all 88 page ranges end exactly at their declared boundary; 117,860 record bytes consumed. |
+| Independently verified record interpretation | All 15,700 rows match the corrected decoder on page, start, length, flags, source offsets, target kind/object/offset and next boundary. No commercial bytes are included in the evidence. |
+| Unsupported but unambiguously decoded | Seven internal selector records and 26 page-crossing OFFSET32 records. These are not applied by the synthetic relocation experiment. |
+| Unresolved forms in the real stream | None of the records use source lists, internal chaining, additive values, imported target types, entry-table targets, unknown/undefined source types, aliases, or reserved target flags. Their general LE semantics remain outside this validation. |
+| Eligible for the experimental relocation subset | 15,667 OFFSET32/internal-object source rows after excluding the seven selector and 26 cross-page rows. This is a candidate count, not a real-image relocation result. |
 
-The full counts by source type, target type, target flags, logical page and referenced object are in `docs/gui/evidence/gui-16/psycho-pinball-fixups.json`. A concise summary is in `docs/gui/evidence/gui-16/supported-unsupported-summary.json`.
+The stream's source types are OFFSET32 `15,693` and selector16 `7`. Target types are all internal object (`15,700`). Target flags are `0x00` (`11,713`) and `0x10` (`3,987`); `0x10` selects a 32-bit target offset. Target object references are object 1 (`1,144`) and object 2 (`14,556`), with zero outside-table references. The LE header declares no import modules and no import or entry-table target records were observed.
 
-## Confidence and limits
+## Cross-page sample
 
-Confidence is high that the bounded decoder consumes the specific page record ranges consistently with the Open Watcom dump routine and that its synthetic supported subset produces the checked bytes. Confidence is intentionally lower for any broad runtime interpretation: this is not a normative LE specification, IBM's supplied reference covers LX, and no full commercial-image relocation was performed. No entry point, selector, protected-mode mapping, or game code was executed.
+The independent parser identifies a page-3 OFFSET32 record at file range `[15408,15415)`, with signed source offset `4095`, target object 2 and target offset `10926`. Page 4 contains its matching continuation at `[19123,19130)`, source offset `-1`, with the same target. The reference parser documents signed negative offsets for page-straddling sources. The decoder reports these structurally; the experimental relocation path still excludes them, so no commercial or cross-page relocation is claimed.
+
+## Synthetic and resource limits
+
+The two-object inert fixture still validates with five records. Two supported OFFSET32/internal rows (record indices 0 and 2) are applied under two placements, checked against separately written literal bytes, and reported `RELOCATED_PARTIAL`. Selector16 now has a dedicated exact-boundary regression: its record is five bytes, the following record begins immediately at byte five, and truncating before the target object produces a malformed-stream error at that record's start. Existing malformed and unsupported tests remain.
+
+Limits remain fixed: 64 MiB input, 32,768 records, 128 source offsets per list, 32,768 writes, 8 MiB total synthetic buffers, 256 page-boundary operations, and 32,768 JSON rows.
+
+## Confidence
+
+Confidence is high that this corrected decoder agrees with the pinned independent DOS LE implementation for every record in this particular file. The external parser is not a standards authority and follows an LX-based account. No game execution, full image relocation, selector construction, import resolution, or protected-mode mapping was performed. This result supports record-boundary and field interpretation claims for the inspected file only.

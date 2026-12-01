@@ -178,7 +178,7 @@
       "record_index": 3,
       "record_length": 9,
       "semantic_errors": [
-        "cross-page fixup application is not independently verified for LE"
+        "cross-page relocation is outside the experimental application subset"
       ],
       "source_flags": 7,
       "source_list": false,
@@ -197,7 +197,7 @@
       "target_type": "internal_object",
       "target_type_value": 0,
       "unsupported_features": [
-        "cross-page fixup application is not independently verified for LE"
+        "cross-page relocation is outside the experimental application subset"
       ]
     },
     {
@@ -206,7 +206,7 @@
       "record_index": 4,
       "record_length": 9,
       "semantic_errors": [
-        "cross-page fixup application is not independently verified for LE"
+        "cross-page relocation is outside the experimental application subset"
       ],
       "source_flags": 7,
       "source_list": false,
@@ -225,17 +225,17 @@
       "target_type": "internal_object",
       "target_type_value": 0,
       "unsupported_features": [
-        "cross-page fixup application is not independently verified for LE"
+        "cross-page relocation is outside the experimental application subset"
       ]
     }
   ],
   "relocations_applied_to_input": false,
   "schema": "protoos-le-fixup-analysis-v1",
   "status": "DECODE_COMPLETE_WITH_UNSUPPORTED_TYPES",
-  "tested_source_sha": "5f794af2b6030e853d8dda09bf93bb4fb33182a4",
+  "tested_source_sha": "3f7821337dfba26c40a76cca9f6956840bd6e07e",
   "unsupported_features": [
     {
-      "feature": "cross-page fixup application is not independently verified for LE",
+      "feature": "cross-page relocation is outside the experimental application subset",
       "record_rows": 2
     },
     {

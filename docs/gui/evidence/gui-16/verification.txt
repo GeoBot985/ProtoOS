@@ -1,17 +1,24 @@
-GUI-16 evidence generation and verification
-Tested source SHA: 5f794af2b6030e853d8dda09bf93bb4fb33182a4
+GUI-16R evidence generation and verification
+Corrected tested source SHA: 3f7821337dfba26c40a76cca9f6956840bd6e07e
 Specification-first commit: 1f25de16e0c8b4abd24c4fd6139573aa53c19d2d
-Initial implementation commit: 0b76f7710efcc649f8b2934768dbd713eb61d08f
-Boundary-cap hardening commit: 5f794af2b6030e853d8dda09bf93bb4fb33182a4
+Initial implementation: 0b76f7710efcc649f8b2934768dbd713eb61d08f
+Boundary-cap hardening: 5f794af2b6030e853d8dda09bf93bb4fb33182a4
+Selector-boundary correction: 3f7821337dfba26c40a76cca9f6956840bd6e07e
 
-Commands and results:
-py tools/fixtures/generate_gui16_le_specimen.py — PASS; 17,408 byte inert fixture generated.
-py -m unittest discover -s tools -p 'test_le_fixup_decoder.py' -v — PASS; 25 tests.
+Local Windows host tests:
+py -m unittest discover -s tools -p 'test_le_fixup_decoder.py' -v — PASS; 26 tests.
 py -m unittest discover -s tools -p 'test_le_image_layout.py' -v — PASS; 17 tests.
 py -m unittest discover -s tools -p 'test_dos_executable_inspector.py' -v — PASS; 13 tests.
+py tools/fixtures/generate_gui16_le_specimen.py — PASS; 17,408-byte inert fixture.
+
+Real-file commands:
 py tools/le_image_layout.py <outside-Git>/_P_.EXE --output docs/gui/evidence/gui-16/psycho-pinball-load-plan.json — PASS; VALID_WITH_UNSUPPORTED_FEATURES.
-py tools/le_fixup_decoder.py <outside-Git>/_P_.EXE --output docs/gui/evidence/gui-16/psycho-pinball-fixups.json — PASS; DECODE_COMPLETE_WITH_UNSUPPORTED_TYPES; 15,697 records and 117,860/117,860 bytes; 0 malformed records.
+py tools/le_fixup_decoder.py <outside-Git>/_P_.EXE --output docs/gui/evidence/gui-16/psycho-pinball-fixups.json — PASS; DECODE_COMPLETE_WITH_UNSUPPORTED_TYPES; 15,700 records, 117,860/117,860 bytes.
+git show ab97069:docs/gui/evidence/gui-16/psycho-pinball-fixups.json > <temp>/previous-gui16-fixups.json — supplies the pre-correction rows for reconciliation.
+py docs/gui/evidence/gui-16/reference_parser_capture.py <outside-Git>/_P_.EXE <pcrecomp-at-c15bbe6280b61a04baa62157c71962578f8f2827>/tools/le/le_parse.py --previous-gui-json <old GUI-16 evidence> --current-gui-json docs/gui/evidence/gui-16/psycho-pinball-fixups.json --output docs/gui/evidence/gui-16/independent-reference-audit.json — PASS; pcrecomp source SHA-256 4fd5e119881e0502179b7dc6b040a4fac277a532e9ef0c110412d530b9b470d8; all 88 page ends consumed; 15,700/15,700 record interpretations match; 0 actual out-of-table references; 29/29 old false starts fall inside reference records.
 
-The synthetic relocation report applies selected records 0 and 2 to inert bytearrays at two placements; the result is RELOCATED_PARTIAL at both placements. Literal expected bytes are embedded independently in synthetic-relocation.json. The report checks exact bytes, original input hashes, output hashes, and unchanged bytes outside selected destinations.
+The independent parser source is not vendored. Its repository, commit, file hash, caveat and checked record metadata are recorded in independent-reference-audit.json. No record bytes or executable content are included in that audit.
 
-No archive installer, DOS game executable, QEMU guest, or DOSBox guest was run. No commercial bytes were written. No GitHub Actions workflow was run. No kernel boot or GUI acceptance test was in scope.
+The synthetic relocation summary applies selected records 0 and 2 to inert bytearrays at two placements and reports RELOCATED_PARTIAL for both. It checks independent literal values, the original input hash, output hashes, and unchanged bytes outside selected destinations.
+
+The archive and executable hashes match their GUI-12R values. The archive installer and game executable were never run; the executable was not modified or relocated. No QEMU guest or DOSBox guest was run. No kernel boot or GUI acceptance test was in scope. No GitHub Actions workflow was run; all 11 remain disabled.
