@@ -9,6 +9,7 @@ write plan. It does not create executable mappings or run image contents.
 from __future__ import annotations
 
 import hashlib
+import json
 from collections import defaultdict
 
 MAX_MATERIALIZED_OBJECT_BYTES = 8 * 1024 * 1024
@@ -316,6 +317,21 @@ def _reference_writes(decoded: dict, layout: dict, placements: dict[int, int],
     return expected
 
 
+def _write_map_digest(writes: dict[tuple[int, int, int], bytes]) -> str:
+    rows = [{"object": key[0], "offset": key[1], "width": key[2], "value": value.hex()}
+            for key, value in sorted(writes.items())]
+    encoded = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _operation_manifest_digest(operations: list[dict]) -> str:
+    rows = [{"object": op["source_object"], "offset": op["source_offset"],
+             "width": op["width"], "value": op["expected_hex"],
+             "records": op["record_indices"]} for op in operations]
+    encoded = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def apply_complete(data: bytes, layout: dict, decoded: dict,
                    placements: dict[int, int], selectors: dict[int, int]) -> dict:
     """Preflight, materialize, apply, and independently verify an entire image."""
@@ -355,6 +371,9 @@ def apply_complete(data: bytes, layout: dict, decoded: dict,
                "merged_cross_page_representations": merged,
                "selector_writes": selectors_written, "unsupported_records": 0,
                "unresolved_records": 0, "conflicts": 0, "successful_writes": len(planned),
+               "planned_write_set_sha256": _write_map_digest(planned),
+               "independent_write_set_sha256": _write_map_digest(reference),
+               "planned_operation_manifest_sha256": _operation_manifest_digest(operations),
                "placements": {str(k): placements[k] for k in sorted(placements)},
                "selectors": {str(k): selectors[k] for k in sorted(selectors)},
                "object_sha256_before": before_hashes,
