@@ -1,0 +1,12 @@
+GUI-14 QEMU run configuration summary
+
+Host: Windows; QEMU 11.1.0 (v11.1.0-12130-ge470268ff4), executable SHA-256 47d57a6072e0bb3bd98f87926eb129eb1736dfe818c67b3b81ef7ce4edd0b3cd
+Acceleration: WHPX; machine: pc; memory: 512 MiB; CPUs: 1
+Base disk: blank 2 GiB qcow2; each run used a fresh external disposable qcow2 overlay.
+Boot: -machine pc,accel=whpx -m 512M -smp 1 -no-shutdown -boot order=d
+Drives: writable guest overlay at IDE index 0; FreeDOS LiveCD ISO readonly at IDE index 2; PsychoGame.iso readonly at IDE index 3.
+I/O: -nic none; QMP TCP bound to 127.0.0.1 (A1 port 4460, A2 port 4461); monitor/serial disabled; no shares or passthrough.
+Instrumentation: -d int,pcall -D qemu-aN-trace.log; both output logs are zero bytes.
+Host watchdog: 120 seconds per guest; each run ended at its first acceptance outcome.
+
+A1 and A2 used identical media and base configuration. A2's only guest change was renaming DOS4GW.EXE to DOS4GW.OFF after copying the same package to the FreeDOS RAM drive. The complete original command line was not retained; this file records the verified option set and differences. QEMU -sandbox was probed and unavailable in this Windows build.

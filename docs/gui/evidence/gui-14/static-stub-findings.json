@@ -1,0 +1,90 @@
+{
+  "schema": "protoos-gui14-static-findings-v1",
+  "source_sha": "7fc847abbd6c84a08431fbc34a34843f7e28943a",
+  "tool": "NASM NDISASM 3.02 Win64",
+  "input": "_P_.EXE, examined only outside the repository; no executable committed",
+  "mz": {
+    "header_bytes": 96,
+    "declared_dos_image_bytes": 10830,
+    "declared_image_end_file_offset": "0x2A50",
+    "entry_cs_ip": "0000:030E",
+    "entry_file_offset": "0x036E",
+    "initial_ss_sp": "02A5:0800",
+    "relocation_count": 6,
+    "min_alloc_paragraphs": 135,
+    "max_alloc_paragraphs": 65535
+  },
+  "stub_observations": [
+    {
+      "file_offset": "0x036E",
+      "bytes": "E9 CB 00",
+      "decoded": "near jump to module offset 0x03DC"
+    },
+    {
+      "module_offset": "0x03DC",
+      "file_offset": "0x043C",
+      "note": "first inspected code after embedded copyright string"
+    },
+    {
+      "module_offset": "0x03FD-0x0401",
+      "note": "stack setup candidate (MOV SS and MOV SP in targeted decode)"
+    },
+    {
+      "module_offset": "0x0451",
+      "note": "INT 21h AH=4Ah resize-memory candidate"
+    },
+    {
+      "module_offset": "0x0489",
+      "note": "INT 21h AH=30h DOS-version query candidate"
+    },
+    {
+      "module_offset": "0x0553",
+      "note": "INT 21h AH=3Dh file-open candidate"
+    },
+    {
+      "module_offset": "0x0570",
+      "note": "INT 21h AH=40h write candidate"
+    },
+    {
+      "module_offset": "0x057A",
+      "note": "INT 21h AH=4Ch terminate candidate"
+    }
+  ],
+  "bounded_pattern_scan_within_declared_mz_image": {
+    "int21_4b_exec_patterns": "none found for B4 4B CD 21 or B8 00 4B CD 21; absence is not proof no EXEC call (encoding/indirection may differ)",
+    "int21_48_alloc_file_offsets": [
+      "0x0F5C"
+    ],
+    "int21_49_free_file_offsets": [
+      "0x10E5",
+      "0x10F3",
+      "0x10FF",
+      "0x110E"
+    ],
+    "int21_4a_resize_file_offsets": [
+      "0x04B1",
+      "0x0F3F",
+      "0x0F45",
+      "0x0F9C",
+      "0x1FDF"
+    ]
+  },
+  "strings": {
+    "dos4gw.exe_file_offset": "0x26B6",
+    "stub_exec_failed_file_offset": "0x26C1",
+    "no_such_file_or_directory_file_offset": "0x26DC"
+  },
+  "le": {
+    "header_file_offset": "0x2A50",
+    "cpu": "386",
+    "page_count": 88,
+    "object_count": 2,
+    "page_size": 4096,
+    "entry_object": 1,
+    "entry_offset": 213668,
+    "stack_object": 2,
+    "stack_offset": 177152,
+    "dos4g_marker_file_offset": 487197
+  },
+  "interpretation_boundary": "Decoding and literal strings only. Candidate control flow is not assumed; instruction presence does not prove it ran. LE metadata does not prove runtime image load or entry."
+}
