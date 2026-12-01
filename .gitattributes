@@ -23,4 +23,6 @@ docs/retro/evidence/e15-offset16-final/dosbox-x-e15-diagnostic.patch whitespace=
 docs/gui/evidence/gui-04d/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
 docs/gui/evidence/gui-05/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
 docs/gui/evidence/gui-18/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+# GUI-19 captures source-pinned QEMU evidence with byte-level SHA-256 entries.
+docs/gui/evidence/gui-19/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
 docs/integration/evidence/gui-consolidate-01g/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol

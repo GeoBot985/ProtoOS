@@ -1,0 +1,5 @@
+20b4faad97f6bdb95a88976661bb47f799096b65c113cf1a26ac650c3904a65e *docs/gui/evidence/gui-19/README.md
+0ef2ed144a20cfbd10ff8f5c68e020097afb34f7f4aa9eb942c81dcc59f84edd *docs/gui/evidence/gui-19/environment.json
+60f439058cf10b1853d2ea7875697076eb4b448305030bc4a019e074366551fa *docs/gui/evidence/gui-19/g0-result.json
+5330e992ac53336844f495ebbb55dd2ac234eb3479d2c9ac86a6b0b59aa6e3b6 *docs/gui/evidence/gui-19/qemu-tcg-dos-only.trace
+addc25251bdadebc255bc04cd70b677bad559a8131d424438823c93991f39f94 *docs/gui/evidence/gui-19/runtime-observations.json

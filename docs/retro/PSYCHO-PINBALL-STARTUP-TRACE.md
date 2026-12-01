@@ -1,5 +1,9 @@
 # Psycho Pinball Startup Trace — GUI-14
 
+## GUI-19 update
+
+The GUI-19 TCG probe booted FreeDOS 1.4 to `D:\>` and captured a DOS-only `int,pcall` trace. It contains 1,892 hardware INT 08 records and zero software INT records. Psycho Pinball files were not staged into a DOS-formatted guest volume, so `PSYCHO.BAT` was **not** launched in GUI-19. This trace is not evidence about DOS4GW or game startup. See `docs/gui/evidence/gui-19/` and `docs/retro/GUI-19-DOS4GW-HANDOFF-ANALYSIS.md`.
+
 **Source pin:** `7fc847abbd6c84a08431fbc34a34843f7e28943a`; no implementation source changes. See `docs/gui/evidence/gui-14/runtime-evidence.json` for structured run details and hashes.
 
 ## Controlled runs

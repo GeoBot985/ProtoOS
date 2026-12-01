@@ -1,0 +1,29 @@
+{
+  "schema": "protoos-gui19-g0-result-v1",
+  "tested_source_sha": "8885f9fce409c3a9bf561df2aad36c3a624ff378",
+  "status": "PARTIAL",
+  "boot_prompt_observed": "D:\\>",
+  "game_launch_attempted": false,
+  "staging_blocker": "LiveCD C: was a limited SRDXMS RAM drive; the task-owned virtual hard disk was not available as a DOS-formatted data volume within the setup watchdogs.",
+  "instrumentation": {
+    "qemu_debug_flags": "int,pcall",
+    "trace_file": "qemu-tcg-dos-only.trace",
+    "trace_size_bytes": 761250,
+    "trace_sha256": "5330e992ac53336844f495ebbb55dd2ac234eb3479d2c9ac86a6b0b59aa6e3b6",
+    "line_count": 15382,
+    "hardware_interrupt_records": 1892,
+    "software_interrupt_records": 0,
+    "observed_hardware_vector": "0x08"
+  },
+  "conclusions": {
+    "safe_dos_only_boot_and_trace": "PASS",
+    "software_dos_interrupt_visibility": "FAIL",
+    "dos4gw_handoff": "UNOBSERVED",
+    "protected_mode_game_state": "UNOBSERVED",
+    "game_dependencies": "UNOBSERVED"
+  },
+  "other_attempts": [
+    "Bounded staging attempts were stopped at the host watchdog or before FreeDOS installation completed.",
+    "No commercial DOS executable was run in any GUI-19 guest attempt or on Windows."
+  ]
+}

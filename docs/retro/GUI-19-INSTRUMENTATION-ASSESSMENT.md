@@ -27,4 +27,14 @@ The game run will use the verified FreeDOS LiveCD and verified read-only game IS
 
 The DOS-only probe will first establish that FreeDOS reaches its command prompt under TCG and that the trace file is nonempty and bounded. If it cannot boot or its trace provides no useful interrupt/protected-call evidence, do not launch the game with that instrument. Try at most one justified alternate (a narrowly scoped guest DOS hook) and stop if safe runtime observation is still unavailable. No direct Windows execution or host-level DOSBox-X run is authorized.
 
+## G0 result (tested source `8885f9f`)
+
+The DOS-only probe reached the visible FreeDOS 1.4 LiveCD `D:\>` prompt under QEMU 11.1.0, TCG single-thread, with the protections above. The QEMU log contains 761,250 bytes (15,382 lines; SHA-256 `5330e992ac53336844f495ebbb55dd2ac234eb3479d2c9ac86a6b0b59aa6e3b6`). It records 1,892 `Servicing hardware INT=0x08` events and no `Servicing software INT` events. The VM was stopped through loopback QMP before the 120-second host watchdog.
+
+This passes the narrow boot-and-log feasibility check, but it does **not** establish DOS service-call visibility. The log is repetitive PIT hardware-interrupt state, not evidence of INT 21h/31h/2Fh calls, DOS/4GW execution, LE entry, or protected-mode game state. The trace and exact result are committed under `docs/gui/evidence/gui-19/`.
+
+The instrumented game run was not reached. A bounded attempt found the LiveCD RAM drive at `C:` and no formatted DOS data volume; guest disk preparation did not complete within the setup watchdogs. One later setup attempt entered the FreeDOS installer flow and was stopped before an OS installation or any commercial binary execution. No GUI-19 DOS hook or DOSBox-X host run was attempted. Accordingly, G0 is **PARTIAL**, G1's VM boundary is established, and G2–G6 remain blocked/unobserved for this run.
+
+Because the initial trace does not expose software interrupts, do not describe it as DOS API instrumentation. If a later authorized, isolated run can stage the game, use a narrowly scoped guest hook only for a named call-visibility question, or select a stronger isolated debugger. Do not infer runtime behavior from this DOS-only trace.
+
 This is an instrumentation choice only. AD-003 isolation, AD-005/AD-009 bounded evidence, AD-006 selected compatibility, AD-008 unresolved placement, and AD-011 claim-specific verification apply. OQ-3, OQ-4, OQ-6, OQ-23, and OQ-30 remain open. No ProtoOS implementation or permanent compatibility architecture is authorized.

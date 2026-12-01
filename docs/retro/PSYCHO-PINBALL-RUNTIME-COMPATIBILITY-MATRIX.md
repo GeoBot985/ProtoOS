@@ -32,3 +32,7 @@
 - **Input, timing, audio, gameplay and writes:** remain unknown because the experiment stopped at the title menu.
 
 The GUI-12R execution comparison remains unchanged: extended interpretation, isolated native guest execution, and hybrid execution are unselected pending detailed runtime evidence and owner architecture decisions. This QEMU run is not a DOSBox-X trace and does not prove ProtoOS compatibility.
+
+## GUI-19 instrumentation update
+
+GUI-19's DOS-only FreeDOS 1.4/QEMU TCG probe reached `D:\>` and saved `docs/gui/evidence/gui-19/qemu-tcg-dos-only.trace`. The trace records 1,892 hardware INT 08 events and zero software INT events. The game was not launched because DOS-formatted guest staging was not ready within the bounded setup attempts. Consequently, this trace adds **no** game/DOS4GW requirement evidence and does not upgrade any previously unresolved service, selector, memory, resource, or graphics claim. See `docs/retro/GUI-19-RUNTIME-DEPENDENCY-MATRIX.md` for the GUI-19 claim-by-claim status.

@@ -1,0 +1,44 @@
+{
+  "schema": "protoos-gui19-reference-environment-v1",
+  "spec_first_commit": "eda6482cd17fc8414dafa0318301649b283953f3",
+  "tested_source_sha": "8885f9fce409c3a9bf561df2aad36c3a624ff378",
+  "host": "Windows",
+  "guest": "FreeDOS 1.4 LiveCD",
+  "media": {
+    "freedos_source": "https://download.freedos.org/1.4/FD14-LiveCD.zip",
+    "freedos_zip_sha256": "2020ff6bb681967fd6eff8f51ad2e5cd5ab4421165948cef4246e4f7fcaf6339",
+    "freedos_iso_sha256": "c48a9dcf4b8e22f44e268a9879745f0bd88c061195ac584e6ef2deb0477f81fb",
+    "game_archive": {
+      "filename": "Psycho-Pinball_DOS_EN-FR-ES-DE-IT.zip",
+      "size_bytes": 6376670,
+      "sha256": "fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c",
+      "provenance": "UNVERIFIED"
+    },
+    "game_executable_sha256": "a7d15ebd9d2c5e970b7386a08feebdc80d76900286a4a880b80050543dbeded6",
+    "dos4gw_companion_sha256": "dd9f4f342533f99570475b62e53231a468de2e3d83e4fc31e80c27d3a7d6b49c",
+    "readonly_transfer_iso_sha256": "e9bc9519eb9d03171949f831391f2f0bcc7f2366aec85f279530e20652a02248"
+  },
+  "qemu": {
+    "version": "11.1.0 (v11.1.0-12130-ge470268ff4)",
+    "executable_sha256": "47d57a6072e0bb3bd98f87926eb129eb1736dfe818c67b3b81ef7ce4edd0b3cd",
+    "accelerator": "TCG",
+    "threading": "single",
+    "vcpus": 1,
+    "ram_mib": 512,
+    "trace_flags": "int,pcall",
+    "qmp": "127.0.0.1 loopback only",
+    "network": "disabled (-nic none)",
+    "host_shared_folders": false,
+    "host_device_passthrough": false,
+    "media_readonly": true,
+    "guest_disk": "new disposable qcow2 overlay backed by a blank 2 GiB qcow2 image",
+    "qemu_sandbox": "unsupported by this Windows build; not enabled"
+  },
+  "probe": {
+    "scope": "FreeDOS boot only; game was not launched",
+    "watchdog_seconds": 120,
+    "stop": "QMP quit after visible D:\\> prompt and trace capture; watchdog did not fire",
+    "visible_prompt": "D:\\>",
+    "commercial_binary_executed": false
+  }
+}

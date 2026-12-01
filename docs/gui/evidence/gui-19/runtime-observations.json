@@ -1,0 +1,67 @@
+{
+  "schema": "protoos-gui19-runtime-observations-v1",
+  "source_sha": "8885f9fce409c3a9bf561df2aad36c3a624ff378",
+  "spec_first_commit": "eda6482cd17fc8414dafa0318301649b283953f3",
+  "specimen_sha256": "fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c",
+  "reference_environment": {
+    "guest": "FreeDOS 1.4 LiveCD",
+    "qemu": "11.1.0",
+    "accelerator": "TCG single-thread",
+    "vcpus": 1,
+    "ram_mib": 512,
+    "network": "disabled",
+    "host_shares": false,
+    "device_passthrough": false,
+    "media_readonly": true,
+    "disk_changes": "new external disposable qcow2 overlay",
+    "host_watchdog_seconds": 120,
+    "qemu_sandbox": "unsupported; not enabled"
+  },
+  "instrumentation": {
+    "qemu_debug_flags": "int,pcall",
+    "trace_file": "qemu-tcg-dos-only.trace",
+    "trace_sha256": "5330e992ac53336844f495ebbb55dd2ac234eb3479d2c9ac86a6b0b59aa6e3b6",
+    "trace_size_bytes": 761250,
+    "trace_lines": 15382,
+    "hardware_int_08_records": 1892,
+    "software_interrupt_records": 0,
+    "interpretation": "FreeDOS boot-only hardware timer events; no DOS API semantics"
+  },
+  "startup": {
+    "freedos_prompt": "OBSERVED: D:\\>",
+    "psycho_pinball_launch_attempted": false,
+    "first_game_screen": "NOT OBSERVED",
+    "game_error": "NOT OBSERVED",
+    "reason_stopped": "Could not establish a formatted guest staging volume within bounded preparation; no game launch followed."
+  },
+  "extender_handoff": {
+    "mz_stub_execution": "UNOBSERVED",
+    "external_dos4gw_open_or_exec": "UNOBSERVED",
+    "protected_mode_transition": "UNOBSERVED",
+    "le_entry": "UNOBSERVED"
+  },
+  "protected_mode_state": {
+    "game_entry_registers": "UNOBSERVED",
+    "selectors": "UNOBSERVED",
+    "descriptor_tables": "UNOBSERVED",
+    "paging_state": "UNOBSERVED"
+  },
+  "service_calls": [],
+  "memory_observations": [],
+  "unresolved_questions": [
+    "Whether the game opens external DOS4GW.EXE during startup.",
+    "Which DOS/DPMI/BIOS services DOS/4GW and the game use.",
+    "The protected-mode entry state and selector assignments.",
+    "Which resource files are read before the title menu."
+  ],
+  "confidence": {
+    "freedos_boot": "DIRECTLY_OBSERVED",
+    "dos4gw_runtime": "NO_OBSERVATION",
+    "game_startup": "NO_OBSERVATION",
+    "static_archive_identity": "HASH_CONFIRMED; PROVENANCE_UNVERIFIED"
+  },
+  "errors": [
+    "TCG trace contained no software interrupt records in the DOS-only probe.",
+    "Guest data-volume preparation did not complete; GUI-19 stopped before executing commercial code."
+  ]
+}
