@@ -2,7 +2,7 @@
 //! It owns only this experiment's one-shot CPL3 transition and private traps.
 
 use crate::{
-    arch::x86_64::{memory, paging, r10, r2, exceptions},
+    arch::x86_64::{exceptions, memory, paging, r2, r10},
     frames::{Lease, PAGE_SIZE},
 };
 
@@ -35,6 +35,17 @@ static mut EXPECTED_CR3: u64 = 0;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Mode {
+    Gui18Positive,
+    Gui18WrongResult,
+    Gui18CodePageWrite,
+    Gui18KernelRead,
+    Gui18KernelWrite,
+    Gui18DataExec,
+    Gui18SelectorPrivilege,
+    Gui18InvalidPair,
+    Gui18InvalidSelector,
+    Gui18InvalidEntry,
+    Gui18FailAfterMap,
     Positive,
     WrongResult,
     CodePageWrite,
@@ -48,7 +59,29 @@ enum Mode {
 }
 
 fn mode() -> Mode {
-    if cfg!(feature = "r11-wrong-result") {
+    if cfg!(feature = "gui18-wrong-result") {
+        Mode::Gui18WrongResult
+    } else if cfg!(feature = "gui18-code-page-write") {
+        Mode::Gui18CodePageWrite
+    } else if cfg!(feature = "gui18-kernel-read") {
+        Mode::Gui18KernelRead
+    } else if cfg!(feature = "gui18-kernel-write") {
+        Mode::Gui18KernelWrite
+    } else if cfg!(feature = "gui18-data-exec") {
+        Mode::Gui18DataExec
+    } else if cfg!(feature = "gui18-selector-privilege") {
+        Mode::Gui18SelectorPrivilege
+    } else if cfg!(feature = "gui18-invalid-pair") {
+        Mode::Gui18InvalidPair
+    } else if cfg!(feature = "gui18-invalid-selector") {
+        Mode::Gui18InvalidSelector
+    } else if cfg!(feature = "gui18-invalid-entry") {
+        Mode::Gui18InvalidEntry
+    } else if cfg!(feature = "gui18-fail-after-map") {
+        Mode::Gui18FailAfterMap
+    } else if cfg!(feature = "gui18-positive") {
+        Mode::Gui18Positive
+    } else if cfg!(feature = "r11-wrong-result") {
         Mode::WrongResult
     } else if cfg!(feature = "r11-code-page-write") {
         Mode::CodePageWrite
@@ -75,13 +108,30 @@ pub fn active() -> bool {
     unsafe { core::ptr::addr_of!(ACTIVE).read_volatile() == 1 }
 }
 
+/// Fixed, experiment-only selector assignment for the synthetic LE object.
+/// The normal selector uses the actual flat CPL3 data descriptor. One negative
+/// case deliberately substitutes a DPL0 selector to prove #GP capture.
+pub fn selector_for_object(object: u8) -> Option<u16> {
+    if object != 2 {
+        return None;
+    }
+    Some(if mode() == Mode::Gui18SelectorPrivilege {
+        0x13
+    } else {
+        USER_DATA_SELECTOR
+    })
+}
+
 /// Called by the shared R10 staging path before initialized bytes are copied
 /// into owned frames. Only kernel-access negative cases need the test pointer.
 pub fn seed_test_pointer(
     plan: &Plan,
     staging: *mut [[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS],
 ) -> Result<(), &'static str> {
-    if !matches!(mode(), Mode::KernelRead | Mode::KernelWrite) {
+    if !matches!(
+        mode(),
+        Mode::KernelRead | Mode::KernelWrite | Mode::Gui18KernelRead | Mode::Gui18KernelWrite
+    ) {
         return Ok(());
     }
     if plan.object_count != 2 || plan.objects[1].size < 28 {
@@ -113,10 +163,21 @@ pub fn run_mapped(
     root_phys: u64,
     before: (usize, usize, usize),
 ) -> ! {
+    let gui18 = cfg!(feature = "gui18");
     crate::serial::line("R11|LE|LOADED|PASS");
     crate::serial::hex("R11|IMAGE|ENTRY|", plan.entry_address as u64);
-    if !plan_valid(&plan) || !exceptions::r2_compat_descriptor_valid() {
+    let valid_plan = if gui18 {
+        plan_valid_gui18(&plan)
+    } else {
+        plan_valid(&plan)
+    };
+    if !valid_plan || !exceptions::r2_compat_descriptor_valid() {
         fail("R11 parser plan or compatibility descriptor validation failed");
+    }
+    if gui18 {
+        crate::serial::line("R18|IMAGE|SELF-AUTHORED-LE|PASS");
+        crate::serial::hex("R18|FIXUPS|RECORDS|", plan.fixup_record_count as u64);
+        crate::serial::hex("R18|FIXUPS|LOGICAL|", plan.fixup_count as u64);
     }
     let stack = match memory::acquire(1) {
         Ok((lease, _, _)) => lease,
@@ -139,7 +200,15 @@ pub fn run_mapped(
     let guard_before = r10::r11_leaf_pte(STACK_VA - PAGE_SIZE as u32);
     let guard_after = r10::r11_leaf_pte(STACK_TOP);
     let pdpt0 = r10::r11_supervisor_pdpt_zero();
-    if !mapping_valid(code_pte, data_pte, stack_pte, guard_before, guard_after, pdpt0, stack) {
+    if !mapping_valid(
+        code_pte,
+        data_pte,
+        stack_pte,
+        guard_before,
+        guard_after,
+        pdpt0,
+        stack,
+    ) {
         cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
         fail("R11 user code/data/stack permissions or guards invalid");
     }
@@ -148,41 +217,137 @@ pub fn run_mapped(
 
     paging::activate(root_phys);
     let active_cr3: u64;
-    unsafe { core::arch::asm!("mov {}, cr3", out(reg) active_cr3, options(nomem, nostack, preserves_flags)) };
+    unsafe {
+        core::arch::asm!("mov {}, cr3", out(reg) active_cr3, options(nomem, nostack, preserves_flags))
+    };
     if active_cr3 & 0x000f_ffff_ffff_f000 != root_phys & 0x000f_ffff_ffff_f000 {
         cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
         fail("R11 private address-space root did not become active");
     }
     let code = plan.entry_address as *const u8;
-    let opcode = unsafe { core::ptr::read_volatile(code) };
-    let relocated_pointer = unsafe {
-        u32::from_le_bytes([
-            core::ptr::read_volatile(code.add(1)),
-            core::ptr::read_volatile(code.add(2)),
-            core::ptr::read_volatile(code.add(3)),
-            core::ptr::read_volatile(code.add(4)),
-        ])
-    };
-    let expected_pointer = DATA_BASE + 8;
-    let a = unsafe { core::ptr::read_volatile(expected_pointer as *const u32) };
-    let b = unsafe { core::ptr::read_volatile((expected_pointer + 4) as *const u32) };
-    if opcode != 0xbe
-        || relocated_pointer != expected_pointer
-        || a != 17
-        || b != 25
-        || plan.fixup_count != 1
-        || plan.fixups[0].source_object != 1
-        || plan.fixups[0].source_offset != 1
-        || plan.fixups[0].target_object != 2
-        || plan.fixups[0].target_offset != 8
-    {
-        cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
-        fail("R11 loaded bytes or applied OFFSET32 relocation mismatch");
-    }
-    crate::serial::hex("R11|RELOCATION|POINTER|", relocated_pointer as u64);
-    crate::serial::line("R11|RELOCATIONS|PASS");
     let mode = mode();
-    if mode == Mode::FailAfterMap {
+    if gui18 {
+        let relocated_pointer = unsafe {
+            u32::from_le_bytes([
+                core::ptr::read_volatile(code.add(4094)),
+                core::ptr::read_volatile(code.add(4095)),
+                core::ptr::read_volatile(code.add(4096)),
+                core::ptr::read_volatile(code.add(4097)),
+            ])
+        };
+        let relocated_selector = unsafe {
+            u16::from_le_bytes([
+                core::ptr::read_volatile(code.add(1)),
+                core::ptr::read_volatile(code.add(2)),
+            ])
+        };
+        let expected_pointer = DATA_BASE + 8;
+        let expected_selector = selector_for_object(2).unwrap_or(0);
+        let desc = exceptions::r11_segment_descriptor(relocated_selector);
+        if relocated_pointer != expected_pointer
+            || relocated_selector != expected_selector
+            || plan.fixup_record_count != 3
+            || plan.fixup_count != 2
+            || !plan.fixups[..plan.fixup_count].iter().any(|f| {
+                f.kind == r10::le32::FixupKind::Offset32
+                    && f.source_object == 1
+                    && f.source_offset == 4094
+                    && f.target_object == 2
+                    && f.target_offset == 8
+            })
+            || !plan.fixups[..plan.fixup_count].iter().any(|f| {
+                f.kind == r10::le32::FixupKind::Selector16
+                    && f.source_object == 1
+                    && f.source_offset == 1
+                    && f.target_object == 2
+            })
+            || desc.is_none()
+        {
+            cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+            fail("GUI-18 relocated pointer/selector evidence mismatch");
+        }
+        if gui18 {
+            let second_code = r10::r11_leaf_pte(IMAGE_BASE + PAGE_SIZE as u32);
+            if second_code & (1 | 2 | 4 | (1 << 63)) != (1 | 4) {
+                cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+                fail("GUI-18 second initialized code page is not user RX");
+            }
+            crate::serial::hex("R18|MAP|CODE-PAGE-2-PTE|", second_code);
+        }
+        let desc = desc.unwrap();
+        crate::serial::hex("R18|FIXUP|CROSS-PAGE-POINTER|", relocated_pointer as u64);
+        crate::serial::hex("R18|FIXUP|SELECTOR16|", relocated_selector as u64);
+        crate::serial::hex("R18|DESCRIPTOR|RAW|", desc.raw);
+        crate::serial::hex("R18|DESCRIPTOR|SELECTOR|", relocated_selector as u64);
+        crate::serial::hex("R18|DESCRIPTOR|BASE|", desc.base as u64);
+        crate::serial::hex("R18|DESCRIPTOR|LIMIT|", desc.limit as u64);
+        crate::serial::hex("R18|DESCRIPTOR|ACCESS|", desc.access as u64);
+        if mode == Mode::Gui18SelectorPrivilege {
+            if !desc.present || desc.dpl != 0 || desc.system || !desc.readable_or_writable {
+                cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+                fail("GUI-18 privilege negative did not select the expected DPL0 data descriptor");
+            }
+        } else if relocated_selector != USER_DATA_SELECTOR
+            || desc.base != 0
+            || desc.limit != u32::MAX
+            || !desc.present
+            || desc.dpl != 3
+            || desc.system
+            || desc.executable
+            || !desc.readable_or_writable
+            || !desc.default_32
+            || desc.long
+            || !desc.granularity
+        {
+            cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+            fail("GUI-18 selector descriptor base, limit or access semantics invalid");
+        }
+        crate::serial::line(if mode == Mode::Gui18SelectorPrivilege {
+            "R18|DESCRIPTOR|PRIVILEGED-DATA|VERIFIED"
+        } else {
+            "R18|DESCRIPTOR|FLAT-USER-DATA|VERIFIED"
+        });
+        crate::serial::line("R18|RELOCATION|CROSS-PAGE-WRITTEN-ONCE|PASS");
+        crate::serial::hex(
+            "R18|RELOCATION|EFFECTIVE-LINEAR-ADDRESS|",
+            (desc.base as u64) + relocated_pointer as u64,
+        );
+        if unsafe { core::ptr::read_volatile(relocated_pointer as *const u32) } != 17
+            || unsafe { core::ptr::read_volatile((DATA_BASE + 12) as *const u32) } != 25
+        {
+            cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+            fail("GUI-18 relocated pointer or selector-backed data does not resolve to inputs");
+        }
+    } else {
+        let opcode = unsafe { core::ptr::read_volatile(code) };
+        let relocated_pointer = unsafe {
+            u32::from_le_bytes([
+                core::ptr::read_volatile(code.add(1)),
+                core::ptr::read_volatile(code.add(2)),
+                core::ptr::read_volatile(code.add(3)),
+                core::ptr::read_volatile(code.add(4)),
+            ])
+        };
+        let expected_pointer = DATA_BASE + 8;
+        let a = unsafe { core::ptr::read_volatile(expected_pointer as *const u32) };
+        let b = unsafe { core::ptr::read_volatile((expected_pointer + 4) as *const u32) };
+        if opcode != 0xbe
+            || relocated_pointer != expected_pointer
+            || a != 17
+            || b != 25
+            || plan.fixup_count != 1
+            || plan.fixups[0].source_object != 1
+            || plan.fixups[0].source_offset != 1
+            || plan.fixups[0].target_object != 2
+            || plan.fixups[0].target_offset != 8
+        {
+            cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+            fail("R11 loaded bytes or applied OFFSET32 relocation mismatch");
+        }
+        crate::serial::hex("R11|RELOCATION|POINTER|", relocated_pointer as u64);
+        crate::serial::line("R11|RELOCATIONS|PASS");
+    }
+    if matches!(mode, Mode::FailAfterMap | Mode::Gui18FailAfterMap) {
         cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
         if memory::counts() != before {
             fail("R11 injected post-map cleanup leaked resource leases");
@@ -199,6 +364,16 @@ pub fn run_mapped(
     crate::serial::line("R11|USER|DESCRIPTOR|COMPAT32|PASS");
     crate::serial::line("R11|USER|CPL|3");
     crate::serial::line("R11|USER|ENTER");
+    if gui18 {
+        crate::serial::hex(
+            "R18|USER|COMPAT-CODE-SELECTOR|",
+            COMPAT_CODE_SELECTOR as u64,
+        );
+        crate::serial::hex("R18|USER|ENTRY-EIP|", plan.entry_address as u64);
+        crate::serial::hex("R18|OBJECT|CODE-BASE|", IMAGE_BASE as u64);
+        crate::serial::hex("R18|OBJECT|DATA-BASE|", DATA_BASE as u64);
+        crate::serial::line("R18|USER|CPL3-ENTER|PASS");
+    }
 
     unsafe {
         core::ptr::addr_of_mut!(LAST_VECTOR).write_volatile(u64::MAX);
@@ -241,17 +416,97 @@ pub fn run_mapped(
     crate::serial::hex("R11|TRAP|CR3|", trap_cr3);
     crate::serial::hex("R11|TRAP|VECTOR|", vector);
 
-    let sentinel_before_cleanup = unsafe {
-        core::ptr::addr_of!(KERNEL_SENTINEL.0).read_volatile()
-    };
+    let sentinel_before_cleanup = unsafe { core::ptr::addr_of!(KERNEL_SENTINEL.0).read_volatile() };
     match mode {
-        Mode::CodePageWrite => verify_fault(vector, cr2, error, (IMAGE_BASE + 0x1000) as u64, 7, "CODE-WRITE"),
+        Mode::Gui18SelectorPrivilege => {
+            if vector != 13 || error != 0x10 {
+                cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+                fail("GUI-18 selector privilege violation did not produce the expected #GP");
+            }
+            crate::serial::hex("R18|FAULT|VECTOR|", vector);
+            crate::serial::hex("R18|FAULT|ERROR|", error);
+            crate::serial::line("R18|NEGATIVE|SELECTOR-PRIVILEGE|EXPECTED-GP|PASS");
+        }
+        Mode::Gui18CodePageWrite => verify_fault(
+            vector,
+            cr2,
+            error,
+            (IMAGE_BASE + 0x1000) as u64,
+            7,
+            "CODE-WRITE",
+        ),
+        Mode::Gui18KernelRead | Mode::Gui18KernelWrite => {
+            let target = unsafe { core::ptr::read_volatile((DATA_BASE + 24) as *const u32) } as u64;
+            let (expected_error, kind) = if mode == Mode::Gui18KernelRead {
+                (5, "KERNEL-READ")
+            } else {
+                (7, "KERNEL-WRITE")
+            };
+            verify_fault(vector, cr2, error, target, expected_error, kind);
+        }
+        Mode::Gui18DataExec => {
+            verify_fault(vector, cr2, error, DATA_BASE as u64, 0x15, "DATA-EXEC")
+        }
+        Mode::Gui18Positive
+        | Mode::Gui18WrongResult
+        | Mode::Gui18InvalidPair
+        | Mode::Gui18InvalidSelector
+        | Mode::Gui18InvalidEntry
+        | Mode::Gui18FailAfterMap => {
+            if vector != 132
+                || error != 0
+                || eax
+                    != if mode == Mode::Gui18Positive {
+                        EXPECTED_RESULT
+                    } else {
+                        EXPECTED_RESULT + 1
+                    }
+            {
+                cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+                fail("GUI-18 application completion result or origin mismatch");
+            }
+            let result = unsafe { core::ptr::read_volatile((DATA_BASE + 16) as *const u32) };
+            let expected = if mode == Mode::Gui18Positive {
+                EXPECTED_RESULT
+            } else {
+                EXPECTED_RESULT + 1
+            };
+            if result != expected {
+                cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+                fail("GUI-18 application-private result mismatch");
+            }
+            crate::serial::hex("R18|APPLICATION|RESULT|", result as u64);
+            crate::serial::line("R18|APPLICATION|CROSS-PAGE-AND-SELECTOR-CONSUMED|PASS");
+            crate::serial::line("R11|TRAP|COMPLETION|CPL3|PASS");
+            crate::serial::hex("R11|RESULT|VALUE|", result as u64);
+            crate::serial::line("R11|DATA|RESULT|PASS");
+            if mode == Mode::Gui18WrongResult {
+                crate::serial::line("R11|NEGATIVE|WRONG-RESULT|REJECTED|PASS");
+            }
+        }
+        Mode::CodePageWrite => verify_fault(
+            vector,
+            cr2,
+            error,
+            (IMAGE_BASE + 0x1000) as u64,
+            7,
+            "CODE-WRITE",
+        ),
         Mode::KernelRead | Mode::KernelWrite => {
-            let target = unsafe {
-                core::ptr::read_volatile((DATA_BASE + 24) as *const u32)
-            } as u64;
+            let target = unsafe { core::ptr::read_volatile((DATA_BASE + 24) as *const u32) } as u64;
             let expected_error = if mode == Mode::KernelRead { 5 } else { 7 };
-            verify_fault(vector, cr2, error, target, expected_error, if mode == Mode::KernelRead { "KERNEL-READ" } else { "KERNEL-WRITE" });
+            verify_fault(
+                vector,
+                cr2,
+                error,
+                target,
+                expected_error,
+                if mode == Mode::KernelRead {
+                    "KERNEL-READ"
+                } else {
+                    "KERNEL-WRITE"
+                },
+            );
         }
         Mode::DataExec => {
             verify_fault(vector, cr2, error, DATA_BASE as u64, 0x15, "DATA-EXEC");
@@ -261,13 +516,25 @@ pub fn run_mapped(
             }
         }
         Mode::Positive | Mode::WrongResult => {
-            if vector != 132 || error != 0 || eax != if mode == Mode::Positive { EXPECTED_RESULT } else { EXPECTED_RESULT + 1 } {
+            if vector != 132
+                || error != 0
+                || eax
+                    != if mode == Mode::Positive {
+                        EXPECTED_RESULT
+                    } else {
+                        EXPECTED_RESULT + 1
+                    }
+            {
                 cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
                 fail("R11 completion trap result or origin mismatch");
             }
             let result = unsafe { core::ptr::read_volatile((DATA_BASE + 16) as *const u32) };
             let witness = unsafe { core::ptr::read_volatile((DATA_BASE + 20) as *const u32) };
-            let expected = if mode == Mode::Positive { EXPECTED_RESULT } else { EXPECTED_RESULT + 1 };
+            let expected = if mode == Mode::Positive {
+                EXPECTED_RESULT
+            } else {
+                EXPECTED_RESULT + 1
+            };
             if result != expected || witness != APP_WITNESS {
                 cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
                 fail("R11 application-private result or entry witness mismatch");
@@ -315,7 +582,7 @@ pub fn dispatch(frame: *const u64) {
     let rsp = unsafe { frame.add(20).read_volatile() };
     let ss = unsafe { frame.add(21).read_volatile() };
     let mode = mode();
-    let rip_allowed = if mode == Mode::DataExec {
+    let rip_allowed = if matches!(mode, Mode::DataExec | Mode::Gui18DataExec) {
         rip == DATA_BASE as u64
     } else {
         rip >= IMAGE_BASE as u64 && rip < (IMAGE_BASE + 0x2000) as u64
@@ -329,7 +596,9 @@ pub fn dispatch(frame: *const u64) {
         || rsp < STACK_VA as u64
         || rsp > STACK_TOP as u64
         || !rip_allowed
-        || (vector != 132 && vector != 14)
+        || (vector != 132
+            && vector != 14
+            && !(vector == 13 && mode == Mode::Gui18SelectorPrivilege))
     {
         crate::serial::line("R11|FAIL|UNEXPECTED-TRAP-CONTEXT");
         crate::exit_qemu(0x11)
@@ -346,14 +615,18 @@ pub fn dispatch(frame: *const u64) {
     }
     if vector == 14 {
         let cr2: u64;
-        unsafe { core::arch::asm!("mov {}, cr2", out(reg) cr2, options(nomem, nostack, preserves_flags)) };
+        unsafe {
+            core::arch::asm!("mov {}, cr2", out(reg) cr2, options(nomem, nostack, preserves_flags))
+        };
         unsafe { core::ptr::addr_of_mut!(LAST_CR2).write_volatile(cr2) };
-    } else if error != 0 {
+    } else if vector == 132 && error != 0 {
         crate::serial::line("R11|FAIL|COMPLETION-ERROR-CODE");
         crate::exit_qemu(0x11)
     }
     let cr3: u64;
-    unsafe { core::arch::asm!("mov {}, cr3", out(reg) cr3, options(nomem, nostack, preserves_flags)) };
+    unsafe {
+        core::arch::asm!("mov {}, cr3", out(reg) cr3, options(nomem, nostack, preserves_flags))
+    };
     let expected_cr3 = unsafe { core::ptr::addr_of!(EXPECTED_CR3).read_volatile() };
     if cr3 & 0x000f_ffff_ffff_f000 != expected_cr3 & 0x000f_ffff_ffff_f000 {
         crate::serial::line("R11|FAIL|TRAP-ADDRESS-SPACE");
@@ -373,6 +646,30 @@ fn plan_valid(plan: &Plan) -> bool {
         && plan.objects[0].flags == 5
         && plan.objects[1].size == 8192
         && plan.objects[1].flags == 3
+}
+
+fn plan_valid_gui18(plan: &Plan) -> bool {
+    plan.object_count == 2
+        && plan.page_count == 4
+        && plan.fixup_count == 2
+        && plan.fixup_record_count == 3
+        && plan.entry_object == 1
+        && plan.entry_offset == 0
+        && plan.entry_address == IMAGE_BASE
+        && plan.objects[0].size == 8192
+        && plan.objects[0].flags == 5
+        && plan.objects[1].size == 8192
+        && plan.objects[1].flags == 3
+        && plan.fixups[..plan.fixup_count]
+            .iter()
+            .filter(|f| f.kind == r10::le32::FixupKind::Offset32)
+            .count()
+            == 1
+        && plan.fixups[..plan.fixup_count]
+            .iter()
+            .filter(|f| f.kind == r10::le32::FixupKind::Selector16)
+            .count()
+            == 1
 }
 
 fn mapping_valid(
@@ -398,7 +695,14 @@ fn mapping_valid(
         && pdpt0 & user == 0
 }
 
-fn verify_fault(vector: u64, cr2: u64, error: u64, expected_cr2: u64, expected_error: u64, kind: &str) {
+fn verify_fault(
+    vector: u64,
+    cr2: u64,
+    error: u64,
+    expected_cr2: u64,
+    expected_error: u64,
+    kind: &str,
+) {
     if vector != 14 || error != expected_error || cr2 != expected_cr2 {
         crate::serial::line("R11|FAIL|UNEXPECTED-FAULT");
         crate::serial::hex("R11|FAULT|VECTOR|", vector);

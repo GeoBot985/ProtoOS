@@ -199,6 +199,8 @@ unsafe extern "C" {
     #[cfg(feature = "r2")]
     fn r2_enter_compat32(entry: u32, stack: u32, selector: u16);
     #[cfg(feature = "r2")]
+    fn r2_isr13();
+    #[cfg(feature = "r2")]
     fn r2_isr14();
     #[cfg(feature = "r2")]
     fn r2_isr132();
@@ -226,6 +228,7 @@ r2_isr\n:
     jmp r2_exception_common
 .endm
 R2_ISR_ERR 14
+R2_ISR_ERR 13
 R2_ISR_NOERR 132
 
 .global r2_exception_common
@@ -768,19 +771,28 @@ pub unsafe fn install() -> Result<(), &'static str> {
 
 #[cfg(feature = "r2")]
 #[derive(Clone, Copy)]
-pub struct R2IdtSnapshot([Gate; 2]);
+pub struct R2IdtSnapshot([Gate; 3]);
 
 /// Install only the R2 completion and guest page-fault gates, preserving all
 /// existing exception and completion vectors for restoration after the probe.
 #[cfg(feature = "r2")]
 pub unsafe fn install_r2_vectors() -> R2IdtSnapshot {
     let idt = core::ptr::addr_of_mut!(IDT).cast::<Gate>();
-    let saved = unsafe { [idt.add(14).read_unaligned(), idt.add(132).read_unaligned()] };
+    let saved = unsafe {
+        [
+            idt.add(13).read_unaligned(),
+            idt.add(14).read_unaligned(),
+            idt.add(132).read_unaligned(),
+        ]
+    };
+    let mut general_protection_gate = Gate::interrupt(r2_isr13 as *const () as u64, 0);
+    general_protection_gate.attributes = 0x8e;
     let mut fault_gate = Gate::interrupt(r2_isr14 as *const () as u64, 0);
     fault_gate.attributes = 0x8e;
     let mut completion_gate = Gate::interrupt(r2_isr132 as *const () as u64, 0);
     completion_gate.attributes = 0xee;
     unsafe {
+        idt.add(13).write_unaligned(general_protection_gate);
         idt.add(14).write_unaligned(fault_gate);
         idt.add(132).write_unaligned(completion_gate);
     }
@@ -791,9 +803,66 @@ pub unsafe fn install_r2_vectors() -> R2IdtSnapshot {
 pub unsafe fn restore_r2_vectors(snapshot: R2IdtSnapshot) {
     let idt = core::ptr::addr_of_mut!(IDT).cast::<Gate>();
     unsafe {
-        idt.add(14).write_unaligned(snapshot.0[0]);
-        idt.add(132).write_unaligned(snapshot.0[1]);
+        idt.add(13).write_unaligned(snapshot.0[0]);
+        idt.add(14).write_unaligned(snapshot.0[1]);
+        idt.add(132).write_unaligned(snapshot.0[2]);
     }
+}
+
+#[cfg(feature = "r11")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct R11SegmentDescriptor {
+    pub selector: u16,
+    pub raw: u64,
+    pub base: u32,
+    pub limit: u32,
+    pub access: u8,
+    pub present: bool,
+    pub dpl: u8,
+    pub system: bool,
+    pub executable: bool,
+    pub readable_or_writable: bool,
+    pub default_32: bool,
+    pub long: bool,
+    pub granularity: bool,
+}
+
+/// Read the descriptor actually installed in the R11 GDT for a selector.
+/// This is a bounded inspection helper, not a descriptor allocator.
+#[cfg(feature = "r11")]
+pub fn r11_segment_descriptor(selector: u16) -> Option<R11SegmentDescriptor> {
+    let index = (selector >> 3) as usize;
+    if selector & 0x4 != 0 || index >= 8 {
+        return None;
+    }
+    let gdt = core::ptr::addr_of!(GDT).cast::<u64>();
+    let raw = unsafe { gdt.add(index).read_volatile() };
+    let access = ((raw >> 40) & 0xff) as u8;
+    let limit_raw = ((raw & 0xffff) | ((raw >> 32) & 0x000f_0000)) as u32;
+    let granularity = raw & (1 << 55) != 0;
+    let limit = if granularity {
+        limit_raw.checked_shl(12).unwrap_or(0) | 0xfff
+    } else {
+        limit_raw
+    };
+    let base = (((raw >> 16) & 0xffff)
+        | (((raw >> 32) & 0xff) << 16)
+        | (((raw >> 56) & 0xff) << 24)) as u32;
+    Some(R11SegmentDescriptor {
+        selector,
+        raw,
+        base,
+        limit,
+        access,
+        present: access & 0x80 != 0,
+        dpl: (access >> 5) & 3,
+        system: access & 0x10 == 0,
+        executable: access & 0x08 != 0,
+        readable_or_writable: access & 0x02 != 0,
+        default_32: raw & (1 << 54) != 0,
+        long: raw & (1 << 53) != 0,
+        granularity,
+    })
 }
 
 #[cfg(feature = "r2")]

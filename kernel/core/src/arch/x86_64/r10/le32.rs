@@ -29,6 +29,20 @@ pub enum Error {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FixupKind {
+    Offset32,
+    Selector16,
+}
+impl FixupKind {
+    pub const fn width(self) -> u32 {
+        match self {
+            Self::Offset32 => 4,
+            Self::Selector16 => 2,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Object {
     pub size: u32,
     pub preferred_base: u32,
@@ -68,6 +82,7 @@ impl Page {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Fixup {
+    pub kind: FixupKind,
     pub source_object: u8,
     pub source_offset: u32,
     pub target_object: u8,
@@ -79,6 +94,7 @@ pub struct Fixup {
 }
 impl Fixup {
     const EMPTY: Self = Self {
+        kind: FixupKind::Offset32,
         source_object: 0,
         source_offset: 0,
         target_object: 0,
@@ -98,6 +114,8 @@ pub struct Plan {
     pub page_count: usize,
     pub fixups: [Fixup; MAX_FIXUPS],
     pub fixup_count: usize,
+    /// Number of encoded records before verified page-crossing pairs are coalesced.
+    pub fixup_record_count: usize,
     pub entry_object: u8,
     pub entry_offset: u32,
     pub entry_address: u32,
@@ -208,6 +226,7 @@ pub fn parse(data: &[u8]) -> Result<Plan, Error> {
         page_count: num_pages,
         fixups: [Fixup::EMPTY; MAX_FIXUPS],
         fixup_count: 0,
+        fixup_record_count: 0,
         entry_object: entry_obj as u8,
         entry_offset: entry_off,
         entry_address: 0,
@@ -379,6 +398,8 @@ pub fn parse(data: &[u8]) -> Result<Plan, Error> {
     let section_end = add(fp, fixup_size)?;
     span(data, fp, fixup_size)?;
     let mut previous = 0usize;
+    let mut upper_page_crossings = 0usize;
+    let mut verified_page_pairs = 0usize;
     for pi in 0..num_pages {
         let begin = u32::from_le_bytes(offsets[pi * 4..pi * 4 + 4].try_into().unwrap()) as usize;
         let end = u32::from_le_bytes(offsets[(pi + 1) * 4..(pi + 1) * 4 + 4].try_into().unwrap())
@@ -395,15 +416,22 @@ pub fn parse(data: &[u8]) -> Result<Plan, Error> {
             if sf & 0x0f == 5 {
                 return Err(Error::Relocation16);
             }
-            if sf != 7 || tf != 0x10 {
-                return Err(Error::RelocationUnsupported);
-            }
+            let (kind, has_target_offset) = match (sf, tf) {
+                (0x07, 0x10) => (FixupKind::Offset32, true),
+                (0x02, 0x00) => (FixupKind::Selector16, false),
+                _ => return Err(Error::RelocationUnsupported),
+            };
             let src = u16le(data, cur)? as usize;
             cur += 2;
             let target = *span(data, cur, 1)?.first().ok_or(Error::Truncated)? as usize;
             cur += 1;
-            let target_off = u32le(data, cur)?;
-            cur += 4;
+            let target_off = if has_target_offset {
+                let value = u32le(data, cur)?;
+                cur += 4;
+                value
+            } else {
+                0
+            };
             if cur > fr + end {
                 return Err(Error::Bounds);
             }
@@ -414,15 +442,31 @@ pub fn parse(data: &[u8]) -> Result<Plan, Error> {
                 src as i32
             };
             let effective = (source_page.object_offset as i64) + (signed as i64);
+            let width = kind.width();
+            if kind == FixupKind::Offset32
+                && signed >= 0
+                && signed as u32 + width > source_page.logical_len
+            {
+                upper_page_crossings += 1;
+            }
             if effective < 0
-                || effective as u64 + 4 > plan.objects[source_page.object as usize - 1].size as u64
+                || effective as u64 + width as u64
+                    > plan.objects[source_page.object as usize - 1].size as u64
             {
                 return Err(Error::RelocationBounds);
             }
-            if target == 0 || target > object_count || target_off > plan.objects[target - 1].size {
+            if target == 0
+                || target > object_count
+                || (has_target_offset && target_off > plan.objects[target - 1].size)
+            {
                 return Err(Error::RelocationTarget);
             }
+            if plan.fixup_record_count == MAX_FIXUPS {
+                return Err(Error::Capacity);
+            }
+            plan.fixup_record_count += 1;
             let fx = Fixup {
+                kind,
                 source_object: source_page.object,
                 source_offset: effective as u32,
                 target_object: target as u8,
@@ -432,20 +476,19 @@ pub fn parse(data: &[u8]) -> Result<Plan, Error> {
                 source_offset_signed: signed,
                 page_len: source_page.logical_len,
             };
-            if plan.fixup_count == MAX_FIXUPS {
-                return Err(Error::Capacity);
-            }
             if let Some(prior) = plan.fixups[..plan.fixup_count].iter().find(|p| {
                 p.source_object == fx.source_object
-                    && p.source_offset < fx.source_offset + 4
-                    && fx.source_offset < p.source_offset + 4
+                    && p.source_offset < fx.source_offset + fx.kind.width()
+                    && fx.source_offset < p.source_offset + p.kind.width()
             }) {
                 let (first, second) = if prior.logical_page < fx.logical_page {
                     (*prior, fx)
                 } else {
                     (fx, *prior)
                 };
-                let split_pair = prior.source_offset == fx.source_offset
+                let split_pair = prior.kind == FixupKind::Offset32
+                    && fx.kind == FixupKind::Offset32
+                    && prior.source_offset == fx.source_offset
                     && prior.target_object == fx.target_object
                     && prior.target_offset == fx.target_offset
                     && first.logical_page.checked_add(1) == Some(second.logical_page)
@@ -456,11 +499,13 @@ pub fn parse(data: &[u8]) -> Result<Plan, Error> {
                 if !split_pair {
                     return Err(Error::RelocationOverlap);
                 }
+                verified_page_pairs += 1;
             }
-            if !plan.fixups[..plan.fixup_count]
-                .iter()
-                .any(|p| p.source_object == fx.source_object && p.source_offset == fx.source_offset)
-            {
+            if !plan.fixups[..plan.fixup_count].iter().any(|p| {
+                p.source_object == fx.source_object
+                    && p.source_offset == fx.source_offset
+                    && p.kind == fx.kind
+            }) {
                 plan.fixups[plan.fixup_count] = fx;
                 plan.fixup_count += 1;
             }
@@ -469,6 +514,9 @@ pub fn parse(data: &[u8]) -> Result<Plan, Error> {
     if offsets[0..4] != [0, 0, 0, 0] || previous as u32 != u32le(data, fp + num_pages * 4)? {
         return Err(Error::Bounds);
     }
+    if upper_page_crossings != verified_page_pairs {
+        return Err(Error::RelocationOverlap);
+    }
     Ok(plan)
 }
 
@@ -476,12 +524,16 @@ pub fn parse(data: &[u8]) -> Result<Plan, Error> {
 mod tests {
     use super::*;
     const FIXTURE: &[u8] = include_bytes!("../../../../../../specimens/retro-r10/synthetic.le");
+    const GUI18_FIXTURE: &[u8] =
+        include_bytes!("../../../../../../specimens/retro-gui18/synthetic.le");
     #[test]
     fn parses_bounded_specimen() {
         let p = parse(FIXTURE).unwrap();
         assert_eq!(p.object_count, 2);
         assert_eq!(p.page_count, 4);
         assert_eq!(p.fixup_count, 2);
+        assert_eq!(p.fixup_record_count, 3);
+        assert_eq!(p.fixups[0].kind, FixupKind::Offset32);
         assert_eq!(p.fixups[0].source_offset, 4094);
         assert_eq!(p.fixups[0].logical_page, 1);
         assert_eq!(p.fixups[0].source_offset_signed, 4094);
@@ -555,5 +607,61 @@ mod tests {
         let ot = u32::from_le_bytes(b[h + 0x40..h + 0x44].try_into().unwrap()) as usize + h;
         b[ot..ot + 4].copy_from_slice(&0x10000u32.to_le_bytes());
         assert_eq!(parse(&b), Err(Error::Capacity));
+    }
+
+    #[test]
+    fn parses_gui18_cross_page_offset32_and_selector16() {
+        let p = parse(GUI18_FIXTURE).unwrap();
+        assert_eq!(p.object_count, 2);
+        assert_eq!(p.page_count, 4);
+        assert_eq!(p.fixup_record_count, 3);
+        assert_eq!(p.fixup_count, 2);
+        assert_eq!(p.initialized_bytes, 12288);
+        assert_eq!(p.zero_bytes, 4096);
+        let pointer = p.fixups[..p.fixup_count]
+            .iter()
+            .find(|f| f.kind == FixupKind::Offset32)
+            .unwrap();
+        assert_eq!((pointer.source_object, pointer.source_offset), (1, 4094));
+        assert_eq!((pointer.target_object, pointer.target_offset), (2, 8));
+        let selector = p.fixups[..p.fixup_count]
+            .iter()
+            .find(|f| f.kind == FixupKind::Selector16)
+            .unwrap();
+        assert_eq!((selector.source_object, selector.source_offset), (1, 1));
+        assert_eq!(selector.target_object, 2);
+        assert_eq!(selector.target_offset, 0);
+    }
+
+    #[test]
+    fn rejects_missing_or_conflicting_cross_page_continuation() {
+        let mut missing = GUI18_FIXTURE.to_vec();
+        let h = u32::from_le_bytes(missing[0x3c..0x40].try_into().unwrap()) as usize;
+        let fixpage =
+            h + u32::from_le_bytes(missing[h + 0x68..h + 0x6c].try_into().unwrap()) as usize;
+        let fixrec =
+            h + u32::from_le_bytes(missing[h + 0x6c..h + 0x70].try_into().unwrap()) as usize;
+        let second_page_start =
+            u32::from_le_bytes(missing[fixpage + 4..fixpage + 8].try_into().unwrap()) as usize;
+        for index in 2..=4 {
+            missing[fixpage + index * 4..fixpage + index * 4 + 4]
+                .copy_from_slice(&(second_page_start as u32).to_le_bytes());
+        }
+        missing[h + 0x30..h + 0x34].copy_from_slice(&34u32.to_le_bytes());
+        assert_eq!(parse(&missing), Err(Error::RelocationOverlap));
+
+        let mut conflicting = GUI18_FIXTURE.to_vec();
+        conflicting[fixrec + second_page_start + 5..fixrec + second_page_start + 9]
+            .copy_from_slice(&12u32.to_le_bytes());
+        assert_eq!(parse(&conflicting), Err(Error::RelocationOverlap));
+    }
+
+    #[test]
+    fn rejects_selector_target_outside_object_table() {
+        let mut b = GUI18_FIXTURE.to_vec();
+        let h = u32::from_le_bytes(b[0x3c..0x40].try_into().unwrap()) as usize;
+        let rec = h + u32::from_le_bytes(b[h + 0x6c..h + 0x70].try_into().unwrap()) as usize;
+        b[rec + 4] = 3;
+        assert_eq!(parse(&b), Err(Error::RelocationTarget));
     }
 }

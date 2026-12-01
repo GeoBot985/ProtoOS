@@ -5,12 +5,12 @@ use crate::{
     arch::x86_64::{memory, paging},
     frames::{Lease, PAGE_SIZE},
 };
-use le32::{
-    IMAGE_BASE, MAX_FIXUPS, MAX_IMAGE_BYTES, MAX_OBJECTS, MAX_PAGES, OBJECT_SLOT_BYTES,
-    Plan,
-};
 #[cfg(not(feature = "r11"))]
 use le32::PAGE_SIZE as LE_PAGE;
+use le32::{
+    FixupKind, IMAGE_BASE, MAX_FIXUPS, MAX_IMAGE_BYTES, MAX_OBJECTS, MAX_PAGES, OBJECT_SLOT_BYTES,
+    Plan,
+};
 
 const PRESENT: u64 = 1;
 const WRITABLE: u64 = 2;
@@ -54,6 +54,7 @@ pub fn run(kernel_root: u64) -> ! {
     );
     crate::serial::hex("R10|PAGES|COUNT|", plan.page_count as u64);
     crate::serial::hex("R10|FIXUPS|COUNT|", plan.fixup_count as u64);
+    crate::serial::hex("R10|FIXUPS|RECORDS|", plan.fixup_record_count as u64);
 
     // All fallible address translation for the private root is completed
     // before acquiring image frames, so a table setup error cannot leak them.
@@ -143,7 +144,9 @@ pub fn run(kernel_root: u64) -> ! {
         fail("R11 supervisor-sentinel test setup failed")
     }
     crate::serial::line("R10|COPY|INITIALIZED|PASS");
-    if plan.initialized_bytes != 8192 || plan.zero_bytes != 8192 {
+    let expected_initialized = if cfg!(feature = "gui18") { 12288 } else { 8192 };
+    let expected_zero = if cfg!(feature = "gui18") { 4096 } else { 8192 };
+    if plan.initialized_bytes != expected_initialized || plan.zero_bytes != expected_zero {
         cleanup(&leases, kernel_root);
         fail("specimen initialized/zero counts differ")
     }
@@ -179,36 +182,56 @@ pub fn run(kernel_root: u64) -> ! {
     crate::serial::line("R10|ZERO-FILL|PASS");
 
     // Parser has validated every fixup and overlap before the first patch.
-    let mut patches = [(0u8, 0u32, 0u32); MAX_FIXUPS];
+    let mut patches = [(0u8, 0u32, 0u32, FixupKind::Offset32); MAX_FIXUPS];
     let mut patch_count = 0usize;
     for f in &plan.fixups[..plan.fixup_count] {
-        let runtime = IMAGE_BASE
-            .checked_add(
-                (f.target_object as u32 - 1)
-                    .checked_mul(OBJECT_SLOT_BYTES)
-                    .unwrap_or(u32::MAX),
-            )
-            .and_then(|b| b.checked_add(f.target_offset));
-        let value = match runtime {
-            Some(v) => v,
-            None => {
-                cleanup(&leases, kernel_root);
-                fail("relocation address overflow")
+        let value = match f.kind {
+            FixupKind::Offset32 => match IMAGE_BASE
+                .checked_add(
+                    (f.target_object as u32 - 1)
+                        .checked_mul(OBJECT_SLOT_BYTES)
+                        .unwrap_or(u32::MAX),
+                )
+                .and_then(|base| base.checked_add(f.target_offset))
+            {
+                Some(v) => v,
+                None => {
+                    cleanup(&leases, kernel_root);
+                    fail("relocation address overflow")
+                }
+            },
+            FixupKind::Selector16 => {
+                #[cfg(feature = "r11")]
+                {
+                    match super::r11::selector_for_object(f.target_object) {
+                        Some(selector) => selector as u32,
+                        None => {
+                            cleanup(&leases, kernel_root);
+                            fail("selector relocation target has no feature-local assignment")
+                        }
+                    }
+                }
+                #[cfg(not(feature = "r11"))]
+                {
+                    cleanup(&leases, kernel_root);
+                    fail("selector relocation is available only in the R11 experiment")
+                }
             }
         };
-        patches[patch_count] = (f.source_object, f.source_offset, value);
+        patches[patch_count] = (f.source_object, f.source_offset, value, f.kind);
         patch_count += 1;
     }
-    for &(obj, off, value) in &patches[..patch_count] {
+    for &(obj, off, value, kind) in &patches[..patch_count] {
         let start = off as usize;
         let bytes = value.to_le_bytes();
+        let width = kind.width() as usize;
         unsafe {
             core::ptr::copy_nonoverlapping(
                 bytes.as_ptr(),
                 core::ptr::addr_of_mut!(STAGING[obj as usize - 1])
                     .cast::<u8>()
                     .add(start),
-                4,
+                width,
             )
         }
     }
@@ -364,27 +387,34 @@ pub fn cleanup_r11(
     paging::activate(root_phys);
     let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
     for page in &plan.pages[..plan.page_count] {
-        let va = IMAGE_BASE
-            + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES)
-            + page.object_offset;
+        let va = IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
         let slot = ((va >> 12) & 0x1ff) as usize;
         let leaf = unsafe { pt.add(slot) };
         if unsafe { leaf.read_volatile() } & PRESENT == 0 {
             return Err("R11 image mapping disappeared before cleanup");
         }
         unsafe { leaf.write_volatile(0) };
-        unsafe { core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags)) };
+        unsafe {
+            core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags))
+        };
     }
     let stack_leaf = unsafe { pt.add(R11_STACK_SLOT) };
     if unsafe { stack_leaf.read_volatile() } & PRESENT == 0 {
         return Err("R11 stack mapping disappeared before cleanup");
     }
     unsafe { stack_leaf.write_volatile(0) };
-    unsafe { core::arch::asm!("invlpg [{}]", in(reg) R11_STACK_VA as u64, options(nostack, preserves_flags)) };
+    unsafe {
+        core::arch::asm!("invlpg [{}]", in(reg) R11_STACK_VA as u64, options(nostack, preserves_flags))
+    };
     paging::activate(kernel_root);
 
     let mut release_failed = false;
-    for lease in leases.iter().flatten().copied().chain(core::iter::once(stack)) {
+    for lease in leases
+        .iter()
+        .flatten()
+        .copied()
+        .chain(core::iter::once(stack))
+    {
         if memory::mark_mapped(lease, false).is_err() {
             release_failed = true;
             continue;
@@ -410,15 +440,15 @@ pub fn cleanup_r11_images(
     paging::activate(root_phys);
     let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
     for page in &plan.pages[..plan.page_count] {
-        let va = IMAGE_BASE
-            + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES)
-            + page.object_offset;
+        let va = IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
         let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize) };
         if unsafe { leaf.read_volatile() } & PRESENT == 0 {
             return Err("R11 image mapping disappeared before rollback");
         }
         unsafe { leaf.write_volatile(0) };
-        unsafe { core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags)) };
+        unsafe {
+            core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags))
+        };
     }
     paging::activate(kernel_root);
     let mut release_failed = false;
