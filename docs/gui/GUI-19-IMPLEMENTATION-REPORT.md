@@ -5,6 +5,7 @@
 **Baseline:** `58d8f30d3c55972a05e4e5c9dc820d491c583dd5`
 **Specification-first commit:** `eda6482cd17fc8414dafa0318301649b283953f3`
 **Tested source/evidence input SHA:** `8885f9fce409c3a9bf561df2aad36c3a624ff378`
+**Evidence package commit:** `03d9facdda0bc3ee416cb842b4fa3cb085cc4c8f`
 **Implementation changes:** None. GUI-19 is limited to host-side reference preparation and evidence; no ProtoOS source or architecture changed.
 
 ## What changed and why
@@ -30,7 +31,7 @@ AD-003 isolation, AD-005/AD-009 bounded evidence-led prototyping, AD-006 selecti
 
 ## Evidence and source pinning
 
-The DOS-only result JSON, environment record, trace, handoff analysis, protected-state classification, dependency matrix, and SHA-256 manifest are under `docs/gui/evidence/gui-19/` and `docs/retro/`. The manifest is verified against committed Git blobs after the evidence commit. `8885f9fce409c3a9bf561df2aad36c3a624ff378` is the source/evidence input used for the experiment; subsequent commits only add or correct documentation and evidence. No commercial binaries, screenshots of game assets, or memory dumps were committed.
+The DOS-only result JSON, environment record, trace, handoff analysis, protected-state classification, dependency matrix, and SHA-256 manifest are under `docs/gui/evidence/gui-19/` and `docs/retro/`. At evidence package commit `03d9facdda0bc3ee416cb842b4fa3cb085cc4c8f`, all five manifest entries were read from the Git tree and verified **5/5**. `8885f9fce409c3a9bf561df2aad36c3a624ff378` is the source/evidence input used for the experiment; `03d9fac` and subsequent commits contain documentation and evidence only. No commercial binaries, screenshots of game assets, or memory dumps were committed.
 
 ## Resources, actions, and boot path
 
