@@ -1,0 +1,36 @@
+{
+  "archive": {
+    "filename": "Psycho-Pinball_DOS_EN-FR-ES-DE-IT.zip",
+    "path_class": "user Downloads",
+    "sha256": "fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c",
+    "size_bytes": 6376670
+  },
+  "executable": {
+    "executed": false,
+    "filename": "_P_.EXE",
+    "modified": false,
+    "path_class": "outside Git, isolated ProtoOS analysis directory",
+    "sha256": "a7d15ebd9d2c5e970b7386a08feebdc80d76900286a4a880b80050543dbeded6",
+    "size_bytes": 487871
+  },
+  "git_worktree": "ProtoOS.worktrees/gui-16-le-fixups",
+  "github_actions": "No workflows run; the existing 11 workflows remain disabled.",
+  "host_os": "Windows-11-10.0.26300-SP0",
+  "limits": {
+    "fixup_records": 32768,
+    "input_bytes": 67108864,
+    "json_record_rows": 32768,
+    "page_boundary_operations": 256,
+    "relocation_writes": 32768,
+    "source_offsets_per_record": 128,
+    "synthetic_output_bytes": 8388608
+  },
+  "python": "3.13.17 (tags/v3.13.17:64e080d, Oct 21 2026, 14:08:53) [MSC v.1944 64 bit (AMD64)]",
+  "synthetic_fixture": {
+    "commercial_content": false,
+    "path": "tools\\fixtures\\gui16_le_two_object.bin",
+    "sha256": "af96e9f7280ab16b3f7ee802ddafca084e2585e079a7bbfadb9133667022d68b",
+    "size_bytes": 17408
+  },
+  "tested_source_sha": "5f794af2b6030e853d8dda09bf93bb4fb33182a4"
+}

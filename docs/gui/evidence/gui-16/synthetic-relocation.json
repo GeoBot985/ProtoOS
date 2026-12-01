@@ -1,0 +1,218 @@
+{
+  "applied_subset_status": [
+    "RELOCATED_PARTIAL",
+    "RELOCATED_PARTIAL"
+  ],
+  "decode_status": "DECODE_COMPLETE_WITH_UNSUPPORTED_TYPES",
+  "fixture": {
+    "file": "tools/fixtures/gui16_le_two_object.bin",
+    "sha256": "af96e9f7280ab16b3f7ee802ddafca084e2585e079a7bbfadb9133667022d68b",
+    "size_bytes": 17408
+  },
+  "independent_literal_expected_bytes": [
+    {
+      "hex": "34120200",
+      "object": 1,
+      "offset": 256,
+      "placement": "A"
+    },
+    {
+      "hex": "40000100",
+      "object": 1,
+      "offset": 32,
+      "placement": "A"
+    },
+    {
+      "hex": "40000100",
+      "object": 1,
+      "offset": 48,
+      "placement": "A"
+    },
+    {
+      "hex": "34120500",
+      "object": 1,
+      "offset": 256,
+      "placement": "B"
+    },
+    {
+      "hex": "40000300",
+      "object": 1,
+      "offset": 32,
+      "placement": "B"
+    },
+    {
+      "hex": "40000300",
+      "object": 1,
+      "offset": 48,
+      "placement": "B"
+    }
+  ],
+  "layout_status": "VALID_WITH_UNSUPPORTED_FEATURES",
+  "runs": [
+    {
+      "all_rows_independently_verified": true,
+      "executable_mapping_created": false,
+      "execution_performed": false,
+      "input_sha256_after": "af96e9f7280ab16b3f7ee802ddafca084e2585e079a7bbfadb9133667022d68b",
+      "input_sha256_before": "af96e9f7280ab16b3f7ee802ddafca084e2585e079a7bbfadb9133667022d68b",
+      "input_unchanged": true,
+      "memory_model": "bounded Python bytearray objects (inert data), not executable memory",
+      "object_sha256_after": {
+        "1": "0c60b42f46a47278a41d0a117d24f22650ef8f9a5ea21172f4c427948fdaabf7",
+        "2": "1ae62b3110141bf43af6a7a14875442afaea8460122b814e36466febf39ca654"
+      },
+      "object_sha256_before": {
+        "1": "94107aab518aa69e120ab264e6756dfd3e7c55bb6ab037f61d7ceb36a2bed563",
+        "2": "1ae62b3110141bf43af6a7a14875442afaea8460122b814e36466febf39ca654"
+      },
+      "placements": {
+        "1": 65536,
+        "2": 131072
+      },
+      "records": 5,
+      "selected_record_indices": [
+        0,
+        2
+      ],
+      "source_rows": 3,
+      "status": "RELOCATED_PARTIAL",
+      "unique_writes": 3,
+      "untouched_bytes_unchanged": true,
+      "verified_rows": [
+        {
+          "actual_hex": "34120200",
+          "destination_offset": 256,
+          "expected_hex": "34120200",
+          "record_index": 0,
+          "source_object": 1,
+          "width": 4
+        },
+        {
+          "actual_hex": "40000100",
+          "destination_offset": 32,
+          "expected_hex": "40000100",
+          "record_index": 2,
+          "source_object": 1,
+          "width": 4
+        },
+        {
+          "actual_hex": "40000100",
+          "destination_offset": 48,
+          "expected_hex": "40000100",
+          "record_index": 2,
+          "source_object": 1,
+          "width": 4
+        }
+      ],
+      "writes": [
+        {
+          "expected_hex": "40000100",
+          "object": 1,
+          "offset": 32,
+          "width": 4
+        },
+        {
+          "expected_hex": "40000100",
+          "object": 1,
+          "offset": 48,
+          "width": 4
+        },
+        {
+          "expected_hex": "34120200",
+          "object": 1,
+          "offset": 256,
+          "width": 4
+        }
+      ]
+    },
+    {
+      "all_rows_independently_verified": true,
+      "executable_mapping_created": false,
+      "execution_performed": false,
+      "input_sha256_after": "af96e9f7280ab16b3f7ee802ddafca084e2585e079a7bbfadb9133667022d68b",
+      "input_sha256_before": "af96e9f7280ab16b3f7ee802ddafca084e2585e079a7bbfadb9133667022d68b",
+      "input_unchanged": true,
+      "memory_model": "bounded Python bytearray objects (inert data), not executable memory",
+      "object_sha256_after": {
+        "1": "3db6e27b15224475c6f641fd290f7304b8a3db3876e78942d75252cc2100427e",
+        "2": "1ae62b3110141bf43af6a7a14875442afaea8460122b814e36466febf39ca654"
+      },
+      "object_sha256_before": {
+        "1": "94107aab518aa69e120ab264e6756dfd3e7c55bb6ab037f61d7ceb36a2bed563",
+        "2": "1ae62b3110141bf43af6a7a14875442afaea8460122b814e36466febf39ca654"
+      },
+      "placements": {
+        "1": 196608,
+        "2": 327680
+      },
+      "records": 5,
+      "selected_record_indices": [
+        0,
+        2
+      ],
+      "source_rows": 3,
+      "status": "RELOCATED_PARTIAL",
+      "unique_writes": 3,
+      "untouched_bytes_unchanged": true,
+      "verified_rows": [
+        {
+          "actual_hex": "34120500",
+          "destination_offset": 256,
+          "expected_hex": "34120500",
+          "record_index": 0,
+          "source_object": 1,
+          "width": 4
+        },
+        {
+          "actual_hex": "40000300",
+          "destination_offset": 32,
+          "expected_hex": "40000300",
+          "record_index": 2,
+          "source_object": 1,
+          "width": 4
+        },
+        {
+          "actual_hex": "40000300",
+          "destination_offset": 48,
+          "expected_hex": "40000300",
+          "record_index": 2,
+          "source_object": 1,
+          "width": 4
+        }
+      ],
+      "writes": [
+        {
+          "expected_hex": "40000300",
+          "object": 1,
+          "offset": 32,
+          "width": 4
+        },
+        {
+          "expected_hex": "40000300",
+          "object": 1,
+          "offset": 48,
+          "width": 4
+        },
+        {
+          "expected_hex": "34120500",
+          "object": 1,
+          "offset": 256,
+          "width": 4
+        }
+      ]
+    }
+  ],
+  "safety": {
+    "executable_mapping_created": false,
+    "execution_performed": false,
+    "input_unchanged": true,
+    "partial_result_only": true,
+    "untouched_bytes_unchanged": true
+  },
+  "schema": "protoos-gui16-synthetic-relocation-v1",
+  "selected_record_indices": [
+    0,
+    2
+  ],
+  "tested_source_sha": "5f794af2b6030e853d8dda09bf93bb4fb33182a4"
+}
