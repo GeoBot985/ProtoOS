@@ -1,7 +1,7 @@
 GUI-16 evidence generation and verification
 Tested source SHA: 5f794af2b6030e853d8dda09bf93bb4fb33182a4
 Specification-first commit: 1f25de16e0c8b4abd24c4fd6139573aa53c19d2d
-Implementation commit: 5f794af2b6030e853d8dda09bf93bb4fb33182a4
+Initial implementation commit: 0b76f7710efcc649f8b2934768dbd713eb61d08f`nBoundary-cap hardening commit: 5f794af2b6030e853d8dda09bf93bb4fb33182a4
 
 Commands and results:
 py tools/fixtures/generate_gui16_le_specimen.py — PASS; 17,408 byte inert fixture generated.
