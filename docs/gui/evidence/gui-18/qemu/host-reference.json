@@ -1,0 +1,43 @@
+{
+  "decoded_records": 3,
+  "fixture_sha256": "3c487a24081a62aa4656a123a23678b87bfe63964c74465956c883023682cb43",
+  "placement_a": {
+    "independent_write_set_match": true,
+    "logical_operations": 2,
+    "merged_cross_page_pairs": 1,
+    "object_bases": {
+      "1": "0x40000000",
+      "2": "0x40010000"
+    },
+    "records_accounted": 3,
+    "relocated_pointer": "0x40010008",
+    "result_fixture_data": [
+      17,
+      25
+    ],
+    "selector": "0x1b",
+    "selector_writes": 1,
+    "selectors": {
+      "1": "0x1b",
+      "2": "0x1b"
+    }
+  },
+  "placement_b": {
+    "independent_write_set_match": true,
+    "object_bases": {
+      "1": "0x50000000",
+      "2": "0x50010000"
+    },
+    "relocated_pointer": "0x50010008",
+    "selector": "0x43",
+    "selectors": {
+      "1": "0x33",
+      "2": "0x43"
+    }
+  },
+  "python_reference_is_host_only": true,
+  "source_types": {
+    "offset32": 2,
+    "selector16": 1
+  }
+}

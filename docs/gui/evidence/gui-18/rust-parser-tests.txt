@@ -1,0 +1,17 @@
+
+running 13 tests
+test le32::tests::parses_bounded_specimen ... ok
+test le32::tests::parses_gui18_cross_page_offset32_and_selector16 ... ok
+test le32::tests::rejects_bad_signature ... ok
+test le32::tests::rejects_source_outside_object ... ok
+test le32::tests::rejects_missing_or_conflicting_cross_page_continuation ... ok
+test le32::tests::rejects_offset16 ... ok
+test le32::tests::rejects_overlap ... ok
+test le32::tests::rejects_selector_target_outside_object_table ... ok
+test le32::tests::rejects_allocation_limit ... ok
+test le32::tests::rejects_target_outside_object ... ok
+test le32::tests::rejects_truncation ... ok
+test le32::tests::rejects_unknown_page_type ... ok
+test le32::tests::rejects_non_executable_entry ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

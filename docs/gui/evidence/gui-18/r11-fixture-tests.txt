@@ -1,0 +1,8 @@
+test_le_image_has_code_data_and_relocated_data_pointer (tools.retro.test_r11_fixture.R11FixtureTests.test_le_image_has_code_data_and_relocated_data_pointer) ... ok
+test_negative_code_variants_are_distinct_and_targeted (tools.retro.test_r11_fixture.R11FixtureTests.test_negative_code_variants_are_distinct_and_targeted) ... ok
+test_real_source_assembles_as_32_bit_flat_application (tools.retro.test_r11_fixture.R11FixtureTests.test_real_source_assembles_as_32_bit_flat_application) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.131s
+
+OK
