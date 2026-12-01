@@ -1,0 +1,51 @@
+GUI-15 source-pinned host verification
+Source SHA: a09e873be3ff5a14ead7f7c991b93e8e9267aff1
+Python launcher version:
+Python 3.13.17
+
+Command: py -m unittest discover -s tools -p 'test_le_image_layout.py' -v
+test_fixup_page_offsets_must_be_monotone (test_le_image_layout.LeImageLayoutTests.test_fixup_page_offsets_must_be_monotone) ... ok
+test_fixup_page_offsets_must_start_at_zero (test_le_image_layout.LeImageLayoutTests.test_fixup_page_offsets_must_start_at_zero) ... ok
+test_fixup_section_must_contain_offset_table (test_le_image_layout.LeImageLayoutTests.test_fixup_section_must_contain_offset_table) ... ok
+test_input_limit_is_enforced (test_le_image_layout.LeImageLayoutTests.test_input_limit_is_enforced) ... ok
+test_invalid_entry_object_and_offset_rejected (test_le_image_layout.LeImageLayoutTests.test_invalid_entry_object_and_offset_rejected) ... ok
+test_invalid_object_page_range_rejected (test_le_image_layout.LeImageLayoutTests.test_invalid_object_page_range_rejected) ... ok
+test_invalid_stack_object_and_offset_rejected (test_le_image_layout.LeImageLayoutTests.test_invalid_stack_object_and_offset_rejected) ... ok
+test_non_le_input_is_unsupported_not_malformed (test_le_image_layout.LeImageLayoutTests.test_non_le_input_is_unsupported_not_malformed) ... ok
+test_nonempty_fixups_are_reported_without_application (test_le_image_layout.LeImageLayoutTests.test_nonempty_fixups_are_reported_without_application) ... ok
+test_out_of_range_file_page_reference_rejected (test_le_image_layout.LeImageLayoutTests.test_out_of_range_file_page_reference_rejected) ... ok
+test_over_limit_and_overflow_virtual_sizes_rejected_before_mapping (test_le_image_layout.LeImageLayoutTests.test_over_limit_and_overflow_virtual_sizes_rejected_before_mapping) ... ok
+test_overlapping_objects_are_explicitly_unsupported (test_le_image_layout.LeImageLayoutTests.test_overlapping_objects_are_explicitly_unsupported) ... ok
+test_page_map_can_mark_iterated_page_as_unsupported (test_le_image_layout.LeImageLayoutTests.test_page_map_can_mark_iterated_page_as_unsupported) ... ok
+test_sparse_physical_file_page_numbers_are_unsupported (test_le_image_layout.LeImageLayoutTests.test_sparse_physical_file_page_numbers_are_unsupported) ... ok
+test_truncated_header_and_tables_rejected (test_le_image_layout.LeImageLayoutTests.test_truncated_header_and_tables_rejected) ... ok
+test_valid_single_object (test_le_image_layout.LeImageLayoutTests.test_valid_single_object) ... ok
+test_valid_two_object_sparse_address_layout_partial_page_and_zero_fill (test_le_image_layout.LeImageLayoutTests.test_valid_two_object_sparse_address_layout_partial_page_and_zero_fill) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.003s
+
+OK
+
+Command: py -m unittest discover -s tools -p 'test_dos_executable_inspector.py' -v
+test_cli_enforces_configured_input_size_before_inspection (test_dos_executable_inspector.InspectorTests.test_cli_enforces_configured_input_size_before_inspection) ... ok
+test_configurable_input_size_limit (test_dos_executable_inspector.InspectorTests.test_configurable_input_size_limit) ... ok
+test_le_signature_is_only_confirmed_when_pointed_to_and_bounded (test_dos_executable_inspector.InspectorTests.test_le_signature_is_only_confirmed_when_pointed_to_and_bounded) ... ok
+test_lx_page_map_extent_uses_eight_byte_entries (test_dos_executable_inspector.InspectorTests.test_lx_page_map_extent_uses_eight_byte_entries) ... ok
+test_mz_reports_header_load_range_registers_and_relocations (test_dos_executable_inspector.InspectorTests.test_mz_reports_header_load_range_registers_and_relocations) ... ok
+test_ordinary_64_byte_mz_with_zero_e_lfanew_has_no_stub (test_dos_executable_inspector.InspectorTests.test_ordinary_64_byte_mz_with_zero_e_lfanew_has_no_stub) ... ok
+test_ordinary_short_header_does_not_treat_load_bytes_as_e_lfanew (test_dos_executable_inspector.InspectorTests.test_ordinary_short_header_does_not_treat_load_bytes_as_e_lfanew) ... ok
+test_out_of_file_reserved_pointer_is_ambiguous_not_mz_failure (test_dos_executable_inspector.InspectorTests.test_out_of_file_reserved_pointer_is_ambiguous_not_mz_failure) ... ok
+test_pointer_inside_header_is_ignored_for_ordinary_mz (test_dos_executable_inspector.InspectorTests.test_pointer_inside_header_is_ignored_for_ordinary_mz) ... ok
+test_raw_com_and_extender_string_remain_heuristic (test_dos_executable_inspector.InspectorTests.test_raw_com_and_extender_string_remain_heuristic) ... ok
+test_rejects_relocation_table_outside_header (test_dos_executable_inspector.InspectorTests.test_rejects_relocation_table_outside_header) ... ok
+test_truncated_chained_header_rejected (test_dos_executable_inspector.InspectorTests.test_truncated_chained_header_rejected) ... ok
+test_unknown_format_is_not_promoted_by_extender_string (test_dos_executable_inspector.InspectorTests.test_unknown_format_is_not_promoted_by_extender_string) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.176s
+
+OK
+
+Command: py tools/fixtures/verify_le_specimen.py
+{"fixture": "gui15_le_two_object.bin", "independent_bounds": "PASS", "production_status": "VALID_SUPPORTED_LAYOUT", "sha256": "4f72ce7f2d277cd6bf09a3f832edc879b347f700356e30eb39f3fbe7e2c88040", "size_bytes": 4864}

@@ -1,0 +1,56 @@
+{
+  "schema": "protoos-gui15-supported-subset-v1",
+  "tested_source_sha": "a09e873be3ff5a14ead7f7c991b93e8e9267aff1",
+  "capabilities": [
+    {
+      "capability": "MZ header recognition",
+      "status": "EXISTING; reused via dos_executable_inspector.inspect"
+    },
+    {
+      "capability": "LE header recognition",
+      "status": "EXISTING; reused; LX page-map handling unchanged"
+    },
+    {
+      "capability": "Object layout validation",
+      "status": "GUI-15 bounded subset"
+    },
+    {
+      "capability": "Page-map and physical file-page validation",
+      "status": "GUI-15 ordinary LE page type 0 plus zero-filled type 3 and implicit zero tails; iterated/sparse physical numbering unsupported"
+    },
+    {
+      "capability": "Entry and stack validation",
+      "status": "GUI-15 preferred-layout calculations only; one-past stack boundary accepted"
+    },
+    {
+      "capability": "Fixup metadata bounds/page offsets",
+      "status": "GUI-15 bounds and monotonic per-page ranges validated"
+    },
+    {
+      "capability": "Fixup record semantics",
+      "status": "UNSUPPORTED; record bytes bounded, not decoded"
+    },
+    {
+      "capability": "Relocation application",
+      "status": "NOT IMPLEMENTED"
+    },
+    {
+      "capability": "Guest image allocation/mapping",
+      "status": "NOT IMPLEMENTED"
+    },
+    {
+      "capability": "Protected-mode execution",
+      "status": "NOT IMPLEMENTED"
+    },
+    {
+      "capability": "DOS/4GW services and DOS file/hardware compatibility",
+      "status": "OUTSIDE GUI-15 SCOPE"
+    }
+  ],
+  "real_executable_status": "VALID_WITH_UNSUPPORTED_FEATURES",
+  "real_executable_unsupported_features": [
+    "non-empty fixup records are bounded but not semantically decoded or applied"
+  ],
+  "execution_performed": false,
+  "guest_memory_allocated": false
+}
