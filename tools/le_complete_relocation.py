@@ -129,6 +129,8 @@ def plan_complete_relocations(decoded: dict, layout: dict,
     coverage = decoded.get("coverage", {})
     if len(records) != coverage.get("records_decoded"):
         raise RelocationError("decoded record count disagrees with coverage metadata")
+    if sum(r.get("source_list_count", 0) for r in records) != coverage.get("source_rows_emitted"):
+        raise RelocationError("decoded source-row count disagrees with coverage metadata")
     if len(records) != len({r.get("record_index") for r in records}):
         raise RelocationError("decoded record indices are not unique")
     if len(records) > 32_768:
@@ -222,8 +224,10 @@ def plan_complete_relocations(decoded: dict, layout: dict,
 
 def _materialize(data: bytes, layout: dict) -> dict[int, bytearray]:
     total = sum(o["virtual_size"] for o in layout["objects"])
-    if total > MAX_MATERIALIZED_OBJECT_BYTES:
-        raise RelocationError(f"materialization of {total} bytes exceeds {MAX_MATERIALIZED_OBJECT_BYTES}")
+    if total * 2 > MAX_MATERIALIZED_OBJECT_BYTES:
+        raise RelocationError(
+            f"before/after object buffers require {total * 2} bytes, exceeding "
+            f"{MAX_MATERIALIZED_OBJECT_BYTES}")
     objects = _objects(layout)
     buffers = {number: bytearray(obj["virtual_size"]) for number, obj in objects.items()}
     for page in layout["page_mappings"]:
@@ -335,6 +339,9 @@ def _operation_manifest_digest(operations: list[dict]) -> str:
 def apply_complete(data: bytes, layout: dict, decoded: dict,
                    placements: dict[int, int], selectors: dict[int, int]) -> dict:
     """Preflight, materialize, apply, and independently verify an entire image."""
+    source_sha = hashlib.sha256(data).hexdigest()
+    if layout.get("input", {}).get("sha256") != source_sha or decoded.get("input", {}).get("sha256") != source_sha:
+        raise RelocationError("source bytes do not match the validated layout and decoded stream")
     original_hash = hashlib.sha256(data).hexdigest()
     original = bytes(data)
     operations = plan_complete_relocations(decoded, layout, placements, selectors)
@@ -378,6 +385,8 @@ def apply_complete(data: bytes, layout: dict, decoded: dict,
                "selectors": {str(k): selectors[k] for k in sorted(selectors)},
                "object_sha256_before": before_hashes,
                "object_sha256_after": after_hashes,
+               "object_bytes_per_copy": sum(o["virtual_size"] for o in layout["objects"]),
+               "before_after_object_buffer_bytes": 2 * sum(o["virtual_size"] for o in layout["objects"]),
                "source_sha256_before": original_hash,
                "source_sha256_after": hashlib.sha256(data).hexdigest(),
                "source_unchanged": data == original,

@@ -40,6 +40,7 @@ class LeCompleteRelocationTests(unittest.TestCase):
         self.assertEqual(result_a["selector_writes"], 1)
         self.assertEqual(result_a["buffers"][1][0x100:0x104], bytes.fromhex("20001400"))
         self.assertEqual(result_a["buffers"][1][0x20:0x22], bytes.fromhex("3000"))
+        self.assertEqual(data[0x400 + 4094:0x400 + 4098], bytes.fromhex("e1e2e3e4"))
         self.assertEqual(result_a["buffers"][1][4094:4098], bytes.fromhex("80001400"))
         self.assertEqual(result_a["buffers"][2][0x80:0x84], bytes.fromhex("30011000"))
         self.assertEqual(result_b["buffers"][1][0x100:0x104], bytes.fromhex("20005400"))
@@ -154,11 +155,16 @@ class LeCompleteRelocationTests(unittest.TestCase):
         decoded["status"] = "MALFORMED_FIXUP_STREAM"
         with self.assertRaisesRegex(RelocationError, "complete GUI-16R decode"):
             plan_complete_relocations(decoded, layout, PLACEMENTS_A, SELECTORS_A)
+        data, layout, decoded = setup_image()
+        changed_input = bytearray(data)
+        changed_input[-1] ^= 1
+        with self.assertRaisesRegex(RelocationError, "do not match the validated layout"):
+            apply_complete(bytes(changed_input), layout, decoded, PLACEMENTS_A, SELECTORS_A)
 
     def test_materialization_cap_fails_before_allocation(self):
         data, layout, decoded = setup_image()
         with patch("le_complete_relocation.MAX_MATERIALIZED_OBJECT_BYTES", 1):
-            with self.assertRaisesRegex(RelocationError, "materialization"):
+            with self.assertRaisesRegex(RelocationError, "before/after object buffers"):
                 apply_complete(data, layout, decoded, PLACEMENTS_A, SELECTORS_A)
 
     def test_record_coverage_inconsistency_is_rejected(self):
