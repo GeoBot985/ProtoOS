@@ -852,6 +852,7 @@ pub unsafe fn install_r2_vectors(gui21: bool, gui22: bool) -> R2IdtSnapshot {
         if gui21 {
             idt.add(33).write_unaligned(dos_service_gate);
         }
+        #[cfg(feature = "gui22")]
         if gui22 {
             let mut dpmi_gate = Gate::interrupt(r2_isr49 as *const () as u64, 0);
             dpmi_gate.attributes = 0xee;
