@@ -130,6 +130,57 @@ def valid_negative() -> str:
     ) + "\n"
 
 
+def valid_budget() -> str:
+    lines = ["GUI20|SCENARIO|SELF-AUTHORED-32BIT|PASS", "GUI20|USER|CPL3|3", "GUI20|USER|CR3|" + h(0x1000)]
+    last_eip = 0
+    for index in range(65):
+        eip = 0x40000020 + index * 3
+        last_eip = eip
+        lines += [
+            "GUI20|FAULT|EIP|" + h(eip),
+            "GUI20|FAULT|VECTOR|" + h(13),
+            "GUI20|FAULT|ERROR|" + h(0),
+            "GUI20|FAULT|CS|" + h(0x3b),
+            "GUI20|FAULT|CPL|" + h(3),
+            "GUI20|FAULT|CR3|" + h(0x1000),
+            "GUI20|FAULT|RFLAGS|" + h(2),
+            "GUI20|FAULT|EAX|" + h(0),
+            "GUI20|FAULT|ESI|" + h(0x40010008),
+            "GUI20|FAULT|BYTE-0|" + h(0xfa),
+        ]
+        if index:
+            lines += ["GUI20|RESUME|EIP|" + h(eip), "GUI20|RESUME|CPL3|PASS"]
+        if index < 64:
+            lines += [
+                "GUI20|OP|LEN|" + h(1),
+                "GUI20|OP|EIP-AFTER|" + h(eip + 1),
+                "GUI20|OP|EAX-BEFORE|" + h(0),
+                "GUI20|OP|EAX-AFTER|" + h(0),
+                "GUI20|OP|ESI-BEFORE|" + h(0x40010008),
+                "GUI20|OP|ESI-AFTER|" + h(0x40010008),
+                "GUI20|OP|CLI|APPLIED",
+                "GUI20|STATE|VIRTUAL-IF|" + h(0),
+                "GUI20|BUDGET|SUCCESSFUL|" + h(index + 1),
+            ]
+        else:
+            lines.append("GUI20|REJECT|BUDGET-EXHAUSTED")
+    lines += [
+        "GUI20|TRAP|REJECTION|CPL3|PASS",
+        "R11|TRAP|VECTOR|" + h(13),
+        "GUI20|REJECT|OPS-SUCCESS|" + h(64),
+        "GUI20|REJECT|OPS-REJECTED|" + h(1),
+        "GUI20|REJECT|OUTPUT-LEN|" + h(0),
+        "GUI20|REJECT|VIRTUAL-IF|" + h(0),
+        "GUI20|TRAP|EIP|" + h(last_eip),
+        "GUI20|TRAP|EAX|" + h(0),
+        "GUI20|TRAP|ESI|" + h(0x40010008),
+        "GUI20|TRAP|CLEANUP|NO-LEAK|PASS",
+        "R11|CLEANUP|NO-LEAK|PASS",
+        "R11|KERNEL|CONTINUATION|PASS",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 class Gui20EvidenceValidatorTests(unittest.TestCase):
     def test_complete_positive_transcript_is_accepted(self) -> None:
         passed, reasons = validate_case("positive", valid_positive(), QEMU_EXIT, False)
@@ -209,6 +260,15 @@ class Gui20EvidenceValidatorTests(unittest.TestCase):
         passed, reasons = validate_case("unsupported", valid_negative(), None, True)
         self.assertFalse(passed)
         self.assertTrue(any("did not exit" in reason for reason in reasons))
+
+    def test_budget_exhaustion_requires_exactly_64_successes_then_one_rejection(self) -> None:
+        text = valid_budget()
+        passed, reasons = validate_case("budget", text, QEMU_EXIT, False)
+        self.assertTrue(passed, reasons)
+        corrupted = text.replace("GUI20|REJECT|OPS-SUCCESS|" + h(64), "GUI20|REJECT|OPS-SUCCESS|" + h(63))
+        passed, reasons = validate_case("budget", corrupted, QEMU_EXIT, False)
+        self.assertFalse(passed)
+        self.assertTrue(any("successful-operation count differs" in reason for reason in reasons))
 
 
 if __name__ == "__main__":
