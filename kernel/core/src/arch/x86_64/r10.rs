@@ -25,6 +25,12 @@ static mut PT: Table = Table([0; 512]);
 static mut STAGING: [[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS] = [[0; MAX_IMAGE_BYTES]; MAX_OBJECTS];
 const R11_STACK_VA: u32 = IMAGE_BASE + 0x2_0000;
 const R11_STACK_SLOT: usize = (R11_STACK_VA >> 12) as usize & 0x1ff;
+// Bounded experimental heap in the already-owned 2 MiB R11 user leaf table.
+// The backing frames are still acquired on demand from the native allocator.
+#[cfg(feature = "r11")]
+pub const R11_DYNAMIC_BASE: u32 = IMAGE_BASE + 0x3_0000;
+#[cfg(feature = "r11")]
+pub const R11_DYNAMIC_END: u32 = IMAGE_BASE + 0x20_0000;
 
 pub fn run(kernel_root: u64) -> ! {
     #[cfg(not(feature = "r11"))]
@@ -354,6 +360,46 @@ pub fn map_r11_stack(lease: Lease) -> Result<(), &'static str> {
         return Err("R11 stack lease mapping ownership update failed");
     }
     Ok(())
+}
+
+/// Map one freshly acquired frame into the bounded dynamic R11 user window.
+/// This changes a leaf entry only; the containing page table belongs to R11.
+#[cfg(feature = "r11")]
+pub fn map_r11_dynamic_page(va: u32, lease: Lease) -> Result<(), &'static str> {
+    if va < R11_DYNAMIC_BASE || va >= R11_DYNAMIC_END || va & 0xfff != 0 {
+        return Err("dynamic user address outside bounded R11 arena");
+    }
+    memory::validate_map(lease).map_err(|_| "dynamic frame lease is not mappable")?;
+    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize) };
+    if unsafe { leaf.read_volatile() } & PRESENT != 0 {
+        return Err("dynamic user address already mapped");
+    }
+    unsafe { leaf.write_volatile((lease.frame as u64 * PAGE_SIZE) | PRESENT | USER | WRITABLE | NX) };
+    if memory::mark_mapped(lease, true).is_err() {
+        unsafe { leaf.write_volatile(0) };
+        return Err("dynamic frame mapping ownership update failed");
+    }
+    unsafe { core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags)) };
+    Ok(())
+}
+
+/// Unmap and invalidate before returning the backing frame to the allocator.
+#[cfg(feature = "r11")]
+pub fn unmap_r11_dynamic_page(va: u32, lease: Lease) -> Result<(), &'static str> {
+    if va < R11_DYNAMIC_BASE || va >= R11_DYNAMIC_END || va & 0xfff != 0 {
+        return Err("dynamic user address outside bounded R11 arena");
+    }
+    memory::validate_live(lease).map_err(|_| "dynamic frame lease is not live")?;
+    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize) };
+    let old = unsafe { leaf.read_volatile() };
+    let expected = (lease.frame as u64 * PAGE_SIZE) | PRESENT | USER | WRITABLE | NX;
+    if old != expected { return Err("dynamic mapping does not match owned frame lease"); }
+    unsafe { leaf.write_volatile(0) };
+    unsafe { core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags)) };
+    memory::mark_mapped(lease, false).map_err(|_| "dynamic frame unmap accounting failed")?;
+    memory::release(lease).map_err(|_| "dynamic frame release failed")
 }
 
 #[cfg(feature = "r11")]
