@@ -1,0 +1,41 @@
+test_malformed_fixup_page_offsets_rejected (test_e11_le_probe.ProbeTests.test_malformed_fixup_page_offsets_rejected) ... ok
+test_out_of_bounds_page_data_rejected (test_e11_le_probe.ProbeTests.test_out_of_bounds_page_data_rejected) ... ok
+test_truncated_input_rejected (test_e11_le_probe.ProbeTests.test_truncated_input_rejected) ... ok
+test_valid_layout_reconstructs_zero_filled_object (test_e11_le_probe.ProbeTests.test_valid_layout_reconstructs_zero_filled_object) ... ok
+test_conflicting_overlap_rejected (test_e12_le_relocate.RelocationTests.test_conflicting_overlap_rejected) ... ok
+test_cross_page_signed_duplicate_pair (test_e12_le_relocate.RelocationTests.test_cross_page_signed_duplicate_pair) ... ok
+test_final_legal_destination_range (test_e12_le_relocate.RelocationTests.test_final_legal_destination_range) ... ok
+test_invalid_source_object (test_e12_le_relocate.RelocationTests.test_invalid_source_object) ... ok
+test_invalid_target_object (test_e12_le_relocate.RelocationTests.test_invalid_target_object) ... ok
+test_late_invalid_record_leaves_original_buffers_unchanged (test_e12_le_relocate.RelocationTests.test_late_invalid_record_leaves_original_buffers_unchanged) ... ok
+test_negative_effective_source (test_e12_le_relocate.RelocationTests.test_negative_effective_source) ... ok
+test_offset16_overflow_rejected (test_e12_le_relocate.RelocationTests.test_offset16_overflow_rejected) ... ok
+test_one_past_target_offset_is_encoded_without_dereference (test_e12_le_relocate.RelocationTests.test_one_past_target_offset_is_encoded_without_dereference) ... ok
+test_patch_past_object_end (test_e12_le_relocate.RelocationTests.test_patch_past_object_end) ... ok
+test_truncated_fixup_record_rejected (test_e12_le_relocate.RelocationTests.test_truncated_fixup_record_rejected) ... ok
+test_unsupported_source_encoding_rejected (test_e12_le_relocate.RelocationTests.test_unsupported_source_encoding_rejected) ... ok
+test_address_outside_object_mapping_rejected (test_e13_runtime_correlate.CorrelationTests.test_address_outside_object_mapping_rejected) ... ok
+test_byte_mismatch_is_reported_as_partial (test_e13_runtime_correlate.CorrelationTests.test_byte_mismatch_is_reported_as_partial) ... ok
+test_committed_evidence_json_and_sample_bounds (test_e13_runtime_correlate.CorrelationTests.test_committed_evidence_json_and_sample_bounds) ... ok
+test_duplicate_sample_ids_rejected (test_e13_runtime_correlate.CorrelationTests.test_duplicate_sample_ids_rejected) ... ok
+test_invalid_selector_rejected (test_e13_runtime_correlate.CorrelationTests.test_invalid_selector_rejected) ... ok
+test_rejects_32_bit_address_wrap (test_e13_runtime_correlate.CorrelationTests.test_rejects_32_bit_address_wrap) ... ok
+test_sample_crossing_object_end_rejected (test_e13_runtime_correlate.CorrelationTests.test_sample_crossing_object_end_rejected) ... ok
+test_valid_mapping_and_runtime_base_relocation (test_e13_runtime_correlate.CorrelationTests.test_valid_mapping_and_runtime_base_relocation) ... ok
+test_independent_hypotheses_distinguished_by_nonzero_low_bases (test_e14_offset16.Offset16HypothesisTests.test_independent_hypotheses_distinguished_by_nonzero_low_bases) ... ok
+test_synthetic_internal_offset16_record_decodes (test_e14_offset16.Offset16HypothesisTests.test_synthetic_internal_offset16_record_decodes) ... ok
+test_synthetic_record_truncation_rejected (test_e14_offset16.Offset16HypothesisTests.test_synthetic_record_truncation_rejected) ... ok
+test_gui17_reference_matches_two_placements_and_selector_models (test_gui18_fixture.Gui18FixtureTests.test_gui17_reference_matches_two_placements_and_selector_models) ... ok
+test_specimen_layout_and_assembled_boundary_operand (test_gui18_fixture.Gui18FixtureTests.test_specimen_layout_and_assembled_boundary_operand) ... ok
+test_generated_fat16_volume_has_self_verified_files_and_hashes (test_gui21_fat.Gui21FatFixtureTests.test_generated_fat16_volume_has_self_verified_files_and_hashes) ... ok
+test_direct_mz_link_and_header (test_r10_fixture.FixtureTests.test_direct_mz_link_and_header) ... ok
+test_independent_runtime_relocations (test_r10_fixture.FixtureTests.test_independent_runtime_relocations) ... ok
+test_objects_pages_permissions_and_zero_fill (test_r10_fixture.FixtureTests.test_objects_pages_permissions_and_zero_fill) ... ok
+setUpClass (test_r11_fixture.R11FixtureTests) ... skipped 'NASM is required for reproducible R11 fixture checks'
+
+----------------------------------------------------------------------
+Ran 33 tests in 0.071s
+
+OK (skipped=1)
+fixture=C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\specimens\retro-r10\synthetic.le
+bytes=8563 sha256=da84524e34ed1f6623e9de19fed87b8cc768e5bac9c51ce2c65151bcf3940a78
