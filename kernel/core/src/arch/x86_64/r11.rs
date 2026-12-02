@@ -62,6 +62,7 @@ static mut GUI22_TIMER_MAX_TSC_DELTA: u64 = 0;
 static mut GUI22_PROGRESS: [u32; 2] = [0; 2];
 static mut GUI22_STATE_WITNESSED: [bool; 2] = [false; 2];
 static mut GUI22_RESOURCE_CRITICAL_DEPTH: u32 = 0;
+static mut GUI22_SERVICE_CRITICAL_WITNESSED: bool = false;
 static mut GUI22_PREEMPT_FAULT_INJECTED: bool = false;
 static mut GUI22_LIFECYCLE: Lifecycle = Lifecycle::new();
 
@@ -103,6 +104,12 @@ pub fn resource_critical_guard() -> ResourceCriticalGuard {
         unsafe { core::arch::asm!("pushfq", "pop {}", out(reg) flags, options(nomem, preserves_flags)); }
         if flags & 0x200 != 0 {
             fail("GUI22 resource service entered with hardware interrupts enabled");
+        }
+        unsafe {
+            if !core::ptr::addr_of!(GUI22_SERVICE_CRITICAL_WITNESSED).read_volatile() {
+                core::ptr::addr_of_mut!(GUI22_SERVICE_CRITICAL_WITNESSED).write_volatile(true);
+                crate::serial::line("GUI22|PREEMPT|RESOURCE-SERVICE|IF-CLEARED-ON-ENTRY|PASS");
+            }
         }
     }
     unsafe {
@@ -596,6 +603,7 @@ pub fn run_mapped(
             core::ptr::addr_of_mut!(GUI22_STATE_WITNESSED).cast::<bool>().write_volatile(false);
             core::ptr::addr_of_mut!(GUI22_STATE_WITNESSED).cast::<bool>().add(1).write_volatile(false);
             core::ptr::addr_of_mut!(GUI22_RESOURCE_CRITICAL_DEPTH).write_volatile(0);
+            core::ptr::addr_of_mut!(GUI22_SERVICE_CRITICAL_WITNESSED).write_volatile(false);
             core::ptr::addr_of_mut!(GUI22_PREEMPT_FAULT_INJECTED).write_volatile(false);
             core::ptr::addr_of_mut!(CONTEXT_TERMINATED).cast::<bool>().write_volatile(false);
             core::ptr::addr_of_mut!(CONTEXT_TERMINATED).cast::<bool>().add(1).write_volatile(false);

@@ -78,6 +78,13 @@ pub fn dispatch(frame:*mut u64)->bool {
     if !s.active || s.owner_cr3&!0xfff!=cr3&!0xfff || slot(frame,18) as u16 != 0x3b || slot(frame,18)&3!=3 || slot(frame,21) as u16!=0x1b || slot(frame,19)&(3<<12)!=0 || (slot(frame,19)&(1<<9)!=0&&!r11::user_interrupts_enabled()) || slot(frame,20)<r11::stack_low() as u64 || slot(frame,20)>r11::stack_top() as u64 || slot(frame,17)<IMAGE_BASE as u64 || slot(frame,17)>=IMAGE_BASE as u64+0x2000 {
         crate::serial::line("GUI22|TRAP|EXECUTION-STATE|REJECTED"); return false;
     }
+    if r11::user_interrupts_enabled() {
+        if slot(frame, 19) & (1 << 9) == 0 {
+            crate::serial::line("GUI22|PREEMPT|DPMI-SERVICE|USER-IF-SET|FAIL");
+            return false;
+        }
+        crate::serial::line("GUI22|PREEMPT|DPMI-SERVICE|USER-IF-SET|PASS");
+    }
     if slot(frame,15)!=49 || slot(frame,16)!=0 { crate::serial::line("GUI22|TRAP|INVALID-PROVENANCE"); return false; }
     let ax=slot(frame,14) as u16; let bx=slot(frame,13) as u16; let cx=slot(frame,12) as u16; let dx=slot(frame,11) as u16; let si=slot(frame,9) as u16; let di=slot(frame,8) as u16;
     s.calls=s.calls.saturating_add(1);if s.calls>128{crate::serial::line("GUI22|BUDGET|EXHAUSTED|CONTAINED");return false;}

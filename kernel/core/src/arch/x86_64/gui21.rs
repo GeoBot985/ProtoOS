@@ -173,6 +173,13 @@ pub fn dispatch(frame: *mut u64) -> bool {
             slot(frame, SS),
         )
     };
+    if r11::user_interrupts_enabled() {
+        if flags & (1 << 9) == 0 {
+            crate::serial::line("GUI22|PREEMPT|DOS-SERVICE|USER-IF-SET|FAIL");
+            return false;
+        }
+        crate::serial::line("GUI22|PREEMPT|DOS-SERVICE|USER-IF-SET|PASS");
+    }
     let current_cr3: u64;
     unsafe {
         core::arch::asm!("mov {}, cr3", out(reg) current_cr3, options(nomem, nostack, preserves_flags));
