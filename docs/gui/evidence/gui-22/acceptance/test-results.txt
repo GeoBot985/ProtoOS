@@ -1,0 +1,16 @@
+GUI-22 final kernel source: c49d3e16f76de6e65a258d3fa502890860f8c79a
+GUI-22 build: PASS, --mode gui22, exit 0; details in build.log.
+GUI-22 guest acceptance: PASS, four QEMU cold boots (combined, segment-range, released-page, stale-selector), each expected debug-exit code 33; independent validator PASS in validator-output.json.
+
+Component regression suites (source 0e2560a1fdd38ce3a3d0cefda1310f8a5a8ae6ff; later commits alter GUI-22-only code/specimens not compiled in these modes):
+GUI-21 QEMU: PASS 7/7; gui21-regression-runner.log and gui21-regression/summary.json.
+GUI-20 QEMU: PASS 7/7; gui20-regression-runner.log and gui20-regression/summary.json.
+R11 QEMU: PASS 10/10; r11-regression-runner.log and r11-regression/summary.json.
+
+Host test commands on the final source tree:
+python -m unittest discover -s tools -p 'test_*.py' — PASS, 78 tests.
+python -m unittest discover -s tools/retro -p 'test_*.py' — PASS, 33 tests, 1 skipped.
+python -m unittest discover -s kernel/tests -p 'test_*.py' — PASS, 34 tests.
+python -m unittest discover -s kernel/scripts -p 'test_*.py' — 113 tests run, one import error. `test_verify_s01_qemu` requires missing external file `C:\Users\Geo\.cache\protoos-s01\fixtures\manifest.json`; other discovered tests completed.
+
+Not run: GitHub Actions (GUI-22 specification explicitly prohibits Actions), repository documentation-integrity workflow, GUI desktop/QMP interaction, native GUI application lifecycle matrix.

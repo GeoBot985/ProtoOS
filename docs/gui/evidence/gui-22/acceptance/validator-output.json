@@ -1,0 +1,31 @@
+{
+  "schema": "protoos-gui22-qemu-validator-v1",
+  "tested_source_sha": "c49d3e16f76de6e65a258d3fa502890860f8c79a",
+  "result": "PASS",
+  "checks": [
+    {
+      "run": "combined",
+      "result": "PASS",
+      "guest_exit": 33,
+      "log_sha256": "4b16bb514858ca9d40025614ddb2da303ba44d3c1e6e9f3a716ca2cb84ca9077"
+    },
+    {
+      "run": "segment-limit",
+      "result": "PASS",
+      "guest_exit": 33,
+      "log_sha256": "05400884419aecbb599721e4458495e04202cb7e4c053a9f5a5c9e6b12a92eb5"
+    },
+    {
+      "run": "released-page",
+      "result": "PASS",
+      "guest_exit": 33,
+      "log_sha256": "33e9bd76447e5d921e02f98b1236f77abfabfcfdb7b8336e3670570e4d269c26"
+    },
+    {
+      "run": "stale-selector",
+      "result": "PASS",
+      "guest_exit": 33,
+      "log_sha256": "1787dc9588af9b7e5e17635dff65ce3cfe7ee124c251b24651a9db287a10593d"
+    }
+  ]
+}
