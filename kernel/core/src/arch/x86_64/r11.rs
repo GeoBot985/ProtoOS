@@ -34,6 +34,10 @@ static mut LAST_CR2: u64 = 0;
 static mut LAST_CR3: u64 = 0;
 static mut EXPECTED_CR3: [u64; 2] = [0; 2];
 static mut ACTIVE_CONTEXT_ID: usize = 0;
+static mut SUSPENDED_FRAMES: [[u64; 22]; 2] = [[0; 22]; 2];
+static mut SUSPENDED_XSTATE: [[u8; 512]; 2] = [[0; 512]; 2];
+static mut CONTEXT_SUSPENDED: [bool; 2] = [false; 2];
+static mut CONTEXT_YIELDS: [u64; 2] = [0; 2];
 
 pub fn active_context_id() -> usize {
     unsafe { core::ptr::addr_of!(ACTIVE_CONTEXT_ID).read_volatile().min(1) }
@@ -475,6 +479,16 @@ pub fn run_mapped(
         fail("GUI-20/21 x87/SSE state cannot be safely preserved on this CPU");
     }
     unsafe { r2::enter_r11(plan.entry_address, STACK_TOP - 16) };
+    loop {
+        let vector = unsafe { core::ptr::addr_of!(LAST_VECTOR).read_volatile() };
+        if vector != 130 { break; }
+        let context = active_context_id();
+        let frame = unsafe { core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>().add(context * 22) };
+        let xstate = unsafe { core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>().add(context * 512) };
+        crate::serial::hex("GUI22|YIELD|RESUME|CONTEXT|", context as u64);
+        unsafe { core::ptr::addr_of_mut!(CONTEXT_SUSPENDED).cast::<bool>().add(context).write_volatile(false) };
+        unsafe { r2::resume_r11(frame, xstate) };
+    }
     unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
     unsafe { exceptions::restore_r2_vectors(snapshot) };
 
@@ -759,7 +773,7 @@ fn gui22_validate_terminal(vector:u64,error:u64,eax:u32,cr2:u64)->bool { super::
 #[cfg(not(feature = "gui22"))]
 fn gui22_validate_terminal(_:u64,_:u64,_:u32,_:u64)->bool { false }
 
-pub fn dispatch(frame: *mut u64) -> bool {
+pub fn dispatch(frame: *mut u64) -> u64 {
     let vector = unsafe { frame.add(15).read_volatile() };
     let error = unsafe { frame.add(16).read_volatile() };
     let rip = unsafe { frame.add(17).read_volatile() };
@@ -790,7 +804,8 @@ pub fn dispatch(frame: *mut u64) -> bool {
                     || mode == Mode::Gui21
                     || mode == Mode::Gui22))
             && !(vector == 33 && matches!(mode, Mode::Gui21 | Mode::Gui22))
-            && !(vector == 49 && mode == Mode::Gui22))
+            && !(vector == 49 && mode == Mode::Gui22)
+            && !(vector == 130 && mode == Mode::Gui22))
     {
         crate::serial::line("R11|FAIL|UNEXPECTED-TRAP-CONTEXT");
         crate::exit_qemu(0x11)
@@ -826,19 +841,31 @@ pub fn dispatch(frame: *mut u64) -> bool {
         crate::exit_qemu(0x11)
     }
     unsafe { core::ptr::addr_of_mut!(LAST_CR3).write_volatile(cr3) };
+    if vector == 130 && mode == Mode::Gui22 {
+        let context = active_context_id();
+        unsafe {
+            core::ptr::copy_nonoverlapping(frame, core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>().add(context * 22), 22);
+            core::ptr::copy_nonoverlapping(core::ptr::addr_of!(super::gui20::GUI20_TRAP_EXTENDED_STATE).cast::<u8>(), core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>().add(context * 512), 512);
+            core::ptr::addr_of_mut!(CONTEXT_SUSPENDED).cast::<bool>().add(context).write_volatile(true);
+            let yields = core::ptr::addr_of!(CONTEXT_YIELDS).cast::<u64>().add(context).read_volatile();
+            core::ptr::addr_of_mut!(CONTEXT_YIELDS).cast::<u64>().add(context).write_volatile(yields + 1);
+        }
+        crate::serial::hex("GUI22|YIELD|COUNT|", unsafe { core::ptr::addr_of!(CONTEXT_YIELDS).cast::<u64>().add(context).read_volatile() });
+        return 2;
+    }
     if mode == Mode::Gui20 {
-        return super::gui20::dispatch(frame);
+        return super::gui20::dispatch(frame) as u64;
     }
     if mode == Mode::Gui22 && vector == 49 {
-        return gui22_dispatch(frame);
+        return gui22_dispatch(frame) as u64;
     }
     if matches!(mode, Mode::Gui21 | Mode::Gui22) && vector == 33 {
-        return gui21_dispatch(frame);
+        return gui21_dispatch(frame) as u64;
     }
     if mode == Mode::Gui21 && vector == 13 {
-        return gui21_dispatch(frame);
+        return gui21_dispatch(frame) as u64;
     }
-    false
+    0
 }
 
 fn plan_valid(plan: &Plan) -> bool {

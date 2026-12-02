@@ -68,6 +68,11 @@ pub unsafe fn enter_r11(entry: u32, stack: u32) {
     unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(0) };
 }
 
+#[cfg(feature = "gui22")]
+pub unsafe fn resume_r11(frame: *const u64, xstate: *const u8) {
+    unsafe { exceptions::resume_r2_compat32(frame, xstate) }
+}
+
 #[cfg(any(feature = "r3", feature = "r4", feature = "r11"))]
 pub fn compat_return_valid(expected_cr3: u64) -> bool {
     let cs: u16;

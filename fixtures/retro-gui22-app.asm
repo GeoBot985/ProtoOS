@@ -10,6 +10,9 @@ org 0
 %ifndef GUI22_NEGATIVE_MODE
 %define GUI22_NEGATIVE_MODE 0
 %endif
+%ifndef GUI22_YIELD_COUNT
+%define GUI22_YIELD_COUNT 0
+%endif
 
 entry:
     mov esi, 0                    ; R10 synthetic LE relocation witness (fixup at +1)
@@ -250,6 +253,23 @@ entry:
     jne failed
     xor ax, ax
     mov fs, ax
+
+%if GUI22_YIELD_COUNT > 0
+    ; Bounded experimental execution yield (INT 82h). Register and private
+    ; x87/SIMD witnesses must survive the kernel continuation and iret resume.
+    fld1
+    mov eax, 0xa11a_11a1
+    mov ebx, 0xb22b_22b2
+    mov ecx, GUI22_YIELD_COUNT
+.yield_context:
+    int 130
+    cmp eax, 0xa11a_11a1
+    jne failed
+    cmp ebx, 0xb22b_22b2
+    jne failed
+    loop .yield_context
+    fstp st0
+%endif
 
     ; DOS AH=3Dh opens the fixture; AH=3Fh writes it directly into the DPMI
     ; block through the GUI-21 user-span validator and native FAT parser.

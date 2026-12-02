@@ -201,11 +201,16 @@ unsafe extern "C" {
     #[cfg(feature = "r2")]
     fn r2_enter_compat32(entry: u32, stack: u32, selector: u16);
     #[cfg(feature = "r2")]
+    fn r2_resume_compat32(frame: *const u64, xstate: *const u8);
+    #[cfg(feature = "r2")]
     fn r2_isr13();
     #[cfg(feature = "r2")]
     fn r2_isr14();
     #[cfg(feature = "r2")]
     fn r2_isr132();
+    #[cfg(feature = "gui22")]
+    fn r2_isr130();
+    #[cfg(feature = "gui22")]
     #[cfg(feature = "r2")]
     fn r2_isr33();
     #[cfg(feature = "gui22")]
@@ -265,6 +270,8 @@ r2_exception_common:
     call r2_exception_dispatch
     cmp rax, 1
     je .Lr2_resume_compat
+    cmp rax, 2
+    je .Lr2_yield_to_kernel
     .if {gui20_xstate}
         fxrstor64 [rip + GUI20_KERNEL_EXTENDED_STATE]
     .endif
@@ -285,11 +292,51 @@ r2_exception_common:
     mov ax, word ptr [rip + R2_SAVED_ES]
     mov es, ax
     ret
+.Lr2_yield_to_kernel:
+    .if {gui20_xstate}
+        fxrstor64 [rip + GUI20_KERNEL_EXTENDED_STATE]
+    .endif
+    mov rsp, qword ptr [rip + R2_ACTIVE_KERNEL_RSP]
+    push qword ptr [rip + R2_SAVED_RFLAGS]
+    popfq
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    pop rbp
+    mov ax, word ptr [rip + R2_SAVED_DS]
+    mov ds, ax
+    mov ax, word ptr [rip + R2_SAVED_ES]
+    mov es, ax
+    ret
 .Lr2_resume_compat:
     .if {gui20_xstate}
         fxrstor64 [rip + GUI20_TRAP_EXTENDED_STATE]
     .endif
     mov rsp, r12
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 16
+    iretq
+
+.global r2_resume_compat32
+r2_resume_compat32:
+    fxrstor64 [rsi]
+    mov rsp, rdi
     pop r15
     pop r14
     pop r13
@@ -369,6 +416,9 @@ r2_isr49:
     jmp r2_exception_common
 "#
 );
+
+#[cfg(feature = "gui22")]
+global_asm!(".global r2_isr130\nr2_isr130:\n    push 0\n    push 130\n    jmp r2_exception_common");
 
 global_asm!(
     r#"
@@ -821,7 +871,7 @@ pub unsafe fn install() -> Result<(), &'static str> {
 
 #[cfg(feature = "r2")]
 #[derive(Clone, Copy)]
-pub struct R2IdtSnapshot([Gate; 5]);
+pub struct R2IdtSnapshot([Gate; 6]);
 
 /// Install only the R2 completion and guest page-fault gates, preserving all
 /// existing exception and completion vectors for restoration after the probe.
@@ -835,6 +885,7 @@ pub unsafe fn install_r2_vectors(gui21: bool, gui22: bool) -> R2IdtSnapshot {
             idt.add(132).read_unaligned(),
             idt.add(33).read_unaligned(),
             idt.add(49).read_unaligned(),
+            idt.add(130).read_unaligned(),
         ]
     };
     let mut general_protection_gate = Gate::interrupt(r2_isr13 as *const () as u64, 0);
@@ -857,6 +908,9 @@ pub unsafe fn install_r2_vectors(gui21: bool, gui22: bool) -> R2IdtSnapshot {
             let mut dpmi_gate = Gate::interrupt(r2_isr49 as *const () as u64, 0);
             dpmi_gate.attributes = 0xee;
             idt.add(49).write_unaligned(dpmi_gate);
+            let mut yield_gate = Gate::interrupt(r2_isr130 as *const () as u64, 0);
+            yield_gate.attributes = 0xee;
+            idt.add(130).write_unaligned(yield_gate);
         }
     }
     R2IdtSnapshot(saved)
@@ -871,6 +925,7 @@ pub unsafe fn restore_r2_vectors(snapshot: R2IdtSnapshot) {
         idt.add(132).write_unaligned(snapshot.0[2]);
         idt.add(33).write_unaligned(snapshot.0[3]);
         idt.add(49).write_unaligned(snapshot.0[4]);
+        idt.add(130).write_unaligned(snapshot.0[5]);
     }
 }
 
@@ -1028,6 +1083,11 @@ pub fn r11_segment_descriptor(selector: u16) -> Option<R11SegmentDescriptor> {
 #[cfg(feature = "r2")]
 pub unsafe fn enter_r2_compat32(entry: u32, stack: u32, selector: u16) {
     unsafe { r2_enter_compat32(entry, stack, selector) }
+}
+
+#[cfg(feature = "r2")]
+pub unsafe fn resume_r2_compat32(frame: *const u64, xstate: *const u8) {
+    unsafe { r2_resume_compat32(frame, xstate) }
 }
 
 #[cfg(feature = "r2")]

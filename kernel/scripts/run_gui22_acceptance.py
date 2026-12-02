@@ -114,8 +114,10 @@ def main() -> int:
         rows = {}
         for name, negative_mode in CASES:
             fixture = evidence / "fixtures" / f"{name}.fixture.le"
+            yield_count = 100 if name == "combined" else 0
             generated = run([sys.executable, str(FIXTURE_GENERATOR), "--output", str(fixture),
-                             "--nasm", nasm, "--negative-mode", str(negative_mode)], env=env)
+                             "--nasm", nasm, "--negative-mode", str(negative_mode),
+                             "--yield-count", str(yield_count)], env=env)
             (evidence / "fixtures" / f"{name}.generation.log").write_text(generated.stdout + generated.stderr, encoding="utf-8")
             if generated.returncode:
                 raise SystemExit(f"{name} fixture generation failed: {generated.stderr}")
