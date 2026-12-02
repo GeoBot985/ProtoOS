@@ -1,0 +1,28 @@
+GUI-19R QEMU command profile (host Windows)
+
+QEMU: qemu-system-x86_64.exe v11.1.0-12130-ge470268ff4
+Executable SHA-256: 47d57a6072e0bb3bd98f87926eb129eb1736dfe818c67b3b81ef7ce4edd0b3cd
+Machine/accelerator: pc / WHPX
+CPU/RAM: 1 vCPU / 512 MiB
+Display: none; QMP `screendump` captured text-mode and VGA frames.
+
+Effective options:
+  -machine pc,accel=whpx
+  -m 512M -smp 1 -no-shutdown -display none -boot order=d
+  -drive file=<external disposable qcow2 overlay>,format=qcow2,if=ide,index=0
+  -drive file=<FreeDOS 1.4 LiveCD ISO>,media=cdrom,readonly=on,if=ide,index=2
+  -nic none -monitor none -serial none
+  -qmp tcp:127.0.0.1:4460,server=on,wait=off
+  -d int,pcall -D <external QEMU trace path>
+
+The qcow2 overlay used the generated 32 MiB FAT16 raw image as its backing
+file. The raw image and overlay were outside Git. The FreeDOS ISO was read-only.
+No network, host folder share, host device passthrough, or physical disk access
+was configured. QEMU `-sandbox` is unavailable in this Windows build and was
+not enabled.
+
+Guest prep occurred before the game watchdog: boot FreeDOS LiveCD, switch to
+C:, confirm VOL/DIR, execute HOOKTEST.BAT and INTSTAT.COM, then ARMALL.COM.
+The game experiment invoked the original PSYCHO.BAT from C:. A host-side Python
+watchdog began immediately after command delivery; at 120.0295 seconds it
+captured screen/register state and issued QMP `quit`.

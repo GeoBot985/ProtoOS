@@ -1,7 +1,7 @@
 {
   "schema": "protoos-gui19-reference-environment-v1",
   "spec_first_commit": "eda6482cd17fc8414dafa0318301649b283953f3",
-  "tested_source_sha": "8885f9fce409c3a9bf561df2aad36c3a624ff378",
+  "tested_source_sha": "e01dd22129d714e0ac12e660434f61984660065e",
   "host": "Windows",
   "guest": "FreeDOS 1.4 LiveCD",
   "media": {
@@ -40,5 +40,25 @@
     "stop": "QMP quit after visible D:\\> prompt and trace capture; watchdog did not fire",
     "visible_prompt": "D:\\>",
     "commercial_binary_executed": false
+  },
+  "gui19r_run": {
+    "source_sha": "e01dd22129d714e0ac12e660434f61984660065e",
+    "accelerator": "WHPX",
+    "machine": "pc",
+    "vcpus": 1,
+    "ram_mib": 512,
+    "network": "disabled (-nic none)",
+    "host_shared_folders": false,
+    "host_device_passthrough": false,
+    "freedos_media_readonly": true,
+    "game_disk": "32 MiB raw image with active 31 MiB type-0x06 FAT16 partition; outside Git; disposable qcow2 overlay attached",
+    "qemu_debug_flags": "int,pcall",
+    "qemu_trace_bytes_with_positive_control": 0,
+    "guest_control": "self-authored INT 21h COM fixture; AH30/AH09/AH4C verified by narrow DOS hook",
+    "game_launch": "original PSYCHO.BAT after separate environment preparation",
+    "host_watchdog_seconds": 120,
+    "watchdog_elapsed_seconds": 120.02952199999709,
+    "watchdog_action": "QMP quit; disposable overlay discarded",
+    "qemu_sandbox": "unsupported by this Windows build; not enabled"
   }
 }

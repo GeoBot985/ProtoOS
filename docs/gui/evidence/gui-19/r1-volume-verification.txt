@@ -1,0 +1,29 @@
+Reference image filesystem verification (GUI-19R)
+
+Source archive
+  File: Psycho-Pinball_DOS_EN-FR-ES-DE-IT.zip
+  Size: 6,376,670 bytes
+  SHA-256: fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c
+  Provenance: UNVERIFIED; archive remained hash-identical after preparation.
+
+Generated data image (not committed)
+  File: psycho-data-mbr-fat16.raw
+  Size: 33,554,432 bytes (32 MiB)
+  SHA-256: 4e739c44f174534ba8e6ae159d94c5a989edc9a4c3e9178a03825ec9537be016
+  MBR partition: active type 0x06 FAT16; start LBA 2048; 63,488 sectors; 31 MiB.
+  BPB: 512-byte sectors; 4 sectors/cluster; 63 sectors/track; 255 heads; hidden sectors 2048.
+  Volume label: PSYCHODATA; serial 1919-A001.
+  Filesystem reopened on host; all 120 inventoried archive entries matched path, byte count and SHA-256.
+  DOS 8.3 names: all archive path components passed validation.
+  Free space reported from FAT entries: 9,918 clusters / 20,312,064 bytes.
+  Utility source files were assembled with NASM 3.02 and round-trip verified.
+  FreeDOS later reported C: label PSYCHODATA and listed staged entries, independently confirming guest readability.
+
+Selected specimen hashes
+  _P_.EXE: a7d15ebd9d2c5e970b7386a08feebdc80d76900286a4a880b80050543dbeded6
+  DOS4GW.EXE: dd9f4f342533f99570475b62e53231a468de2e3d83e4fc31e80c27d3a7d6b49c
+  PSYCHO.BAT: ad70ad944d24dc5e4a813c4ba787c87efac2b1dec75001b5e2b4b0d90628b372
+
+Containment
+  Image and game content remained outside Git. The original ZIP was not modified.
+  No physical host disk was mounted or formatted. QEMU wrote only to a disposable qcow2 overlay.
