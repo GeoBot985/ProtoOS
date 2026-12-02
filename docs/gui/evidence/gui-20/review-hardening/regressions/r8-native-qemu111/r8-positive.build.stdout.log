@@ -1,0 +1,16 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-20-legacy-instruction-mediation\kernel\Cargo.toml --locked --release -p m01-image --features kernel/r8-positive
+{
+  "artifact": "C:\\Users\\Geo\\.cache\\protoos-r8\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "2f4174ca0c4c8545ae8d98db88317eb6d28962fdd19273dbe89bc423f5e061f8",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-r8\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "2234816e93d2341be4c6b57d2e14748e7d42a6b05c02b2effc958aefdb5daacf",
+  "mode": "r8-positive",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-r8-build-v1",
+  "source_sha": "245ab5838f31f17443fc4db39533f85415d5ac6f",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-12-02T08:25:53.489819+00:00"
+}

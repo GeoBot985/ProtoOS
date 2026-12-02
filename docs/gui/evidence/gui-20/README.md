@@ -1,24 +1,34 @@
 # GUI-20 QEMU Evidence
 
-**Tested source:** `40d8ef084181fb72a99a8931b7d5e3b1db7df160`  
-**Evidence commit:** to be recorded in the implementation report after this
-directory is committed.  
-**Environment:** Native Windows, QEMU 11.1.0, TCG single-thread, one vCPU,
-256 MiB, `-nic none`, `-snapshot`, no host shares or passthrough.
+**Original tested source:** `40d8ef084181fb72a99a8931b7d5e3b1db7df160`  
+**GUI-20R tested source:** `245ab5838f31f17443fc4db39533f85415d5ac6f`  
+**Evidence commit:** pending documentation/evidence commit; source is unchanged.  
+**Environment:** Native Windows, QEMU 11.1.0, TCG single-thread, one vCPU, 256 MiB configured guest RAM, `-nic none`, `-snapshot`, no host shares or passthrough.
 
-`summary.json` records the seven GUI-20 scenario outcomes, fixture hashes,
-kernel hashes, QEMU commands, exit codes, elapsed run times, and serial-log
-hashes. `verification-results.txt` records verifier conclusions. Each
-scenario has a self-authored `.fixture.le` and the corresponding generation,
-QEMU stdout/stderr, and raw `.serial.log` transcript. `build.stdout.log` and
-`build.stderr.log` preserve build output.
+The original `summary.json`, verifier output and per-case serial logs preserve
+the initial GUI-20 7-scenario run. `review-hardening/` contains the GUI-20R
+rerun, strengthened-validator results, x87/XMM/MXCSR positive-control
+evidence, and focused R8 and R2 regressions. These later results are pinned to
+GUI-20R tested source `245ab5838f31f17443fc4db39533f85415d5ac6f`.
 
-`regressions/` contains a source-pinned R11 positive transcript and GUI-18
-positive and selector-privilege transcripts. The R8 runner was attempted but
-stopped before guest execution because it requires QEMU 8.2.2 and the host has
-QEMU 11.1.0; no R8 result is claimed.
+The R8 default QEMU 8.2.2 version-pinned mode remains unchanged. The GUI-20R
+R8 positive and code-write-fault scenarios used the explicitly selected
+experimental native-Windows/QEMU 11.1 path. R2 positive and fault-read were
+each run for 3 cold boots. M-03 was not rerun because its handler and shared
+mechanisms were not changed or reused.
 
-`SHA256SUMS.txt` lists SHA-256 hashes for every other regular file in this
-directory, including this README. The manifest itself is excluded because it
-cannot contain its own stable hash. Verify each listed value against the
-committed Git blob, not just a local worktree file.
+The mediator state is 36 bytes; two FXSAVE buffers total 1,024 bytes. The
+synthetic application's before/after FXSAVE snapshots occupy another 1,024
+bytes. These are separate measurements. QEMU's 256 MiB guest RAM is a
+configuration value; total execution-environment memory was not measured.
+The fixture checks x87, XMM0 and MXCSR sentinels by comparing complete aligned
+512-byte legacy FXSAVE images. No AVX/YMM/ZMM or other XSAVE-managed state is
+enabled.
+
+Actual IF remains disabled in the application frame; CLI/STI change only
+virtual IF. Resume EIP values are later application execution witnesses at a
+subsequent trap or completion, not direct observations at immediate `iretq`.
+
+`SHA256SUMS.txt` lists every other regular file under this evidence directory,
+including this README. The manifest excludes itself. Verify listed values
+against committed Git blobs, not just the local worktree.
