@@ -191,7 +191,7 @@ positive:
     jnz failed
     cmp dword [DATA_BASE + 520], 0xdec0ad42
     jne failed
-    mov dword [DATA_BASE + 88], 0x454d5054 ; empty-file no-copy witness
+    mov dword [DATA_BASE + 48], 0x454d5054 ; empty-file no-copy witness
     movzx ebx, word [DATA_BASE + 208]
     mov eax, SVC3E
     int 0x21
@@ -213,10 +213,10 @@ positive:
     jne failed
     cmp ebp, 0x13572468
     jne failed
-    cmp dword [DATA_BASE + 80], 0
+    cmp dword [DATA_BASE + 40], 0
     jne failed
-    mov dword [DATA_BASE + 80], 0x58323150 ; kernel-validated xstate witness
-    mov dword [DATA_BASE + 84], 0x47505231 ; kernel-validated GPR witness
+    mov dword [DATA_BASE + 40], 0x58323150 ; kernel-validated xstate witness
+    mov dword [DATA_BASE + 44], 0x47505231 ; kernel-validated GPR witness
     mov eax, SVC4C | 42
     int 0x21
     jmp failed

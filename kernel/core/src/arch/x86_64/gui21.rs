@@ -677,9 +677,9 @@ pub fn validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
         }
         let data = (IMAGE_BASE + OBJECT_SLOT_BYTES) as *const u8;
         let xstate = unsafe { data.add(1024) };
-        let witness = unsafe { core::ptr::read_volatile(data.add(80).cast::<u32>()) };
-        let gpr_witness = unsafe { core::ptr::read_volatile(data.add(84).cast::<u32>()) };
-        let empty_witness = unsafe { core::ptr::read_volatile(data.add(88).cast::<u32>()) };
+        let witness = unsafe { core::ptr::read_volatile(data.add(40).cast::<u32>()) };
+        let gpr_witness = unsafe { core::ptr::read_volatile(data.add(44).cast::<u32>()) };
+        let empty_witness = unsafe { core::ptr::read_volatile(data.add(48).cast::<u32>()) };
         let x87_tag = unsafe { core::ptr::read_volatile(xstate.add(4)) };
         let mxcsr = unsafe { core::ptr::read_volatile(xstate.add(24).cast::<u32>()) };
         let xmm0 = [

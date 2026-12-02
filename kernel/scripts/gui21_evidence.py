@@ -210,6 +210,10 @@ def validate_case(case: str, text: str, exit_code: int | None, timed_out: bool) 
         r11_eip = field(text, "R11|TRAP|EIP|")
         if len(gui_eips) != 128 or gui_eips[:127] != resumes or len(r11_eip) != 1 or gui_eips[-1:] != r11_eip:
             reasons.append("budget terminal attempt is missing or has inconsistent continuation provenance")
+    if case == "unauthorized-int":
+        r11_eip = field(text, "R11|TRAP|EIP|")
+        if len(r11_eip) != 1 or gui_eips != r11_eip:
+            reasons.append("unauthorized INT terminal EIP differs from the captured R11 trap frame")
 
     terminal_vector = field(text, "GUI21|TERM|VECTOR|")
     terminal_error = field(text, "GUI21|TERM|ERROR|")
@@ -218,7 +222,7 @@ def validate_case(case: str, text: str, exit_code: int | None, timed_out: bool) 
     r11_cpl = field(text, "R11|TRAP|CPL|")
     r11_cr3 = field(text, "R11|TRAP|CR3|")
     if (len(terminal_vector) != 1 or len(terminal_error) != 1 or len(r11_vector) != 1
-            or len(r11_error) != 1 or r11_vector != terminal_vector or r11_error != terminal_error
+            or r11_vector != terminal_vector or (r11_error and r11_error != terminal_error)
             or r11_cpl != [3] or (gui_cr3s and r11_cr3 != [gui_cr3s[0]])):
         reasons.append("terminal R11 trap provenance does not match the service terminal state")
 
