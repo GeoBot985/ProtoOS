@@ -1,19 +1,19 @@
-# GUI-19 DOS/4GW Handoff Analysis
+# GUI-19 DOS/4GW Handoff Analysis — GUI-19R
 
-**Result:** `BLOCKED_BEFORE_GAME_LAUNCH`
-**Tested source SHA:** `8885f9fce409c3a9bf561df2aad36c3a624ff378`
-**Spec-first commit:** `eda6482cd17fc8414dafa0318301649b283953f3`
+**Tested ProtoOS source SHA:** `e01dd22129d714e0ac12e660434f61984660065e`
+**Result:** DOS/4GW startup reached a protected-mode state, but the LE application entry was not identified before the host watchdog.
 
-GUI-19 did not observe the commercial executable. The only new execution was a DOS-only FreeDOS prompt and QEMU TCG feasibility probe. Therefore this report makes no runtime claim about the DOS stub, DOS/4GW, `_P_.EXE`, or a transfer to the LE entry.
-
-| Handoff question | GUI-19 result | Basis |
+| Handoff question | Finding | Evidence and limit |
 |---|---|---|
-| Did the MZ stub execute? | UNOBSERVED | No game binary was launched in the GUI-19 reference guest. |
-| Was external `DOS4GW.EXE` opened or executed? | UNOBSERVED in GUI-19 | No game launch or file-open trace. GUI-14's controlled rename result remains evidence that the package requires the external companion, but not proof of the handoff sequence. |
-| Did the extender initialize a DPMI host? | UNOBSERVED | The DOS-only trace contains no software INT records and no game execution. |
-| Was the LE image loaded and entered? | UNOBSERVED | No game execution or direct entry breakpoint/trace. |
-| Which component owns the protected-mode transition? | UNRESOLVED | No direct observation supports attribution. |
+| Did the original launcher run? | `PSYCHO.BAT` was launched from the verified C: volume. | `psycho-startup-observation.txt`; no installer ran. |
+| Was DOS/4GW runtime activity observed? | The screen displayed `DOS/4GW Protected Mode Run-time Version 1.97`. | Direct screen observation. This does not identify the exact external-file EXEC sequence. |
+| Was `DOS4GW.EXE` opened or EXECed through DOS? | UNOBSERVED. | QEMU `int,pcall` was empty; the real-mode hook recorded no selected post-handoff INT 21h call. Lack of hook visibility is not proof the call did not occur. |
+| Did the CPU enter protected mode? | Yes, a CPU snapshot after the banner has CR0.PE=1. | Direct QEMU HMP register output at the watchdog. The snapshot is not attributed to a specific module. |
+| Was the LE entry reached? | UNOBSERVED. | No symbol, breakpoint, or trace established the LE entry point. Do not infer it from the DOS/4GW banner or protected-mode state. |
+| Was the title menu reached? | No. | The final screen was black at host-watchdog expiration; no readable game error appeared. |
 
-The DOS-only QEMU log is not a DOS/4GW trace. Its 1,892 captured hardware `INT=0x08` records and zero software-interrupt records describe the FreeDOS boot probe only. The format, static LE metadata, and GUI-18 self-authored CPL3 specimen do not fill this runtime evidence gap.
+The fixed entry snapshot at timeout was EIP `0x086BD0F9`, CS `0x0160`, DS/ES/SS `0x0168`, CPL0. The same EIP appeared in earlier snapshots; ESI/EDI changed. CR0 was `0x00000011`, CR3/CR4 were zero. This establishes an observed protected-mode loop/state in the reference guest, not the LE entry or application code ownership.
 
-**Recommended next step:** prepare a verified, disposable FreeDOS data disk before starting the watchdog-bound game run. Then run one TCG instrumented startup; if QEMU still exposes no software INT activity, add only a bounded guest-local hook for selected DOS calls. Keep the game and all writes within the offline guest and its disposable overlay.
+The seven selector fixups remain unresolved. GUI-17 modeled selector values and GUI-18's self-authored CPL3 specimen do not establish Psycho Pinball's runtime descriptors.
+
+**Recommended next investigation:** a single isolated debugger-controlled observation of the DOS/4GW-to-LE transition, with a breakpoint at the statically identified LE entry and descriptor snapshots. Do not start that milestone here; do not implement DPMI or DOS compatibility based on this partial trace.
