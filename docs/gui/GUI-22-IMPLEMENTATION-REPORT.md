@@ -1,65 +1,63 @@
 # GUI-22 Implementation Report — Protected DPMI Memory and Descriptors
 
-**Status: PARTIAL — isolated memory, LDT and INT 31h slice implemented; GUI integration and two compatibility boundaries remain open.**
+**Status: PARTIAL.** The bounded CPL3 INT 31h, real memory mappings, hardware LDT, lifecycle cleanup, DOS/DPMI combined specimen and CPU segment-limit proof pass. Concurrent-context isolation and desktop/window lifecycle integration remain unimplemented acceptance gates; this branch does not claim full GUI-22 acceptance.
 
-## Result
+## Source and evidence
 
-GUI-22 adds a bounded protected-mode INT 31h handler for DPMI discovery, descriptor, and linear-memory services. Memory blocks use ProtoOS frame leases and real user page-table mappings. Descriptors live in a hardware-loaded LDT and become present only after their base and limit are configured and validated against the task's live allocation. Calls are accepted only from the active R11 task's CPL3 frame and CR3.
+Branch: `codex/gui-22-dpmi-memory-descriptors`, based on GUI-21R `33943a24fb5149c94a7e13838b7a95f9555cf99a`. Final tested kernel/source SHA for the GUI-22R acceptance run: `c7ef82dc2131ba99cad40b67592ced001e135524`. Exact-source Windows/QEMU artifacts are under [`docs/gui/evidence/gui-22/acceptance/gui22r/`](evidence/gui-22/acceptance/gui22r/); earlier feasibility and partial-run artifacts remain preserved beside them. The runner regenerates the FAT16 fixture with the established GUI-21 generator. `summary.json` binds the image, fixture, QEMU commands, serial logs and hashes to the tested SHA.
 
-The source implementation is the isolated branch `codex/gui-22-dpmi-memory-descriptors`, based on GUI-21R commit `33943a24fb5149c94a7e13838b7a95f9555cf99a`. Tested kernel source SHA: `c49d3e16f76de6e65a258d3fa502890860f8c79a`. The final branch SHA is the draft PR head reported in the completion record. This work did not modify `main`.
+The GUI-22R runner and validator reported `SPECIMENS_PASS_MILESTONE_PARTIAL`: main M-01 baseline, combined DOS/DPMI, segment-limit, released-page and stale-selector cases all passed with expected QEMU exit 33. The segment-limit case ran under both TCG and WHPX using the same image and fixture. TCG did not deliver the expected #GP; the preserved WHPX run did. It records CPL3 #GP vector 13/error 0 while the adjacent second page remains mapped and flat-address accessible, after the in-limit access and flat witness succeeded. The configured descriptor base is `0x40030000`, limit is `0xfff`, and target page is `0x40031000` with a present user writable PTE. This is evidence of CPU-enforced segment bounds under the tested WHPX configuration; it is not a physical CPU result.
 
-## Implemented register contract
+## Implementation
 
-| AX | Behavior |
-|---|---|
-| `0000h` | Allocate 1–15 contiguous LDT entries; return selector in AX. New entries are not-present and expose no range. |
-| `0001h` | Free an application-owned LDT selector; clear matching DS/ES/FS/GS registers before invalidating the entry. |
-| `0003h` | Return selector increment 8 in AX. |
-| `0006h` | Return segment base in CX:DX for a live owned selector. |
-| `0007h` | Set base from CX:DX; reject bases outside the task's live allocations. |
-| `0008h` | Set limit from CX:DX; reject limits above 1 MiB, 32-bit overflow and spans outside the allocation. |
-| `0400h` | Return the bounded compatibility profile, version 1.0, without advertising unimplemented capabilities. |
-| `0501h` | Allocate nonzero linear memory; input size BX:CX, return base BX:CX and generation-tagged handle SI:DI. |
-| `0502h` | Release the task-owned generation-tagged handle in SI:DI. Invalid and stale handles are rejected. |
+- INT 31h dispatch is gated by the active R11 application's CPL3 frame, CR3 and task identity. DPMI memory is backed by native frame leases mapped user/writable/NX and zeroed before application use. Application handles do not choose ownership.
+- A monotonically increasing generation is retained across sequential starts; handles fail closed rather than wrapping. Slots are reused only with a new generation. Selector lookup accepts RPL aliases for an LDT selector and rejects GDT selectors. Identical selector values in separate private LDTs are intentionally allowed.
+- Hardware LDT descriptors are installed only after their ranges validate against live owned allocations. DS/ES/FS/GS cache clearing/reload accounts for selector aliases. A descriptor still referenced by saved SS is rejected for mutation/free, avoiding unsafe interrupt return. Task teardown replaces the LDT and cleans all owned resources.
+- Multi-page free prevalidates every mapping, PTE and lease before unmapping. An impossible post-validation failure is fatal rather than returning a partially freed allocation. Allocation rollback verifies cleanup invariants. Invalid/stale DPMI memory handles return 8023h; descriptor range errors use the audited bounded profile.
+- GUI-22 terminal handling is independent of fixture-specific exit codes and always invokes DOS/DPMI cleanup. GUI-21 abnormal close reclaims open DOS handles rather than requiring none to exist. The acceptance validator owns specimen-specific expected exit/fault checks.
+- The fixture's segment-bound case owns two adjacent dynamic pages, configures a descriptor to page one, performs in-range segment-relative access and a flat access to page two, then attempts beyond-limit segment-relative access. Released-page and stale-selector cases remain separate.
 
-Unsupported calls return carry set and `AX=8001h`. Invalid selector/value and insufficient-memory errors return `8022h`, `8021h`, and `8012h` respectively; descriptor exhaustion returns `8011h`. Per task the implementation bounds blocks to four, each to 16 pages, and total dynamic memory to 32 pages. Dynamic memory is zeroed by the native frame allocator before CPL3 mapping; mappings are user, writable and NX. The DPMI arena and LDT state are experiment-local and do not establish a permanent ProtoOS ABI.
+## DPMI ABI audit and service-count discrepancy
 
-## Evidence and results
+The authoritative DPMI 1.0 specification was checked for functions 0000h, 0001h, 0003h, 0006h, 0007h, 0008h, 0400h, 0501h and 0502h (see [DPMI 1.0 specification](https://www.phatcode.net/res/262/files/dpmi10.pdf#page=108)). GUI-22's approved specification table enumerates **nine function codes**. GUI-22R R08 says to correct the count to **eight**, which conflicts with that table and the implemented service list. This report preserves the source-defined nine-code list and flags the count conflict rather than silently omitting a service or changing the approved scope.
 
-The exact-source Windows/QEMU acceptance package is [`docs/gui/evidence/gui-22/acceptance/`](evidence/gui-22/acceptance/). It includes the boot image and disk hashes, source-attributed build output, fixture-generator output, protected-mode fixtures, full serial logs, QEMU output, and validator results. The original feasibility artifacts remain in [`docs/gui/evidence/gui-22/dynamic-memory-baseline/`](evidence/gui-22/dynamic-memory-baseline/).
+Function 0400h now identifies the implemented compatibility profile as DPMI 0.9, 32-bit client (AH:AL = 00:5Ah, BX bit 0 set), processor type 3. PIC base fields are zero because this runtime has no virtual PIC service; the profile does not claim full DPMI 0.9 conformance. Functions 0501h/0502h use BX:CX size and SI:DI handle as specified, with base returned in BX:CX; invalid/stale handles return 8023h. Descriptor base/limit functions use the documented CX:DX values and bounded private-LDT restrictions. Unsupported services set carry and return 8001h. Descriptor allocation defaults to not-present, and access rights are deliberately fixed rather than arbitrary. The implemented contract is listed in the GUI-22 specification and matrix; no general DPMI compatibility is claimed.
 
-- Combined DOS/DPMI fixture: QEMU exit 33. The application executes INT 31h at CPL3, writes and reads the mapped pages, performs real FS segment-relative reads/writes against the same memory, reads `TEST.TXT` through GUI-21 INT 21h into that block, verifies both access paths, and exits with status 46. A spare allocation and selector are deliberately left outstanding; kernel cleanup restores free/owned/mapped counters to their initial baseline.
-- Released-page negative: QEMU exit 33 after CPL3 reads a DPMI address after release; the recorded page fault has user/read error 4, CR2 inside the dynamic arena, and an absent leaf mapping. GUI-21 and GUI-22 resources return to baseline.
-- Stale-selector negative: after loading an owned LDT selector into DS, the guest frees it and then executes a DS-relative load. The kernel clears DS before invalidating the entry; QEMU records a CPL3 page fault at linear address zero (error 5), and task resources return to baseline.
-- The unchanged main M-01 baseline build and cold QEMU boot pass at the tested source SHA, exit 33, with `M02|BOOT|PASS` and `M01|BOOT|PASS`; see `main-baseline-build.log` and `main-baseline.serial.log`.
-- Segment-range negative: QEMU exit 33 after an access at offset 4096 with a configured 4095 limit. The observed outcome is a user page fault on the deliberately unmapped adjacent page, followed by complete cleanup. The trace does **not** establish that the CPU enforced the segment limit; it proves paging contained this access. QEMU's interrupt trace shows the loaded data descriptor's base and 4095-byte limit. A definitive segment-limit #GP remains an acceptance gap.
-- Descriptor negative coverage: descriptor exhaustion, reserved/unallocated selector operations, kernel-memory base, excessive limit and unsupported functions are rejected. Memory negatives cover zero size, 17-page and maximum-32-bit requests, budget exhaustion, invalid handles and stale handles.
-- Normal termination and two fatal protection exits return memory counters to their task-start baseline. The normal case leaves one block and one selector outstanding for kernel cleanup.
-- QEMU command/tool versions and fixture/boot image SHA-256 values are machine-checked by `kernel/scripts/verify_gui22_qemu.py`; its output is in `validator-output.json`.
-- GUI-21 protected DOS/file regressions: 7/7 pass. GUI-20 protected execution regressions: 7/7 pass. The full R11 matrix passes 10/10. These suites ran against source `0e2560a1fdd38ce3a3d0cefda1310f8a5a8ae6ff`; the later commits change only GUI-22 code/specimens and do not compile in their GUI-20, GUI-21 or R11 modes. Their logs and source identities are recorded under `gui20-regression/`, `gui21-regression/`, and `r11-regression/`.
-- Host suites on the final tree: 78 `tools` tests pass; 33 `tools/retro` tests pass with one skipped; 34 `kernel/tests` tests pass. `kernel/scripts` discovery ran 113 tests but one S-01 evidence test could not import because the external cache manifest `C:\Users\Geo\.cache\protoos-s01\fixtures\manifest.json` is absent; see `test-kernel-scripts.log`.
-- No RAM, power, latency or throughput claim is made beyond the configured 32-page task bound and frame-count evidence.
+## Corrective findings R01–R10
 
-## Acceptance gates
+| Finding | Result | Evidence / remaining boundary |
+|---|---|---|
+| R01 runtime/specimen separation | PASS | Terminal cleanup no longer depends on fixture-specific status or fault expectations; validator checks specimens externally. |
+| R02 resource identity | PARTIAL | Global monotonic handle generation closes reuse across sequential starts; handle/slot reuse negatives pass. No runner creates successive live application contexts, so cross-context foreign-handle/selector execution is not demonstrated. |
+| R03 segment lifecycle | PASS WITH RESTRICTION | Alias-aware cache handling and saved SS protection are implemented. Free/mutation of a selector referenced by SS is rejected. |
+| R04 abnormal cleanup | PARTIAL | Generic abnormal cleanup now closes DOS handles and releases DPMI allocations/descriptors, and fatal-fault specimens return counters to baseline. The exact requested specimen with a file open and a live loaded descriptor at fault time is not separately demonstrated. |
+| R05 segment limits | PASS UNDER WHPX | Two mapped pages, flat access to page two, in-range access and CPL3 #GP beyond limit are recorded; TCG limitation is retained diagnostically. |
+| R06 transactionality | PASS FOR CHECKED PATHS | Mapping/lease prevalidation before release and checked rollback are implemented. Controlled allocator/mapping failure injection is not present. |
+| R07 desktop integration | NOT IMPLEMENTED | The existing protected R11 launch path is a direct boot/fw_cfg runner, not a desktop DOS-window task. No claim of responsiveness, window close/fault recovery or relaunch is made. |
+| R08 ABI audit | PARTIAL | Register/error/version behavior was audited and corrected. R08's “eight functions” conflicts with nine function codes in the approved GUI-22 service table; disclosed above. |
+| R09 regression/evidence | PARTIAL | Fixture prerequisites restored from tracked S-01 regression artifacts; 121 script tests pass. Required native desktop/QMP and application lifecycle suites remain unrun in this final-source pass. Local docs integrity passes. |
+| R10 delivery | IN PROGRESS | GUI-21R dependency is an ancestor of `origin/main`; PR #42 is to be retargeted to `main`, kept draft, committed and pushed. |
+
+## GUI-22 acceptance gates
 
 | Gate | Result | Evidence / limitation |
 |---|---|---|
-| G01 — required INT 31h subset | PASS | All nine listed services; unsupported calls fail predictably. |
-| G02 — real CPL3 memory access | PASS | Real user mappings; guest patterns, zeroing, DOS reads and resource counters. |
-| G03 — hardware descriptor execution | PASS | `LLDT`, LDT selectors and actual CPL3 segment-relative access. |
-| G04 — ownership enforcement | PASS WITH SCOPE LIMIT | CR3-bound dispatch, native task-owned leases and allocation-bounded descriptors. A second concurrent task was not available in this R11 runner for foreign-handle/selector attempts. |
-| G05 — negative/boundary cases | PARTIAL | Most boundaries pass. Segment-range access was stopped by paging; hardware segment-limit enforcement was not demonstrated. Foreign-task handles/selectors were not guest-tested. |
-| G06 — normal and abnormal cleanup | PASS FOR TESTED PATHS | Normal exit with outstanding resources and two fatal faults restore counters. Other task-lifecycle termination paths remain outside this runner. |
-| G07 — combined INT 21h/31h | PASS | File read into DPMI memory and both linear/segment verification. |
-| G08 — DOS window/desktop | NOT TESTED | The accepted R11 runner boots straight into one DOS specimen and has no DOS-window launch/desktop interaction path. It cannot establish responsiveness, output routing, close/terminate behavior or relaunch. |
-| G09 — existing regressions | PARTIAL | GUI-20 7/7, GUI-21 7/7 and R11 10/10 are recorded. The broad script discovery has one missing external S-01 fixture-cache prerequisite. GUI desktop/QMP interaction and native application suites were not run as part of this direct-boot acceptance. |
-| G10 — exact-source QEMU evidence | PASS | Source SHA, image/fixture/log hashes and validator output are recorded. |
-| G11 — documentation/integrity | PARTIAL | This report and service matrix describe the bounded experiment; repository-wide documentation integrity was not run because the only configured checker is a GitHub Actions workflow and GUI-22 explicitly forbids running Actions. |
+| G01 INT 31h subset | PASS WITH COUNT CONFLICT | Nine function codes are enumerated by the approved table; unsupported calls fail predictably. R08 says eight. |
+| G02 real CPL3 memory | PASS | Real user mappings, guest memory patterns, zeroing, DOS file reads and frame/PTE evidence. |
+| G03 hardware descriptors | PASS | Hardware LLDT and CPL3 segment-relative access. |
+| G04 ownership isolation | PARTIAL | CR3-bound dispatch and task-owned leases; distinct live task contexts and foreign-resource attempts were unavailable in current bounded runner. |
+| G05 negative/boundary cases | PASS WITH TEST LIMITS | Segment #GP, released page, stale selector and listed API boundary negatives pass. No allocator failure injection or foreign-context negative. |
+| G06 cleanup | PASS FOR EXERCISED PATHS | Normal exit and contained faults return DOS/DPMI counters to baseline. Exact R04 combined open-file/live-descriptor fault scenario remains untested. |
+| G07 DOS + DPMI | PASS | Combined fixture reads `TEST.TXT` through INT 21h into DPMI memory and verifies linear and segment paths. |
+| G08 desktop lifecycle | NOT TESTED | No protected DOS-window launch integration exists in this source. |
+| G09 regressions | PARTIAL | GUI-20 7/7, GUI-21 7/7, R11 10/10 historical focused runs; kernel/scripts 121/121 and existing host results recorded. Final-source desktop/QMP and native application matrices were not run. |
+| G10 source-attributed QEMU | PASS | Current source SHA and image/fixture/log hashes are validated in `gui22r/summary.json`. |
+| G11 documentation integrity | PASS | The exact configured workflow's file-presence and merge-marker checks passed locally; no Actions were run. |
 
-## Decisions, scope and remaining work
+## Regression and project boundaries
 
-The work follows AD-005 and AD-009's evidence-driven prototype strategy, AD-008's core/auxiliary boundary, and the approved GUI-22 specification. It keeps the existing CPL3 execution and native memory manager authoritative. No charter, ADR, permanent system contract, desktop feature, or mainline code was changed. OQ-3, OQ-4, OQ-6, OQ-23 and OQ-30 remain open. The version query and bounds are compatibility-profile restrictions, not a claim of complete DPMI 0.9/1.0 support.
+At this final tree, `python -m unittest discover -s kernel/scripts -p 'test_*.py' -v` passed 121 tests when `S01_FIXTURE_DIR` was pointed at the existing tracked manifest and fixtures in `docs/retro/evidence/r2-def077725242f37141cbbfadfc116fcc93f80c7e/regressions/s01/`. The same discovery without that environment setting reproduces the missing external-cache import error; the fixture itself is present in the repository. The `tools`, `tools/retro` and `kernel/tests` host suites were rerun after the GUI-22R changes: 78 pass, 33 pass/1 skip and 34 pass. Earlier GUI-20 7/7, GUI-21 7/7 and R11 10/10 Windows/QEMU regression logs are preserved in the acceptance package at their recorded source SHA. The final GUI-22R run additionally builds/runs GUI-22 and a cold main M-01 baseline.
 
-Two requirements remain unsatisfied for full GUI-22 acceptance: prove segment-limit denial in the actual CPU execution mode (the separate test currently reaches a page fault from the unmapped adjacent page), and connect the specimen to the live DOS-window/desktop launch lifecycle. The R11 direct-boot harness does not supply that integration path. No GUI widgets, scheduler redesign, new IPC model or broad compatibility layer was introduced to bridge it. The draft PR is for independent review of the completed bounded slice and its explicit gaps; it must not be treated as full GUI-22 acceptance.
+Documentation integrity was executed locally using the workflow's own rules: all six required files were non-empty, and no conflict markers were found in `AGENTS.md` or top-level `docs/*.md`. No GitHub Actions were invoked. The local M-01 cold boot passed; no bare-metal/physical, RAM efficiency, power, latency or throughput claim is made.
 
-No GitHub Actions were invoked. No production GUI-22 kernel/boot architecture decision was added. **RAM/power/performance evidence:** frame counters only; no power, latency or throughput conclusion is made. The main M-01 QEMU boot path remains operational at the tested source SHA; bare-metal and physical-device behavior were not tested.
+This work follows AD-005/AD-009's prototype workflow and AD-008's core/auxiliary boundary. It does not change the charter, decision register or permanent contracts. OQ-3, OQ-4, OQ-6, OQ-23 and OQ-30 remain open. The desktop integration gate needs a bounded application launch/lifecycle path beyond the current direct R11 context; this report does not silently expand into a general scheduler or process manager. The PR remains draft for independent review and is not merged.

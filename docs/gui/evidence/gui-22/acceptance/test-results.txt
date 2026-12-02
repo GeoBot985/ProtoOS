@@ -1,17 +1,11 @@
-GUI-22 final kernel source: c49d3e16f76de6e65a258d3fa502890860f8c79a
-GUI-22 build: PASS, --mode gui22, exit 0; details in build.log.
-GUI-22 guest acceptance: PASS, four QEMU cold boots (combined, segment-range, released-page, stale-selector), each expected debug-exit code 33; independent validator PASS in validator-output.json.
-Main M-01 baseline build and cold QEMU boot: PASS at the same tested source SHA, exit 33; M02|BOOT|PASS and M01|BOOT|PASS. See main-baseline-build.log and main-baseline.serial.log.
+GUI-22R tested kernel/source SHA: c7ef82dc2131ba99cad40b67592ced001e135524
+Final corrected GUI-22R run: python kernel/scripts/run_gui22_acceptance.py --source-sha c7ef82dc2131ba99cad40b67592ced001e135524
+Result: SPECIMENS_PASS_MILESTONE_PARTIAL. Main baseline, combined DOS/DPMI, segment-limit (WHPX), released-page and stale-selector all PASS; guest exit 33. See gui22r/summary.json and exact QEMU/serial logs.
+The segment-limit run's TCG diagnostic is preserved separately; it did not deliver #GP. The identical fixture under WHPX delivered CPL3 vector 13/error 0 with the second page still mapped and flat-accessible.
 
-Component regression suites (source 0e2560a1fdd38ce3a3d0cefda1310f8a5a8ae6ff; later commits alter GUI-22-only code/specimens not compiled in these modes):
-GUI-21 QEMU: PASS 7/7; gui21-regression-runner.log and gui21-regression/summary.json.
-GUI-20 QEMU: PASS 7/7; gui20-regression-runner.log and gui20-regression/summary.json.
-R11 QEMU: PASS 10/10; r11-regression-runner.log and r11-regression/summary.json.
-
-Host test commands on the final source tree:
-python -m unittest discover -s tools -p 'test_*.py' — PASS, 78 tests.
-python -m unittest discover -s tools/retro -p 'test_*.py' — PASS, 33 tests, 1 skipped.
-python -m unittest discover -s kernel/tests -p 'test_*.py' — PASS, 34 tests.
-python -m unittest discover -s kernel/scripts -p 'test_*.py' — 113 tests run, one import error. `test_verify_s01_qemu` requires missing external file `C:\Users\Geo\.cache\protoos-s01\fixtures\manifest.json`; other discovered tests completed.
-
-Not run: GitHub Actions (GUI-22 specification explicitly prohibits Actions), repository documentation-integrity workflow, GUI desktop/QMP interaction, native GUI application lifecycle matrix.
+Focused component regressions retained from their exact earlier source identity:
+GUI-21 QEMU: PASS 7/7; GUI-20 QEMU: PASS 7/7; R11 QEMU: PASS 10/10.
+Final-tree host suites rerun after GUI-22R corrections: tools 78 pass; tools/retro 33 pass, 1 skipped; kernel/tests 34 pass.
+Final-tree kernel/scripts tests: S01_FIXTURE_DIR=docs/retro/evidence/r2-def077725242f37141cbbfadfc116fcc93f80c7e/regressions/s01 python -m unittest discover -s kernel/scripts -p 'test_*.py' -v — PASS 121 tests. Without S01_FIXTURE_DIR the import-time manifest lookup fails because the default external cache is absent; the established fixture/manifest are present in tracked evidence and were used for this run.
+Local documentation integrity: PASS, using the exact configured workflow checks for six required files and conflict markers in AGENTS.md and docs/*.md. GitHub Actions were not run.
+Not run in this final-source pass: native desktop/QMP interaction, native GUI application lifecycle suite, GUI20/21/R11 QEMU matrices.
