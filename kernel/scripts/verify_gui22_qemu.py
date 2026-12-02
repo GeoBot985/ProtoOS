@@ -84,6 +84,8 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
                         f"{name}: configured LDT descriptor was not live at fault time")
                 require("GUI22|TERMINAL|OWNED-PAGE-VA|0000000040030000" in text,
                         f"{name}: DPMI allocation was not live at fault time")
+                require("GUI22|TERMINAL|FAULT-PTE|0000000000000000" in text,
+                        f"{name}: fault address was not outside the live mapped page")
             else:
                 fault = {"segment-limit": (13, 0), "released-page": (14, 4), "stale-selector": (14, 5)}[name]
                 require(observed == fault, f"{name}: observed fault {observed!r}, expected {fault!r}")
@@ -101,7 +103,8 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
                         "segment-limit: target page was not shown as a mapped user page")
             else:
                 cr2 = int(re.search(r"GUI22\|TERMINAL\|FAULT-CR2\|([0-9a-f]+)", text).group(1), 16)
-                expected_cr2 = 0x40030000 if name == "released-page" else 0
+                expected_cr2 = {"released-page": 0x40030000,
+                                "fault-with-open-file": 0x40031000}.get(name, 0)
                 require(cr2 == expected_cr2, f"{name}: unexpected fault address {cr2:#x}")
                 if name == "released-page":
                     pte = re.search(r"GUI22\|TERMINAL\|FAULT-PTE\|([0-9a-f]+)", text)
@@ -114,7 +117,6 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
         "milestone_acceptance": {"result": "PARTIAL", "unmet_gates": [
             "G04 foreign-task isolation under distinct live task contexts",
             "G08 desktop/DOS-window lifecycle integration",
-            "G09 native desktop/QMP and application regression closure",
         ]},
     }
 
