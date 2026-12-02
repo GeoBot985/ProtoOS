@@ -213,9 +213,9 @@ entry:
     mov eax, [ebp]                  ; released, unmapped dynamic page
     int 0x84                        ; unreachable: R11 must capture #PF
 %elif GUI22_NEGATIVE_MODE = 3
+    mov ebx, [DATA_BASE + 88]
     mov ax, [DATA_BASE + 88]
     mov ds, ax                      ; load the live hardware LDT descriptor
-    mov ebx, [DATA_BASE + 88]
     mov eax, 0x0001
     int DPMI                         ; kernel clears DS before invalidating entry
     jc failed

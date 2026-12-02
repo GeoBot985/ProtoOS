@@ -35,7 +35,7 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
         "combined": (33, "GUI22|SCENARIO|ID|0000000000000004", "R11|RESULT|PASS"),
         "segment-limit": (33, "GUI22|NEGATIVE|SEGMENT-RANGE|UNMAPPED-PAGE-FAULT|PASS", "R11|RESULT|PASS"),
         "released-page": (33, "GUI22|NEGATIVE|RELEASED-MAPPING|EXPECTED-PF|PASS", "R11|RESULT|PASS"),
-        "stale-selector": (33, "GUI22|NEGATIVE|EXPECTED-GP|PASS", "R11|RESULT|PASS"),
+        "stale-selector": (33, "GUI22|NEGATIVE|SELECTOR-CLEARED|SUPERVISOR-PAGE-DENIED|PASS", "R11|RESULT|PASS"),
     }
     for name, (exit_code, marker, result) in expected.items():
         run = summary["runs"][name]
@@ -65,6 +65,9 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
             require("GUI22|NEGATIVE" not in text, "combined: unexpected negative specimen path")
         else:
             require("GUI22|NEGATIVE|VECTOR|" in text and "GUI22|NEGATIVE|ERROR|" in text, f"{name}: fault vector/error not recorded")
+            fault = {"segment-limit": (14, 4, 0x40031000), "released-page": (14, 4, 0x40030000), "stale-selector": (14, 5, 0)}[name]
+            observed = tuple(int(re.search(rf"GUI22\|NEGATIVE\|{field}\|([0-9a-f]+)", text).group(1), 16) for field in ("VECTOR", "ERROR", "CR2"))
+            require(observed == fault, f"{name}: observed fault {observed!r}, expected {fault!r}")
         checks.append({"run": name, "result": "PASS", "guest_exit": exit_code, "log_sha256": run["serial_sha256"]})
     return {"schema": "protoos-gui22-qemu-validator-v1", "tested_source_sha": source_sha, "result": "PASS", "checks": checks}
 
