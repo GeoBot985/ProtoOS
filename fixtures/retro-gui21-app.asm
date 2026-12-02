@@ -7,6 +7,7 @@ org 0
 %endif
 
 %define DATA_BASE 0x40010000
+%define CODE_BASE 0x40000000
 %define SVC30 0x3000
 %define SVC09 0x0900
 %define SVC3D 0x3d00
@@ -81,7 +82,7 @@ positive:
     push edi
     push ecx
     mov esi, DATA_BASE + 256
-    mov edi, expected_text
+    mov edi, CODE_BASE + expected_text
     mov ecx, 10
     repe cmpsb
     pop ecx
@@ -101,7 +102,7 @@ positive:
     push edi
     push ecx
     mov esi, DATA_BASE + 266
-    mov edi, expected_text + 10
+    mov edi, CODE_BASE + expected_text + 10
     mov ecx, 29
     repe cmpsb
     pop ecx
