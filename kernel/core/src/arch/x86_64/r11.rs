@@ -433,12 +433,13 @@ pub fn run_mapped(
         core::ptr::addr_of_mut!(EXPECTED_CR3).write_volatile(root_phys);
         core::ptr::addr_of_mut!(ACTIVE).write_volatile(1);
     }
+    let snapshot = unsafe { exceptions::install_r2_vectors() };
     if gui20 && !super::gui20::prepare_extended_state() {
+        unsafe { exceptions::restore_r2_vectors(snapshot) };
         unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
         cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
         fail("GUI-20 x87/SSE state cannot be safely preserved on this CPU");
     }
-    let snapshot = unsafe { exceptions::install_r2_vectors() };
     unsafe { r2::enter_r11(plan.entry_address, STACK_TOP - 16) };
     unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
     unsafe { exceptions::restore_r2_vectors(snapshot) };
