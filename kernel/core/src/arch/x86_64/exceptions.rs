@@ -45,13 +45,10 @@ pub static mut R2_SAVED_RFLAGS: u64 = 0;
 #[cfg(feature = "r2")]
 #[unsafe(no_mangle)]
 pub static mut R2_RESTORED_RFLAGS: u64 = 0;
-#[cfg(feature = "gui22")]
 #[unsafe(no_mangle)]
 pub static mut R2_SWITCH_FRAME: u64 = 0;
-#[cfg(feature = "gui22")]
 #[unsafe(no_mangle)]
 pub static mut R2_SWITCH_XSTATE: u64 = 0;
-#[cfg(feature = "gui22")]
 #[unsafe(no_mangle)]
 pub static mut R2_SWITCH_SEGMENTS: u64 = 0;
 
@@ -223,7 +220,6 @@ unsafe extern "C" {
     fn r2_isr132();
     #[cfg(feature = "gui22")]
     fn r2_isr130();
-    #[cfg(feature = "gui22")]
     #[cfg(feature = "r2")]
     fn r2_isr33();
     #[cfg(feature = "gui22")]

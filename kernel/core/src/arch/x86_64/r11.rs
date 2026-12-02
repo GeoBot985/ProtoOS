@@ -643,21 +643,24 @@ pub fn run_mapped(
         crate::serial::line("R11|RESULT|PASS");
         return;
     }
-    loop {
-        let vector = unsafe { core::ptr::addr_of!(LAST_VECTOR).read_volatile() };
-        if vector != 130 { break; }
-        let context = active_context_id();
-        let frame = unsafe { core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>().add(context * 22) };
-        let xstate = unsafe { core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>().add(context * 512) };
-        let segments = unsafe { core::ptr::addr_of_mut!(SUSPENDED_SEGMENTS).cast::<u16>().add(context * 4) };
-        crate::serial::hex("GUI22|YIELD|RESUME|CONTEXT|", context as u64);
-        paging::activate(root_phys);
-        if unsafe { exceptions::gui22_activate_ldt(context) }.is_err() {
-            cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
-            fail("GUI22 suspended address-space or LDT reactivation failed");
+    #[cfg(feature = "gui22")]
+    {
+        loop {
+            let vector = unsafe { core::ptr::addr_of!(LAST_VECTOR).read_volatile() };
+            if vector != 130 { break; }
+            let context = active_context_id();
+            let frame = unsafe { core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>().add(context * 22) };
+            let xstate = unsafe { core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>().add(context * 512) };
+            let segments = unsafe { core::ptr::addr_of_mut!(SUSPENDED_SEGMENTS).cast::<u16>().add(context * 4) };
+            crate::serial::hex("GUI22|YIELD|RESUME|CONTEXT|", context as u64);
+            paging::activate(root_phys);
+            if unsafe { exceptions::gui22_activate_ldt(context) }.is_err() {
+                cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+                fail("GUI22 suspended address-space or LDT reactivation failed");
+            }
+            unsafe { core::ptr::addr_of_mut!(CONTEXT_SUSPENDED).cast::<bool>().add(context).write_volatile(false) };
+            unsafe { r2::resume_r11(frame, xstate, segments) };
         }
-        unsafe { core::ptr::addr_of_mut!(CONTEXT_SUSPENDED).cast::<bool>().add(context).write_volatile(false) };
-        unsafe { r2::resume_r11(frame, xstate, segments) };
     }
     unsafe {
         core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().add(active_context_id()).write_volatile(false);
@@ -1033,6 +1036,7 @@ pub fn dispatch(frame: *mut u64) -> u64 {
         crate::exit_qemu(0x11)
     }
     unsafe { core::ptr::addr_of_mut!(LAST_CR3).write_volatile(cr3) };
+    #[cfg(feature = "gui22")]
     if vector == 130 && mode == Mode::Gui22 {
         let context = active_context_id();
         let mut segments = [0u16; 4];
@@ -1071,6 +1075,7 @@ pub fn dispatch(frame: *mut u64) -> u64 {
     if mode == Mode::Gui22 && vector == 49 {
         return gui22_dispatch(frame) as u64;
     }
+    #[cfg(feature = "gui22")]
     if mode == Mode::Gui22
         && vector == 33
         && unsafe { core::ptr::addr_of!(GUI22_PAIR_ENABLED).read_volatile() }
