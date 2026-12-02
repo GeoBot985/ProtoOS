@@ -1,0 +1,5 @@
+COMMAND: C:\Users\Geo\AppData\Local\ProtoOS\tools\nasm-2.16.01\nasm.exe -f bin -Wall -Werror -DGUI21_MODE=1 C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-21-protected-dos-services\fixtures\retro-gui21-app.asm -o C:\Users\Geo\AppData\Local\Temp\protoos-gui21-u36_cxkz\gui21.bin
+code_bytes=1415
+fixture_bytes=8545
+fixture_sha256=bcb7a9735e745b5a3f1568cd259a18eb49f079fcd830768a05d606cdd097f8a1
+mode=recoverable-errors sha256=bcb7a9735e745b5a3f1568cd259a18eb49f079fcd830768a05d606cdd097f8a1
