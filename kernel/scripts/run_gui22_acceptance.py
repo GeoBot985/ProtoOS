@@ -38,8 +38,9 @@ def run(command: list[str], *, env: dict[str, str], timeout: int = 120) -> subpr
                           errors="replace", timeout=timeout, check=False)
 
 
-def qemu_command(qemu: str, image: Path, app: Path, serial: Path) -> list[str]:
-    return [qemu, "-machine", "pc-i440fx-8.2", "-accel", "tcg,thread=single", "-cpu", "qemu64",
+def qemu_command(qemu: str, image: Path, app: Path, serial: Path,
+                 accelerator: str = "tcg,thread=single") -> list[str]:
+    return [qemu, "-machine", "pc-i440fx-8.2", "-accel", accelerator, "-cpu", "qemu64",
             "-smp", "1,maxcpus=1", "-m", "256M", "-display", "none", "-monitor", "none",
             "-serial", f"file:{serial}", "-nic", "none", "-no-reboot", "-snapshot",
             "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",
@@ -132,11 +133,29 @@ def main() -> int:
             else:
                 (evidence / f"{name}.qemu.stdout.log").write_text(guest.stdout, encoding="utf-8")
                 (evidence / f"{name}.qemu.stderr.log").write_text(guest.stderr, encoding="utf-8")
+            tcg_result = None
+            if name == "segment-limit" and serial.exists() and "GUI22|TERMINAL|FAULT-VECTOR|000000000000000d" not in serial.read_text(encoding="ascii", errors="replace"):
+                # QEMU TCG on this host reports the access as if the segment
+                # bound were ignored. Retain that diagnostic, then use QEMU's
+                # Windows Hypervisor Platform accelerator for the actual CPU
+                # exception check; both runs use the identical guest image and
+                # fixture, whose second-page PTE and flat-access witness are
+                # independently validated by the acceptance checker.
+                tcg_serial = evidence / "segment-limit.tcg.serial.log"
+                shutil.copy2(serial, tcg_serial)
+                tcg_result = {"accelerator": "tcg,thread=single", "qemu_exit": guest.returncode if guest else None,
+                              "serial_log": tcg_serial.name, "serial_sha256": sha(tcg_serial)}
+                command = qemu_command(qemu, image, fixture, serial, "whpx")
+                guest = subprocess.run(command, cwd=REPO, env=env, capture_output=True, text=True,
+                                       errors="replace", timeout=args.timeout, check=False)
+                timed_out = False
+                (evidence / "segment-limit.qemu.stdout.log").write_text(guest.stdout, encoding="utf-8")
+                (evidence / "segment-limit.qemu.stderr.log").write_text(guest.stderr, encoding="utf-8")
             rows[name] = {"fixture": str(fixture.relative_to(evidence)).replace("\\", "/"),
                           "fixture_sha256": sha(fixture), "serial_log": serial.name,
                           "serial_sha256": sha(serial) if serial.exists() else None,
                           "qemu_exit": guest.returncode if guest else None,
-                          "timed_out": timed_out, "qemu_command": command}
+                          "timed_out": timed_out, "qemu_command": command, "tcg_diagnostic": tcg_result}
         summary = {"schema": "protoos-gui22r-acceptance-v1", "tested_source_sha": head,
                    "result": "PENDING_VALIDATION", "build_command": "python kernel/scripts/build.py --mode gui22",
                    "build_result": build_result, "qemu_version": qemu_ver,
