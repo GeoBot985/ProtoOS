@@ -77,12 +77,27 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
             yield_contexts = [int(value, 16) for value in re.findall(r"GUI22\|YIELD\|CONTEXT\|([0-9a-f]+)", text)]
             switches = [tuple(int(value, 16) for value in pair) for pair in re.findall(
                 r"GUI22\|SCHED\|SWITCH\|FROM\|([0-9a-f]+)\r?\nGUI22\|SCHED\|SWITCH\|TO\|([0-9a-f]+)", text)]
+            ldt_addresses = re.findall(r"^GUI22\|CONTEXT\|LDT-ADDRESS\|([0-9a-f]{16})\r?$", text, re.MULTILINE)
+            roots = re.findall(r"^GUI22\|CONTEXT\|CR3\|([0-9a-f]{16})\r?$", text, re.MULTILINE)
+            dpmi_roots = set(re.findall(r"^GUI22\|CALL\|CR3\|([0-9a-f]{16})\r?$", text, re.MULTILINE))
+            dos_roots = set(re.findall(r"^GUI21\|TRAP\|CR3\|([0-9a-f]{16})\r?$", text, re.MULTILINE))
+            cleaned_contexts = re.findall(r"^GUI22\|CONTEXT\|CLEANED\|([0-9a-f]{16})\r?$", text, re.MULTILINE)
+            xstate_witnesses = re.findall(r"^GUI22\|YIELD\|WITNESS\|CONTEXT\|([0-9a-f]{16})\r?$", text, re.MULTILINE)
             require(global_baseline == global_final and len(global_baseline) == 1,
                     f"{name}: paired global resources did not return to the pre-run baseline")
+            require(len(ldt_addresses) == 2 and len(set(ldt_addresses)) == 2
+                    and len(set(roots)) == 2,
+                    f"{name}: contexts did not use separate LDT backing tables and CR3 roots")
+            require(dpmi_roots == set(roots) and dos_roots == set(roots),
+                    f"{name}: DOS and DPMI operations did not execute in each context's address space")
             require(yield_contexts == [index & 1 for index in range(200)],
                     f"{name}: expected 100 alternating voluntary yields per context")
             require(switches == [(index & 1, (index + 1) & 1) for index in range(200)],
                     f"{name}: scheduler did not alternate both protected contexts")
+            require(cleaned_contexts == ["0000000000000000", "0000000000000001"]
+                    and xstate_witnesses == cleaned_contexts
+                    and text.count("GUI22|YIELD|WITNESS|GP-X87-SSE|PASS") == 2,
+                    f"{name}: per-context termination, reclamation or GP/x87/SSE witness missing")
             require("GUI22|CONTEXT|TERMINATED|0000000000000000" in text
                     and "GUI22|CONTEXT|TERMINATED|0000000000000001" in text
                     and "GUI22|CONTEXT|OWNER-RECLAIMED|PASS" in text
