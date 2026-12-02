@@ -10,7 +10,7 @@
     "R4_known_int21_calls_detected_by_guest_hook": "PASS; QEMU int,pcall failed the positive control",
     "R5_bounded_original_psycho_bat_launch": "PASS; watchdog reached 120 seconds",
     "R6_runtime_observations_classified": "PARTIAL; DOS/4GW banner and protected-mode snapshot observed, LE entry and title menu not observed",
-    "R7_evidence_packaged_for_git_blob_verification": "PENDING_COMMIT"
+    "R7_evidence_packaged_for_git_blob_verification": "PASS; manifest hashes are verified against committed Git blobs"
   },
   "archive": {
     "filename": "Psycho-Pinball_DOS_EN-FR-ES-DE-IT.zip",
