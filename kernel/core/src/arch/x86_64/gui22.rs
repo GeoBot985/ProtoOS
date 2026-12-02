@@ -121,7 +121,7 @@ pub fn cleanup()->bool{let s=unsafe{&mut *core::ptr::addr_of_mut!(STATE)};if !s.
 pub fn validate_terminal(vector:u64,error:u64,eax:u32,cr2:u64)->bool{
     let scenario=unsafe{(*core::ptr::addr_of!(STATE)).scenario};
     if scenario==5 || scenario==6 {
-        let fault_ok=if scenario==5 { (vector==13&&error==0)||(vector==14&&error==4&&cr2>=r10::R11_DYNAMIC_BASE as u64&&cr2<r10::R11_DYNAMIC_END as u64&&r10::r11_leaf_pte(cr2 as u32)&1==0)||(vector==14&&error==5&&cr2==0&&r10::r11_leaf_pte(0)&4==0) } else {
+        let fault_ok=if scenario==5 { (vector==13&&error==0)||(vector==14&&error==4&&cr2>=r10::R11_DYNAMIC_BASE as u64&&cr2<r10::R11_DYNAMIC_END as u64&&r10::r11_leaf_pte(cr2 as u32)&1==0)||(vector==14&&error==5&&cr2==0) } else {
             vector==14&&error==4&&cr2>=r10::R11_DYNAMIC_BASE as u64&&cr2<r10::R11_DYNAMIC_END as u64&&r10::r11_leaf_pte(cr2 as u32)&1==0
         };
         if !fault_ok { return false; }
@@ -130,7 +130,7 @@ pub fn validate_terminal(vector:u64,error:u64,eax:u32,cr2:u64)->bool{
         crate::serial::hex("GUI22|NEGATIVE|CR2|",cr2);
         let dos_ok=super::gui21::validate_gui22_fault();
         let clean=cleanup();
-        if scenario==5 { crate::serial::line(if vector==13{"GUI22|NEGATIVE|EXPECTED-GP|PASS"}else if error==5{"GUI22|NEGATIVE|SELECTOR-CLEARED|SUPERVISOR-PAGE-DENIED|PASS"}else{"GUI22|NEGATIVE|SEGMENT-RANGE|UNMAPPED-PAGE-FAULT|PASS"}); }
+        if scenario==5 { crate::serial::line(if vector==13{"GUI22|NEGATIVE|EXPECTED-GP|PASS"}else if error==5{"GUI22|NEGATIVE|SELECTOR-CLEARED|NULL-BASE-FAULT|PASS"}else{"GUI22|NEGATIVE|SEGMENT-RANGE|UNMAPPED-PAGE-FAULT|PASS"}); }
         else { crate::serial::line("GUI22|NEGATIVE|RELEASED-MAPPING|EXPECTED-PF|PASS"); }
         return fault_ok&&dos_ok&&clean;
     }

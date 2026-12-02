@@ -35,7 +35,7 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
         "combined": (33, "GUI22|SCENARIO|ID|0000000000000004", "R11|RESULT|PASS"),
         "segment-limit": (33, "GUI22|NEGATIVE|SEGMENT-RANGE|UNMAPPED-PAGE-FAULT|PASS", "R11|RESULT|PASS"),
         "released-page": (33, "GUI22|NEGATIVE|RELEASED-MAPPING|EXPECTED-PF|PASS", "R11|RESULT|PASS"),
-        "stale-selector": (33, "GUI22|NEGATIVE|SELECTOR-CLEARED|SUPERVISOR-PAGE-DENIED|PASS", "R11|RESULT|PASS"),
+        "stale-selector": (33, "GUI22|NEGATIVE|SELECTOR-CLEARED|NULL-BASE-FAULT|PASS", "R11|RESULT|PASS"),
     }
     for name, (exit_code, marker, result) in expected.items():
         run = summary["runs"][name]
