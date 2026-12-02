@@ -242,7 +242,7 @@ pub fn run_mapped(
         if code_pte & (1 | 4 | (1 << 63)) != (1 | 4)
             || data_pte & (1 | 4 | 2 | (1 << 63)) != (1 | 4 | 2 | (1 << 63))
             || (gui20 && (scenario > super::gui20::BUDGET || !super::gui20::start(&plan, scenario)))
-            || (gui21 && !super::gui21::start(&plan, scenario))
+            || (gui21 && !super::gui21::start(&plan, scenario, root_phys))
         {
             cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
             fail("GUI-20/21 specimen, mappings or scenario validation failed");

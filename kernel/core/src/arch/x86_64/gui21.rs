@@ -107,7 +107,7 @@ static mut READ_STAGING: [u8; MAX_READ] = [0; MAX_READ];
 static mut STRING_STAGING: [u8; MAX_STRING] = [0; MAX_STRING];
 static mut PATH_STAGING: [u8; 13] = [0; 13];
 
-pub fn start(plan: &Plan, scenario: u32) -> bool {
+pub fn start(plan: &Plan, scenario: u32, owner_cr3: u64) -> bool {
     if scenario > BUDGET_EXHAUSTION || plan.object_count != 2 || plan.entry_address != IMAGE_BASE {
         return false;
     }
@@ -134,7 +134,7 @@ pub fn start(plan: &Plan, scenario: u32) -> bool {
         state.active = true;
         state.scenario = scenario;
         state.data_size = plan.objects[1].size;
-        state.owner_cr3 = r11::expected_cr3();
+        state.owner_cr3 = owner_cr3;
     }
     crate::serial::line("GUI21|FS|SHARED-S01-PARSER|PASS");
     crate::serial::hex("GUI21|FS|RAMDISK-BYTES|", disk_len);
