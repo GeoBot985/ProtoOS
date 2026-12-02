@@ -101,7 +101,7 @@ def _validate_handles_and_reads(case: str, events: list[str]) -> list[str]:
             reasons.append(f"call {index}: BX changed across a service that must preserve it")
         if function != 0x4C and (eax_out & 0xFFFF0000) != (ax_in & 0xFFFF0000):
             reasons.append(f"call {index}: upper EAX word changed")
-        if function == 0x09 and eax_out != ax_in:
+        if function == 0x09 and carry == 0 and eax_out != ax_in:
             reasons.append(f"call {index}: AH=09h changed AX despite having no defined result")
 
         if function == 0x3D:

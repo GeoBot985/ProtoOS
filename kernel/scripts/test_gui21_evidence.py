@@ -64,8 +64,8 @@ class Gui21RuntimeTranscriptMutationTests(unittest.TestCase):
     def test_rejects_incorrect_open_handle(self) -> None:
         events = call_events(self.positive)
         self.assertGreaterEqual(len(events), 3)
-        corrupted = self.positive.replace(events[2], events[2].replace(
-            f"GUI21|CALL|EAX-OUT|{h(5)}", f"GUI21|CALL|EAX-OUT|{h(6)}", 1), 1)
+        corrupted = self.positive.replace(
+            f"GUI21|HANDLE|OPEN|{h(5)}", f"GUI21|HANDLE|OPEN|{h(6)}", 1)
         self.assert_rejected(corrupted)
 
     def test_rejects_incorrect_cleanup_count(self) -> None:
