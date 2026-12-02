@@ -1,0 +1,16 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\kernel\Cargo.toml --locked --release -p m01-image --features kernel/gui21
+{
+  "artifact": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\m01-bios.img",
+  "artifact_bytes": 6784000,
+  "artifact_sha256": "90c86e933dcedf1d6ee1747993a62521787559fd8b7abf97439eb74e77f570fd",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "b3f2589450f31900c3ced715a8e27d90710d6f1f73b595ef75489f2848497206",
+  "mode": "gui21",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-gui21-build-v1",
+  "source_sha": "12727eb65a75a5ee71fc6446746c7540483d0a57",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-12-02T12:44:52.845061+00:00"
+}

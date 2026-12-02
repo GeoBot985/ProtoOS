@@ -16,9 +16,9 @@
     "mode": "gui22",
     "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
     "schema": "protoos-gui22-build-v1",
-    "source_sha": "c7ef82dc2131ba99cad40b67592ced001e135524",
+    "source_sha": "84d1b59cdf16df37cccec9463441848d5d5a5123",
     "target": "x86_64-unknown-none",
-    "timestamp_utc": "2026-12-02T12:37:47.688828+00:00"
+    "timestamp_utc": "2026-12-02T12:48:46.141350+00:00"
   },
   "fixture_volume": {
     "bytes": 4194304,
@@ -39,9 +39,9 @@
       "mode": "baseline",
       "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
       "schema": "protoos-m01-build-v1",
-      "source_sha": "c7ef82dc2131ba99cad40b67592ced001e135524",
+      "source_sha": "84d1b59cdf16df37cccec9463441848d5d5a5123",
       "target": "x86_64-unknown-none",
-      "timestamp_utc": "2026-12-02T12:37:48.091596+00:00"
+      "timestamp_utc": "2026-12-02T12:48:46.548701+00:00"
     },
     "qemu_command": [
       "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
@@ -72,7 +72,7 @@
     ],
     "qemu_exit": 33,
     "serial_log": "main-baseline.serial.log",
-    "serial_sha256": "ea7f8137ebb0b24b058cef7be056febb12c1f3a7844df64913fe2e69700305e9"
+    "serial_sha256": "2f4d02a75e38fb771898c8656d9934eec5366c5db0a80c9a26df6525007e8cfe"
   },
   "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
   "result": "SPECIMENS_PASS_MILESTONE_PARTIAL",
@@ -111,7 +111,45 @@
       ],
       "qemu_exit": 33,
       "serial_log": "combined.serial.log",
-      "serial_sha256": "c12e96344d1bafe70c6112fa5c05b5537ee38deded79029b4405e0419bbe5359",
+      "serial_sha256": "0703d7d88c3b3732b5605327196308d0f34bc6446df62482f5ac693951147188",
+      "tcg_diagnostic": null,
+      "timed_out": false
+    },
+    "fault-with-open-file": {
+      "fixture": "fixtures/fault-with-open-file.fixture.le",
+      "fixture_sha256": "7c9a8486f15f7f0630126551f94b7fc75ef0e44fe20b1bee91dd66c7a373c8ae",
+      "qemu_command": [
+        "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-monitor",
+        "none",
+        "-serial",
+        "file:C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-22-dpmi-memory-descriptors\\docs\\gui\\evidence\\gui-22\\acceptance\\gui22r\\fault-with-open-file.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-snapshot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-22-dpmi-memory-descriptors\\docs\\gui\\evidence\\gui-22\\acceptance\\gui22r\\m01-bios.img,if=ide",
+        "-fw_cfg",
+        "name=opt/org.protoos/application,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-22-dpmi-memory-descriptors\\docs\\gui\\evidence\\gui-22\\acceptance\\gui22r\\fixtures\\fault-with-open-file.fixture.le"
+      ],
+      "qemu_exit": 33,
+      "serial_log": "fault-with-open-file.serial.log",
+      "serial_sha256": "fbf384b2c36aa2a5c7b5d911aae028427d1a0b5883247f32dc1c8048ba9738d0",
       "tcg_diagnostic": null,
       "timed_out": false
     },
@@ -149,7 +187,7 @@
       ],
       "qemu_exit": 33,
       "serial_log": "released-page.serial.log",
-      "serial_sha256": "4e77ad38467a96331416b9bea958d6ece1e0a5775675661ad9becff5c53040c6",
+      "serial_sha256": "2840d028e77928209e129419f19e7c8cbae7221d554c20f64336c4d39c344c7d",
       "tcg_diagnostic": null,
       "timed_out": false
     },
@@ -187,12 +225,12 @@
       ],
       "qemu_exit": 33,
       "serial_log": "segment-limit.serial.log",
-      "serial_sha256": "ffb1a14aabbd59efe4035597b2f574fb4552bf3994b229893e4121c86fc8a76b",
+      "serial_sha256": "1ae2448ea598e4033bdba676a20d64111f873bb9823c01467de5a4cfec3d6be7",
       "tcg_diagnostic": {
         "accelerator": "tcg,thread=single",
         "qemu_exit": 33,
         "serial_log": "segment-limit.tcg.serial.log",
-        "serial_sha256": "f1dc0ef916f2f2493f21d715db2101c3aa7a1d46067a600cc06cf8c6339b0a8f"
+        "serial_sha256": "4bb401a973ffa3d5bbad257470ad92bbec79009ca919a6ca6800fa38a69bd39a"
       },
       "timed_out": false
     },
@@ -230,20 +268,19 @@
       ],
       "qemu_exit": 33,
       "serial_log": "stale-selector.serial.log",
-      "serial_sha256": "061691b0970d84408b01e004fba5a705980886cb19875938b705183ac32d21b9",
+      "serial_sha256": "6e673904fa6fdeea8202e0048e33ed4e15949bae4bff3c5f4571d211ec1f02d2",
       "tcg_diagnostic": null,
       "timed_out": false
     }
   },
   "schema": "protoos-gui22r-acceptance-v1",
-  "tested_source_sha": "c7ef82dc2131ba99cad40b67592ced001e135524",
+  "tested_source_sha": "84d1b59cdf16df37cccec9463441848d5d5a5123",
   "validation": {
     "milestone_acceptance": {
       "result": "PARTIAL",
       "unmet_gates": [
         "G04 foreign-task isolation under distinct live task contexts",
-        "G08 desktop/DOS-window lifecycle integration",
-        "G09 native desktop/QMP and application regression closure"
+        "G08 desktop/DOS-window lifecycle integration"
       ]
     },
     "result": "SPECIMENS_PASS_MILESTONE_PARTIAL",
@@ -252,35 +289,41 @@
       {
         "boot_sha256": "0db1023b7cd14c3b360a0cedc6c02690fc229d7558eb9e3ab0310e79f1034b9c",
         "guest_exit": 33,
-        "log_sha256": "ea7f8137ebb0b24b058cef7be056febb12c1f3a7844df64913fe2e69700305e9",
+        "log_sha256": "2f4d02a75e38fb771898c8656d9934eec5366c5db0a80c9a26df6525007e8cfe",
         "result": "PASS",
         "run": "main-baseline"
       },
       {
         "guest_exit": 33,
-        "log_sha256": "c12e96344d1bafe70c6112fa5c05b5537ee38deded79029b4405e0419bbe5359",
+        "log_sha256": "0703d7d88c3b3732b5605327196308d0f34bc6446df62482f5ac693951147188",
         "result": "PASS",
         "run": "combined"
       },
       {
         "guest_exit": 33,
-        "log_sha256": "ffb1a14aabbd59efe4035597b2f574fb4552bf3994b229893e4121c86fc8a76b",
+        "log_sha256": "1ae2448ea598e4033bdba676a20d64111f873bb9823c01467de5a4cfec3d6be7",
         "result": "PASS",
         "run": "segment-limit"
       },
       {
         "guest_exit": 33,
-        "log_sha256": "4e77ad38467a96331416b9bea958d6ece1e0a5775675661ad9becff5c53040c6",
+        "log_sha256": "2840d028e77928209e129419f19e7c8cbae7221d554c20f64336c4d39c344c7d",
         "result": "PASS",
         "run": "released-page"
       },
       {
         "guest_exit": 33,
-        "log_sha256": "061691b0970d84408b01e004fba5a705980886cb19875938b705183ac32d21b9",
+        "log_sha256": "6e673904fa6fdeea8202e0048e33ed4e15949bae4bff3c5f4571d211ec1f02d2",
         "result": "PASS",
         "run": "stale-selector"
+      },
+      {
+        "guest_exit": 33,
+        "log_sha256": "fbf384b2c36aa2a5c7b5d911aae028427d1a0b5883247f32dc1c8048ba9738d0",
+        "result": "PASS",
+        "run": "fault-with-open-file"
       }
     ],
-    "tested_source_sha": "c7ef82dc2131ba99cad40b67592ced001e135524"
+    "tested_source_sha": "84d1b59cdf16df37cccec9463441848d5d5a5123"
   }
 }

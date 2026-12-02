@@ -875,4 +875,4 @@ warning: methods `initialize`, `generation`, and `validate` are never used
 warning: `kernel` (bin "kernel") generated 136 warnings (run `cargo fix --bin "kernel" -p kernel` to apply 1 suggestion)
    Compiling m01-image v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\kernel\image)
 warning: m01-image@0.1.0: M-01 BIOS image: C:\Users\Geo\.cache\protoos-m01\artifacts\gui22\m01-bios.img
-    Finished `release` profile [optimized] target(s) in 0.42s
+    Finished `release` profile [optimized] target(s) in 0.40s

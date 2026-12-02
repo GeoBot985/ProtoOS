@@ -10,7 +10,7 @@ COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\Pro
   "mode": "baseline",
   "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
   "schema": "protoos-m01-build-v1",
-  "source_sha": "c7ef82dc2131ba99cad40b67592ced001e135524",
+  "source_sha": "84d1b59cdf16df37cccec9463441848d5d5a5123",
   "target": "x86_64-unknown-none",
-  "timestamp_utc": "2026-12-02T12:37:48.091596+00:00"
+  "timestamp_utc": "2026-12-02T12:48:46.548701+00:00"
 }
