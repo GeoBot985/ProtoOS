@@ -11,7 +11,8 @@ This directory preserves two distinct evidence sets:
 - `r1-volume-verification.txt`: archive immutability, specimen hashes, MBR/FAT16 geometry, host verification, and guest drive confirmation.
 - `int21-positive-control.txt`: expected and observed calls, entry registers, count verification, and hook limits.
 - `psycho-startup-observation.txt`: bounded startup outcome and final protected-mode snapshot.
-- `host_watchdog.py`: exact host timer source; it captures final screen/register state and issues QMP quit at the deadline.`r`n- `qemu-watchdog-result.json`: direct host-watchdog QMP response and final register snapshot.
+- `host_watchdog.py`: exact host timer source; it captures final screen/register state and issues QMP quit at the deadline.
+- `qemu-watchdog-result.json`: direct host-watchdog QMP response and final register snapshot.
 - `qemu-game-int-pcall.log`: zero-byte QEMU trace from the positive-control/game VM run.
 - `qemu-game.stderr.txt`: QEMU diagnostic output for that run.
 - `dos-int21-positive-control.bmp`: QEMU screen capture showing the self-authored control output and successful hook count check.
