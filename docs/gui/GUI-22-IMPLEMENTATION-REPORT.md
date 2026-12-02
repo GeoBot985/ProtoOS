@@ -6,7 +6,7 @@
 
 GUI-22 adds a bounded protected-mode INT 31h handler for DPMI discovery, descriptor, and linear-memory services. Memory blocks use ProtoOS frame leases and real user page-table mappings. Descriptors live in a hardware-loaded LDT and become present only after their base and limit are configured and validated against the task's live allocation. Calls are accepted only from the active R11 task's CPL3 frame and CR3.
 
-The source implementation is the isolated branch `codex/gui-22-dpmi-memory-descriptors`, based on GUI-21R commit `33943a24fb5149c94a7e13838b7a95f9555cf99a`. Tested kernel source SHA: `c49d3e16f76de6e65a258d3fa502890860f8c79a`. Final branch SHA: **UPDATE AFTER EVIDENCE COMMIT**. This work did not modify `main`.
+The source implementation is the isolated branch `codex/gui-22-dpmi-memory-descriptors`, based on GUI-21R commit `33943a24fb5149c94a7e13838b7a95f9555cf99a`. Tested kernel source SHA: `c49d3e16f76de6e65a258d3fa502890860f8c79a`. The final branch SHA is the draft PR head reported in the completion record. This work did not modify `main`.
 
 ## Implemented register contract
 
