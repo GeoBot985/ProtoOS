@@ -1,5 +1,5 @@
-COMMAND: C:\Users\Geo\AppData\Local\ProtoOS\tools\nasm-2.16.01\nasm.exe -f bin -Wall -Werror -DGUI21_MODE=4 C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-21-protected-dos-services\fixtures\retro-gui21-app.asm -o C:\Users\Geo\AppData\Local\Temp\protoos-gui21-8une_v65\gui21.bin
-code_bytes=1415
+COMMAND: C:\Users\Geo\AppData\Local\ProtoOS\tools\nasm-2.16.01\nasm.exe -f bin -Wall -Werror -DGUI21_MODE=4 C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-21-protected-dos-services\fixtures\retro-gui21-app.asm -o C:\Users\Geo\AppData\Local\Temp\protoos-gui21-_kpos18f\gui21.bin
+code_bytes=1783
 fixture_bytes=8545
-fixture_sha256=e547a6b4d8d2c382d4b7c6b3e974535ab19616387a3168d87bb02fcba63f3f2b
-mode=cross-page sha256=e547a6b4d8d2c382d4b7c6b3e974535ab19616387a3168d87bb02fcba63f3f2b
+fixture_sha256=92431bfb7b1caf9be8037d2eb2e98841a1935a991064810140bebf46d049040e
+mode=cross-page sha256=92431bfb7b1caf9be8037d2eb2e98841a1935a991064810140bebf46d049040e

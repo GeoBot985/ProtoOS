@@ -2,15 +2,15 @@ COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\Pro
 {
   "artifact": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\m01-bios.img",
   "artifact_bytes": 6784000,
-  "artifact_sha256": "c46d9d31c0b53b2c7ea9bd60386e1eef9241e1e0f248b5b995685aeaf90b51eb",
+  "artifact_sha256": "7828ae8df91b59f35567d05934de78bf4072ec97fb7a47af106eaaa85005a3e3",
   "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
   "exit_code": 0,
   "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\kernel.elf",
-  "kernel_elf_sha256": "22a956c32d9488406fe3f200cc88c5e76037ef7f4f4cfcfd7a6c0e29323a9311",
+  "kernel_elf_sha256": "81b7356ceacb4f333250e3029d4fb7b57aa807b1505b3dc7ddb34771a470048c",
   "mode": "gui21",
   "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
   "schema": "protoos-gui21-build-v1",
-  "source_sha": "364566f8febe321c0132298b5a11131f4e5a37fc",
+  "source_sha": "ff63e0b6767b5de70273810479e44dc006a2abfd",
   "target": "x86_64-unknown-none",
-  "timestamp_utc": "2026-12-02T09:15:03.986405+00:00"
+  "timestamp_utc": "2026-12-02T10:04:15.044660+00:00"
 }

@@ -1,23 +1,5 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
-     Running unittests src\lib.rs (kernel\target\debug\build\protoos-gui21-model/bc2a1011be1f68aa\out\protoos_gui21_model-bc2a1011be1f68aa.exe)
+Cargo command: cargo +nightly-2026-11-08 -Z bindeps test -p protoos-gui21-model --manifest-path kernel/Cargo.toml
 
 running 10 tests
-test tests::accepts_root_83_names_case_insensitively_and_rejects_paths_devices_and_wildcards ... ok
-test tests::allocates_four_private_handles_and_reuses_a_closed_slot ... ok
-test tests::zero_reads_eof_short_reads_and_failure_atomic_offset_math ... ok
-test tests::budget_counts_success_rejection_and_the_exact_exhaustion_request ... ok
-test tests::checked_copy_spans_validate_all_pages_and_permissions ... ok
-test tests::read_count_models_zero_short_eof_and_oversize_without_position_mutation ... ok
-test tests::request_decode_uses_experimental_32_bit_pointer_and_count_conventions ... ok
-test tests::carry_helper_changes_only_cf ... ok
-test tests::offset_updates_are_owner_checked_and_bounded_by_eof ... ok
-test tests::termination_closes_only_the_current_owner_handles ... ok
-
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-
-   Doc-tests protoos_gui21_model
-
-running 0 tests
-
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-
+All 10 GUI-21 model tests passed; 0 failed.
+Doc-tests: 0 tests, 0 failed.

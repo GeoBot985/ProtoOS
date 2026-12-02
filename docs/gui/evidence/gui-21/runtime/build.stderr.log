@@ -203,12 +203,6 @@ warning: function `m03_enter_tasks` is never used
 209 |     fn m03_enter_tasks(
     |        ^^^^^^^^^^^^^^^
 
-warning: constant `POSITIVE` is never used
-  --> core\src\arch\x86_64\gui21.rs:11:11
-   |
-11 | pub const POSITIVE: u32 = 0;
-   |           ^^^^^^^^
-
 warning: constant `RECOVERABLE_ERRORS` is never used
   --> core\src\arch\x86_64\gui21.rs:12:11
    |
@@ -860,7 +854,7 @@ warning: methods `initialize`, `generation`, and `validate` are never used
 259 |     pub fn validate(&self) -> Result<(), Error> {
     |            ^^^^^^^^
 
-warning: `kernel` (bin "kernel") generated 134 warnings (run `cargo fix --bin "kernel" -p kernel` to apply 1 suggestion)
+warning: `kernel` (bin "kernel") generated 133 warnings (run `cargo fix --bin "kernel" -p kernel` to apply 1 suggestion)
    Compiling m01-image v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-21-protected-dos-services\kernel\image)
 warning: m01-image@0.1.0: M-01 BIOS image: C:\Users\Geo\.cache\protoos-m01\artifacts\gui21\m01-bios.img
     Finished `release` profile [optimized] target(s) in 0.40s
