@@ -918,25 +918,31 @@ pub fn gui22_unload_ldt() {
 }
 
 #[cfg(feature = "gui22")]
-pub fn gui22_clear_loaded_selector(selector:u16) {
+pub fn gui22_clear_loaded_selector(selector:u16, frame:*mut u64) {
+    let selector = selector & !3;
     unsafe { asm!(
-        "mov ax, ds", "cmp ax, di", "jne 2f", "xor ax, ax", "mov ds, ax", "2:",
-        "mov ax, es", "cmp ax, di", "jne 3f", "xor ax, ax", "mov es, ax", "3:",
-        "mov ax, fs", "cmp ax, di", "jne 4f", "xor ax, ax", "mov fs, ax", "4:",
-        "mov ax, gs", "cmp ax, di", "jne 5f", "xor ax, ax", "mov gs, ax", "5:",
+        "mov ax, ds", "and ax, 0xfffc", "cmp ax, di", "jne 2f", "xor ax, ax", "mov ds, ax", "2:",
+        "mov ax, es", "and ax, 0xfffc", "cmp ax, di", "jne 3f", "xor ax, ax", "mov es, ax", "3:",
+        "mov ax, fs", "and ax, 0xfffc", "cmp ax, di", "jne 4f", "xor ax, ax", "mov fs, ax", "4:",
+        "mov ax, gs", "and ax, 0xfffc", "cmp ax, di", "jne 5f", "xor ax, ax", "mov gs, ax", "5:",
         in("di") selector, out("ax") _, options(nostack)
     ) };
+    // SS is part of the saved IRET context on a privilege transition. The live
+    // kernel SS is not the application's selector, so update the saved slot.
+    unsafe { if !frame.is_null() && ((frame.add(21).read_volatile() as u16) & !3) == selector { frame.add(21).write_volatile(0); } }
 }
 
 #[cfg(feature = "gui22")]
-pub fn gui22_reload_selector(selector:u16) {
+pub fn gui22_reload_selector(selector:u16, frame:*mut u64) {
+    let selector = selector & !3;
     unsafe { asm!(
-        "mov ax, ds", "cmp ax, di", "jne 2f", "mov ds, di", "2:",
-        "mov ax, es", "cmp ax, di", "jne 3f", "mov es, di", "3:",
-        "mov ax, fs", "cmp ax, di", "jne 4f", "mov fs, di", "4:",
-        "mov ax, gs", "cmp ax, di", "jne 5f", "mov gs, di", "5:",
+        "mov ax, ds", "and ax, 0xfffc", "cmp ax, di", "jne 2f", "mov ds, di", "2:",
+        "mov ax, es", "and ax, 0xfffc", "cmp ax, di", "jne 3f", "mov es, di", "3:",
+        "mov ax, fs", "and ax, 0xfffc", "cmp ax, di", "jne 4f", "mov fs, di", "4:",
+        "mov ax, gs", "and ax, 0xfffc", "cmp ax, di", "jne 5f", "mov gs, di", "5:",
         in("di") selector, out("ax") _, options(nostack)
     ) };
+    unsafe { if !frame.is_null() && ((frame.add(21).read_volatile() as u16) & !3) == selector { frame.add(21).write_volatile((selector | 3) as u64); } }
 }
 
 #[cfg(feature = "r11")]

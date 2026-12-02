@@ -234,6 +234,14 @@ impl FrameAllocator {
         Ok(())
     }
 
+    pub fn validate_unmap(&self, lease: Lease) -> Result<(), Error> {
+        self.validate_live(lease)?;
+        if !self.is_mapped(lease.frame as usize) {
+            return Err(Error::InvalidMapping);
+        }
+        Ok(())
+    }
+
     pub fn set_mapped(&mut self, lease: Lease, mapped: bool) -> Result<(), Error> {
         self.validate_live(lease)?;
         let frame = lease.frame as usize;

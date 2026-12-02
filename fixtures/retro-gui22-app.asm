@@ -20,7 +20,7 @@ entry:
     mov eax, 0x0400
     int DPMI
     jc failed
-    cmp ax, 0x0100
+    cmp ax, 0x005a                 ; DPMI 0.9: AH=0, AL=90 decimal
     jne failed
     mov eax, 0x0003
     int DPMI
@@ -59,7 +59,7 @@ entry:
     mov eax, 0x0502
     int DPMI
     jnc failed
-    cmp ax, 0x8021
+    cmp ax, 0x8023                 ; DPMI invalid memory-block handle
     jne failed
     mov ebx, 7                      ; unallocated LDT null descriptor
     mov eax, 0x0001
@@ -156,7 +156,7 @@ entry:
     mov eax, 0x0502
     int DPMI
     jnc failed
-    cmp ax, 0x8021
+    cmp ax, 0x8023                 ; stale handle is invalid
     jne failed
 
     mov eax, 0x0000
@@ -170,7 +170,7 @@ entry:
     mov eax, 0x0007
     int DPMI
     jnc failed
-    cmp ax, 0x8021
+    cmp ax, 0x8025                 ; base outside this client allocation
     jne failed
     mov ebx, [DATA_BASE + 88]
     mov ecx, 0x0010
@@ -195,10 +195,27 @@ entry:
     jc failed
 
 %if GUI22_NEGATIVE_MODE = 1
+    ; Allocate a neighboring page and prove flat addressing can read it while
+    ; the segment descriptor below remains limited to the first page.
+    mov eax, 0x0501
+    xor ebx, ebx
+    mov ecx, 4096
+    int DPMI
+    jc failed
+    movzx edx, bx
+    shl edx, 16
+    mov dx, cx
+    lea eax, [ebp + 4096]
+    cmp edx, eax
+    jne failed
+    mov dword [edx], 0x22a55a91
+    cmp dword [edx], 0x22a55a91
+    jne failed
+    mov [DATA_BASE + 112], dword 0x22a55a91
     mov ax, [DATA_BASE + 88]
     mov ds, ax
-    mov eax, [4096]                 ; one byte beyond the configured segment limit
-    int 0x84                        ; unreachable: R11 must capture #GP first
+    mov eax, [4096]                 ; target page is mapped, but DS limit ends at 4095
+    int 0x84                        ; if the load succeeds, this is a failed control
 %elif GUI22_NEGATIVE_MODE = 2
     mov ebx, [DATA_BASE + 88]
     mov eax, 0x0001

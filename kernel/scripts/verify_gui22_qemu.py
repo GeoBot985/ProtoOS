@@ -41,9 +41,9 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
     checks: list[dict[str, object]] = [{"run": "main-baseline", "result": "PASS", "guest_exit": 33, "boot_sha256": main["boot_image_sha256"], "log_sha256": main["serial_sha256"]}]
     expected = {
         "combined": (33, "GUI22|SCENARIO|ID|0000000000000004", "R11|RESULT|PASS"),
-        "segment-limit": (33, "GUI22|NEGATIVE|SEGMENT-RANGE|UNMAPPED-PAGE-FAULT|PASS", "R11|RESULT|PASS"),
-        "released-page": (33, "GUI22|NEGATIVE|RELEASED-MAPPING|EXPECTED-PF|PASS", "R11|RESULT|PASS"),
-        "stale-selector": (33, "GUI22|NEGATIVE|SELECTOR-CLEARED|NULL-BASE-FAULT|PASS", "R11|RESULT|PASS"),
+        "segment-limit": (33, "GUI22|TERMINAL|FAULT-VECTOR|000000000000000d", "R11|RESULT|PASS"),
+        "released-page": (33, "GUI22|TERMINAL|FAULT-VECTOR|000000000000000e", "R11|RESULT|PASS"),
+        "stale-selector": (33, "GUI22|TERMINAL|FAULT-VECTOR|000000000000000e", "R11|RESULT|PASS"),
     }
     for name, (exit_code, marker, result) in expected.items():
         run = summary["runs"][name]
@@ -72,12 +72,39 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
             require("GUI21|CALL|EAX-IN|0000000000003f00" in text, "combined: DOS file read missing")
             require("GUI22|NEGATIVE" not in text, "combined: unexpected negative specimen path")
         else:
-            require("GUI22|NEGATIVE|VECTOR|" in text and "GUI22|NEGATIVE|ERROR|" in text, f"{name}: fault vector/error not recorded")
-            fault = {"segment-limit": (14, 4, 0x40031000), "released-page": (14, 4, 0x40030000), "stale-selector": (14, 5, 0)}[name]
-            observed = tuple(int(re.search(rf"GUI22\|NEGATIVE\|{field}\|([0-9a-f]+)", text).group(1), 16) for field in ("VECTOR", "ERROR", "CR2"))
+            fault = {"segment-limit": (13, 0), "released-page": (14, 4), "stale-selector": (14, 5)}[name]
+            observed = tuple(int(re.search(rf"GUI22\|TERMINAL\|FAULT-{field}\|([0-9a-f]+)", text).group(1), 16) for field in ("VECTOR", "ERROR"))
             require(observed == fault, f"{name}: observed fault {observed!r}, expected {fault!r}")
+            if name == "segment-limit":
+                require("GUI22|OBSERVED|APPLICATION-WITNESS|0000000022a55a91" in text,
+                        "segment-limit: flat access to the mapped second page did not complete")
+                require("GUI22|TERMINAL|FAULT-CR2|" in text, "segment-limit: terminal CR2 state absent")
+                require("GUI22|TERMINAL|DESCRIPTOR-BASE|0000000040030000" in text,
+                        "segment-limit: live descriptor base was not recorded")
+                require("GUI22|TERMINAL|DESCRIPTOR-LIMIT|0000000000000fff" in text,
+                        "segment-limit: live descriptor limit was not recorded")
+                pages = dict((int(va, 16), int(pte, 16)) for va, pte in re.findall(
+                    r"GUI22\|TERMINAL\|OWNED-PAGE-VA\|([0-9a-f]+)\r?\nGUI22\|TERMINAL\|OWNED-PAGE-PTE\|([0-9a-f]+)", text))
+                require(pages.get(0x40031000, 0) & 7 == 7,
+                        "segment-limit: target page was not shown as a mapped user page")
+            else:
+                cr2 = int(re.search(r"GUI22\|TERMINAL\|FAULT-CR2\|([0-9a-f]+)", text).group(1), 16)
+                expected_cr2 = 0x40030000 if name == "released-page" else 0
+                require(cr2 == expected_cr2, f"{name}: unexpected fault address {cr2:#x}")
+                if name == "released-page":
+                    pte = re.search(r"GUI22\|TERMINAL\|FAULT-PTE\|([0-9a-f]+)", text)
+                    require(pte is not None and int(pte.group(1), 16) == 0,
+                            "released-page: mapping was not absent at fault time")
         checks.append({"run": name, "result": "PASS", "guest_exit": exit_code, "log_sha256": run["serial_sha256"]})
-    return {"schema": "protoos-gui22-qemu-validator-v1", "tested_source_sha": source_sha, "result": "PASS", "checks": checks}
+    return {
+        "schema": "protoos-gui22-qemu-validator-v2", "tested_source_sha": source_sha,
+        "result": "SPECIMENS_PASS_MILESTONE_PARTIAL", "specimens": checks,
+        "milestone_acceptance": {"result": "PARTIAL", "unmet_gates": [
+            "G04 foreign-task isolation under distinct live task contexts",
+            "G08 desktop/DOS-window lifecycle integration",
+            "G09 native desktop/QMP and application regression closure",
+        ]},
+    }
 
 
 def main() -> int:

@@ -417,6 +417,18 @@ pub fn r11_leaf_pte(va: u32) -> u64 {
 }
 
 #[cfg(feature = "r11")]
+pub fn r11_dynamic_page_matches(va: u32, lease: Lease) -> bool {
+    if va < R11_DYNAMIC_BASE || va >= R11_DYNAMIC_END || va & 0xfff != 0
+        || memory::validate_unmap(lease).is_err() {
+        return false;
+    }
+    let pt = unsafe { core::ptr::addr_of!(PT.0).cast::<u64>() };
+    let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize).read_volatile() };
+    let expected = (lease.frame as u64 * PAGE_SIZE) | PRESENT | USER | WRITABLE | NX;
+    leaf & !((1 << 5) | (1 << 6)) == expected
+}
+
+#[cfg(feature = "r11")]
 pub fn r11_supervisor_pdpt_zero() -> u64 {
     let pdpt = unsafe { core::ptr::addr_of!(PDPT.0).cast::<u64>() };
     unsafe { pdpt.read_volatile() }

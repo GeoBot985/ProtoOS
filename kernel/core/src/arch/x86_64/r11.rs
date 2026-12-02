@@ -512,6 +512,8 @@ pub fn run_mapped(
                 cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
                 fail("GUI-22 terminal service or protection outcome mismatch");
             }
+            let observed = unsafe { core::ptr::read_volatile((DATA_BASE + 112) as *const u32) };
+            crate::serial::hex("GUI22|OBSERVED|APPLICATION-WITNESS|", observed as u64);
         }
         Mode::Gui18SelectorPrivilege => {
             if vector != 13 || error != 0x10 {

@@ -236,6 +236,10 @@ pub fn validate_map(lease: Lease) -> Result<(), Error> {
     unsafe { (&*core::ptr::addr_of!(ALLOCATOR)).validate_map(lease) }
 }
 
+pub fn validate_unmap(lease: Lease) -> Result<(), Error> {
+    unsafe { (&*core::ptr::addr_of!(ALLOCATOR)).validate_unmap(lease) }
+}
+
 pub fn validate_live(lease: Lease) -> Result<(), Error> {
     unsafe { (&*core::ptr::addr_of!(ALLOCATOR)).validate_live(lease) }
 }

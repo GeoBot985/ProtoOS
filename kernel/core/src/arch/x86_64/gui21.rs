@@ -711,20 +711,16 @@ pub fn validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
     true
 }
 
-/// Close the GUI-21 task state after a GUI-22 protection specimen faults.
-/// These specimens deliberately do not open DOS handles before faulting.
+/// Reclaim DOS task resources after a GUI-22 protection fault. A fault may
+/// happen at any point, including while one or more DOS files are open.
 pub fn validate_gui22_fault() -> bool {
     let state = unsafe { &mut *core::ptr::addr_of_mut!(STATE) };
-    let valid = state.active && state.handles.open_count() == 0;
-    if valid {
-        state.active = false;
-        state.terminated = true;
-        state.terminal_kind = TerminalKind::InvalidExecutionState;
-        crate::serial::line("GUI21|CLEANUP|ABNORMAL-EXIT|PASS");
-    } else {
-        crate::serial::line("GUI21|CLEANUP|ABNORMAL-EXIT|FAIL");
-    }
-    valid
+    if !state.active { return false; }
+    let open = state.handles.open_count();
+    close_all(state, TerminalKind::InvalidExecutionState, 0xe6);
+    crate::serial::hex("GUI21|HANDLE|ABNORMAL-AUTO-CLOSED|", open as u64);
+    crate::serial::line("GUI21|CLEANUP|ABNORMAL-EXIT|PASS");
+    state.handles.open_count() == 0 && state.terminated
 }
 
 unsafe fn slot(frame: *mut u64, index: usize) -> u64 {
