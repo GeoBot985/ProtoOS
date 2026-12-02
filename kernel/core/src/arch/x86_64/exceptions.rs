@@ -906,6 +906,12 @@ pub unsafe fn gui22_activate_ldt(context: usize) -> Result<(), &'static str> {
 }
 
 #[cfg(feature = "gui22")]
+pub fn gui22_ldt_storage_address(context: usize) -> Option<u64> {
+    if context >= 2 { return None; }
+    Some(unsafe { core::ptr::addr_of!(GUI22_LDTS).cast::<u64>().add(context * 16) as u64 })
+}
+
+#[cfg(feature = "gui22")]
 pub fn gui22_ldt_read(context: usize, index: usize) -> Option<u64> {
     if context >= 2 || index == 0 || index >= 16 { return None; }
     let ldt = core::ptr::addr_of!(GUI22_LDTS).cast::<u64>().wrapping_add(context * 16);

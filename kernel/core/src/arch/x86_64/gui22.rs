@@ -50,6 +50,10 @@ pub fn start(plan:&Plan, scenario:u32, cr3:u64)->bool {
     let context=r11::active_context_id();
     if unsafe { exceptions::gui22_load_ldt(context) }.is_err() { return false; }
     crate::serial::hex("GUI22|CONTEXT|INITIALIZED|",context as u64);
+    let this_ldt=exceptions::gui22_ldt_storage_address(context).unwrap_or(0);
+    let peer_ldt=exceptions::gui22_ldt_storage_address(context^1).unwrap_or(0);
+    crate::serial::hex("GUI22|CONTEXT|LDT-ADDRESS|",this_ldt);
+    if this_ldt==0 || peer_ldt==0 || this_ldt==peer_ldt { return false; }
     unsafe { state_ptr().write(State::new()); }
     unsafe { let s=&mut *state_ptr(); s.active=true; s.owner_cr3=cr3; s.scenario=scenario; s.baseline=memory::counts(); }
     crate::serial::line("GUI22|LDT|HARDWARE-LOADED|PASS");
