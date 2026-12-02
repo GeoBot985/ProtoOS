@@ -65,7 +65,7 @@ No changes were made to `main`. All 11 GitHub Actions workflows remain disabled.
 
 Raw QEMU transcripts, application LE fixtures, fixture-generation records, FAT file/image hashes, build logs, regression logs, structured results, and `SHA256SUMS.txt` are under [`docs/gui/evidence/gui-21/`](evidence/gui-21/). The tested source, evidence payload, evidence packaging, and this final report are committed separately so review can distinguish implementation from captured evidence and subsequent documentation.
 
-The GUI-21R manifest was regenerated from the 147 evidence payload blobs committed at `31b3d05ec1c61716220abfa1f8f6e9e03f32f437`. A final post-commit audit will verify every path and SHA-256 against the committed Git tree, including the report's manifest update. The global `*.log` ignore rule is handled only by force-adding paths inside `docs/gui/evidence/gui-21/`. The tested GUI-21R source is `ff63e0b6767b5de70273810479e44dc006a2abfd`; later evidence and documentation commits are packaging-only.
+The GUI-21R manifest was regenerated from the 147 evidence payload blobs committed at `31b3d05ec1c61716220abfa1f8f6e9e03f32f437`. A post-commit audit at report revision `436ca6b612ad5c5708efef580a200586114838b7` found all 147 paths present, zero unlisted files, and zero SHA-256 mismatches when recomputed from Git blob contents; the package has 148 tracked files including the manifest. The global `*.log` ignore rule is handled only by force-adding paths inside `docs/gui/evidence/gui-21/`. The tested GUI-21R source is `ff63e0b6767b5de70273810479e44dc006a2abfd`; later evidence and documentation commits are packaging-only.
 
 ## Limits and next feasibility question
 
