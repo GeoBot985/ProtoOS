@@ -3,6 +3,10 @@ pub mod contexts;
 pub mod exceptions;
 #[cfg(feature = "gui")]
 pub mod gui;
+#[cfg(feature = "gui20-module")]
+pub mod gui20;
+#[cfg(feature = "gui21")]
+pub mod gui21;
 pub mod m02;
 pub mod m03;
 pub mod m04;
@@ -12,8 +16,6 @@ pub mod paging;
 pub mod r10;
 #[cfg(feature = "r11")]
 pub mod r11;
-#[cfg(feature = "gui20-module")]
-pub mod gui20;
 #[cfg(feature = "r2")]
 pub mod r2;
 #[cfg(feature = "r3")]
@@ -33,7 +35,8 @@ pub mod r8;
     feature = "s01",
     feature = "s01-mbr",
     feature = "s01-negative",
-    feature = "s01-mbr-negative"
+    feature = "s01-mbr-negative",
+    feature = "gui21"
 ))]
 pub mod s01_fs;
 #[cfg(any(

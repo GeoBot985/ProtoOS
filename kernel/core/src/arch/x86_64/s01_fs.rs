@@ -8,6 +8,8 @@ use protoos_gui::file_explorer::{Entry as GuiEntry, PAGE_CAPACITY, Page as GuiPa
 
 const RAMDISK_BASE: u64 = 0x0000_0200_0000_0000;
 const SECTOR: usize = 512;
+#[cfg(feature = "gui21")]
+static mut GUI21_RAMDISK_LEN: u64 = 0;
 #[cfg(feature = "gui")]
 static GUI_READ_OPERATIONS: AtomicU64 = AtomicU64::new(0);
 #[cfg(feature = "gui")]
@@ -426,7 +428,7 @@ pub fn gui_read_file(length: u64, path: &[u8], output: &mut [u8]) -> Result<usiz
     Ok(read)
 }
 
-#[cfg(feature = "gui")]
+#[cfg(any(feature = "gui", feature = "gui21"))]
 fn checked_gui_disk(length: u64) -> Result<RamDisk, Error> {
     if length == 0 || length % SECTOR as u64 != 0 || length > 64 * 1024 * 1024 {
         return Err(Error::OutOfRange);
@@ -435,6 +437,37 @@ fn checked_gui_disk(length: u64) -> Result<RamDisk, Error> {
         base: RAMDISK_BASE as *const u8,
         byte_len: length,
     })
+}
+
+/// Supply the bootloader's already validated read-only S-01 image length to
+/// the GUI-21 R11 experiment. This is not a general storage API.
+#[cfg(feature = "gui21")]
+pub fn configure_gui21_ramdisk(length: u64) {
+    unsafe { core::ptr::addr_of_mut!(GUI21_RAMDISK_LEN).write_volatile(length) };
+}
+
+#[cfg(feature = "gui21")]
+pub fn gui21_ramdisk_len() -> u64 {
+    unsafe { core::ptr::addr_of!(GUI21_RAMDISK_LEN).read_volatile() }
+}
+
+/// Mount through the shared S-01 parser, then reopen and seek a bounded file
+/// for one DOS read. The caller owns the application-visible offset/handle.
+#[cfg(feature = "gui21")]
+pub fn gui21_read_file_at(
+    path: &str,
+    offset: u64,
+    output: &mut [u8],
+) -> Result<(usize, u64), Error> {
+    let length = gui21_ramdisk_len();
+    let mut disk = checked_gui_disk(length)?;
+    let mut volume = Volume::mount(&mut disk, Selection::Raw)?;
+    let mut scratch = [0u16; 260];
+    let mut file = volume.open_file(path, &mut scratch)?;
+    let file_len = file.len();
+    file.seek(offset)?;
+    let read = file.read(output)?;
+    Ok((read, file_len))
 }
 
 fn emit_rejection(error: Error) {

@@ -108,6 +108,7 @@ compile_error!("R10 is an isolated Retro test mode");
         not(any(
             feature = "r11-positive",
             feature = "gui20",
+            feature = "gui21",
             feature = "r11-wrong-result",
             feature = "r11-code-page-write",
             feature = "r11-kernel-read",
@@ -132,6 +133,22 @@ compile_error!("R10 is an isolated Retro test mode");
             feature = "r11-offset16",
             feature = "r11-invalid-entry",
             feature = "r11-fail-after-map"
+        )
+    ),
+    all(
+        feature = "gui21",
+        any(
+            feature = "r11-positive",
+            feature = "r11-wrong-result",
+            feature = "r11-code-page-write",
+            feature = "r11-kernel-read",
+            feature = "r11-kernel-write",
+            feature = "r11-data-exec",
+            feature = "r11-invalid-relocation",
+            feature = "r11-offset16",
+            feature = "r11-invalid-entry",
+            feature = "r11-fail-after-map",
+            feature = "gui20"
         )
     ),
     all(
@@ -938,6 +955,10 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
 
     #[cfg(feature = "r8")]
     arch::x86_64::r8::run(kernel_root);
+
+    #[cfg(feature = "r10")]
+    #[cfg(feature = "gui21")]
+    arch::x86_64::s01_fs::configure_gui21_ramdisk(paging.ramdisk_len);
 
     #[cfg(feature = "r10")]
     arch::x86_64::r10::run(kernel_root);

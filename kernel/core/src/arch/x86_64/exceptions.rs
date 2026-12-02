@@ -204,6 +204,8 @@ unsafe extern "C" {
     fn r2_isr14();
     #[cfg(feature = "r2")]
     fn r2_isr132();
+    #[cfg(feature = "r2")]
+    fn r2_isr33();
     fn m03_enter_tasks(
         frame: *mut crate::arch::x86_64::m03::TrapFrame,
         xstate: *const u8,
@@ -230,6 +232,7 @@ r2_isr\n:
 R2_ISR_ERR 14
 R2_ISR_ERR 13
 R2_ISR_NOERR 132
+R2_ISR_NOERR 33
 
 .global r2_exception_common
 r2_exception_common:
@@ -349,7 +352,7 @@ r2_enter_compat32:
     xor r15d, r15d
     iretq
 "#,
-    gui20_xstate = const cfg!(feature = "gui20") as u8,
+    gui20_xstate = const cfg!(any(feature = "gui20", feature = "gui21")) as u8,
 );
 
 global_asm!(
@@ -803,18 +806,19 @@ pub unsafe fn install() -> Result<(), &'static str> {
 
 #[cfg(feature = "r2")]
 #[derive(Clone, Copy)]
-pub struct R2IdtSnapshot([Gate; 3]);
+pub struct R2IdtSnapshot([Gate; 4]);
 
 /// Install only the R2 completion and guest page-fault gates, preserving all
 /// existing exception and completion vectors for restoration after the probe.
 #[cfg(feature = "r2")]
-pub unsafe fn install_r2_vectors() -> R2IdtSnapshot {
+pub unsafe fn install_r2_vectors(gui21: bool) -> R2IdtSnapshot {
     let idt = core::ptr::addr_of_mut!(IDT).cast::<Gate>();
     let saved = unsafe {
         [
             idt.add(13).read_unaligned(),
             idt.add(14).read_unaligned(),
             idt.add(132).read_unaligned(),
+            idt.add(33).read_unaligned(),
         ]
     };
     let mut general_protection_gate = Gate::interrupt(r2_isr13 as *const () as u64, 0);
@@ -823,10 +827,15 @@ pub unsafe fn install_r2_vectors() -> R2IdtSnapshot {
     fault_gate.attributes = 0x8e;
     let mut completion_gate = Gate::interrupt(r2_isr132 as *const () as u64, 0);
     completion_gate.attributes = 0xee;
+    let mut dos_service_gate = Gate::interrupt(r2_isr33 as *const () as u64, 0);
+    dos_service_gate.attributes = if gui21 { 0xee } else { 0x8e };
     unsafe {
         idt.add(13).write_unaligned(general_protection_gate);
         idt.add(14).write_unaligned(fault_gate);
         idt.add(132).write_unaligned(completion_gate);
+        if gui21 {
+            idt.add(33).write_unaligned(dos_service_gate);
+        }
     }
     R2IdtSnapshot(saved)
 }
@@ -838,6 +847,7 @@ pub unsafe fn restore_r2_vectors(snapshot: R2IdtSnapshot) {
         idt.add(13).write_unaligned(snapshot.0[0]);
         idt.add(14).write_unaligned(snapshot.0[1]);
         idt.add(132).write_unaligned(snapshot.0[2]);
+        idt.add(33).write_unaligned(snapshot.0[3]);
     }
 }
 

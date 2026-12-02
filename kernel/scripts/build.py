@@ -32,7 +32,7 @@ def sha256(path: Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("baseline", "gui", "m03-standard", "m03-idle", "m03-fault", "m04", "m04-fail-acquisition", "m04-fail-copy", "m04-fail-mapping", "m04-fail-permission", "m04-fail-entry-frame", "m04-fail-registration", "s01-g0", "s01", "s01-mbr", "s01-negative", "s01-mbr-negative", "r2-positive", "r2-fault-read", "r2-fault-write", "r2-invalid-selector", "r2-invalid-entry", "r2-wrong-result", "r3-positive", "r3-fault-read", "r3-fault-write", "r3-wrong-result", "r3-unsupported-import", "r3-fail-acquisition", "r3-fail-copy", "r3-fail-mapping", "r4-positive", "r4-order", "r4-iat-location", "r4-wrong-result", "r4-invalid-origin", "r4-fault-read", "r4-unsupported-import", "r4-fail-acquisition", "r4-fail-copy", "r4-fail-binding", "r4-fail-mapping", "r4-fail-permissions", "r5", "r6", "r6-g0", "r7", "r8-positive", "r8-fault-code-write", "r10", "r10-fail-after-acquire", "r11-positive", "r11-wrong-result", "r11-code-page-write", "r11-kernel-read", "r11-kernel-write", "r11-data-exec", "r11-invalid-relocation", "r11-offset16", "r11-invalid-entry", "r11-fail-after-map", "gui18-positive", "gui18-code-page-write", "gui18-kernel-read", "gui18-kernel-write", "gui18-data-exec", "gui18-selector-privilege", "gui18-invalid-pair", "gui18-invalid-selector", "gui18-invalid-entry", "gui18-fail-after-map", "gui18-wrong-result", "gui20"), default="baseline")
+    parser.add_argument("--mode", choices=("baseline", "gui", "m03-standard", "m03-idle", "m03-fault", "m04", "m04-fail-acquisition", "m04-fail-copy", "m04-fail-mapping", "m04-fail-permission", "m04-fail-entry-frame", "m04-fail-registration", "s01-g0", "s01", "s01-mbr", "s01-negative", "s01-mbr-negative", "r2-positive", "r2-fault-read", "r2-fault-write", "r2-invalid-selector", "r2-invalid-entry", "r2-wrong-result", "r3-positive", "r3-fault-read", "r3-fault-write", "r3-wrong-result", "r3-unsupported-import", "r3-fail-acquisition", "r3-fail-copy", "r3-fail-mapping", "r4-positive", "r4-order", "r4-iat-location", "r4-wrong-result", "r4-invalid-origin", "r4-fault-read", "r4-unsupported-import", "r4-fail-acquisition", "r4-fail-copy", "r4-fail-binding", "r4-fail-mapping", "r4-fail-permissions", "r5", "r6", "r6-g0", "r7", "r8-positive", "r8-fault-code-write", "r10", "r10-fail-after-acquire", "r11-positive", "r11-wrong-result", "r11-code-page-write", "r11-kernel-read", "r11-kernel-write", "r11-data-exec", "r11-invalid-relocation", "r11-offset16", "r11-invalid-entry", "r11-fail-after-map", "gui18-positive", "gui18-code-page-write", "gui18-kernel-read", "gui18-kernel-write", "gui18-data-exec", "gui18-selector-privilege", "gui18-invalid-pair", "gui18-invalid-selector", "gui18-invalid-entry", "gui18-fail-after-map", "gui18-wrong-result", "gui20", "gui21"), default="baseline")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", SOURCE_SHA):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the 40-character Git commit SHA being built")
@@ -56,7 +56,7 @@ def main() -> None:
         env["PROTOOS_GUI"] = "1"
     else:
         env.pop("PROTOOS_GUI", None)
-    if not args.mode.startswith("s01") and args.mode != "gui":
+    if not args.mode.startswith("s01") and args.mode not in ("gui", "gui21"):
         # Do not inherit a previous S-01 fixture's image into an unrelated boot.
         env.pop("S01_RAMDISK_PATH", None)
     rustc = subprocess.check_output(["rustc", "--version", "--verbose"], text=True, cwd=ROOT).strip()
@@ -97,23 +97,40 @@ def main() -> None:
         shutil.copy2(mode_kernel_elf, ARTIFACTS / "kernel.elf")
     image = ARTIFACTS / "m01-bios.img"
     staged_kernel_elf = ARTIFACTS / "kernel.elf"
-    schema = "protoos-gui-build-v1" if args.mode == "gui" else ("protoos-gui20-build-v1" if args.mode == "gui20" else ("protoos-gui18-build-v1" if args.mode.startswith("gui18") else ("protoos-r11-build-v1" if args.mode.startswith("r11") else ("protoos-r10-build-v1" if args.mode.startswith("r10") else ("protoos-r8-build-v1" if args.mode.startswith("r8") else ("protoos-r7-build-v1" if args.mode == "r7" else (
-        "protoos-r6-build-v1" if args.mode.startswith("r6") else (
-        "protoos-r5-build-v1" if args.mode == "r5" else (
-        "protoos-r4-build-v1" if args.mode.startswith("r4") else (
-            "protoos-r3-build-v1" if args.mode.startswith("r3") else (
-                "protoos-r2-build-v1" if args.mode.startswith("r2") else (
-                    "protoos-s01-build-v1" if args.mode.startswith("s01") else (
-                        "protoos-m04-build-v1" if args.mode.startswith("m04") else (
-                            "protoos-m03-build-v1" if args.mode != "baseline" else "protoos-m01-build-v1"
-                        )
-                    )
-                )
-            )
-        )
-        )
-    ))))))
-    ))
+    if args.mode == "gui":
+        schema = "protoos-gui-build-v1"
+    elif args.mode == "gui21":
+        schema = "protoos-gui21-build-v1"
+    elif args.mode == "gui20":
+        schema = "protoos-gui20-build-v1"
+    elif args.mode.startswith("gui18"):
+        schema = "protoos-gui18-build-v1"
+    elif args.mode.startswith("r11"):
+        schema = "protoos-r11-build-v1"
+    elif args.mode.startswith("r10"):
+        schema = "protoos-r10-build-v1"
+    elif args.mode.startswith("r8"):
+        schema = "protoos-r8-build-v1"
+    elif args.mode == "r7":
+        schema = "protoos-r7-build-v1"
+    elif args.mode.startswith("r6"):
+        schema = "protoos-r6-build-v1"
+    elif args.mode == "r5":
+        schema = "protoos-r5-build-v1"
+    elif args.mode.startswith("r4"):
+        schema = "protoos-r4-build-v1"
+    elif args.mode.startswith("r3"):
+        schema = "protoos-r3-build-v1"
+    elif args.mode.startswith("r2"):
+        schema = "protoos-r2-build-v1"
+    elif args.mode.startswith("s01"):
+        schema = "protoos-s01-build-v1"
+    elif args.mode.startswith("m04"):
+        schema = "protoos-m04-build-v1"
+    elif args.mode.startswith("m03"):
+        schema = "protoos-m03-build-v1"
+    else:
+        schema = "protoos-m01-build-v1"
     result = {
         "schema": schema,
         "mode": args.mode,

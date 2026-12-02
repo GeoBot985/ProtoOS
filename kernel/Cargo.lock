@@ -143,6 +143,7 @@ dependencies = [
  "protoos-fat-ro",
  "protoos-fwcfg",
  "protoos-gui",
+ "protoos-gui21-model",
  "protoos-legacy-mediator",
  "protoos-pe32",
 ]
@@ -235,6 +236,10 @@ version = "0.1.0"
 dependencies = [
  "protoos-dos16",
 ]
+
+[[package]]
+name = "protoos-gui21-model"
+version = "0.1.0"
 
 [[package]]
 name = "protoos-legacy-mediator"

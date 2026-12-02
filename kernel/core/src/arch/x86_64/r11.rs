@@ -37,6 +37,7 @@ static mut EXPECTED_CR3: u64 = 0;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Mode {
     Gui20,
+    Gui21,
     Gui18Positive,
     Gui18WrongResult,
     Gui18CodePageWrite,
@@ -61,7 +62,9 @@ enum Mode {
 }
 
 fn mode() -> Mode {
-    if cfg!(feature = "gui20") {
+    if cfg!(feature = "gui21") {
+        Mode::Gui21
+    } else if cfg!(feature = "gui20") {
         Mode::Gui20
     } else if cfg!(feature = "gui18-wrong-result") {
         Mode::Gui18WrongResult
@@ -167,6 +170,7 @@ pub fn run_mapped(
     root_phys: u64,
     before: (usize, usize, usize),
 ) -> ! {
+    let gui21 = mode() == Mode::Gui21;
     let gui20 = mode() == Mode::Gui20;
     let gui18 = cfg!(feature = "gui18");
     crate::serial::line("R11|LE|LOADED|PASS");
@@ -231,42 +235,48 @@ pub fn run_mapped(
     }
     let code = plan.entry_address as *const u8;
     let mode = mode();
-    if gui20 {
+    if gui20 || gui21 {
         let code_pte = r10::r11_leaf_pte(IMAGE_BASE);
         let data_pte = r10::r11_leaf_pte(DATA_BASE);
         let scenario = unsafe { core::ptr::read_volatile((DATA_BASE + 32) as *const u32) };
         if code_pte & (1 | 4 | (1 << 63)) != (1 | 4)
             || data_pte & (1 | 4 | 2 | (1 << 63)) != (1 | 4 | 2 | (1 << 63))
-            || scenario > super::gui20::BUDGET
-            || !super::gui20::start(&plan, scenario)
+            || (gui20 && (scenario > super::gui20::BUDGET || !super::gui20::start(&plan, scenario)))
+            || (gui21 && !super::gui21::start(&plan, scenario))
         {
             cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
-            fail("GUI-20 specimen, mappings or scenario validation failed");
+            fail("GUI-20/21 specimen, mappings or scenario validation failed");
         }
-        crate::serial::line("GUI20|SCENARIO|SELF-AUTHORED-32BIT|PASS");
-        crate::serial::hex("GUI20|SCENARIO|ID|", scenario as u64);
-        crate::serial::hex(
-            "GUI20|RESOURCE|APP-CODE-BYTES|",
-            super::gui20::code_size() as u64,
-        );
-        crate::serial::hex(
-            "GUI20|RESOURCE|MEDIATOR-STATE-BYTES|",
-            core::mem::size_of::<protoos_legacy_mediator::State>() as u64,
-        );
-        crate::serial::hex(
-            "GUI20|RESOURCE|DEVICE-CAPACITY|",
-            protoos_legacy_mediator::OUTPUT_CAPACITY as u64,
-        );
-        crate::serial::hex(
-            "GUI20|RESOURCE|BUDGET|",
-            protoos_legacy_mediator::MEDIATION_BUDGET as u64,
-        );
-        crate::serial::hex(
-            "GUI20|RESOURCE|XSTATE-SAVE-BUFFERS-BYTES|",
-            2 * core::mem::size_of::<super::gui20::ExtendedState>() as u64,
-        );
-        crate::serial::line("GUI20|USER|INITIAL-VIRTUAL-IF|0");
-        crate::serial::line("GUI20|USER|FRAME-IF|0|IOPL|0");
+        if gui21 {
+            crate::serial::line("GUI21|SCENARIO|SELF-AUTHORED-32BIT|PASS");
+            crate::serial::hex("GUI21|SCENARIO|ID|", scenario as u64);
+        }
+        if gui20 {
+            crate::serial::line("GUI20|SCENARIO|SELF-AUTHORED-32BIT|PASS");
+            crate::serial::hex("GUI20|SCENARIO|ID|", scenario as u64);
+            crate::serial::hex(
+                "GUI20|RESOURCE|APP-CODE-BYTES|",
+                super::gui20::code_size() as u64,
+            );
+            crate::serial::hex(
+                "GUI20|RESOURCE|MEDIATOR-STATE-BYTES|",
+                core::mem::size_of::<protoos_legacy_mediator::State>() as u64,
+            );
+            crate::serial::hex(
+                "GUI20|RESOURCE|DEVICE-CAPACITY|",
+                protoos_legacy_mediator::OUTPUT_CAPACITY as u64,
+            );
+            crate::serial::hex(
+                "GUI20|RESOURCE|BUDGET|",
+                protoos_legacy_mediator::MEDIATION_BUDGET as u64,
+            );
+            crate::serial::hex(
+                "GUI20|RESOURCE|XSTATE-SAVE-BUFFERS-BYTES|",
+                2 * core::mem::size_of::<super::gui20::ExtendedState>() as u64,
+            );
+            crate::serial::line("GUI20|USER|INITIAL-VIRTUAL-IF|0");
+            crate::serial::line("GUI20|USER|FRAME-IF|0|IOPL|0");
+        }
     } else if gui18 {
         let relocated_pointer = unsafe {
             u32::from_le_bytes([
@@ -433,12 +443,12 @@ pub fn run_mapped(
         core::ptr::addr_of_mut!(EXPECTED_CR3).write_volatile(root_phys);
         core::ptr::addr_of_mut!(ACTIVE).write_volatile(1);
     }
-    let snapshot = unsafe { exceptions::install_r2_vectors() };
-    if gui20 && !super::gui20::prepare_extended_state() {
+    let snapshot = unsafe { exceptions::install_r2_vectors(gui21) };
+    if (gui20 || gui21) && !super::gui20::prepare_extended_state() {
         unsafe { exceptions::restore_r2_vectors(snapshot) };
         unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
         cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
-        fail("GUI-20 x87/SSE state cannot be safely preserved on this CPU");
+        fail("GUI-20/21 x87/SSE state cannot be safely preserved on this CPU");
     }
     unsafe { r2::enter_r11(plan.entry_address, STACK_TOP - 16) };
     unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
@@ -481,6 +491,12 @@ pub fn run_mapped(
 
     let sentinel_before_cleanup = unsafe { core::ptr::addr_of!(KERNEL_SENTINEL.0).read_volatile() };
     match mode {
+        Mode::Gui21 => {
+            if !super::gui21::validate_terminal(vector, error, eax) {
+                cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+                fail("GUI-21 terminal service or unauthorized interrupt mismatch");
+            }
+        }
         Mode::Gui18SelectorPrivilege => {
             if vector != 13 || error != 0x10 {
                 cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
@@ -693,7 +709,11 @@ pub fn dispatch(frame: *mut u64) -> bool {
         || !rip_allowed
         || (vector != 132
             && vector != 14
-            && !(vector == 13 && (mode == Mode::Gui18SelectorPrivilege || mode == Mode::Gui20)))
+            && !(vector == 13
+                && (mode == Mode::Gui18SelectorPrivilege
+                    || mode == Mode::Gui20
+                    || mode == Mode::Gui21))
+            && !(vector == 33 && mode == Mode::Gui21))
     {
         crate::serial::line("R11|FAIL|UNEXPECTED-TRAP-CONTEXT");
         crate::exit_qemu(0x11)
@@ -731,6 +751,9 @@ pub fn dispatch(frame: *mut u64) -> bool {
     unsafe { core::ptr::addr_of_mut!(LAST_CR3).write_volatile(cr3) };
     if mode == Mode::Gui20 {
         return super::gui20::dispatch(frame);
+    }
+    if mode == Mode::Gui21 {
+        return super::gui21::dispatch(frame);
     }
     false
 }
