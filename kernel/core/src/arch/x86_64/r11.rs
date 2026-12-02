@@ -677,10 +677,10 @@ pub fn run_mapped(
         unsafe { core::arch::asm!("pushfq", "pop {}", out(reg) flags, options(nomem, preserves_flags)); }
         restore_kernel_if = flags & 0x200 != 0;
         unsafe { core::arch::asm!("cli", options(nomem, nostack)); }
-        super::m03::gui22_timer_start();
+        start_preemption_timer();
         crate::serial::line("GUI22|PREEMPT|KERNEL-SERVICES|INTERRUPTS-MASKED|PASS");
-        unsafe { r2::enter_r11_preemptible(plan.entry_address, STACK_TOP - 16) };
-        super::m03::gui22_timer_stop();
+        unsafe { enter_preemptible_image(plan.entry_address, STACK_TOP - 16) };
+        stop_preemption_timer();
     } else {
         unsafe { r2::enter_r11(plan.entry_address, STACK_TOP - 16) };
     }
@@ -1003,6 +1003,23 @@ pub fn run_mapped(
     }
     crate::serial::line("R11|CLEANUP|NO-LEAK|PASS");
     crate::serial::line("R11|RESULT|PASS");
+}
+
+fn start_preemption_timer() {
+    #[cfg(feature = "gui22")]
+    super::m03::gui22_timer_start();
+}
+
+fn stop_preemption_timer() {
+    #[cfg(feature = "gui22")]
+    super::m03::gui22_timer_stop();
+}
+
+unsafe fn enter_preemptible_image(entry: u32, stack: u32) {
+    #[cfg(feature = "gui22")]
+    unsafe { r2::enter_r11_preemptible(entry, stack) };
+    #[cfg(not(feature = "gui22"))]
+    unsafe { r2::enter_r11(entry, stack) };
 }
 
 pub fn expected_cr3() -> u64 {
