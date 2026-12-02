@@ -50,6 +50,19 @@ static mut CONTEXT_LAST_VECTOR: [u64; 2] = [u64::MAX; 2];
 static mut CONTEXT_TERMINATED: [bool; 2] = [false; 2];
 static mut GUI22_PAIR_ENABLED: bool = false;
 static mut GUI22_PAIR_YIELD_BUDGET: u32 = 0;
+static mut GUI22_PREEMPT_ENABLED: bool = false;
+static mut GUI22_PREEMPT_KIND: u32 = 0;
+static mut GUI22_TIMER_IRQS: u64 = 0;
+static mut GUI22_TIMER_EOIS: u64 = 0;
+static mut GUI22_TIMER_SWITCHES: u64 = 0;
+static mut GUI22_SURVIVOR_TICKS: u64 = 0;
+static mut GUI22_TIMER_LAST_TSC: u64 = 0;
+static mut GUI22_TIMER_MIN_TSC_DELTA: u64 = u64::MAX;
+static mut GUI22_TIMER_MAX_TSC_DELTA: u64 = 0;
+static mut GUI22_PROGRESS: [u32; 2] = [0; 2];
+static mut GUI22_STATE_WITNESSED: [bool; 2] = [false; 2];
+static mut GUI22_RESOURCE_CRITICAL_DEPTH: u32 = 0;
+static mut GUI22_PREEMPT_FAULT_INJECTED: bool = false;
 static mut GUI22_LIFECYCLE: Lifecycle = Lifecycle::new();
 
 #[derive(Clone, Copy)]
@@ -71,6 +84,41 @@ static mut CONTEXT_RESOURCES: [ContextResources; 2] = [ContextResources::empty()
 
 pub fn active_context_id() -> usize {
     unsafe { core::ptr::addr_of!(ACTIVE_CONTEXT_ID).read_volatile().min(1) }
+}
+
+pub fn user_interrupts_enabled() -> bool {
+    #[cfg(feature = "gui22")]
+    {
+        return unsafe { core::ptr::addr_of!(GUI22_PREEMPT_ENABLED).read_volatile() };
+    }
+    #[cfg(not(feature = "gui22"))]
+    false
+}
+
+pub struct ResourceCriticalGuard;
+
+pub fn resource_critical_guard() -> ResourceCriticalGuard {
+    if user_interrupts_enabled() {
+        let flags: u64;
+        unsafe { core::arch::asm!("pushfq", "pop {}", out(reg) flags, options(nomem, preserves_flags)); }
+        if flags & 0x200 != 0 {
+            fail("GUI22 resource service entered with hardware interrupts enabled");
+        }
+    }
+    unsafe {
+        let depth = core::ptr::addr_of!(GUI22_RESOURCE_CRITICAL_DEPTH).read_volatile();
+        core::ptr::addr_of_mut!(GUI22_RESOURCE_CRITICAL_DEPTH).write_volatile(depth.saturating_add(1));
+    }
+    ResourceCriticalGuard
+}
+
+impl Drop for ResourceCriticalGuard {
+    fn drop(&mut self) {
+        unsafe {
+            let depth = core::ptr::addr_of!(GUI22_RESOURCE_CRITICAL_DEPTH).read_volatile();
+            core::ptr::addr_of_mut!(GUI22_RESOURCE_CRITICAL_DEPTH).write_volatile(depth.saturating_sub(1));
+        }
+    }
 }
 
 pub fn select_context(id: usize) -> bool {
@@ -223,6 +271,7 @@ pub fn run_mapped(
     root_phys: u64,
     before: (usize, usize, usize),
     yield_count: u32,
+    preemption_kind: u32,
 ) {
     let gui21 = matches!(mode(), Mode::Gui21 | Mode::Gui22);
     let gui22 = mode() == Mode::Gui22;
@@ -473,8 +522,8 @@ pub fn run_mapped(
         crate::exit_qemu(0x10)
     }
     #[cfg(feature = "gui22")]
-    if gui22 && yield_count > 0 {
-        if active_context_id() != 0 || yield_count > 100 {
+    if gui22 && (yield_count > 0 || preemption_kind > 0) {
+        if active_context_id() != 0 || yield_count > 100 || preemption_kind > 2 || (preemption_kind > 0 && yield_count != 0) {
             cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
             fail("GUI22 controlled-pair configuration is invalid");
         }
@@ -521,7 +570,7 @@ pub fn run_mapped(
             frame.add(18).write_volatile(COMPAT_CODE_SELECTOR as u64);
             // Keep hardware interrupts disabled while this controlled
             // cooperative-scheduling slice uses explicit INT 130 yields.
-            frame.add(19).write_volatile(0x2);
+            frame.add(19).write_volatile(if preemption_kind > 0 { 0x202 } else { 0x2 });
             frame.add(20).write_volatile((STACK_TOP - 16) as u64);
             frame.add(21).write_volatile(USER_DATA_SELECTOR as u64);
             let segments = core::ptr::addr_of_mut!(SUSPENDED_SEGMENTS).cast::<u16>().add(4);
@@ -533,6 +582,21 @@ pub fn run_mapped(
             core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().add(1).write_volatile(true);
             core::ptr::addr_of_mut!(GUI22_PAIR_ENABLED).write_volatile(true);
             core::ptr::addr_of_mut!(GUI22_PAIR_YIELD_BUDGET).write_volatile(yield_count);
+            core::ptr::addr_of_mut!(GUI22_PREEMPT_ENABLED).write_volatile(preemption_kind > 0);
+            core::ptr::addr_of_mut!(GUI22_PREEMPT_KIND).write_volatile(preemption_kind);
+            core::ptr::addr_of_mut!(GUI22_TIMER_IRQS).write_volatile(0);
+            core::ptr::addr_of_mut!(GUI22_TIMER_EOIS).write_volatile(0);
+            core::ptr::addr_of_mut!(GUI22_TIMER_SWITCHES).write_volatile(0);
+            core::ptr::addr_of_mut!(GUI22_SURVIVOR_TICKS).write_volatile(0);
+            core::ptr::addr_of_mut!(GUI22_TIMER_LAST_TSC).write_volatile(0);
+            core::ptr::addr_of_mut!(GUI22_TIMER_MIN_TSC_DELTA).write_volatile(u64::MAX);
+            core::ptr::addr_of_mut!(GUI22_TIMER_MAX_TSC_DELTA).write_volatile(0);
+            core::ptr::addr_of_mut!(GUI22_PROGRESS).cast::<u32>().write_volatile(0);
+            core::ptr::addr_of_mut!(GUI22_PROGRESS).cast::<u32>().add(1).write_volatile(0);
+            core::ptr::addr_of_mut!(GUI22_STATE_WITNESSED).cast::<bool>().write_volatile(false);
+            core::ptr::addr_of_mut!(GUI22_STATE_WITNESSED).cast::<bool>().add(1).write_volatile(false);
+            core::ptr::addr_of_mut!(GUI22_RESOURCE_CRITICAL_DEPTH).write_volatile(0);
+            core::ptr::addr_of_mut!(GUI22_PREEMPT_FAULT_INJECTED).write_volatile(false);
             core::ptr::addr_of_mut!(CONTEXT_TERMINATED).cast::<bool>().write_volatile(false);
             core::ptr::addr_of_mut!(CONTEXT_TERMINATED).cast::<bool>().add(1).write_volatile(false);
             core::ptr::addr_of_mut!(GUI22_LIFECYCLE).write_volatile(Lifecycle::new());
@@ -590,7 +654,8 @@ pub fn run_mapped(
         core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().add(active_context_id()).write_volatile(true);
         core::ptr::addr_of_mut!(ACTIVE).write_volatile(1);
     }
-    let snapshot = unsafe { exceptions::install_r2_vectors(gui21, gui22) };
+    let preemptible_pair = gui22 && unsafe { core::ptr::addr_of!(GUI22_PREEMPT_ENABLED).read_volatile() };
+    let snapshot = unsafe { exceptions::install_r2_vectors(gui21, gui22, preemptible_pair) };
     if (gui20 || gui21 || gui22) && !super::gui20::prepare_extended_state() {
         unsafe { exceptions::restore_r2_vectors(snapshot) };
         unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
@@ -606,7 +671,19 @@ pub fn run_mapped(
             );
         }
     }
-    unsafe { r2::enter_r11(plan.entry_address, STACK_TOP - 16) };
+    let mut restore_kernel_if = false;
+    if preemptible_pair {
+        let flags: u64;
+        unsafe { core::arch::asm!("pushfq", "pop {}", out(reg) flags, options(nomem, preserves_flags)); }
+        restore_kernel_if = flags & 0x200 != 0;
+        unsafe { core::arch::asm!("cli", options(nomem, nostack)); }
+        super::m03::gui22_timer_start();
+        crate::serial::line("GUI22|PREEMPT|KERNEL-SERVICES|INTERRUPTS-MASKED|PASS");
+        unsafe { r2::enter_r11_preemptible(plan.entry_address, STACK_TOP - 16) };
+        super::m03::gui22_timer_stop();
+    } else {
+        unsafe { r2::enter_r11(plan.entry_address, STACK_TOP - 16) };
+    }
     if gui22 && unsafe { core::ptr::addr_of!(GUI22_PAIR_ENABLED).read_volatile() } {
         unsafe {
             core::ptr::addr_of_mut!(ACTIVE).write_volatile(0);
@@ -616,16 +693,28 @@ pub fn run_mapped(
         }
         let lifecycle = unsafe { core::ptr::addr_of!(GUI22_LIFECYCLE).read_volatile() };
         let budget = unsafe { core::ptr::addr_of!(GUI22_PAIR_YIELD_BUDGET).read_volatile() } as u64;
+        let preempt_kind = unsafe { core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile() };
         let expected_total = budget * 2;
         let final_counts = memory::counts();
         if lifecycle.state(0) != Ok(State::Terminated)
             || lifecycle.state(1) != Ok(State::Terminated)
-            || lifecycle.voluntary_yields != expected_total
-            || lifecycle.context_switches < expected_total
-            || unsafe { core::ptr::addr_of!(CONTEXT_YIELDS).cast::<u64>().read_volatile() } != budget
-            || unsafe { core::ptr::addr_of!(CONTEXT_YIELDS).cast::<u64>().add(1).read_volatile() } != budget
-            || unsafe { core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().read_volatile() } != 33
-            || unsafe { core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().add(1).read_volatile() } != 33
+            || (preempt_kind == 0 && (lifecycle.voluntary_yields != expected_total
+                || unsafe { core::ptr::addr_of!(CONTEXT_YIELDS).cast::<u64>().read_volatile() } != budget
+                || unsafe { core::ptr::addr_of!(CONTEXT_YIELDS).cast::<u64>().add(1).read_volatile() } != budget
+                || unsafe { core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().read_volatile() } != 33
+                || unsafe { core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().add(1).read_volatile() } != 33))
+            || (preempt_kind > 0 && (lifecycle.voluntary_yields != 0
+                || lifecycle.preemptions < 200
+                || unsafe { core::ptr::addr_of!(GUI22_TIMER_IRQS).read_volatile() } < 200
+                || unsafe { core::ptr::addr_of!(GUI22_TIMER_EOIS).read_volatile() } != unsafe { core::ptr::addr_of!(GUI22_TIMER_IRQS).read_volatile() }
+                || unsafe { core::ptr::addr_of!(GUI22_TIMER_SWITCHES).read_volatile() } < 200
+                || unsafe { core::ptr::addr_of!(GUI22_SURVIVOR_TICKS).read_volatile() } == 0
+                || unsafe { core::ptr::addr_of!(GUI22_PROGRESS).cast::<u32>().read_volatile() } == 0
+                || unsafe { core::ptr::addr_of!(GUI22_PROGRESS).cast::<u32>().add(1).read_volatile() } == 0
+                || !unsafe { core::ptr::addr_of!(GUI22_STATE_WITNESSED).cast::<bool>().read_volatile() }
+                || !unsafe { core::ptr::addr_of!(GUI22_STATE_WITNESSED).cast::<bool>().add(1).read_volatile() }
+                || unsafe { core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().read_volatile() } != if preempt_kind == 1 { 32 } else { 32 }
+                || unsafe { core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().add(1).read_volatile() } != if preempt_kind == 1 { 32 } else { 14 }))
             || final_counts != before
             || !r2::compat_return_valid(kernel_root)
         {
@@ -633,6 +722,20 @@ pub fn run_mapped(
         }
         crate::serial::hex("GUI22|SCHED|YIELD-TRANSITIONS|", lifecycle.voluntary_yields);
         crate::serial::hex("GUI22|SCHED|CONTEXT-SWITCHES|", lifecycle.context_switches);
+        if preempt_kind > 0 {
+            crate::serial::hex("GUI22|TIMER|IRQ-COUNT|", unsafe { core::ptr::addr_of!(GUI22_TIMER_IRQS).read_volatile() });
+            crate::serial::hex("GUI22|TIMER|EOI-COUNT|", unsafe { core::ptr::addr_of!(GUI22_TIMER_EOIS).read_volatile() });
+            crate::serial::hex("GUI22|TIMER|INVOLUNTARY-SWITCHES|", unsafe { core::ptr::addr_of!(GUI22_TIMER_SWITCHES).read_volatile() });
+            crate::serial::hex("GUI22|TIMER|SURVIVOR-TICKS|", unsafe { core::ptr::addr_of!(GUI22_SURVIVOR_TICKS).read_volatile() });
+            crate::serial::hex("GUI22|TIMER|PROGRESS|CONTEXT-0|", unsafe { core::ptr::addr_of!(GUI22_PROGRESS).cast::<u32>().read_volatile() as u64 });
+            crate::serial::hex("GUI22|TIMER|PROGRESS|CONTEXT-1|", unsafe { core::ptr::addr_of!(GUI22_PROGRESS).cast::<u32>().add(1).read_volatile() as u64 });
+            crate::serial::hex("GUI22|TIMER|INTERVAL-TSC-MIN|", unsafe { core::ptr::addr_of!(GUI22_TIMER_MIN_TSC_DELTA).read_volatile() });
+            crate::serial::hex("GUI22|TIMER|INTERVAL-TSC-MAX|", unsafe { core::ptr::addr_of!(GUI22_TIMER_MAX_TSC_DELTA).read_volatile() });
+            crate::serial::line("GUI22|PREEMPT|ORIGIN|HARDWARE-IRQ0|PASS");
+            crate::serial::line("GUI22|PREEMPT|STATE|GPR-STACK-MEMORY-LDT-X87-SSE|PASS");
+            crate::serial::line("GUI22|PREEMPT|SERVICE-CRITICAL-SECTIONS|NON-REENTRANT|PASS");
+            crate::serial::line(if preempt_kind == 2 { "GUI22|PREEMPT|FAULT-CONTAINMENT|PEER-CONTINUED|PASS" } else { "GUI22|PREEMPT|CPU-BOUND-TERMINATION|PASS" });
+        }
         crate::serial::hex("GUI22|RESOURCE|GLOBAL-BASELINE|", before.1 as u64);
         crate::serial::hex("GUI22|RESOURCE|GLOBAL-FINAL|", final_counts.1 as u64);
         crate::serial::line("GUI22|SCHED|ALTERNATING|PASS");
@@ -641,6 +744,7 @@ pub fn run_mapped(
         crate::serial::line("R11|KERNEL|CONTINUATION|PASS");
         crate::serial::line("R11|CLEANUP|NO-LEAK|PASS");
         crate::serial::line("R11|RESULT|PASS");
+        if restore_kernel_if { unsafe { core::arch::asm!("sti", options(nomem, nostack)); } }
         return;
     }
     #[cfg(feature = "gui22")]
@@ -979,6 +1083,7 @@ pub fn dispatch(frame: *mut u64) -> u64 {
         || rsp > STACK_TOP as u64
         || !rip_allowed
         || (vector != 132
+            && !(vector == 32 && mode == Mode::Gui22 && user_interrupts_enabled())
             && vector != 14
             && !(vector == 13
                 && (mode == Mode::Gui18SelectorPrivilege
@@ -1037,6 +1142,10 @@ pub fn dispatch(frame: *mut u64) -> u64 {
     }
     unsafe { core::ptr::addr_of_mut!(LAST_CR3).write_volatile(cr3) };
     #[cfg(feature = "gui22")]
+    if vector == 32 && mode == Mode::Gui22 && user_interrupts_enabled() {
+        return gui22_timer_interrupt(frame, error, cs, flags, cr3);
+    }
+    #[cfg(feature = "gui22")]
     if vector == 130 && mode == Mode::Gui22 {
         let context = active_context_id();
         let mut segments = [0u16; 4];
@@ -1074,6 +1183,11 @@ pub fn dispatch(frame: *mut u64) -> u64 {
     }
     if mode == Mode::Gui22 && vector == 49 {
         return gui22_dispatch(frame) as u64;
+    }
+    #[cfg(feature = "gui22")]
+    if mode == Mode::Gui22 && user_interrupts_enabled() && (vector == 13 || vector == 14) {
+        let eax = unsafe { frame.add(14).read_volatile() as u32 };
+        return terminate_gui22_context(vector, error, eax, unsafe { core::ptr::addr_of!(LAST_CR2).read_volatile() });
     }
     #[cfg(feature = "gui22")]
     if mode == Mode::Gui22
@@ -1123,9 +1237,76 @@ fn switch_gui22_context(next: usize) {
 }
 
 #[cfg(feature = "gui22")]
+fn gui22_timer_interrupt(frame: *mut u64, error: u64, cs: u64, flags: u64, cr3: u64) -> u64 {
+    let context = active_context_id();
+    if error != 0 || cs & 3 != 3 || flags & 0x200 == 0 || flags & (3 << 12) != 0
+        || unsafe { core::ptr::addr_of!(GUI22_RESOURCE_CRITICAL_DEPTH).read_volatile() } != 0
+        || cr3 & 0x000f_ffff_ffff_f000 != expected_cr3() & 0x000f_ffff_ffff_f000
+    {
+        fail("GUI22 timer interrupted an unsafe or invalid application context");
+    }
+    let mut segments = [0u16; 4];
+    unsafe {
+        core::arch::asm!("mov {ds:x}, ds", "mov {es:x}, es", "mov {fs:x}, fs", "mov {gs:x}, gs",
+            ds=out(reg)segments[0], es=out(reg)segments[1], fs=out(reg)segments[2], gs=out(reg)segments[3],
+            options(nomem,nostack,preserves_flags));
+        core::ptr::copy_nonoverlapping(frame, core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>().add(context * 22), 22);
+        core::ptr::copy_nonoverlapping(core::ptr::addr_of!(super::gui20::GUI20_TRAP_EXTENDED_STATE).cast::<u8>(), core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>().add(context * 512), 512);
+        core::ptr::copy_nonoverlapping(segments.as_ptr(), core::ptr::addr_of_mut!(SUSPENDED_SEGMENTS).cast::<u16>().add(context * 4), 4);
+        core::ptr::addr_of_mut!(CONTEXT_SUSPENDED).cast::<bool>().add(context).write_volatile(true);
+    }
+    let tsc: u64;
+    let lo: u32; let hi: u32;
+    unsafe { core::arch::asm!("rdtsc", out("eax")lo, out("edx")hi, options(nomem,nostack)); }
+    tsc = ((hi as u64) << 32) | lo as u64;
+    let irq = unsafe { let p=core::ptr::addr_of_mut!(GUI22_TIMER_IRQS); let n=p.read_volatile()+1; p.write_volatile(n); n };
+    unsafe {
+        let last=core::ptr::addr_of!(GUI22_TIMER_LAST_TSC).read_volatile();
+        if last != 0 { let delta=tsc.wrapping_sub(last); let min=core::ptr::addr_of!(GUI22_TIMER_MIN_TSC_DELTA).read_volatile(); let max=core::ptr::addr_of!(GUI22_TIMER_MAX_TSC_DELTA).read_volatile(); core::ptr::addr_of_mut!(GUI22_TIMER_MIN_TSC_DELTA).write_volatile(min.min(delta)); core::ptr::addr_of_mut!(GUI22_TIMER_MAX_TSC_DELTA).write_volatile(max.max(delta)); }
+        core::ptr::addr_of_mut!(GUI22_TIMER_LAST_TSC).write_volatile(tsc);
+    }
+    super::m03::gui22_timer_ack_rearm();
+    unsafe { let p=core::ptr::addr_of_mut!(GUI22_TIMER_EOIS); p.write_volatile(p.read_volatile()+1); }
+    let progress=unsafe{core::ptr::read_volatile((DATA_BASE+184) as *const u32)};
+    let witness=unsafe{core::ptr::read_volatile((DATA_BASE+192) as *const u32)};
+    unsafe { let p=core::ptr::addr_of_mut!(GUI22_PROGRESS).cast::<u32>().add(context); p.write_volatile(progress); if witness==0x4755_5354 && progress>0 {core::ptr::addr_of_mut!(GUI22_STATE_WITNESSED).cast::<bool>().add(context).write_volatile(true);} }
+    if unsafe{core::ptr::addr_of!(CONTEXT_TERMINATED).cast::<bool>().add(1-context).read_volatile()} { unsafe{let p=core::ptr::addr_of_mut!(GUI22_SURVIVOR_TICKS);p.write_volatile(p.read_volatile()+1);} }
+    let ldt:u16; unsafe{core::arch::asm!("sldt {0:x}",out(reg)ldt,options(nomem,nostack,preserves_flags));}
+    if ldt != 0x40 + context as u16 * 0x10 { fail("GUI22 asynchronous preemption observed the wrong LDTR"); }
+    let kind=unsafe{core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile()};
+    if kind==2 && context==1 && irq>=220 && !unsafe{core::ptr::addr_of!(GUI22_PREEMPT_FAULT_INJECTED).read_volatile()} {
+        unsafe{core::ptr::write_volatile((DATA_BASE+188) as *mut u32,0x4755_4641);core::ptr::addr_of_mut!(GUI22_PREEMPT_FAULT_INJECTED).write_volatile(true);}
+        crate::serial::line("GUI22|PREEMPT|FAULT-ARMED|CONTEXT-1");
+    }
+    let terminate = if kind==1 { (context==0 && irq>=221)||(context==1&&irq>=240) } else { kind==2&&context==0&&irq>=240 };
+    if terminate {
+        crate::serial::hex("GUI22|PREEMPT|KERNEL-TERMINATE|CONTEXT|",context as u64);
+        return terminate_gui22_kernel_requested();
+    }
+    let schedule=unsafe{(&mut *core::ptr::addr_of_mut!(GUI22_LIFECYCLE)).timer_tick()}.unwrap_or_else(|_|fail("GUI22 M03 timer scheduling transition failed"));
+    if let Some(next)=schedule.task { if next!=context { unsafe{let p=core::ptr::addr_of_mut!(GUI22_TIMER_SWITCHES);p.write_volatile(p.read_volatile()+1);} if irq==1||irq==200 {crate::serial::hex("GUI22|PREEMPT|SWITCH|FROM|",context as u64);crate::serial::hex("GUI22|PREEMPT|SWITCH|TO|",next as u64);} switch_gui22_context(next); return 3; } }
+    1
+}
+
+#[cfg(feature = "gui22")]
+fn terminate_gui22_kernel_requested() -> u64 {
+    let context=active_context_id();
+    if !super::gui21::terminate_for_kernel() || !super::gui22::cleanup() { fail("GUI22 kernel termination could not reclaim DOS/DPMI resources"); }
+    let resource=unsafe{core::ptr::addr_of!(CONTEXT_RESOURCES).cast::<ContextResources>().add(context).read_volatile()};
+    let Some(stack)=resource.stack else {fail("GUI22 kernel termination lost task stack lease")};
+    if resource.plan.is_null()||resource.leases.is_null()||r10::cleanup_r11(unsafe{&*resource.plan},unsafe{&*resource.leases},stack,resource.kernel_root,resource.root).is_err(){fail("GUI22 kernel termination image cleanup failed")}
+    unsafe {core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().add(context).write_volatile(false);core::ptr::addr_of_mut!(CONTEXT_TERMINATED).cast::<bool>().add(context).write_volatile(true);core::ptr::addr_of_mut!(CONTEXT_LAST_VECTOR).cast::<u64>().add(context).write_volatile(32);core::ptr::addr_of_mut!(CONTEXT_RESOURCES).cast::<ContextResources>().add(context).write_volatile(ContextResources::empty());}
+    if memory::owner_counts(context as u8+1)!=(0,0){fail("GUI22 kernel termination left task-owned frames")}
+    crate::serial::hex("GUI22|CONTEXT|KERNEL-TERMINATED|",context as u64);
+    crate::serial::line("GUI22|CONTEXT|OWNER-RECLAIMED|PASS");
+    let schedule=unsafe{(&mut *core::ptr::addr_of_mut!(GUI22_LIFECYCLE)).terminate_current()}.unwrap_or_else(|_|fail("GUI22 M03 kernel termination transition failed"));
+    if let Some(next)=schedule.task {unsafe{let p=core::ptr::addr_of_mut!(GUI22_TIMER_SWITCHES);p.write_volatile(p.read_volatile()+1);}switch_gui22_context(next);3} else {unsafe{core::ptr::addr_of_mut!(ACTIVE).write_volatile(0)};paging::activate(resource.kernel_root);2}
+}
+
+#[cfg(feature = "gui22")]
 fn terminate_gui22_context(vector: u64, error: u64, eax: u32, cr2: u64) -> u64 {
     let context = active_context_id();
-    if vector != 33 || error != 0 || !gui22_validate_terminal(vector, error, eax, cr2) {
+    if (vector != 33 && vector != 13 && vector != 14) || (vector == 33 && error != 0) || !gui22_validate_terminal(vector, error, eax, cr2) {
         fail("GUI22 task terminal validation or DPMI cleanup failed");
     }
     let resource = unsafe { core::ptr::addr_of!(CONTEXT_RESOURCES).cast::<ContextResources>().add(context).read_volatile() };

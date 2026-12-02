@@ -152,6 +152,77 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
                     require(pte is not None and int(pte.group(1), 16) == 0,
                             "released-page: mapping was not absent at fault time")
         checks.append({"run": name, "result": "PASS", "guest_exit": exit_code, "log_sha256": run["serial_sha256"]})
+    for name, kind in (("preempt-kernel-termination", 1), ("preempt-fault-containment", 2)):
+        if name not in summary["runs"]:
+            continue
+        run = summary["runs"][name]
+        require(run["qemu_exit"] == 33 and not run["timed_out"], f"{name}: QEMU did not return cleanly")
+        fixture = evidence / run["fixture"]
+        log = evidence / run["serial_log"]
+        require(sha256(fixture) == run["fixture_sha256"], f"{name}: fixture hash mismatch")
+        require(sha256(log) == run["serial_sha256"], f"{name}: serial hash mismatch")
+        text = log.read_text(encoding="ascii", errors="strict")
+        for required in (
+            "GUI22|TIMER|IRQ0|ARMED",
+            "GUI22|PREEMPT|KERNEL-SERVICES|INTERRUPTS-MASKED|PASS",
+            "GUI22|PREEMPT|ORIGIN|HARDWARE-IRQ0|PASS",
+            "GUI22|PREEMPT|STATE|GPR-STACK-MEMORY-LDT-X87-SSE|PASS",
+            "GUI22|PREEMPT|SERVICE-CRITICAL-SECTIONS|NON-REENTRANT|PASS",
+            "GUI22|TIMER|IRQ0|DISARMED",
+            "GUI22|TIMER|PIC-MASKS|RESTORED",
+            "GUI22|LIFECYCLE|PAIR-TERMINATED|PASS",
+            "GUI22|LIFECYCLE|KERNEL-CONTINUATION|PASS",
+            "GUI22|RESOURCE|CLEANUP|PASS",
+            "R11|RESULT|PASS",
+        ):
+            require(required in text, f"{name}: missing kernel witness {required}")
+        metric = lambda label: int(re.findall(rf"^{re.escape(label)}([0-9a-f]+)$", text, re.MULTILINE)[-1], 16)
+        irq_count = metric("GUI22|TIMER|IRQ-COUNT|")
+        eoi_count = metric("GUI22|TIMER|EOI-COUNT|")
+        switch_count = metric("GUI22|TIMER|INVOLUNTARY-SWITCHES|")
+        survivor_ticks = metric("GUI22|TIMER|SURVIVOR-TICKS|")
+        progress = [metric("GUI22|TIMER|PROGRESS|CONTEXT-0|"), metric("GUI22|TIMER|PROGRESS|CONTEXT-1|")]
+        quantum_ms = metric("GUI22|TIMER|QUANTUM-MS|")
+        require(irq_count >= 200 and irq_count == eoi_count and switch_count >= 200,
+                f"{name}: hardware timer/EOI/switch counts are short or inconsistent")
+        require(survivor_ticks > 0 and min(progress) > 0,
+                f"{name}: computational progress or post-termination survivor service missing")
+        interval_min = metric("GUI22|TIMER|INTERVAL-TSC-MIN|")
+        interval_max = metric("GUI22|TIMER|INTERVAL-TSC-MAX|")
+        require(quantum_ms == 10, f"{name}: configured timer quantum changed unexpectedly")
+        require(0 < interval_min <= interval_max, f"{name}: observed timer interval range invalid")
+        require("GUI21|CALL|AH|000000000000003d" in text
+                and (kind == 2 or "GUI21|CALL|AH|000000000000003e" in text)
+                and "GUI22|CALL|AX-IN|0000000000000400" in text,
+                f"{name}: required DOS open/close and DPMI service operations were not exercised")
+        roots = re.findall(r"^GUI22\|CONTEXT\|CR3\|([0-9a-f]{16})$", text, re.MULTILINE)
+        ldts = re.findall(r"^GUI22\|CONTEXT\|LDT-ADDRESS\|([0-9a-f]{16})$", text, re.MULTILINE)
+        require(len(set(roots)) == 2 and len(ldts) == 2 and len(set(ldts)) == 2,
+                f"{name}: independent address-space or LDT evidence missing")
+        baselines = re.findall(r"^GUI22\|RESOURCE\|GLOBAL-(BASELINE|FINAL)\|([0-9a-f]+)$", text, re.MULTILINE)
+        require(len(baselines) == 2 and baselines[0][1] == baselines[1][1],
+                f"{name}: global resource baseline was not restored")
+        if kind == 1:
+            require("GUI22|PREEMPT|CPU-BOUND-TERMINATION|PASS" in text
+                    and "GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000000" in text
+                    and "GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000001" in text,
+                    f"{name}: timer-driven CPU-bound termination proof missing")
+        else:
+            require("GUI22|PREEMPT|FAULT-ARMED|CONTEXT-1" in text
+                    and "GUI22|PREEMPT|FAULT-CONTAINMENT|PEER-CONTINUED|PASS" in text
+                    and "GUI22|TERMINAL|FAULT-VECTOR|000000000000000e" in text
+                    and "GUI22|CONTEXT|TERMINATED|0000000000000001" in text
+                    and "GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000000" in text
+                    and "GUI21|HANDLE|OPEN-BEFORE-TERMINAL|0000000000000001" in text
+                    and "GUI21|HANDLE|ABNORMAL-AUTO-CLOSED|0000000000000001" in text
+                    and "GUI22|TERMINAL|DESCRIPTOR-INDEX|0000000000000001" in text
+                    and "GUI22|TERMINAL|OWNED-PAGE-VA|0000000040030000" in text,
+                    f"{name}: outstanding-resource fault cleanup or peer continuation missing")
+        checks.append({"run": name, "result": "PASS", "guest_exit": 33,
+                       "timer_irqs": irq_count, "involuntary_switches": switch_count,
+                       "quantum_ms": quantum_ms, "progress": progress,
+                       "observed_tsc_delta": [interval_min, interval_max],
+                       "log_sha256": run["serial_sha256"]})
     return {
         "schema": "protoos-gui22-qemu-validator-v2", "tested_source_sha": source_sha,
         "result": "SPECIMENS_PASS_MILESTONE_PARTIAL", "specimens": checks,

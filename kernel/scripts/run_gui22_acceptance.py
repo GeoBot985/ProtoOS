@@ -54,6 +54,8 @@ def main() -> int:
     parser.add_argument("--evidence-dir", type=Path, default=EVIDENCE_DEFAULT)
     parser.add_argument("--nasm")
     parser.add_argument("--timeout", type=int, default=30)
+    parser.add_argument("--with-preemption", action="store_true",
+                        help="also run GUI-22L-E timer termination and fault-containment specimens")
     args = parser.parse_args()
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     if args.source_sha != head or len(head) != 40:
@@ -112,12 +114,18 @@ def main() -> int:
                          "serial_sha256": sha(baseline_serial), "qemu_command": baseline_command,
                          "build_result": baseline_result}
         rows = {}
-        for name, negative_mode in CASES:
+        cases = [(name, negative_mode, 0) for name, negative_mode in CASES]
+        if args.with_preemption:
+            cases.extend((
+                ("preempt-kernel-termination", 0, 1),
+                ("preempt-fault-containment", 0, 2),
+            ))
+        for name, negative_mode, preemption_kind in cases:
             fixture = evidence / "fixtures" / f"{name}.fixture.le"
             yield_count = 100 if name == "combined" else 0
             generated = run([sys.executable, str(FIXTURE_GENERATOR), "--output", str(fixture),
                              "--nasm", nasm, "--negative-mode", str(negative_mode),
-                             "--yield-count", str(yield_count)], env=env)
+                             "--yield-count", str(yield_count), "--preemption-kind", str(preemption_kind)], env=env)
             (evidence / "fixtures" / f"{name}.generation.log").write_text(generated.stdout + generated.stderr, encoding="utf-8")
             if generated.returncode:
                 raise SystemExit(f"{name} fixture generation failed: {generated.stderr}")
@@ -159,6 +167,7 @@ def main() -> int:
                           "qemu_exit": guest.returncode if guest else None,
                           "timed_out": timed_out, "qemu_command": command, "tcg_diagnostic": tcg_result}
         summary = {"schema": "protoos-gui22r-acceptance-v1", "tested_source_sha": head,
+                   "acceptance_slice": "GUI-22L-E" if args.with_preemption else "GUI-22L-D regression",
                    "result": "PENDING_VALIDATION", "build_command": "python kernel/scripts/build.py --mode gui22",
                    "build_result": build_result, "qemu_version": qemu_ver,
                    "fixture_volume": {"path": "fat-volume-manifest.json", "sha256": sha(volume), "bytes": volume.stat().st_size},

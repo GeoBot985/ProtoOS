@@ -208,6 +208,8 @@ unsafe extern "C" {
     fn m01_enter_user(entry: u64, stack: u64);
     #[cfg(feature = "r2")]
     fn r2_enter_compat32(entry: u32, stack: u32, selector: u16);
+    #[cfg(feature = "gui22")]
+    fn r2_enter_compat32_flags(entry: u32, stack: u32, selector: u16, flags: u64);
     #[cfg(feature = "r2")]
     fn r2_resume_compat32(frame: *const u64, xstate: *const u8, segments: *const u16);
     #[cfg(feature = "gui22")]
@@ -216,6 +218,8 @@ unsafe extern "C" {
     fn r2_isr13();
     #[cfg(feature = "r2")]
     fn r2_isr14();
+    #[cfg(feature = "gui22")]
+    fn r2_isr32();
     #[cfg(feature = "r2")]
     fn r2_isr132();
     #[cfg(feature = "gui22")]
@@ -251,6 +255,7 @@ R2_ISR_ERR 14
 R2_ISR_ERR 13
 R2_ISR_NOERR 132
 R2_ISR_NOERR 33
+R2_ISR_NOERR 32
 
 .global r2_exception_common
 r2_exception_common:
@@ -310,6 +315,9 @@ r2_exception_common:
     mov rsp, qword ptr [rip + R2_ACTIVE_KERNEL_RSP]
     push qword ptr [rip + R2_SAVED_RFLAGS]
     popfq
+    pushfq
+    pop rax
+    mov qword ptr [rip + R2_RESTORED_RFLAGS], rax
     pop r15
     pop r14
     pop r13
@@ -426,6 +434,11 @@ r2_switch_compat32:
 
 .global r2_enter_compat32
 r2_enter_compat32:
+    mov ecx, 0x2
+    jmp r2_enter_compat32_flags
+
+.global r2_enter_compat32_flags
+r2_enter_compat32_flags:
     push rbp
     push rbx
     push r12
@@ -448,7 +461,7 @@ r2_enter_compat32:
     push 0x1b
     mov eax, esi
     push rax
-    push 0x2
+    push rcx
     movzx eax, dx
     push rax
     mov eax, edi
@@ -940,12 +953,12 @@ pub unsafe fn install() -> Result<(), &'static str> {
 
 #[cfg(feature = "r2")]
 #[derive(Clone, Copy)]
-pub struct R2IdtSnapshot([Gate; 6]);
+pub struct R2IdtSnapshot([Gate; 7]);
 
 /// Install only the R2 completion and guest page-fault gates, preserving all
 /// existing exception and completion vectors for restoration after the probe.
 #[cfg(feature = "r2")]
-pub unsafe fn install_r2_vectors(gui21: bool, gui22: bool) -> R2IdtSnapshot {
+pub unsafe fn install_r2_vectors(gui21: bool, gui22: bool, gui22_timer: bool) -> R2IdtSnapshot {
     let idt = core::ptr::addr_of_mut!(IDT).cast::<Gate>();
     let saved = unsafe {
         [
@@ -955,6 +968,7 @@ pub unsafe fn install_r2_vectors(gui21: bool, gui22: bool) -> R2IdtSnapshot {
             idt.add(33).read_unaligned(),
             idt.add(49).read_unaligned(),
             idt.add(130).read_unaligned(),
+            idt.add(32).read_unaligned(),
         ]
     };
     let mut general_protection_gate = Gate::interrupt(r2_isr13 as *const () as u64, 0);
@@ -981,6 +995,12 @@ pub unsafe fn install_r2_vectors(gui21: bool, gui22: bool) -> R2IdtSnapshot {
             yield_gate.attributes = 0xee;
             idt.add(130).write_unaligned(yield_gate);
         }
+        #[cfg(feature = "gui22")]
+        if gui22_timer {
+            let mut timer_gate = Gate::interrupt(r2_isr32 as *const () as u64, 0);
+            timer_gate.attributes = 0x8e; // DPL0 interrupt gate clears IF on entry.
+            idt.add(32).write_unaligned(timer_gate);
+        }
     }
     R2IdtSnapshot(saved)
 }
@@ -995,6 +1015,7 @@ pub unsafe fn restore_r2_vectors(snapshot: R2IdtSnapshot) {
         idt.add(33).write_unaligned(snapshot.0[3]);
         idt.add(49).write_unaligned(snapshot.0[4]);
         idt.add(130).write_unaligned(snapshot.0[5]);
+        idt.add(32).write_unaligned(snapshot.0[6]);
     }
 }
 
@@ -1152,6 +1173,11 @@ pub fn r11_segment_descriptor(selector: u16) -> Option<R11SegmentDescriptor> {
 #[cfg(feature = "r2")]
 pub unsafe fn enter_r2_compat32(entry: u32, stack: u32, selector: u16) {
     unsafe { r2_enter_compat32(entry, stack, selector) }
+}
+
+#[cfg(feature = "gui22")]
+pub unsafe fn enter_gui22_compat32_preemptible(entry: u32, stack: u32, selector: u16) {
+    unsafe { r2_enter_compat32_flags(entry, stack, selector, 0x202) }
 }
 
 #[cfg(feature = "r2")]

@@ -346,15 +346,21 @@ pub fn run(kernel_root: u64) -> ! {
     let yield_count = unsafe {
         core::ptr::addr_of!(STAGING[1]).cast::<u8>().add(176).cast::<u32>().read_unaligned()
     };
+    #[cfg(feature = "gui22")]
+    let preemption_kind = unsafe {
+        core::ptr::addr_of!(STAGING[1]).cast::<u8>().add(180).cast::<u32>().read_unaligned()
+    };
     #[cfg(not(feature = "gui22"))]
     let yield_count = 0;
+    #[cfg(not(feature = "gui22"))]
+    let preemption_kind = 0;
     #[cfg(feature = "r11")]
-    super::r11::run_mapped(plan, &leases, kernel_root, root_phys, before, yield_count);
+    super::r11::run_mapped(plan, &leases, kernel_root, root_phys, before, yield_count, preemption_kind);
     #[cfg(feature = "gui22")]
     {
         paging::activate(kernel_root);
         crate::serial::line("GUI22|LIFECYCLE|KERNEL-CONTINUATION|PASS");
-        if yield_count > 0 {
+        if yield_count > 0 || preemption_kind > 0 {
             crate::serial::line("GUI22|LIFECYCLE|TWO-EXECUTIONS|PASS");
             crate::exit_qemu(0x10)
         }

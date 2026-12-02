@@ -1357,6 +1357,48 @@ fn acknowledge_timer() {
     crate::serial::line("M03|TIMER|EOI|MASTER_PIC|PASS");
 }
 
+/// Arm the bounded GUI-22 preemption timer using the already-tested M-03
+/// single-CPU PIT/PIC setup. GUI-22 owns only the duration of its paired
+/// protected execution; the previous PIC masks are restored at continuation.
+#[cfg(feature = "gui22")]
+pub const GUI22_QUANTUM_MS: u16 = 10;
+
+#[cfg(feature = "gui22")]
+pub const GUI22_PIT_DIVISOR: u16 =
+    ((PIT_INPUT_HZ as u64 * GUI22_QUANTUM_MS as u64) / 1000) as u16;
+
+#[cfg(feature = "gui22")]
+pub fn gui22_timer_start() {
+    initialize_pic();
+    program_gui22_one_shot();
+    outb(0x21, 0xfe); // only IRQ0 is unmasked; guest CPL3 cannot access PIC I/O.
+    crate::serial::hex("GUI22|TIMER|QUANTUM-MS|", GUI22_QUANTUM_MS as u64);
+    crate::serial::hex("GUI22|TIMER|PIT-DIVISOR|", GUI22_PIT_DIVISOR as u64);
+    crate::serial::line("GUI22|TIMER|IRQ0|ARMED");
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_timer_ack_rearm() {
+    outb(0x20, 0x20); // EOI before rearming the one-shot channel.
+    program_gui22_one_shot();
+}
+
+#[cfg(feature = "gui22")]
+fn program_gui22_one_shot() {
+    outb(0x43, 0x30); // channel 0, lobyte/hibyte, one-shot mode 0, binary.
+    outb(0x40, GUI22_PIT_DIVISOR as u8);
+    outb(0x40, (GUI22_PIT_DIVISOR >> 8) as u8);
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_timer_stop() {
+    let current = inb(0x21);
+    outb(0x21, current | 1); // mask the source before restoring the PIC masks.
+    restore_pic_masks();
+    crate::serial::line("GUI22|TIMER|IRQ0|DISARMED");
+    crate::serial::line("GUI22|TIMER|PIC-MASKS|RESTORED");
+}
+
 fn configure_fp_state() {
     let cpuid = unsafe { core::arch::x86_64::__cpuid(1) };
     if cpuid.edx & (1 << 24) == 0 || cpuid.edx & (1 << 25) == 0 {

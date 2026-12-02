@@ -22,10 +22,11 @@ def main() -> int:
     parser.add_argument("--nasm",required=True)
     parser.add_argument("--negative-mode",type=int,choices=(0,1,2,3,4),default=0)
     parser.add_argument("--yield-count",type=int,choices=range(0,101),default=0)
+    parser.add_argument("--preemption-kind",type=int,choices=(0,1,2),default=0)
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="protoos-gui22-") as temp:
         code_path=Path(temp)/"gui22.bin"
-        command=[args.nasm,"-f","bin","-Wall","-Werror",f"-DGUI22_NEGATIVE_MODE={args.negative_mode}",f"-DGUI22_YIELD_COUNT={args.yield_count}",str(SOURCE),"-o",str(code_path)]
+        command=[args.nasm,"-f","bin","-Wall","-Werror",f"-DGUI22_NEGATIVE_MODE={args.negative_mode}",f"-DGUI22_YIELD_COUNT={args.yield_count}",f"-DGUI22_TIMER_PREEMPT={int(args.preemption_kind != 0)}",str(SOURCE),"-o",str(code_path)]
         built=subprocess.run(command,check=True,capture_output=True,text=True)
         code=code_path.read_bytes()
     image=bytearray(make_image(code))
@@ -35,6 +36,7 @@ def main() -> int:
     scenario=4 if args.negative_mode==0 else (6 if args.negative_mode==2 else 5)
     struct.pack_into("<I",data,32,scenario)
     struct.pack_into("<I",data,176,args.yield_count)
+    struct.pack_into("<I",data,180,args.preemption_kind)
     data[128:137]=b"TEST.TXT\0"
     message=b"GUI22 DPMI protected test pass$"
     data[640:640+len(message)]=message

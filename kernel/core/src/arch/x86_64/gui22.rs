@@ -71,10 +71,11 @@ pub fn start(plan:&Plan, scenario:u32, cr3:u64)->bool {
 
 /// Return true only for a valid, resumable DPMI service call.
 pub fn dispatch(frame:*mut u64)->bool {
+    let _critical = r11::resource_critical_guard();
     let context = r11::active_context_id();
     let s=unsafe{&mut *state_ptr()};
     let cr3:u64; unsafe{core::arch::asm!("mov {}, cr3",out(reg)cr3,options(nomem,nostack,preserves_flags))};
-    if !s.active || s.owner_cr3&!0xfff!=cr3&!0xfff || slot(frame,18) as u16 != 0x3b || slot(frame,18)&3!=3 || slot(frame,21) as u16!=0x1b || slot(frame,19)&((1<<9)|(3<<12))!=0 || slot(frame,20)<r11::stack_low() as u64 || slot(frame,20)>r11::stack_top() as u64 || slot(frame,17)<IMAGE_BASE as u64 || slot(frame,17)>=IMAGE_BASE as u64+0x2000 {
+    if !s.active || s.owner_cr3&!0xfff!=cr3&!0xfff || slot(frame,18) as u16 != 0x3b || slot(frame,18)&3!=3 || slot(frame,21) as u16!=0x1b || slot(frame,19)&(3<<12)!=0 || (slot(frame,19)&(1<<9)!=0&&!r11::user_interrupts_enabled()) || slot(frame,20)<r11::stack_low() as u64 || slot(frame,20)>r11::stack_top() as u64 || slot(frame,17)<IMAGE_BASE as u64 || slot(frame,17)>=IMAGE_BASE as u64+0x2000 {
         crate::serial::line("GUI22|TRAP|EXECUTION-STATE|REJECTED"); return false;
     }
     if slot(frame,15)!=49 || slot(frame,16)!=0 { crate::serial::line("GUI22|TRAP|INVALID-PROVENANCE"); return false; }

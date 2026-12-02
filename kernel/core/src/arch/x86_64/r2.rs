@@ -69,6 +69,13 @@ pub unsafe fn enter_r11(entry: u32, stack: u32) {
 }
 
 #[cfg(feature = "gui22")]
+pub unsafe fn enter_r11_preemptible(entry: u32, stack: u32) {
+    unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(1) };
+    unsafe { exceptions::enter_gui22_compat32_preemptible(entry, stack, COMPAT_CODE) };
+    unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(0) };
+}
+
+#[cfg(feature = "gui22")]
 pub unsafe fn resume_r11(frame: *const u64, xstate: *const u8, segments: *const u16) {
     unsafe { exceptions::resume_r2_compat32(frame, xstate, segments) }
 }
@@ -190,7 +197,7 @@ pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64) -> ! {
             let prior_b = unsafe { contexts::read_data(user_contexts[1]) };
             let prior_supervisor = unsafe { contexts::supervisor_sentinel() };
             crate::serial::hex("R2|G2|TARGET|SUPERVISOR-ALIAS|", denied_target);
-            let snapshot = unsafe { exceptions::install_r2_vectors(false, false) };
+            let snapshot = unsafe { exceptions::install_r2_vectors(false, false, false) };
             unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(1) };
             paging::activate(r2_root);
             unsafe {

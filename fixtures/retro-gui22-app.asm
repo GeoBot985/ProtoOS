@@ -13,6 +13,9 @@ org 0
 %ifndef GUI22_YIELD_COUNT
 %define GUI22_YIELD_COUNT 0
 %endif
+%ifndef GUI22_TIMER_PREEMPT
+%define GUI22_TIMER_PREEMPT 0
+%endif
 
 entry:
     mov esi, 0                    ; R10 synthetic LE relocation witness (fixup at +1)
@@ -303,6 +306,57 @@ entry:
     jne failed
     xor ax, ax
     mov fs, ax
+
+%if GUI22_TIMER_PREEMPT
+    ; Exercise DOS and DPMI while the hardware timer scheduler is armed.
+    ; The interrupt gates keep these kernel resource operations non-reentrant.
+    mov eax, 0x3d00
+    mov edx, DATA_BASE + 128
+    int DOS
+    jc failed
+    movzx ebx, ax
+    cmp dword [DATA_BASE + 180], 2
+    je .timer_keep_file_open
+    mov eax, 0x3e00
+    int DOS
+    jc failed
+.timer_keep_file_open:
+    mov eax, 0x0400
+    int DPMI
+    jc failed
+    mov dword [DATA_BASE + 184], 0
+    mov dword [DATA_BASE + 188], 0
+    mov ax, [DATA_BASE + 88]
+    mov fs, ax
+    mov edi, 0x51a2c0de
+    mov ebp, 0x3e11b00b
+    fld1
+    fld1
+    mov eax, 0x6d337a19
+    movd xmm0, eax
+.timer_cpu_bound:
+    inc dword [DATA_BASE + 184]
+    cmp edi, 0x51a2c0de
+    jne failed
+    cmp ebp, 0x3e11b00b
+    jne failed
+    cmp dword [fs:4], 0x6d337a19
+    jne failed
+    fcomi st0, st1
+    jne failed
+    movd eax, xmm0
+    cmp eax, 0x6d337a19
+    jne failed
+    cmp esp, 0x40020ff0
+    jne failed
+    mov dword [DATA_BASE + 192], 0x47555354
+    cmp dword [DATA_BASE + 188], 0x47554641
+    je .timer_fault
+    jmp .timer_cpu_bound
+.timer_fault:
+    mov eax, [0x60000000]         ; controlled CPL3 #PF with DPMI/LDT state live
+    jmp failed
+%endif
 
 %if GUI22_YIELD_COUNT > 0
     ; Bounded experimental execution yield (INT 82h). Register and private

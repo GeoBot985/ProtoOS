@@ -161,6 +161,7 @@ pub fn start(plan: &Plan, scenario: u32, owner_cr3: u64) -> bool {
 /// Handles either the authorized software INT 21h gate (vector 33) or a
 /// controlled #GP from the unrelated-interrupt negative specimen.
 pub fn dispatch(frame: *mut u64) -> bool {
+    let _critical = r11::resource_critical_guard();
     let (vector, error, rip, cs, flags, rsp, ss) = unsafe {
         (
             slot(frame, VECTOR),
@@ -185,7 +186,8 @@ pub fn dispatch(frame: *mut u64) -> bool {
         || cs & 3 != 3
         || ss as u16 != USER_DATA_SELECTOR
         || flags & 2 == 0
-        || flags & ((1 << 9) | (3 << 12)) != 0
+        || flags & (3 << 12) != 0
+        || (flags & (1 << 9) != 0 && !r11::user_interrupts_enabled())
         || rsp < r11::stack_low() as u64
         || rsp > r11::stack_top() as u64
         || rip < IMAGE_BASE as u64
@@ -654,6 +656,14 @@ fn close_all(state: &mut State, kind: TerminalKind, exit_code: u8) {
     crate::serial::hex("GUI21|BUDGET|SUCCEEDED|", state.calls.succeeded() as u64);
     crate::serial::hex("GUI21|BUDGET|REJECTED|", state.calls.rejected() as u64);
     crate::serial::line("GUI21|CLEANUP|APPLICATION-HANDLES|PASS");
+}
+
+#[cfg(feature = "gui22")]
+pub fn terminate_for_kernel() -> bool {
+    let state = unsafe { &mut *state_ptr() };
+    if !state.active || state.terminated { return false; }
+    close_all(state, TerminalKind::InvalidExecutionState, 0xe7);
+    state.handles.open_count() == 0 && state.terminated && !state.active
 }
 
 pub fn validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
