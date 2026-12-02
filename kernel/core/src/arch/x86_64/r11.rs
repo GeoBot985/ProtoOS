@@ -32,7 +32,7 @@ static mut LAST_EAX: u32 = 0;
 static mut LAST_ESI: u32 = 0;
 static mut LAST_CR2: u64 = 0;
 static mut LAST_CR3: u64 = 0;
-static mut EXPECTED_CR3: u64 = 0;
+static mut EXPECTED_CR3: [u64; 2] = [0; 2];
 static mut ACTIVE_CONTEXT_ID: usize = 0;
 
 pub fn active_context_id() -> usize {
@@ -464,7 +464,7 @@ pub fn run_mapped(
         core::ptr::addr_of_mut!(LAST_ERROR).write_volatile(0);
         core::ptr::addr_of_mut!(LAST_CR2).write_volatile(0);
         core::ptr::addr_of_mut!(LAST_CR3).write_volatile(0);
-        core::ptr::addr_of_mut!(EXPECTED_CR3).write_volatile(root_phys);
+        core::ptr::addr_of_mut!(EXPECTED_CR3).cast::<u64>().add(active_context_id()).write_volatile(root_phys);
         core::ptr::addr_of_mut!(ACTIVE).write_volatile(1);
     }
     let snapshot = unsafe { exceptions::install_r2_vectors(gui21, gui22) };
@@ -706,7 +706,7 @@ pub fn run_mapped(
 }
 
 pub fn expected_cr3() -> u64 {
-    unsafe { core::ptr::addr_of!(EXPECTED_CR3).read_volatile() }
+    unsafe { core::ptr::addr_of!(EXPECTED_CR3).cast::<u64>().add(active_context_id()).read_volatile() }
 }
 
 pub fn stack_low() -> u32 {
@@ -820,7 +820,7 @@ pub fn dispatch(frame: *mut u64) -> bool {
     unsafe {
         core::arch::asm!("mov {}, cr3", out(reg) cr3, options(nomem, nostack, preserves_flags))
     };
-    let expected_cr3 = unsafe { core::ptr::addr_of!(EXPECTED_CR3).read_volatile() };
+    let expected_cr3 = expected_cr3();
     if cr3 & 0x000f_ffff_ffff_f000 != expected_cr3 & 0x000f_ffff_ffff_f000 {
         crate::serial::line("R11|FAIL|TRAP-ADDRESS-SPACE");
         crate::exit_qemu(0x11)
