@@ -1,0 +1,16 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-20-legacy-instruction-mediation\kernel\Cargo.toml --locked --release -p m01-image --features kernel/gui20
+{
+  "artifact": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "b336c28d199f1b20b2911c7b3bba151f166f3503b613989e01540d4de8383ab0",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "54ffda77ee24b035a8a264ba767ff61ddb926ea12ffac2f4f846d4146c926585",
+  "mode": "gui20",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-gui20-build-v1",
+  "source_sha": "40d8ef084181fb72a99a8931b7d5e3b1db7df160",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-12-02T07:51:30.308594+00:00"
+}

@@ -20,6 +20,7 @@
 /logs/
 *.log
 !docs/gui/evidence/gui-18/**/*.log
+!docs/gui/evidence/gui-20/**/*.log
 ProtoOS-source-snapshot.zip
 
 # Editor, OS and secrets

@@ -1,0 +1,16 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-20-legacy-instruction-mediation\kernel\Cargo.toml --locked --release -p m01-image --features kernel/gui18-positive
+{
+  "artifact": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "df21aeaa579c36d544ffd562d25269ecfb060417cc052862d7ed1932476ccafc",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "65da566223ae17cee1be6e8e2bccffd9fc483a448bb212444378e5b3dbfc6b90",
+  "mode": "gui18-positive",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-gui18-build-v1",
+  "source_sha": "40d8ef084181fb72a99a8931b7d5e3b1db7df160",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-12-02T07:50:00.769859+00:00"
+}
