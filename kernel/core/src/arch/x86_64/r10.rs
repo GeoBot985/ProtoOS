@@ -18,10 +18,10 @@ const USER: u64 = 4;
 const NX: u64 = 1 << 63;
 #[repr(C, align(4096))]
 struct Table([u64; 512]);
-static mut ROOT: Table = Table([0; 512]);
-static mut PDPT: Table = Table([0; 512]);
-static mut PD: Table = Table([0; 512]);
-static mut PT: Table = Table([0; 512]);
+static mut ROOTS: [Table; 2] = [const { Table([0; 512]) }; 2];
+static mut PDPTS: [Table; 2] = [const { Table([0; 512]) }; 2];
+static mut PDS: [Table; 2] = [const { Table([0; 512]) }; 2];
+static mut PTS: [Table; 2] = [const { Table([0; 512]) }; 2];
 static mut STAGING: [[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS] = [[0; MAX_IMAGE_BYTES]; MAX_OBJECTS];
 const R11_STACK_VA: u32 = IMAGE_BASE + 0x2_0000;
 const R11_STACK_SLOT: usize = (R11_STACK_VA >> 12) as usize & 0x1ff;
@@ -31,6 +31,18 @@ const R11_STACK_SLOT: usize = (R11_STACK_VA >> 12) as usize & 0x1ff;
 pub const R11_DYNAMIC_BASE: u32 = IMAGE_BASE + 0x3_0000;
 #[cfg(feature = "r11")]
 pub const R11_DYNAMIC_END: u32 = IMAGE_BASE + 0x20_0000;
+
+fn context_index() -> usize {
+    #[cfg(feature = "gui22")]
+    { return super::r11::active_context_id(); }
+    #[cfg(not(feature = "gui22"))]
+    { 0 }
+}
+
+fn root_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(ROOTS).cast::<Table>().add(context_index()).cast::<u64>() } }
+fn pdpt_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(PDPTS).cast::<Table>().add(context_index()).cast::<u64>() } }
+fn pd_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(PDS).cast::<Table>().add(context_index()).cast::<u64>() } }
+fn pt_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(PTS).cast::<Table>().add(context_index()).cast::<u64>() } }
 
 pub fn run(kernel_root: u64) -> ! {
     loop {
@@ -82,18 +94,18 @@ pub fn run(kernel_root: u64) -> ! {
 
     // All fallible address translation for the private root is completed
     // before acquiring image frames, so a table setup error cannot leak them.
-    let root = unsafe { core::ptr::addr_of_mut!(ROOT.0).cast::<u64>() };
-    let pdpt = unsafe { core::ptr::addr_of_mut!(PDPT.0).cast::<u64>() };
-    let pd = unsafe { core::ptr::addr_of_mut!(PD.0).cast::<u64>() };
-    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let root = root_table();
+    let pdpt = pdpt_table();
+    let pd = pd_table();
+    let pt = pt_table();
     for t in [root, pdpt, pd, pt] {
         unsafe { core::ptr::write_bytes(t, 0, 512) }
     }
     let table_phys = [
-        physical(core::ptr::addr_of!(ROOT) as u64),
-        physical(core::ptr::addr_of!(PDPT) as u64),
-        physical(core::ptr::addr_of!(PD) as u64),
-        physical(core::ptr::addr_of!(PT) as u64),
+        physical(unsafe { core::ptr::addr_of!(ROOTS).cast::<Table>().add(context_index()) } as u64),
+        physical(unsafe { core::ptr::addr_of!(PDPTS).cast::<Table>().add(context_index()) } as u64),
+        physical(unsafe { core::ptr::addr_of!(PDS).cast::<Table>().add(context_index()) } as u64),
+        physical(unsafe { core::ptr::addr_of!(PTS).cast::<Table>().add(context_index()) } as u64),
     ];
     paging::seed_supervisor_entries(root);
     #[cfg(feature = "r11")]
@@ -379,7 +391,7 @@ pub fn run(kernel_root: u64) -> ! {
 /// Adds the R11 user stack to the already validated private R10 map.
 #[cfg(feature = "r11")]
 pub fn map_r11_stack(lease: Lease) -> Result<(), &'static str> {
-    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() };
     let leaf = unsafe { pt.add(R11_STACK_SLOT) };
     if unsafe { leaf.read_volatile() } & PRESENT != 0 {
         return Err("R11 stack slot is already mapped");
@@ -402,7 +414,7 @@ pub fn map_r11_dynamic_page(va: u32, lease: Lease) -> Result<(), &'static str> {
         return Err("dynamic user address outside bounded R11 arena");
     }
     memory::validate_map(lease).map_err(|_| "dynamic frame lease is not mappable")?;
-    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() };
     let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize) };
     if unsafe { leaf.read_volatile() } & PRESENT != 0 {
         return Err("dynamic user address already mapped");
@@ -423,7 +435,7 @@ pub fn unmap_r11_dynamic_page(va: u32, lease: Lease) -> Result<(), &'static str>
         return Err("dynamic user address outside bounded R11 arena");
     }
     memory::validate_live(lease).map_err(|_| "dynamic frame lease is not live")?;
-    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() };
     let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize) };
     let old = unsafe { leaf.read_volatile() };
     let expected = (lease.frame as u64 * PAGE_SIZE) | PRESENT | USER | WRITABLE | NX;
@@ -438,13 +450,13 @@ pub fn unmap_r11_dynamic_page(va: u32, lease: Lease) -> Result<(), &'static str>
 
 #[cfg(feature = "r11")]
 pub fn r11_stack_pte() -> u64 {
-    let pt = unsafe { core::ptr::addr_of!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() as *const u64 };
     unsafe { pt.add(R11_STACK_SLOT).read_volatile() }
 }
 
 #[cfg(feature = "r11")]
 pub fn r11_leaf_pte(va: u32) -> u64 {
-    let pt = unsafe { core::ptr::addr_of!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() as *const u64 };
     unsafe { pt.add(((va >> 12) & 0x1ff) as usize).read_volatile() }
 }
 
@@ -454,7 +466,7 @@ pub fn r11_dynamic_page_matches(va: u32, lease: Lease) -> bool {
         || memory::validate_unmap(lease).is_err() {
         return false;
     }
-    let pt = unsafe { core::ptr::addr_of!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() as *const u64 };
     let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize).read_volatile() };
     let expected = (lease.frame as u64 * PAGE_SIZE) | PRESENT | USER | WRITABLE | NX;
     leaf & !((1 << 5) | (1 << 6)) == expected
@@ -462,7 +474,7 @@ pub fn r11_dynamic_page_matches(va: u32, lease: Lease) -> bool {
 
 #[cfg(feature = "r11")]
 pub fn r11_supervisor_pdpt_zero() -> u64 {
-    let pdpt = unsafe { core::ptr::addr_of!(PDPT.0).cast::<u64>() };
+    let pdpt = unsafe { pdpt_table() as *const u64 };
     unsafe { pdpt.read_volatile() }
 }
 
@@ -477,7 +489,7 @@ pub fn cleanup_r11(
     root_phys: u64,
 ) -> Result<(), &'static str> {
     paging::activate(root_phys);
-    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() };
     for page in &plan.pages[..plan.page_count] {
         let va = IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
         let slot = ((va >> 12) & 0x1ff) as usize;
@@ -530,7 +542,7 @@ pub fn cleanup_r11_images(
     root_phys: u64,
 ) -> Result<(), &'static str> {
     paging::activate(root_phys);
-    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() };
     for page in &plan.pages[..plan.page_count] {
         let va = IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
         let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize) };
@@ -599,7 +611,7 @@ fn permissions_valid(
     })
 }
 fn cleanup(leases: &[Option<Lease>; MAX_PAGES], kernel_root: u64) {
-    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() };
     paging::activate(kernel_root);
     unsafe { core::ptr::write_bytes(pt, 0, 512) };
     for item in leases.iter() {
