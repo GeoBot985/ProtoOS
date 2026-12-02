@@ -124,6 +124,23 @@ entry:
     mov dword [ebp], 0x51a22a5a
     cmp dword [ebp], 0x51a22a5a
     jne failed
+%if GUI22_YIELD_COUNT > 0
+    cmp dword [DATA_BASE + 160], 0x47554101
+    jne .foreign_handle_done
+    ; A's first live allocation has task-local handle 9. B probes that
+    ; foreign identity while A is suspended, then confirms its own page is
+    ; still mapped and unchanged.
+    xor esi, esi
+    mov edi, 9
+    mov eax, 0x0502
+    int DPMI
+    jnc failed
+    cmp ax, 0x8023
+    jne failed
+    cmp dword [ebp], 0x51a22a5a
+    jne failed
+.foreign_handle_done:
+%endif
 
     mov eax, 0x0501                 ; 16 pages
     mov ebx, 1
@@ -173,10 +190,34 @@ entry:
 
     mov eax, 0x0000
     mov ecx, 1
+%if GUI22_YIELD_COUNT > 0
+    cmp dword [DATA_BASE + 160], 0x47554101
+    jne .descriptor_count_ready
+    mov ecx, 2
+.descriptor_count_ready:
+%endif
     int DPMI
     jc failed
     mov [DATA_BASE + 88], ax        ; real selector returned by CPL0 service
+%if GUI22_YIELD_COUNT > 0
+    cmp dword [DATA_BASE + 160], 0x47554101
+    jne .descriptor_foreign_done
+    ; Keep B's descriptor at LDT index 2, leaving A's live index-1 selector
+    ; absent from B's independently backed LDT and metadata table.
     mov ebx, eax
+    mov eax, 0x0001
+    int DPMI
+    jc failed
+    add word [DATA_BASE + 88], 8
+    mov ebx, 0x000f
+    mov eax, 0x0006
+    int DPMI
+    jnc failed
+    cmp ax, 0x8022
+    jne failed
+.descriptor_foreign_done:
+%endif
+    movzx ebx, word [DATA_BASE + 88]
     mov ecx, 0
     mov edx, 0x1000                 ; reject kernel-memory descriptor base
     mov eax, 0x0007

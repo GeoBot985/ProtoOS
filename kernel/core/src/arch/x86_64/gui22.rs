@@ -71,6 +71,7 @@ pub fn start(plan:&Plan, scenario:u32, cr3:u64)->bool {
 
 /// Return true only for a valid, resumable DPMI service call.
 pub fn dispatch(frame:*mut u64)->bool {
+    let context = r11::active_context_id();
     let s=unsafe{&mut *state_ptr()};
     let cr3:u64; unsafe{core::arch::asm!("mov {}, cr3",out(reg)cr3,options(nomem,nostack,preserves_flags))};
     if !s.active || s.owner_cr3&!0xfff!=cr3&!0xfff || slot(frame,18) as u16 != 0x3b || slot(frame,18)&3!=3 || slot(frame,21) as u16!=0x1b || slot(frame,19)&((1<<9)|(3<<12))!=0 || slot(frame,20)<r11::stack_low() as u64 || slot(frame,20)>r11::stack_top() as u64 || slot(frame,17)<IMAGE_BASE as u64 || slot(frame,17)>=IMAGE_BASE as u64+0x2000 {
@@ -99,7 +100,7 @@ pub fn dispatch(frame:*mut u64)->bool {
             } else { success=false; error=0x8011; }
         }
         0x0001 => { let i=selector_index(bx); if let Some(i)=i.filter(|i|s.descriptors[*i].live) { let canonical=((i as u16)<<3)|7; if (slot(frame,21) as u16 & !3)==(canonical & !3) {success=false;error=ERR_INVALID_VALUE;} else {exceptions::gui22_clear_loaded_selector(canonical,frame); s.descriptors[i]=Descriptor::empty(); let _=exceptions::gui22_ldt_write(r11::active_context_id(),i,0);} } else {success=false;error=ERR_INVALID_SELECTOR;} }
-        0x0006 => { let i=selector_index(bx); if let Some(i)=i.filter(|i|s.descriptors[*i].live) { let d=s.descriptors[i]; setlow(frame,12,(d.base>>16) as u16); setlow(frame,11,d.base as u16); } else {success=false;error=ERR_INVALID_SELECTOR;} }
+        0x0006 => { let i=selector_index(bx); if let Some(i)=i.filter(|i|s.descriptors[*i].live) { let d=s.descriptors[i]; setlow(frame,12,(d.base>>16) as u16); setlow(frame,11,d.base as u16); } else {success=false;error=ERR_INVALID_SELECTOR;if context==1&&bx==0x000f{crate::serial::line("GUI22|ISOLATION|FOREIGN-SELECTOR|REJECTED|PASS");}} }
         0x0007 | 0x0008 => {
             let i=selector_index(bx);
             if let Some(i)=i.filter(|i|s.descriptors[*i].live) {
@@ -116,7 +117,7 @@ pub fn dispatch(frame:*mut u64)->bool {
             } else {success=false;error=ERR_INVALID_SELECTOR;}
         }
         0x0501 => { let bytes=((bx as u32)<<16)|cx as u32; match allocate(r11::active_context_id(),s,bytes) { Ok((base,handle))=>{setlow(frame,13,(base>>16) as u16);setlow(frame,12,base as u16);setlow(frame,9,(handle>>16) as u16);setlow(frame,8,handle as u16);},Err(e)=>{success=false;error=e;} } }
-        0x0502 => { let handle=((si as u32)<<16)|di as u32; if free(r11::active_context_id(),s,handle).is_err(){success=false;error=ERR_INVALID_HANDLE;} }
+        0x0502 => { let handle=((si as u32)<<16)|di as u32; if free(context,s,handle).is_err(){success=false;error=ERR_INVALID_HANDLE;if context==1&&handle==9{crate::serial::line("GUI22|ISOLATION|FOREIGN-HANDLE|REJECTED|PASS");}} }
         _=>{success=false;error=0x8001;}
     }
     let flags=slot(frame,19);

@@ -98,6 +98,9 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
                     and xstate_witnesses == cleaned_contexts
                     and text.count("GUI22|YIELD|WITNESS|GP-X87-SSE|PASS") == 2,
                     f"{name}: per-context termination, reclamation or GP/x87/SSE witness missing")
+            require(text.count("GUI22|ISOLATION|FOREIGN-HANDLE|REJECTED|PASS") == 1
+                    and text.count("GUI22|ISOLATION|FOREIGN-SELECTOR|REJECTED|PASS") == 1,
+                    f"{name}: context B did not reject A's live memory handle and selector")
             require("GUI22|CONTEXT|TERMINATED|0000000000000000" in text
                     and "GUI22|CONTEXT|TERMINATED|0000000000000001" in text
                     and "GUI22|CONTEXT|OWNER-RECLAIMED|PASS" in text
