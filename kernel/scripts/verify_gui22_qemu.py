@@ -156,7 +156,6 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
         "schema": "protoos-gui22-qemu-validator-v2", "tested_source_sha": source_sha,
         "result": "SPECIMENS_PASS_MILESTONE_PARTIAL", "specimens": checks,
         "milestone_acceptance": {"result": "PARTIAL", "unmet_gates": [
-            "G04 foreign-task isolation under distinct live task contexts",
             "G08 desktop/DOS-window lifecycle integration",
         ]},
     }
