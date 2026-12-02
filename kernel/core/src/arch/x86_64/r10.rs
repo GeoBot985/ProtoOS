@@ -33,6 +33,7 @@ pub const R11_DYNAMIC_BASE: u32 = IMAGE_BASE + 0x3_0000;
 pub const R11_DYNAMIC_END: u32 = IMAGE_BASE + 0x20_0000;
 
 pub fn run(kernel_root: u64) -> ! {
+    loop {
     #[cfg(feature = "gui22")]
     {
         static mut EXECUTION_ORDINAL: u8 = 0;
@@ -314,8 +315,8 @@ pub fn run(kernel_root: u64) -> ! {
         crate::serial::line("GUI22|LIFECYCLE|KERNEL-CONTINUATION|PASS");
         // `run_mapped` returns only after validating the CPL3 terminal trap,
         // reclaiming DPMI resources, and releasing the image and stack frames.
-        // Re-enter the ordinary loader for a fresh execution in this boot.
-        return run(kernel_root);
+        // The enclosing loop starts a fresh load after complete reclamation.
+        continue;
     }
     #[cfg(not(feature = "r11"))]
     paging::activate(root_phys);
@@ -365,6 +366,7 @@ pub fn run(kernel_root: u64) -> ! {
     crate::serial::line("R10|CLEANUP|NO-LEAK|PASS");
     crate::serial::line("R10|RESULT|PASS");
     crate::exit_qemu(0x10)
+    }
 }
 
 /// Adds the R11 user stack to the already validated private R10 map.
