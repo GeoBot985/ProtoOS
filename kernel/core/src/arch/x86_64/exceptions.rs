@@ -131,7 +131,9 @@ struct DescriptorPointer {
 #[repr(C, align(16))]
 struct Stack([u8; 16 * 1024]);
 
-static mut GDT: [u64; 8] = [0; 8];
+static mut GDT: [u64; 10] = [0; 10];
+#[cfg(feature = "gui22")]
+static mut GUI22_LDT: [u64; 16] = [0; 16];
 static mut TSS: Tss = Tss::new();
 static mut IDT: [Gate; 256] = [Gate::missing(); 256];
 static mut RING0_STACK: Stack = Stack([0; 16 * 1024]);
@@ -206,6 +208,8 @@ unsafe extern "C" {
     fn r2_isr132();
     #[cfg(feature = "r2")]
     fn r2_isr33();
+    #[cfg(feature = "gui22")]
+    fn r2_isr49();
     fn m03_enter_tasks(
         frame: *mut crate::arch::x86_64::m03::TrapFrame,
         xstate: *const u8,
@@ -353,6 +357,17 @@ r2_enter_compat32:
     iretq
 "#,
     gui20_xstate = const cfg!(any(feature = "gui20", feature = "gui21")) as u8,
+);
+
+#[cfg(feature = "gui22")]
+global_asm!(
+    r#"
+.global r2_isr49
+r2_isr49:
+    push 0
+    push 49
+    jmp r2_exception_common
+"#
 );
 
 global_asm!(
@@ -806,12 +821,12 @@ pub unsafe fn install() -> Result<(), &'static str> {
 
 #[cfg(feature = "r2")]
 #[derive(Clone, Copy)]
-pub struct R2IdtSnapshot([Gate; 4]);
+pub struct R2IdtSnapshot([Gate; 5]);
 
 /// Install only the R2 completion and guest page-fault gates, preserving all
 /// existing exception and completion vectors for restoration after the probe.
 #[cfg(feature = "r2")]
-pub unsafe fn install_r2_vectors(gui21: bool) -> R2IdtSnapshot {
+pub unsafe fn install_r2_vectors(gui21: bool, gui22: bool) -> R2IdtSnapshot {
     let idt = core::ptr::addr_of_mut!(IDT).cast::<Gate>();
     let saved = unsafe {
         [
@@ -819,6 +834,7 @@ pub unsafe fn install_r2_vectors(gui21: bool) -> R2IdtSnapshot {
             idt.add(14).read_unaligned(),
             idt.add(132).read_unaligned(),
             idt.add(33).read_unaligned(),
+            idt.add(49).read_unaligned(),
         ]
     };
     let mut general_protection_gate = Gate::interrupt(r2_isr13 as *const () as u64, 0);
@@ -836,6 +852,11 @@ pub unsafe fn install_r2_vectors(gui21: bool) -> R2IdtSnapshot {
         if gui21 {
             idt.add(33).write_unaligned(dos_service_gate);
         }
+        if gui22 {
+            let mut dpmi_gate = Gate::interrupt(r2_isr49 as *const () as u64, 0);
+            dpmi_gate.attributes = 0xee;
+            idt.add(49).write_unaligned(dpmi_gate);
+        }
     }
     R2IdtSnapshot(saved)
 }
@@ -848,7 +869,73 @@ pub unsafe fn restore_r2_vectors(snapshot: R2IdtSnapshot) {
         idt.add(14).write_unaligned(snapshot.0[1]);
         idt.add(132).write_unaligned(snapshot.0[2]);
         idt.add(33).write_unaligned(snapshot.0[3]);
+        idt.add(49).write_unaligned(snapshot.0[4]);
     }
+}
+
+/// Install and load the one-task GUI-22 LDT. The table is supervisor-only;
+/// user code can address entries only through checked DPMI selectors.
+#[cfg(feature = "gui22")]
+pub unsafe fn gui22_load_ldt() -> Result<(), &'static str> {
+    let gdt = core::ptr::addr_of_mut!(GDT).cast::<u64>();
+    let ldt = core::ptr::addr_of_mut!(GUI22_LDT).cast::<u64>();
+    unsafe { core::ptr::write_bytes(ldt, 0, 16) };
+    let base = ldt as u64;
+    let limit = (core::mem::size_of::<[u64; 16]>() - 1) as u64;
+    let low = (limit & 0xffff) | ((base & 0x00ff_ffff) << 16) | (0x82 << 40)
+        | (((limit >> 16) & 0xf) << 48) | (((base >> 24) & 0xff) << 56);
+    unsafe { gdt.add(8).write_volatile(low) };
+    // Expand the active descriptor-table limit before LLDT uses selector 0x40.
+    unsafe { gdt.add(9).write_volatile(base >> 32) };
+    let gdtr = DescriptorPointer { limit: 10 * 8 - 1, base: gdt as u64 };
+    unsafe { asm!("lgdt [{}]", in(reg) &gdtr, options(readonly, nostack, preserves_flags)) };
+    unsafe { asm!("mov ax, 0x40", "lldt ax", out("ax") _, options(nostack, preserves_flags)) };
+    Ok(())
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_ldt_read(index: usize) -> Option<u64> {
+    if index == 0 || index >= 16 { return None; }
+    let ldt = core::ptr::addr_of!(GUI22_LDT).cast::<u64>();
+    Some(unsafe { ldt.add(index).read_volatile() })
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_ldt_write(index: usize, raw: u64) -> bool {
+    if index == 0 || index >= 16 { return false; }
+    let ldt = core::ptr::addr_of_mut!(GUI22_LDT).cast::<u64>();
+    unsafe { ldt.add(index).write_volatile(raw) };
+    true
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_unload_ldt() {
+    unsafe { asm!("mov ax, 0", "lldt ax", out("ax") _, options(nostack, preserves_flags)) };
+    let gdt = core::ptr::addr_of_mut!(GDT).cast::<u64>();
+    unsafe { gdt.add(8).write_volatile(0) };
+    unsafe { gdt.add(9).write_volatile(0) };
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_clear_loaded_selector(selector:u16) {
+    unsafe { asm!(
+        "mov ax, ds", "cmp ax, di", "jne 2f", "xor ax, ax", "mov ds, ax", "2:",
+        "mov ax, es", "cmp ax, di", "jne 3f", "xor ax, ax", "mov es, ax", "3:",
+        "mov ax, fs", "cmp ax, di", "jne 4f", "xor ax, ax", "mov fs, ax", "4:",
+        "mov ax, gs", "cmp ax, di", "jne 5f", "xor ax, ax", "mov gs, ax", "5:",
+        in("di") selector, out("ax") _, options(nostack)
+    ) };
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_reload_selector(selector:u16) {
+    unsafe { asm!(
+        "mov ax, ds", "cmp ax, di", "jne 2f", "mov ds, di", "2:",
+        "mov ax, es", "cmp ax, di", "jne 3f", "mov es, di", "3:",
+        "mov ax, fs", "cmp ax, di", "jne 4f", "mov fs, di", "4:",
+        "mov ax, gs", "cmp ax, di", "jne 5f", "mov gs, di", "5:",
+        in("di") selector, out("ax") _, options(nostack)
+    ) };
 }
 
 #[cfg(feature = "r11")]

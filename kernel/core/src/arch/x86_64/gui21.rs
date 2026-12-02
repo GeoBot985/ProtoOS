@@ -577,6 +577,7 @@ fn validate_destination(address: u32, length: usize) -> Result<(), SpanError> {
             start: stack_start,
             end: r11::stack_top(),
         },
+        Region { start: r10::R11_DYNAMIC_BASE, end: r10::R11_DYNAMIC_END },
     ];
     validate_span(address, length, &regions, true, |page| {
         r10::r11_leaf_pte(page)
@@ -595,6 +596,7 @@ fn validate_source(address: u32, length: usize) -> Result<(), SpanError> {
             start: r11::stack_low(),
             end: r11::stack_top(),
         },
+        Region { start: r10::R11_DYNAMIC_BASE, end: r10::R11_DYNAMIC_END },
     ];
     validate_span(address, length, &regions, false, |page| {
         r10::r11_leaf_pte(page)
@@ -707,6 +709,22 @@ pub fn validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
     crate::serial::hex("GUI21|TERM|EXIT-STATUS|", state.exit_code as u64);
     crate::serial::line("GUI21|TERM|VALIDATION|PASS");
     true
+}
+
+/// Close the GUI-21 task state after a GUI-22 protection specimen faults.
+/// These specimens deliberately do not open DOS handles before faulting.
+pub fn validate_gui22_fault() -> bool {
+    let state = unsafe { &mut *core::ptr::addr_of_mut!(STATE) };
+    let valid = state.active && state.handles.open_count() == 0;
+    if valid {
+        state.active = false;
+        state.terminated = true;
+        state.terminal_kind = TerminalKind::InvalidExecutionState;
+        crate::serial::line("GUI21|CLEANUP|ABNORMAL-EXIT|PASS");
+    } else {
+        crate::serial::line("GUI21|CLEANUP|ABNORMAL-EXIT|FAIL");
+    }
+    valid
 }
 
 unsafe fn slot(frame: *mut u64, index: usize) -> u64 {

@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Independently validate the recorded GUI-22 QEMU guest outcomes."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def require(ok: bool, message: str) -> None:
+    if not ok:
+        raise ValueError(message)
+
+
+def validate(evidence: Path, source_sha: str) -> dict[str, object]:
+    summary_path = evidence / "summary.json"
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    require(summary["tested_source_sha"] == source_sha, "summary source SHA mismatch")
+    require(re.fullmatch(r"[0-9a-f]{40}", source_sha) is not None, "source SHA must be a full commit")
+    boot = Path(summary["boot_image"]["path"])
+    require(sha256(boot) == summary["boot_image"]["sha256"], "boot image SHA-256 mismatch")
+    checks: list[dict[str, object]] = []
+    expected = {
+        "combined": (33, "GUI22|SCENARIO|ID|0000000000000004", "R11|RESULT|PASS"),
+        "segment-limit": (33, "GUI22|NEGATIVE|SEGMENT-RANGE|UNMAPPED-PAGE-FAULT|PASS", "R11|RESULT|PASS"),
+        "released-page": (33, "GUI22|NEGATIVE|RELEASED-MAPPING|EXPECTED-PF|PASS", "R11|RESULT|PASS"),
+    }
+    for name, (exit_code, marker, result) in expected.items():
+        run = summary["runs"][name]
+        require(run["qemu_exit"] == exit_code, f"{name}: QEMU exit code mismatch")
+        fixture = evidence / run["fixture"]
+        log = evidence / run["serial_log"]
+        require(sha256(fixture) == run["fixture_sha256"], f"{name}: fixture SHA-256 mismatch")
+        require(sha256(log) == run["serial_sha256"], f"{name}: serial-log SHA-256 mismatch")
+        text = log.read_text(encoding="ascii", errors="strict")
+        require(marker in text and result in text, f"{name}: required guest outcome missing")
+        for required in (
+            "R11|TRAP|CPL|3",
+            "GUI22|LDT|HARDWARE-LOADED|PASS",
+            "GUI22|RESOURCE|CLEANUP|PASS",
+            "R11|CLEANUP|NO-LEAK|PASS",
+        ):
+            require(required in text, f"{name}: missing independent kernel observation {required}")
+        baselines = re.findall(r"GUI22\|RESOURCE\|BASELINE-(FREE|OWNED|MAPPED)\|([0-9a-f]+)", text)
+        finals = re.findall(r"GUI22\|RESOURCE\|(FREE|OWNED|MAPPED)\|([0-9a-f]+)", text)
+        baseline_map = dict(baselines)
+        final_map = dict(finals)
+        require(set(baseline_map) == {"FREE", "OWNED", "MAPPED"}, f"{name}: baseline counters absent")
+        require(all(final_map.get(key) == value for key, value in baseline_map.items()), f"{name}: kernel resource counters did not return to baseline")
+        if name == "combined":
+            require("GUI22|CALL|CPL|0000000000000003" in text, "combined: INT 31h was not entered from CPL3")
+            require("GUI21|CALL|EAX-IN|0000000000003f00" in text, "combined: DOS file read missing")
+            require("GUI22|NEGATIVE" not in text, "combined: unexpected negative specimen path")
+        else:
+            require("GUI22|NEGATIVE|VECTOR|" in text and "GUI22|NEGATIVE|ERROR|" in text, f"{name}: fault vector/error not recorded")
+        checks.append({"run": name, "result": "PASS", "guest_exit": exit_code, "log_sha256": run["serial_sha256"]})
+    return {"schema": "protoos-gui22-qemu-validator-v1", "tested_source_sha": source_sha, "result": "PASS", "checks": checks}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--evidence", type=Path, required=True)
+    parser.add_argument("--source-sha", required=True)
+    args = parser.parse_args()
+    try:
+        result = validate(args.evidence.resolve(), args.source_sha)
+    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        print(f"GUI22 VALIDATION FAIL: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

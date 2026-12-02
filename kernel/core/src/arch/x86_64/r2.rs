@@ -185,7 +185,7 @@ pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64) -> ! {
             let prior_b = unsafe { contexts::read_data(user_contexts[1]) };
             let prior_supervisor = unsafe { contexts::supervisor_sentinel() };
             crate::serial::hex("R2|G2|TARGET|SUPERVISOR-ALIAS|", denied_target);
-            let snapshot = unsafe { exceptions::install_r2_vectors(false) };
+            let snapshot = unsafe { exceptions::install_r2_vectors(false, false) };
             unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(1) };
             paging::activate(r2_root);
             unsafe {

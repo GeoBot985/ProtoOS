@@ -395,7 +395,9 @@ pub fn unmap_r11_dynamic_page(va: u32, lease: Lease) -> Result<(), &'static str>
     let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize) };
     let old = unsafe { leaf.read_volatile() };
     let expected = (lease.frame as u64 * PAGE_SIZE) | PRESENT | USER | WRITABLE | NX;
-    if old != expected { return Err("dynamic mapping does not match owned frame lease"); }
+    // Hardware sets Accessed and Dirty when CPL3 touches a live mapping. Those
+    // architecturally maintained bits do not change which frame is leased.
+    if old & !((1 << 5) | (1 << 6)) != expected { return Err("dynamic mapping does not match owned frame lease"); }
     unsafe { leaf.write_volatile(0) };
     unsafe { core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags)) };
     memory::mark_mapped(lease, false).map_err(|_| "dynamic frame unmap accounting failed")?;

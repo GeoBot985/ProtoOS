@@ -7,6 +7,8 @@ pub mod gui;
 pub mod gui20;
 #[cfg(feature = "gui21")]
 pub mod gui21;
+#[cfg(feature = "gui22")]
+pub mod gui22;
 pub mod m02;
 pub mod m03;
 pub mod m04;

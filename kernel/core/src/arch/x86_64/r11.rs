@@ -38,6 +38,7 @@ static mut EXPECTED_CR3: u64 = 0;
 enum Mode {
     Gui20,
     Gui21,
+    Gui22,
     Gui18Positive,
     Gui18WrongResult,
     Gui18CodePageWrite,
@@ -62,7 +63,9 @@ enum Mode {
 }
 
 fn mode() -> Mode {
-    if cfg!(feature = "gui21") {
+    if cfg!(feature = "gui22") {
+        Mode::Gui22
+    } else if cfg!(feature = "gui21") {
         Mode::Gui21
     } else if cfg!(feature = "gui20") {
         Mode::Gui20
@@ -170,7 +173,8 @@ pub fn run_mapped(
     root_phys: u64,
     before: (usize, usize, usize),
 ) -> ! {
-    let gui21 = mode() == Mode::Gui21;
+    let gui21 = matches!(mode(), Mode::Gui21 | Mode::Gui22);
+    let gui22 = mode() == Mode::Gui22;
     let gui20 = mode() == Mode::Gui20;
     let gui18 = cfg!(feature = "gui18");
     crate::serial::line("R11|LE|LOADED|PASS");
@@ -242,12 +246,17 @@ pub fn run_mapped(
         if code_pte & (1 | 4 | (1 << 63)) != (1 | 4)
             || data_pte & (1 | 4 | 2 | (1 << 63)) != (1 | 4 | 2 | (1 << 63))
             || (gui20 && (scenario > super::gui20::BUDGET || !super::gui20::start(&plan, scenario)))
-            || (gui21 && !gui21_start(&plan, scenario, root_phys))
+            || (gui22 && !gui21_start(&plan, scenario, root_phys))
+            || (gui22 && !gui22_start(&plan, scenario, root_phys))
+            || (mode == Mode::Gui21 && !gui21_start(&plan, scenario, root_phys))
         {
             cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
             fail("GUI-20/21 specimen, mappings or scenario validation failed");
         }
-        if gui21 {
+        if gui22 {
+            crate::serial::line("GUI22|SCENARIO|SELF-AUTHORED-32BIT|PASS");
+            crate::serial::hex("GUI22|SCENARIO|ID|", scenario as u64);
+        } else if gui21 {
             crate::serial::line("GUI21|SCENARIO|SELF-AUTHORED-32BIT|PASS");
             crate::serial::hex("GUI21|SCENARIO|ID|", scenario as u64);
         }
@@ -443,7 +452,7 @@ pub fn run_mapped(
         core::ptr::addr_of_mut!(EXPECTED_CR3).write_volatile(root_phys);
         core::ptr::addr_of_mut!(ACTIVE).write_volatile(1);
     }
-    let snapshot = unsafe { exceptions::install_r2_vectors(gui21) };
+    let snapshot = unsafe { exceptions::install_r2_vectors(gui21, gui22) };
     if (gui20 || gui21) && !super::gui20::prepare_extended_state() {
         unsafe { exceptions::restore_r2_vectors(snapshot) };
         unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
@@ -481,6 +490,7 @@ pub fn run_mapped(
     crate::serial::hex("R11|TRAP|ESP|", esp);
     crate::serial::hex("R11|TRAP|CR3|", trap_cr3);
     crate::serial::hex("R11|TRAP|VECTOR|", vector);
+    if gui22 { crate::serial::hex("GUI22|TRAP|ERROR|", error); crate::serial::hex("GUI22|TRAP|CR2|", cr2); crate::serial::hex("GUI22|TRAP|EAX|", eax as u64); }
     if gui20 {
         crate::serial::hex("GUI20|TRAP|EIP|", eip);
         crate::serial::hex("GUI20|TRAP|EAX|", eax as u64);
@@ -495,6 +505,12 @@ pub fn run_mapped(
             if !gui21_validate_terminal(vector, error, eax) {
                 cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
                 fail("GUI-21 terminal service or unauthorized interrupt mismatch");
+            }
+        }
+        Mode::Gui22 => {
+            if !gui22_validate_terminal(vector, error, eax, cr2) {
+                cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+                fail("GUI-22 terminal service or protection outcome mismatch");
             }
         }
         Mode::Gui18SelectorPrivilege => {
@@ -714,6 +730,19 @@ fn gui21_validate_terminal(_: u64, _: u64, _: u32) -> bool {
     false
 }
 
+#[cfg(feature = "gui22")]
+fn gui22_start(plan:&Plan, scenario:u32, cr3:u64)->bool { super::gui22::start(plan,scenario,cr3) }
+#[cfg(not(feature = "gui22"))]
+fn gui22_start(_: &Plan, _:u32, _:u64)->bool { false }
+#[cfg(feature = "gui22")]
+fn gui22_dispatch(frame:*mut u64)->bool { super::gui22::dispatch(frame) }
+#[cfg(not(feature = "gui22"))]
+fn gui22_dispatch(_: *mut u64)->bool { false }
+#[cfg(feature = "gui22")]
+fn gui22_validate_terminal(vector:u64,error:u64,eax:u32,cr2:u64)->bool { super::gui22::validate_terminal(vector,error,eax,cr2) }
+#[cfg(not(feature = "gui22"))]
+fn gui22_validate_terminal(_:u64,_:u64,_:u32,_:u64)->bool { false }
+
 pub fn dispatch(frame: *mut u64) -> bool {
     let vector = unsafe { frame.add(15).read_volatile() };
     let error = unsafe { frame.add(16).read_volatile() };
@@ -742,8 +771,10 @@ pub fn dispatch(frame: *mut u64) -> bool {
             && !(vector == 13
                 && (mode == Mode::Gui18SelectorPrivilege
                     || mode == Mode::Gui20
-                    || mode == Mode::Gui21))
-            && !(vector == 33 && mode == Mode::Gui21))
+                    || mode == Mode::Gui21
+                    || mode == Mode::Gui22))
+            && !(vector == 33 && matches!(mode, Mode::Gui21 | Mode::Gui22))
+            && !(vector == 49 && mode == Mode::Gui22))
     {
         crate::serial::line("R11|FAIL|UNEXPECTED-TRAP-CONTEXT");
         crate::exit_qemu(0x11)
@@ -782,7 +813,10 @@ pub fn dispatch(frame: *mut u64) -> bool {
     if mode == Mode::Gui20 {
         return super::gui20::dispatch(frame);
     }
-    if mode == Mode::Gui21 {
+    if mode == Mode::Gui22 && vector == 49 {
+        return gui22_dispatch(frame);
+    }
+    if matches!(mode, Mode::Gui21 | Mode::Gui22) && vector == 33 {
         return gui21_dispatch(frame);
     }
     false
@@ -892,6 +926,8 @@ fn cleanup_r11_or_fail(
     kernel_root: u64,
     root_phys: u64,
 ) {
+    #[cfg(feature = "gui22")]
+    let _ = super::gui22::cleanup();
     if r10::cleanup_r11(plan, leases, stack, kernel_root, root_phys).is_err() {
         crate::serial::line("R11|FAIL|RESOURCE-CLEANUP");
         crate::exit_qemu(0x11)

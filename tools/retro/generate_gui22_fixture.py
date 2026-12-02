@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Generate the repository-owned protected-mode GUI-22 integration specimen."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/retro"))
+from generate_r11_fixture import make_image  # noqa: E402
+
+SOURCE = ROOT / "fixtures/retro-gui22-app.asm"
+
+def main() -> int:
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--output",type=Path,required=True)
+    parser.add_argument("--nasm",required=True)
+    parser.add_argument("--negative-mode",type=int,choices=(0,1,2),default=0)
+    args=parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="protoos-gui22-") as temp:
+        code_path=Path(temp)/"gui22.bin"
+        command=[args.nasm,"-f","bin","-Wall","-Werror",f"-DGUI22_NEGATIVE_MODE={args.negative_mode}",str(SOURCE),"-o",str(code_path)]
+        built=subprocess.run(command,check=True,capture_output=True,text=True)
+        code=code_path.read_bytes()
+    image=bytearray(make_image(code))
+    le=int.from_bytes(image[0x3c:0x40],"little")
+    payload=int.from_bytes(image[le+0x80:le+0x84],"little")
+    data=memoryview(image)[payload+4096:payload+8192]
+    struct.pack_into("<I",data,32,4 if args.negative_mode==0 else 4+args.negative_mode)
+    data[128:137]=b"TEST.TXT\0"
+    message=b"GUI22 DPMI protected test pass$"
+    data[640:640+len(message)]=message
+    args.output.parent.mkdir(parents=True,exist_ok=True)
+    args.output.write_bytes(image)
+    digest=hashlib.sha256(image).hexdigest()
+    print("COMMAND: "+" ".join(command))
+    print(f"code_bytes={len(code)}\nfixture_bytes={len(image)}\nfixture_sha256={digest}")
+    print(built.stdout+built.stderr,end="")
+    return 0
+
+if __name__=="__main__":
+    raise SystemExit(main())
