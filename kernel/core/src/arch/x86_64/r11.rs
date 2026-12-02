@@ -37,7 +37,12 @@ static mut LAST_CR3: u64 = 0;
 static mut EXPECTED_CR3: [u64; 2] = [0; 2];
 static mut ACTIVE_CONTEXT_ID: usize = 0;
 static mut SUSPENDED_FRAMES: [[u64; 22]; 2] = [[0; 22]; 2];
-static mut SUSPENDED_XSTATE: [[u8; 512]; 2] = [[0; 512]; 2];
+// FXRSTOR requires a 16-byte aligned image. Keep both context snapshots in an
+// explicitly aligned object instead of relying on the linker to align a u8
+// array by accident.
+#[repr(C, align(16))]
+struct SuspendedXstate([[u8; 512]; 2]);
+static mut SUSPENDED_XSTATE: SuspendedXstate = SuspendedXstate([[0; 512]; 2]);
 static mut SUSPENDED_SEGMENTS: [[u16; 4]; 2] = [[0; 4]; 2];
 static mut CONTEXT_SUSPENDED: [bool; 2] = [false; 2];
 static mut CONTEXT_YIELDS: [u64; 2] = [0; 2];
@@ -514,7 +519,9 @@ pub fn run_mapped(
             core::ptr::write_bytes(frame, 0, 22);
             frame.add(17).write_volatile(plan.entry_address as u64);
             frame.add(18).write_volatile(COMPAT_CODE_SELECTOR as u64);
-            frame.add(19).write_volatile(0x202);
+            // Keep hardware interrupts disabled while this controlled
+            // cooperative-scheduling slice uses explicit INT 130 yields.
+            frame.add(19).write_volatile(0x2);
             frame.add(20).write_volatile((STACK_TOP - 16) as u64);
             frame.add(21).write_volatile(USER_DATA_SELECTOR as u64);
             let segments = core::ptr::addr_of_mut!(SUSPENDED_SEGMENTS).cast::<u16>().add(4);
