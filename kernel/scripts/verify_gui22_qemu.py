@@ -67,7 +67,30 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
         baseline_map = dict(baselines)
         final_map = dict(finals)
         require(set(baseline_map) == {"FREE", "OWNED", "MAPPED"}, f"{name}: baseline counters absent")
-        require(all(final_map.get(key) == value for key, value in baseline_map.items()), f"{name}: kernel resource counters did not return to baseline")
+        if name == "combined" and "GUI22|CONTEXT|A-AND-B|READY" in text:
+            # The paired run reports each context's live global baseline as it
+            # is initialized. Those intermediate values naturally differ.
+            # Validate the pair's true pre/post lifecycle totals and each
+            # context's owner-scoped cleanup instead.
+            global_baseline = re.findall(r"GUI22\|RESOURCE\|GLOBAL-BASELINE\|([0-9a-f]+)", text)
+            global_final = re.findall(r"GUI22\|RESOURCE\|GLOBAL-FINAL\|([0-9a-f]+)", text)
+            yield_contexts = [int(value, 16) for value in re.findall(r"GUI22\|YIELD\|CONTEXT\|([0-9a-f]+)", text)]
+            switches = [tuple(int(value, 16) for value in pair) for pair in re.findall(
+                r"GUI22\|SCHED\|SWITCH\|FROM\|([0-9a-f]+)\r?\nGUI22\|SCHED\|SWITCH\|TO\|([0-9a-f]+)", text)]
+            require(global_baseline == global_final and len(global_baseline) == 1,
+                    f"{name}: paired global resources did not return to the pre-run baseline")
+            require(yield_contexts == [index & 1 for index in range(200)],
+                    f"{name}: expected 100 alternating voluntary yields per context")
+            require(switches == [(index & 1, (index + 1) & 1) for index in range(200)],
+                    f"{name}: scheduler did not alternate both protected contexts")
+            require("GUI22|CONTEXT|TERMINATED|0000000000000000" in text
+                    and "GUI22|CONTEXT|TERMINATED|0000000000000001" in text
+                    and "GUI22|CONTEXT|OWNER-RECLAIMED|PASS" in text
+                    and "GUI22|LIFECYCLE|PAIR-TERMINATED|PASS" in text,
+                    f"{name}: both protected contexts did not terminate and reclaim resources")
+        else:
+            require(all(final_map.get(key) == value for key, value in baseline_map.items()),
+                    f"{name}: kernel resource counters did not return to baseline")
         if name == "combined":
             require("GUI22|CALL|CPL|0000000000000003" in text, "combined: INT 31h was not entered from CPL3")
             require("GUI21|CALL|EAX-IN|0000000000003f00" in text, "combined: DOS file read missing")
