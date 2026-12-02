@@ -2,6 +2,8 @@
 
 **Status: PARTIAL.** The bounded CPL3 INT 31h, real memory mappings, hardware LDT, lifecycle cleanup, DOS/DPMI combined specimen and CPU segment-limit proof pass. Concurrent-context isolation and desktop/window lifecycle integration remain unimplemented acceptance gates; this branch does not claim full GUI-22 acceptance.
 
+GUI-22L-C adds two independently indexed DOS/DPMI state slots selected by the kernel's active R11 context ID, per-slot dynamic-memory arena bookkeeping, per-slot frame ownership, and separate supervisor-backed LDTs with context-specific GDT descriptors. The GUI-22 test harness runs both context IDs sequentially in one boot and logs initialization, distinct LDT backing addresses, and cleanup for each. Exact-source artifacts are under [`gui22l-c-9106949/`](evidence/gui-22/acceptance/gui22l-c-9106949/). This does not prove simultaneous address-space isolation or foreign-context rejection; those remain for the subsequent hardware execution tests.
+
 ## Source and evidence
 
 Branch: `codex/gui-22-dpmi-memory-descriptors`, based on GUI-21R `33943a24fb5149c94a7e13838b7a95f9555cf99a`. Final tested kernel/source SHA for the GUI-22R acceptance run: `84d1b59cdf16df37cccec9463441848d5d5a5123`. Exact-source Windows/QEMU artifacts are under [`docs/gui/evidence/gui-22/acceptance/gui22r/`](evidence/gui-22/acceptance/gui22r/); earlier feasibility and partial-run artifacts remain preserved beside them. The runner regenerates the FAT16 fixture with the established GUI-21 generator. `summary.json` binds the image, fixture, QEMU commands, serial logs and hashes to the tested SHA.

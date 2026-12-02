@@ -1,0 +1,861 @@
+   Compiling kernel v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\kernel\core)
+warning: unused variable: `gui22`
+   --> core\src\arch\x86_64\exceptions.rs:829:47
+    |
+829 | pub unsafe fn install_r2_vectors(gui21: bool, gui22: bool) -> R2IdtSnapshot {
+    |                                               ^^^^^ help: if this is intentional, prefix it with an underscore: `_gui22`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary `unsafe` block
+  --> core\src\arch\x86_64\gui20.rs:94:17
+   |
+94 |     let cpuid = unsafe { core::arch::x86_64::__cpuid(1) };
+   |                 ^^^^^^ unnecessary `unsafe` block
+   |
+   = note: `#[warn(unused_unsafe)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary `unsafe` block
+   --> core\src\arch\x86_64\m03.rs:240:17
+    |
+240 |     let cpuid = unsafe { core::arch::x86_64::__cpuid(1) };
+    |                 ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+   --> core\src\arch\x86_64\m03.rs:379:19
+    |
+379 |     let initial = unsafe { task_ref(0).frame };
+    |                   ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+   --> core\src\arch\x86_64\m03.rs:380:26
+    |
+380 |     let initial_xstate = unsafe { task_ref(0).xstate.cast::<u8>() };
+    |                          ^^^^^^ unnecessary `unsafe` block
+
+warning: variable does not need to be mutable
+   --> core\src\arch\x86_64\m03.rs:258:13
+    |
+258 |     let mut lifecycle = unsafe { &mut *core::ptr::addr_of_mut!(LIFECYCLE) };
+    |         ----^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary `unsafe` block
+   --> core\src\arch\x86_64\m03.rs:723:5
+    |
+723 |     unsafe {
+    |     ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+   --> core\src\arch\x86_64\m03.rs:800:17
+    |
+800 |     let stack = unsafe { core::ptr::addr_of!(IDLE_STACK).cast::<u8>() };
+    |                 ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+    --> core\src\arch\x86_64\m03.rs:1013:9
+     |
+1013 |         unsafe {
+     |         ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+    --> core\src\arch\x86_64\m03.rs:1051:5
+     |
+1051 |     unsafe {
+     |     ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+    --> core\src\arch\x86_64\m03.rs:1077:9
+     |
+1077 |         unsafe {
+     |         ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+    --> core\src\arch\x86_64\m03.rs:1155:5
+     |
+1155 |     unsafe {
+     |     ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+    --> core\src\arch\x86_64\m03.rs:1361:17
+     |
+1361 |     let cpuid = unsafe { core::arch::x86_64::__cpuid(1) };
+     |                 ^^^^^^ unnecessary `unsafe` block
+
+warning: function `clear_task_a_static_mappings` is never used
+   --> core\src\arch\x86_64\contexts.rs:264:8
+    |
+264 | pub fn clear_task_a_static_mappings(
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `task_a_static_mappings_restored` is never used
+   --> core\src\arch\x86_64\contexts.rs:305:8
+    |
+305 | pub fn task_a_static_mappings_restored(context: Context) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `validate_application_slots` is never used
+   --> core\src\arch\x86_64\contexts.rs:335:8
+    |
+335 | pub fn validate_application_slots(
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `restore_task_a_static_mappings` is never used
+   --> core\src\arch\x86_64\contexts.rs:402:8
+    |
+402 | pub fn restore_task_a_static_mappings(
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `map_application_page` is never used
+   --> core\src\arch\x86_64\contexts.rs:444:8
+    |
+444 | pub fn map_application_page(
+    |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `validate_application_page` is never used
+   --> core\src\arch\x86_64\contexts.rs:482:8
+    |
+482 | pub fn validate_application_page(
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `application_page_absent` is never used
+   --> core\src\arch\x86_64\contexts.rs:513:8
+    |
+513 | pub fn application_page_absent(context: Context, va: u64) -> Result<bool, &'static str> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `supervisor_sentinel_physical` is never used
+   --> core\src\arch\x86_64\contexts.rs:658:8
+    |
+658 | pub fn supervisor_sentinel_physical() -> Result<u64, &'static str> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `install_m03_vectors` is never used
+    --> core\src\arch\x86_64\exceptions.rs:1048:15
+     |
+1048 | pub unsafe fn install_m03_vectors() {
+     |               ^^^^^^^^^^^^^^^^^^^
+
+warning: function `kernel_stack_top` is never used
+    --> core\src\arch\x86_64\exceptions.rs:1078:8
+     |
+1078 | pub fn kernel_stack_top() -> u64 {
+     |        ^^^^^^^^^^^^^^^^
+
+warning: function `enter_m03` is never used
+    --> core\src\arch\x86_64\exceptions.rs:1096:15
+     |
+1096 | pub unsafe fn enter_m03(
+     |               ^^^^^^^^^
+
+warning: function `s01_expect_write_fault` is never used
+    --> core\src\arch\x86_64\exceptions.rs:1116:15
+     |
+1116 | pub unsafe fn s01_expect_write_fault(address: u64) -> bool {
+     |               ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `s01_expect_fetch_fault` is never used
+    --> core\src\arch\x86_64\exceptions.rs:1130:15
+     |
+1130 | pub unsafe fn s01_expect_fetch_fault(address: u64) -> bool {
+     |               ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `m01_isr32` is never used
+   --> core\src\arch\x86_64\exceptions.rs:183:8
+    |
+183 |     fn m01_isr32();
+    |        ^^^^^^^^^
+
+warning: function `m01_isr130` is never used
+   --> core\src\arch\x86_64\exceptions.rs:186:8
+    |
+186 |     fn m01_isr130();
+    |        ^^^^^^^^^^
+
+warning: function `m01_isr131` is never used
+   --> core\src\arch\x86_64\exceptions.rs:187:8
+    |
+187 |     fn m01_isr131();
+    |        ^^^^^^^^^^
+
+warning: function `s01_privileged_write_probe` is never used
+   --> core\src\arch\x86_64\exceptions.rs:196:8
+    |
+196 |     fn s01_privileged_write_probe(address: u64);
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `s01_privileged_fetch_probe` is never used
+   --> core\src\arch\x86_64\exceptions.rs:198:8
+    |
+198 |     fn s01_privileged_fetch_probe(address: u64);
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `m03_enter_tasks` is never used
+   --> core\src\arch\x86_64\exceptions.rs:213:8
+    |
+213 |     fn m03_enter_tasks(
+    |        ^^^^^^^^^^^^^^^
+
+warning: constant `USER_RFLAGS` is never used
+  --> core\src\arch\x86_64\m03.rs:29:7
+   |
+29 | const USER_RFLAGS: u64 = 0x202;
+   |       ^^^^^^^^^^^
+
+warning: constant `STACK_GUARD_BYTES` is never used
+  --> core\src\arch\x86_64\m03.rs:35:7
+   |
+35 | const STACK_GUARD_BYTES: usize = 64;
+   |       ^^^^^^^^^^^^^^^^^
+
+warning: constant `STACK_GUARD` is never used
+  --> core\src\arch\x86_64\m03.rs:36:7
+   |
+36 | const STACK_GUARD: u8 = 0xa5;
+   |       ^^^^^^^^^^^
+
+warning: method `id` is never used
+  --> core\src\arch\x86_64\m03.rs:47:8
+   |
+46 | impl Mode {
+   | --------- method in this implementation
+47 |     fn id(self) -> u8 {
+   |        ^^
+
+warning: static `IDLE_STACK` is never used
+  --> core\src\arch\x86_64\m03.rs:93:12
+   |
+93 | static mut IDLE_STACK: Stack = Stack([0; 16 * 1024]);
+   |            ^^^^^^^^^^
+
+warning: static `XSTATES` is never used
+  --> core\src\arch\x86_64\m03.rs:94:12
+   |
+94 | static mut XSTATES: [XState; 2] = [EMPTY_XSTATE; 2];
+   |            ^^^^^^^
+
+warning: static `KERNEL_XSTATE` is never used
+  --> core\src\arch\x86_64\m03.rs:95:12
+   |
+95 | static mut KERNEL_XSTATE: XState = EMPTY_XSTATE;
+   |            ^^^^^^^^^^^^^
+
+warning: static `DEFAULT_XSTATE` is never used
+  --> core\src\arch\x86_64\m03.rs:96:12
+   |
+96 | static mut DEFAULT_XSTATE: XState = EMPTY_XSTATE;
+   |            ^^^^^^^^^^^^^^
+
+warning: static `INITIAL_COUNTS` is never used
+   --> core\src\arch\x86_64\m03.rs:143:12
+    |
+143 | static mut INITIAL_COUNTS: (usize, usize, usize) = (0, 0, 0);
+    |            ^^^^^^^^^^^^^^
+
+warning: static `ORIGINAL_PIC_MASKS` is never used
+   --> core\src\arch\x86_64\m03.rs:156:12
+    |
+156 | static mut ORIGINAL_PIC_MASKS: (u8, u8) = (0xff, 0xff);
+    |            ^^^^^^^^^^^^^^^^^^
+
+warning: static `APPLICATION_BASE_COUNTS` is never used
+   --> core\src\arch\x86_64\m03.rs:163:12
+    |
+163 | static mut APPLICATION_BASE_COUNTS: (usize, usize, usize) = (0, 0, 0);
+    |            ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `run` is never used
+   --> core\src\arch\x86_64\m03.rs:182:8
+    |
+182 | pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64, mode: Mode) {
+    |        ^^^
+
+warning: function `run_application` is never used
+   --> core\src\arch\x86_64\m03.rs:186:8
+    |
+186 | pub fn run_application(
+    |        ^^^^^^^^^^^^^^^
+
+warning: function `run_inner` is never used
+   --> core\src\arch\x86_64\m03.rs:202:4
+    |
+202 | fn run_inner(user_contexts: [contexts::Context; 2], kernel_root: u64, mode: Mode) {
+    |    ^^^^^^^^^
+
+warning: function `valid_application_initial_frame` is never used
+   --> core\src\arch\x86_64\m03.rs:634:4
+    |
+634 | fn valid_application_initial_frame(frame: *mut TrapFrame, context: contexts::Context) -> bool {
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `make_initial_frame` is never used
+   --> core\src\arch\x86_64\m03.rs:662:11
+    |
+662 | unsafe fn make_initial_frame(id: usize, context: contexts::Context, mode: Mode) -> *mut TrapFrame {
+    |           ^^^^^^^^^^^^^^^^^^
+
+warning: function `initialize_user_data` is never used
+   --> core\src\arch\x86_64\m03.rs:703:11
+    |
+703 | unsafe fn initialize_user_data(lease: Lease, id: usize) {
+    |           ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `user_program` is never used
+   --> core\src\arch\x86_64\m03.rs:722:4
+    |
+722 | fn user_program(mode: Mode, id: usize) -> (*const u8, usize) {
+    |    ^^^^^^^^^^^^
+
+warning: function `idle_stack_top` is never used
+   --> core\src\arch\x86_64\m03.rs:799:4
+    |
+799 | fn idle_stack_top() -> u64 {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `initialize_stack_guards` is never used
+   --> core\src\arch\x86_64\m03.rs:845:4
+    |
+845 | fn initialize_stack_guards() {
+    |    ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `verify_stack_guards` is never used
+   --> core\src\arch\x86_64\m03.rs:859:4
+    |
+859 | fn verify_stack_guards() {
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `initialize_pic` is never used
+    --> core\src\arch\x86_64\m03.rs:1293:4
+     |
+1293 | fn initialize_pic() {
+     |    ^^^^^^^^^^^^^^
+
+warning: function `restore_pic_masks` is never used
+    --> core\src\arch\x86_64\m03.rs:1320:4
+     |
+1320 | fn restore_pic_masks() {
+     |    ^^^^^^^^^^^^^^^^^
+
+warning: function `configure_fp_state` is never used
+    --> core\src\arch\x86_64\m03.rs:1360:4
+     |
+1360 | fn configure_fp_state() {
+     |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `initialize_xstates` is never used
+    --> core\src\arch\x86_64\m03.rs:1383:4
+     |
+1383 | fn initialize_xstates() {
+     |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `verify_terminal_result` is never used
+    --> core\src\arch\x86_64\m03.rs:1400:4
+     |
+1400 | fn verify_terminal_result(mode: Mode) {
+     |    ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `verify_released_frame_zero` is never used
+    --> core\src\arch\x86_64\m03.rs:1529:4
+     |
+1529 | fn verify_released_frame_zero() {
+     |    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `emit_metrics` is never used
+    --> core\src\arch\x86_64\m03.rs:1555:4
+     |
+1555 | fn emit_metrics(mode: Mode) {
+     |    ^^^^^^^^^^^^
+
+warning: function `io_wait` is never used
+    --> core\src\arch\x86_64\m03.rs:1623:4
+     |
+1623 | fn io_wait() {
+     |    ^^^^^^^
+
+warning: static `m03_user_a_start` is never used
+   --> core\src\arch\x86_64\m03.rs:166:12
+    |
+166 |     static m03_user_a_start: u8;
+    |            ^^^^^^^^^^^^^^^^
+
+warning: static `m03_user_a_end` is never used
+   --> core\src\arch\x86_64\m03.rs:167:12
+    |
+167 |     static m03_user_a_end: u8;
+    |            ^^^^^^^^^^^^^^
+
+warning: static `m03_user_b_start` is never used
+   --> core\src\arch\x86_64\m03.rs:168:12
+    |
+168 |     static m03_user_b_start: u8;
+    |            ^^^^^^^^^^^^^^^^
+
+warning: static `m03_user_b_end` is never used
+   --> core\src\arch\x86_64\m03.rs:169:12
+    |
+169 |     static m03_user_b_end: u8;
+    |            ^^^^^^^^^^^^^^
+
+warning: static `m03_user_a_idle_start` is never used
+   --> core\src\arch\x86_64\m03.rs:170:12
+    |
+170 |     static m03_user_a_idle_start: u8;
+    |            ^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `m03_user_a_idle_end` is never used
+   --> core\src\arch\x86_64\m03.rs:171:12
+    |
+171 |     static m03_user_a_idle_end: u8;
+    |            ^^^^^^^^^^^^^^^^^^^
+
+warning: static `m03_user_b_idle_start` is never used
+   --> core\src\arch\x86_64\m03.rs:172:12
+    |
+172 |     static m03_user_b_idle_start: u8;
+    |            ^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `m03_user_b_idle_end` is never used
+   --> core\src\arch\x86_64\m03.rs:173:12
+    |
+173 |     static m03_user_b_idle_end: u8;
+    |            ^^^^^^^^^^^^^^^^^^^
+
+warning: static `m03_user_a_fault_start` is never used
+   --> core\src\arch\x86_64\m03.rs:174:12
+    |
+174 |     static m03_user_a_fault_start: u8;
+    |            ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `m03_user_a_fault_end` is never used
+   --> core\src\arch\x86_64\m03.rs:175:12
+    |
+175 |     static m03_user_a_fault_end: u8;
+    |            ^^^^^^^^^^^^^^^^^^^^
+
+warning: static `m03_user_b_fault_start` is never used
+   --> core\src\arch\x86_64\m03.rs:176:12
+    |
+176 |     static m03_user_b_fault_start: u8;
+    |            ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `m03_user_b_fault_end` is never used
+   --> core\src\arch\x86_64\m03.rs:177:12
+    |
+177 |     static m03_user_b_fault_end: u8;
+    |            ^^^^^^^^^^^^^^^^^^^^
+
+warning: static `m04_peer_start` is never used
+   --> core\src\arch\x86_64\m03.rs:178:12
+    |
+178 |     static m04_peer_start: u8;
+    |            ^^^^^^^^^^^^^^
+
+warning: static `m04_peer_end` is never used
+   --> core\src\arch\x86_64\m03.rs:179:12
+    |
+179 |     static m04_peer_end: u8;
+    |            ^^^^^^^^^^^^
+
+warning: constant `STACK_VA` is never used
+  --> core\src\arch\x86_64\m04.rs:12:7
+   |
+12 | const STACK_VA: u64 = TASK_A_END - PAGE;
+   |       ^^^^^^^^
+
+warning: constant `GUARD_VA` is never used
+  --> core\src\arch\x86_64\m04.rs:13:7
+   |
+13 | const GUARD_VA: u64 = TASK_A_END - 2 * PAGE;
+   |       ^^^^^^^^
+
+warning: variants `Elf`, `Mapping`, and `Injected` are never constructed
+  --> core\src\arch\x86_64\m04.rs:22:5
+   |
+19 | pub enum Failure {
+   |          ------- variants in this enum
+...
+22 |     Elf(protoos_elf64::Error),
+   |     ^^^
+23 |     Mapping,
+   |     ^^^^^^^
+24 |     Injected(&'static str),
+   |     ^^^^^^^^
+   |
+   = note: `Failure` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `inject_at` is never used
+  --> core\src\arch\x86_64\m04.rs:27:8
+   |
+27 | pub fn inject_at(stage: &str) -> bool {
+   |        ^^^^^^^^^
+
+warning: function `run` is never used
+  --> core\src\arch\x86_64\m04.rs:31:8
+   |
+31 | pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64) -> ! {
+   |        ^^^
+
+warning: multiple fields are never read
+   --> core\src\arch\x86_64\m04.rs:117:9
+    |
+116 | pub struct LoadedImage {
+    |            ----------- fields in this struct
+117 |     pub plan: Plan,
+    |         ^^^^
+...
+120 |     pub page_flags: [u32; MAX_LOAD_PAGES + 1],
+    |         ^^^^^^^^^^
+121 |     pub pte_mapped: [bool; MAX_LOAD_PAGES + 1],
+    |         ^^^^^^^^^^
+122 |     pub allocator_mapped: [bool; MAX_LOAD_PAGES + 1],
+    |         ^^^^^^^^^^^^^^^^
+123 |     pub page_count: usize,
+124 |     pub entry: u64,
+    |         ^^^^^
+125 |     pub stack_top: u64,
+    |         ^^^^^^^^^
+126 |     pub payload_size: usize,
+    |         ^^^^^^^^^^^^
+    |
+    = note: `LoadedImage` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: associated function `empty` is never used
+   --> core\src\arch\x86_64\m04.rs:130:14
+    |
+129 | impl LoadedImage {
+    | ---------------- associated function in this implementation
+130 |     const fn empty() -> Self {
+    |              ^^^^^
+
+warning: function `load_from_fwcfg` is never used
+   --> core\src\arch\x86_64\m04.rs:157:8
+    |
+157 | pub fn load_from_fwcfg(
+    |        ^^^^^^^^^^^^^^^
+
+warning: function `verify_rollback` is never used
+   --> core\src\arch\x86_64\m04.rs:223:4
+    |
+223 | fn verify_rollback(restoration_context: contexts::Context, baseline: (usize, usize, usize)) {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `rollback_for_lifecycle_injection` is never used
+   --> core\src\arch\x86_64\m04.rs:232:8
+    |
+232 | pub fn rollback_for_lifecycle_injection(
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `populate_image` is never used
+   --> core\src\arch\x86_64\m04.rs:253:4
+    |
+253 | fn populate_image(
+    |    ^^^^^^^^^^^^^^
+
+warning: function `rollback_image` is never used
+   --> core\src\arch\x86_64\m04.rs:340:4
+    |
+340 | fn rollback_image(
+    |    ^^^^^^^^^^^^^^
+
+warning: function `range_is_not_usable` is never used
+   --> core\src\arch\x86_64\memory.rs:102:8
+    |
+102 | pub fn range_is_not_usable(start: u64, length: u64) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: function `validate_unmap` is never used
+   --> core\src\arch\x86_64\memory.rs:239:8
+    |
+239 | pub fn validate_unmap(lease: Lease) -> Result<(), Error> {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `frame_is_free` is never used
+   --> core\src\arch\x86_64\memory.rs:247:8
+    |
+247 | pub fn frame_is_free(frame: u32) -> Result<bool, Error> {
+    |        ^^^^^^^^^^^^^
+
+warning: function `mapping_permissions` is never used
+   --> core\src\arch\x86_64\paging.rs:404:8
+    |
+404 | pub fn mapping_permissions(virtual_address: u64) -> Result<(bool, bool, bool), &'static str> {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: function `next_table` is never used
+   --> core\src\arch\x86_64\paging.rs:525:4
+    |
+525 | fn next_table(entry: u64, physical_offset: u64) -> Result<*const u64, &'static str> {
+    |    ^^^^^^^^^^
+
+warning: constant `R11_DYNAMIC_BASE` is never used
+  --> core\src\arch\x86_64\r10.rs:31:11
+   |
+31 | pub const R11_DYNAMIC_BASE: u32 = IMAGE_BASE + 0x3_0000;
+   |           ^^^^^^^^^^^^^^^^
+
+warning: constant `R11_DYNAMIC_END` is never used
+  --> core\src\arch\x86_64\r10.rs:33:11
+   |
+33 | pub const R11_DYNAMIC_END: u32 = IMAGE_BASE + 0x20_0000;
+   |           ^^^^^^^^^^^^^^^
+
+warning: function `map_r11_dynamic_page` is never used
+   --> core\src\arch\x86_64\r10.rs:400:8
+    |
+400 | pub fn map_r11_dynamic_page(va: u32, lease: Lease) -> Result<(), &'static str> {
+    |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `unmap_r11_dynamic_page` is never used
+   --> core\src\arch\x86_64\r10.rs:421:8
+    |
+421 | pub fn unmap_r11_dynamic_page(va: u32, lease: Lease) -> Result<(), &'static str> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `r11_dynamic_page_matches` is never used
+   --> core\src\arch\x86_64\r10.rs:452:8
+    |
+452 | pub fn r11_dynamic_page_matches(va: u32, lease: Lease) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `ACTIVE_CONTEXT_ID` is never used
+  --> core\src\arch\x86_64\r11.rs:36:12
+   |
+36 | static mut ACTIVE_CONTEXT_ID: usize = 0;
+   |            ^^^^^^^^^^^^^^^^^
+
+warning: function `active_context_id` is never used
+  --> core\src\arch\x86_64\r11.rs:38:8
+   |
+38 | pub fn active_context_id() -> usize {
+   |        ^^^^^^^^^^^^^^^^^
+
+warning: function `select_context` is never used
+  --> core\src\arch\x86_64\r11.rs:42:8
+   |
+42 | pub fn select_context(id: usize) -> bool {
+   |        ^^^^^^^^^^^^^^
+
+warning: constant `PRESENT` is never used
+ --> core\src\arch\x86_64\r2.rs:7:7
+  |
+7 | const PRESENT: u64 = 1;
+  |       ^^^^^^^
+
+warning: constant `WRITABLE` is never used
+ --> core\src\arch\x86_64\r2.rs:8:7
+  |
+8 | const WRITABLE: u64 = 1 << 1;
+  |       ^^^^^^^^
+
+warning: constant `USER` is never used
+ --> core\src\arch\x86_64\r2.rs:9:7
+  |
+9 | const USER: u64 = 1 << 2;
+  |       ^^^^
+
+warning: constant `NX` is never used
+  --> core\src\arch\x86_64\r2.rs:10:7
+   |
+10 | const NX: u64 = 1 << 63;
+   |       ^^
+
+warning: constant `EXPECTED` is never used
+  --> core\src\arch\x86_64\r2.rs:15:7
+   |
+15 | const EXPECTED: u32 = 0x1459_9ee3;
+   |       ^^^^^^^^
+
+warning: constant `MODE_POSITIVE` is never used
+  --> core\src\arch\x86_64\r2.rs:16:7
+   |
+16 | const MODE_POSITIVE: u32 = 0;
+   |       ^^^^^^^^^^^^^
+
+warning: constant `MODE_READ_FAULT` is never used
+  --> core\src\arch\x86_64\r2.rs:17:7
+   |
+17 | const MODE_READ_FAULT: u32 = 1;
+   |       ^^^^^^^^^^^^^^^
+
+warning: constant `MODE_WRITE_FAULT` is never used
+  --> core\src\arch\x86_64\r2.rs:18:7
+   |
+18 | const MODE_WRITE_FAULT: u32 = 2;
+   |       ^^^^^^^^^^^^^^^^
+
+warning: constant `MODE_WRONG_RESULT` is never used
+  --> core\src\arch\x86_64\r2.rs:19:7
+   |
+19 | const MODE_WRONG_RESULT: u32 = 3;
+   |       ^^^^^^^^^^^^^^^^^
+
+warning: struct `Page` is never constructed
+  --> core\src\arch\x86_64\r2.rs:22:8
+   |
+22 | struct Page([u8; 4096]);
+   |        ^^^^
+
+warning: struct `Table` is never constructed
+  --> core\src\arch\x86_64\r2.rs:25:8
+   |
+25 | struct Table([u64; 512]);
+   |        ^^^^^
+
+warning: static `R2_ROOT` is never used
+  --> core\src\arch\x86_64\r2.rs:27:12
+   |
+27 | static mut R2_ROOT: Table = Table([0; 512]);
+   |            ^^^^^^^
+
+warning: static `R2_PDPT` is never used
+  --> core\src\arch\x86_64\r2.rs:28:12
+   |
+28 | static mut R2_PDPT: Table = Table([0; 512]);
+   |            ^^^^^^^
+
+warning: static `R2_PD` is never used
+  --> core\src\arch\x86_64\r2.rs:29:12
+   |
+29 | static mut R2_PD: Table = Table([0; 512]);
+   |            ^^^^^
+
+warning: static `R2_PT` is never used
+  --> core\src\arch\x86_64\r2.rs:30:12
+   |
+30 | static mut R2_PT: Table = Table([0; 512]);
+   |            ^^^^^
+
+warning: static `R2_CODE` is never used
+  --> core\src\arch\x86_64\r2.rs:31:12
+   |
+31 | static mut R2_CODE: Page = Page([0; 4096]);
+   |            ^^^^^^^
+
+warning: static `R2_DATA` is never used
+  --> core\src\arch\x86_64\r2.rs:32:12
+   |
+32 | static mut R2_DATA: Page = Page([0; 4096]);
+   |            ^^^^^^^
+
+warning: static `R2_STACK` is never used
+  --> core\src\arch\x86_64\r2.rs:33:12
+   |
+33 | static mut R2_STACK: Page = Page([0; 4096]);
+   |            ^^^^^^^^
+
+warning: enum `Mode` is never used
+   --> core\src\arch\x86_64\r2.rs:121:6
+    |
+121 | enum Mode {
+    |      ^^^^
+
+warning: associated function `current` is never used
+   --> core\src\arch\x86_64\r2.rs:131:8
+    |
+130 | impl Mode {
+    | --------- associated function in this implementation
+131 |     fn current() -> Self {
+    |        ^^^^^^^
+
+warning: function `run` is never used
+   --> core\src\arch\x86_64\r2.rs:148:8
+    |
+148 | pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64) -> ! {
+    |        ^^^
+
+warning: function `prepare` is never used
+   --> core\src\arch\x86_64\r2.rs:288:4
+    |
+288 | fn prepare(mode: Mode) -> Result<(u64, u64), &'static str> {
+    |    ^^^^^^^
+
+warning: function `validate_mappings` is never used
+   --> core\src\arch\x86_64\r2.rs:377:4
+    |
+377 | fn validate_mappings(
+    |    ^^^^^^^^^^^^^^^^^
+
+warning: function `validate_entry` is never used
+   --> core\src\arch\x86_64\r2.rs:411:4
+    |
+411 | fn validate_entry(selector: u16, entry: u32, stack: u32) -> Result<(), &'static str> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `verify_kernel_continuation` is never used
+   --> core\src\arch\x86_64\r2.rs:421:4
+    |
+421 | fn verify_kernel_continuation(user_contexts: [contexts::Context; 2], kernel_root: u64) {
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: struct `KernelState` is never constructed
+   --> core\src\arch\x86_64\r2.rs:464:8
+    |
+464 | struct KernelState {
+    |        ^^^^^^^^^^^
+
+warning: function `capture_kernel_state` is never used
+   --> core\src\arch\x86_64\r2.rs:475:4
+    |
+475 | fn capture_kernel_state() -> KernelState {
+    |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `verify_rejected_entry_state` is never used
+   --> core\src\arch\x86_64\r2.rs:504:4
+    |
+504 | fn verify_rejected_entry_state(
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `verify_64bit_cpl3_continuation` is never used
+   --> core\src\arch\x86_64\r2.rs:539:4
+    |
+539 | fn verify_64bit_cpl3_continuation(user_contexts: [contexts::Context; 2], kernel_root: u64) {
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `r2_isr14` is never used
+   --> core\src\arch\x86_64\r2.rs:116:8
+    |
+116 |     fn r2_isr14();
+    |        ^^^^^^^^
+
+warning: function `r2_isr132` is never used
+   --> core\src\arch\x86_64\r2.rs:117:8
+    |
+117 |     fn r2_isr132();
+    |        ^^^^^^^^^
+
+warning: methods `validate_unmap` and `frame_is_free` are never used
+   --> core\src\frames.rs:237:12
+    |
+ 74 | impl FrameAllocator {
+    | ------------------- methods in this implementation
+...
+237 |     pub fn validate_unmap(&self, lease: Lease) -> Result<(), Error> {
+    |            ^^^^^^^^^^^^^^
+...
+289 |     pub fn frame_is_free(&self, frame: u32) -> Result<bool, Error> {
+    |            ^^^^^^^^^^^^^
+
+warning: methods `initialize`, `generation`, and `validate` are never used
+   --> core\src\m03_state.rs:82:12
+    |
+ 59 | impl Lifecycle {
+    | -------------- methods in this implementation
+...
+ 82 |     pub fn initialize(&mut self) -> Result<(), Error> {
+    |            ^^^^^^^^^^
+...
+105 |     pub fn generation(&self) -> u64 {
+    |            ^^^^^^^^^^
+...
+259 |     pub fn validate(&self) -> Result<(), Error> {
+    |            ^^^^^^^^
+
+warning: `kernel` (bin "kernel") generated 133 warnings (run `cargo fix --bin "kernel" -p kernel` to apply 2 suggestions)
+   Compiling m01-image v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\kernel\image)
+warning: m01-image@0.1.0: M-01 BIOS image: C:\Users\Geo\.cache\protoos-r11\artifacts\r11-invalid-entry\m01-bios.img
+    Finished `release` profile [optimized] target(s) in 1.01s
