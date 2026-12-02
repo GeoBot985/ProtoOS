@@ -18,7 +18,6 @@ org 0
 entry:
     mov esi, 0                  ; R10 synthetic LE relocation witness
     cld
-    mov dword [DATA_BASE + 80], 0x47553231
 %if GUI21_MODE = 0
     jmp positive
 %elif GUI21_MODE = 1

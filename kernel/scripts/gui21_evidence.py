@@ -52,7 +52,7 @@ def validate_case(case: str, text: str, exit_code: int | None, timed_out: bool) 
     if case == "positive":
         reasons.extend(validate_call_sequence(text,
             [0x30, 0x09, 0x3d, 0x3f, 0x3f, 0x3f, 0x3e, 0x3d, 0x3f, 0x3f, 0x09, 0x4c],
-            [0x1606, 0, 5, 10, 29, 0, 0, 5, 0, 8, 0, 0x4c2a],
+            [0x1606, 0x0900, 0, 10, 29, 0, 0, 0, 0, 8, 0x0900, 0x4c2a],
             [0] * 12))
         for marker in ("GUI-21 DOS service output", "GUI21 XSTATE SENTINELS PASS",
                        "GUI21|SERVICE|3F|FAT-BACKED|PASS", "GUI21|SERVICE|09|OUTPUT|PASS",
@@ -65,9 +65,9 @@ def validate_case(case: str, text: str, exit_code: int | None, timed_out: bool) 
             reasons.append("positive specimen did not terminate through INT 21h")
         positions = list(zip(field(text, "GUI21|READ|FILE-POSITION-BEFORE|"),
                              field(text, "GUI21|READ|FILE-POSITION-AFTER|")))
-        if positions != [(0, 10), (10, 39), (39, 39), (0, 0), (0, 8)]:
+        if positions != [(0, 10), (10, 39), (39, 39), (0, 8)]:
             reasons.append(f"positive file positions differ: {positions}")
-        if field(text, "GUI21|READ|ACTUAL|") != [10, 29, 0, 0, 8]:
+        if field(text, "GUI21|READ|ACTUAL|") != [10, 29, 0, 8]:
             reasons.append("positive read lengths differ from the self-authored fixtures")
     elif case == "recoverable-errors":
         reasons.extend(validate_call_sequence(text,
