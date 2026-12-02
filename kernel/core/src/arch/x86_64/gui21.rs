@@ -104,7 +104,10 @@ impl State {
     }
 }
 
-static mut STATE: State = State::new();
+static mut STATES: [State; 2] = [State::new(), State::new()];
+fn state_ptr() -> *mut State {
+    unsafe { core::ptr::addr_of_mut!(STATES).cast::<State>().add(r11::active_context_id()) }
+}
 static mut READ_STAGING: [u8; MAX_READ] = [0; MAX_READ];
 static mut STRING_STAGING: [u8; MAX_STRING] = [0; MAX_STRING];
 static mut PATH_STAGING: [u8; 13] = [0; 13];
@@ -131,8 +134,8 @@ pub fn start(plan: &Plan, scenario: u32, owner_cr3: u64) -> bool {
         return false;
     }
     unsafe {
-        core::ptr::addr_of_mut!(STATE).write(State::new());
-        let state = &mut *core::ptr::addr_of_mut!(STATE);
+        state_ptr().write(State::new());
+        let state = &mut *state_ptr();
         state.active = true;
         state.scenario = scenario;
         state.data_size = plan.objects[1].size;
@@ -173,7 +176,7 @@ pub fn dispatch(frame: *mut u64) -> bool {
     unsafe {
         core::arch::asm!("mov {}, cr3", out(reg) current_cr3, options(nomem, nostack, preserves_flags));
     }
-    let state = unsafe { &mut *core::ptr::addr_of_mut!(STATE) };
+    let state = unsafe { &mut *state_ptr() };
     if !state.active
         || state.terminated
         || state.owner_cr3 != r11::expected_cr3()
@@ -382,7 +385,7 @@ fn service_open(frame: *mut u64) {
         complete_error(frame, DOS_ERR_INVALID_DATA);
         return;
     }
-    let table = unsafe { &mut (*core::ptr::addr_of_mut!(STATE)).handles };
+    let table = unsafe { &mut (*state_ptr()).handles };
     let handle = match table.open(r11::expected_cr3(), name, file_len as u32) {
         Ok(handle) => handle,
         Err(_) => {
@@ -411,7 +414,7 @@ fn service_read(frame: *mut u64) {
     let destination = unsafe { slot(frame, RDX) as u32 };
     let owner = r11::expected_cr3();
     let handle = match unsafe {
-        (*core::ptr::addr_of!(STATE))
+        (*state_ptr())
             .handles
             .get(handle_number, owner)
     } {
@@ -479,7 +482,7 @@ fn service_read(frame: *mut u64) {
         return;
     }
     if unsafe {
-        (*core::ptr::addr_of_mut!(STATE))
+        (*state_ptr())
             .handles
             .update_position(handle_number, owner, next)
     }
@@ -487,7 +490,7 @@ fn service_read(frame: *mut u64) {
     {
         crate::serial::line("GUI21|FAIL|HANDLE-POSITION-COMMIT");
         close_all(
-            unsafe { &mut *core::ptr::addr_of_mut!(STATE) },
+            unsafe { &mut *state_ptr() },
             TerminalKind::InvalidExecutionState,
             0xe6,
         );
@@ -511,7 +514,7 @@ fn service_read(frame: *mut u64) {
 fn service_close(frame: *mut u64) {
     let handle = unsafe { slot(frame, RBX) as u16 };
     if unsafe {
-        (*core::ptr::addr_of_mut!(STATE))
+        (*state_ptr())
             .handles
             .close(handle, r11::expected_cr3())
     }
@@ -530,14 +533,14 @@ fn service_close(frame: *mut u64) {
 fn complete_success(frame: *mut u64) {
     set_success(frame);
     unsafe {
-        (*core::ptr::addr_of_mut!(STATE)).calls.complete(true);
+        (*state_ptr()).calls.complete(true);
     }
 }
 
 fn complete_error(frame: *mut u64, error: u16) {
     dos_error(frame, error);
     unsafe {
-        (*core::ptr::addr_of_mut!(STATE)).calls.complete(false);
+        (*state_ptr()).calls.complete(false);
     }
 }
 
@@ -565,7 +568,7 @@ fn set_ax(frame: *mut u64, value: u16) {
 }
 
 fn validate_destination(address: u32, length: usize) -> Result<(), SpanError> {
-    let state = unsafe { &*core::ptr::addr_of!(STATE) };
+    let state = unsafe { &*state_ptr() };
     let data_start = IMAGE_BASE + OBJECT_SLOT_BYTES;
     let stack_start = r11::stack_low();
     let regions = [
@@ -585,7 +588,7 @@ fn validate_destination(address: u32, length: usize) -> Result<(), SpanError> {
 }
 
 fn validate_source(address: u32, length: usize) -> Result<(), SpanError> {
-    let state = unsafe { &*core::ptr::addr_of!(STATE) };
+    let state = unsafe { &*state_ptr() };
     let data_start = IMAGE_BASE + OBJECT_SLOT_BYTES;
     let regions = [
         Region {
@@ -654,7 +657,7 @@ fn close_all(state: &mut State, kind: TerminalKind, exit_code: u8) {
 }
 
 pub fn validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
-    let state = unsafe { &*core::ptr::addr_of!(STATE) };
+    let state = unsafe { &*state_ptr() };
     let valid = match state.terminal_kind {
         TerminalKind::DosExit => vector == 33 && error == 0 && (eax as u8) == state.exit_code,
         TerminalKind::UnauthorizedInterrupt => {
@@ -714,7 +717,7 @@ pub fn validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
 /// Reclaim DOS task resources after a GUI-22 protection fault. A fault may
 /// happen at any point, including while one or more DOS files are open.
 pub fn validate_gui22_fault() -> bool {
-    let state = unsafe { &mut *core::ptr::addr_of_mut!(STATE) };
+    let state = unsafe { &mut *state_ptr() };
     if !state.active { return false; }
     let open = state.handles.open_count();
     close_all(state, TerminalKind::InvalidExecutionState, 0xe6);

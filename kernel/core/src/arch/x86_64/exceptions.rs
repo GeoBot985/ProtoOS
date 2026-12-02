@@ -131,9 +131,9 @@ struct DescriptorPointer {
 #[repr(C, align(16))]
 struct Stack([u8; 16 * 1024]);
 
-static mut GDT: [u64; 10] = [0; 10];
+static mut GDT: [u64; 12] = [0; 12];
 #[cfg(feature = "gui22")]
-static mut GUI22_LDT: [u64; 16] = [0; 16];
+static mut GUI22_LDTS: [[u64; 16]; 2] = [[0; 16]; 2];
 static mut TSS: Tss = Tss::new();
 static mut IDT: [Gate; 256] = [Gate::missing(); 256];
 static mut RING0_STACK: Stack = Stack([0; 16 * 1024]);
@@ -877,44 +877,62 @@ pub unsafe fn restore_r2_vectors(snapshot: R2IdtSnapshot) {
 /// Install and load the one-task GUI-22 LDT. The table is supervisor-only;
 /// user code can address entries only through checked DPMI selectors.
 #[cfg(feature = "gui22")]
-pub unsafe fn gui22_load_ldt() -> Result<(), &'static str> {
+pub unsafe fn gui22_load_ldt(context: usize) -> Result<(), &'static str> {
+    if context >= 2 { return Err("GUI-22 context index out of range"); }
     let gdt = core::ptr::addr_of_mut!(GDT).cast::<u64>();
-    let ldt = core::ptr::addr_of_mut!(GUI22_LDT).cast::<u64>();
+    let ldt = unsafe { core::ptr::addr_of_mut!(GUI22_LDTS).cast::<u64>().add(context * 16) };
     unsafe { core::ptr::write_bytes(ldt, 0, 16) };
     let base = ldt as u64;
     let limit = (core::mem::size_of::<[u64; 16]>() - 1) as u64;
     let low = (limit & 0xffff) | ((base & 0x00ff_ffff) << 16) | (0x82 << 40)
         | (((limit >> 16) & 0xf) << 48) | (((base >> 24) & 0xff) << 56);
-    unsafe { gdt.add(8).write_volatile(low) };
+    let gdt_index = 8 + context * 2;
+    unsafe { gdt.add(gdt_index).write_volatile(low) };
     // Expand the active descriptor-table limit before LLDT uses selector 0x40.
-    unsafe { gdt.add(9).write_volatile(base >> 32) };
-    let gdtr = DescriptorPointer { limit: 10 * 8 - 1, base: gdt as u64 };
+    unsafe { gdt.add(gdt_index + 1).write_volatile(base >> 32) };
+    let gdtr = DescriptorPointer { limit: 12 * 8 - 1, base: gdt as u64 };
     unsafe { asm!("lgdt [{}]", in(reg) &gdtr, options(readonly, nostack, preserves_flags)) };
-    unsafe { asm!("mov ax, 0x40", "lldt ax", out("ax") _, options(nostack, preserves_flags)) };
+    let selector = 0x40u16 + (context as u16) * 0x10;
+    unsafe { asm!("lldt {0:x}", in(reg) selector, options(nostack, preserves_flags)) };
     Ok(())
 }
 
 #[cfg(feature = "gui22")]
-pub fn gui22_ldt_read(index: usize) -> Option<u64> {
-    if index == 0 || index >= 16 { return None; }
-    let ldt = core::ptr::addr_of!(GUI22_LDT).cast::<u64>();
+pub unsafe fn gui22_activate_ldt(context: usize) -> Result<(), &'static str> {
+    if context >= 2 { return Err("GUI-22 context index out of range"); }
+    let selector = 0x40u16 + context as u16 * 0x10;
+    unsafe { asm!("lldt {0:x}", in(reg) selector, options(nostack, preserves_flags)) };
+    Ok(())
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_ldt_read(context: usize, index: usize) -> Option<u64> {
+    if context >= 2 || index == 0 || index >= 16 { return None; }
+    let ldt = core::ptr::addr_of!(GUI22_LDTS).cast::<u64>().wrapping_add(context * 16);
     Some(unsafe { ldt.add(index).read_volatile() })
 }
 
 #[cfg(feature = "gui22")]
-pub fn gui22_ldt_write(index: usize, raw: u64) -> bool {
-    if index == 0 || index >= 16 { return false; }
-    let ldt = core::ptr::addr_of_mut!(GUI22_LDT).cast::<u64>();
+pub fn gui22_ldt_write(context: usize, index: usize, raw: u64) -> bool {
+    if context >= 2 || index == 0 || index >= 16 { return false; }
+    let ldt = core::ptr::addr_of_mut!(GUI22_LDTS).cast::<u64>().wrapping_add(context * 16);
     unsafe { ldt.add(index).write_volatile(raw) };
     true
 }
 
 #[cfg(feature = "gui22")]
-pub fn gui22_unload_ldt() {
-    unsafe { asm!("mov ax, 0", "lldt ax", out("ax") _, options(nostack, preserves_flags)) };
+pub fn gui22_unload_ldt(context: usize) {
+    if context >= 2 { return; }
+    let active: u16;
+    unsafe { asm!("sldt {0:x}", out(reg) active, options(nostack, preserves_flags)) };
+    let selector = 0x40u16 + context as u16 * 0x10;
+    if active == selector {
+        unsafe { asm!("mov ax, 0", "lldt ax", out("ax") _, options(nostack, preserves_flags)) };
+    }
     let gdt = core::ptr::addr_of_mut!(GDT).cast::<u64>();
-    unsafe { gdt.add(8).write_volatile(0) };
-    unsafe { gdt.add(9).write_volatile(0) };
+    let index = 8 + context * 2;
+    unsafe { gdt.add(index).write_volatile(0) };
+    unsafe { gdt.add(index + 1).write_volatile(0) };
 }
 
 #[cfg(feature = "gui22")]

@@ -46,6 +46,9 @@ pub fn run(kernel_root: u64) -> ! {
             crate::serial::line("GUI22|LIFECYCLE|TWO-EXECUTIONS|PASS");
             crate::exit_qemu(0x10)
         }
+        if !super::r11::select_context((ordinal - 1) as usize) {
+            fail("GUI-22 execution context selection failed")
+        }
         crate::serial::hex("GUI22|LIFECYCLE|EXECUTION|", ordinal as u64);
     }
     #[cfg(not(feature = "r11"))]
@@ -111,7 +114,11 @@ pub fn run(kernel_root: u64) -> ! {
     let before = memory::counts();
     let mut leases: [Option<Lease>; MAX_PAGES] = [None; MAX_PAGES];
     for i in 0..plan.page_count {
-        let lease = match memory::acquire(1) {
+        #[cfg(feature = "gui22")]
+        let frame_owner = super::r11::active_context_id() as u8 + 1;
+        #[cfg(not(feature = "gui22"))]
+        let frame_owner = 1;
+        let lease = match memory::acquire(frame_owner) {
             Ok((l, _, _)) => l,
             Err(_) => {
                 cleanup(&leases, kernel_root);

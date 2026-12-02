@@ -33,6 +33,17 @@ static mut LAST_ESI: u32 = 0;
 static mut LAST_CR2: u64 = 0;
 static mut LAST_CR3: u64 = 0;
 static mut EXPECTED_CR3: u64 = 0;
+static mut ACTIVE_CONTEXT_ID: usize = 0;
+
+pub fn active_context_id() -> usize {
+    unsafe { core::ptr::addr_of!(ACTIVE_CONTEXT_ID).read_volatile().min(1) }
+}
+
+pub fn select_context(id: usize) -> bool {
+    if id >= 2 { return false; }
+    unsafe { core::ptr::addr_of_mut!(ACTIVE_CONTEXT_ID).write_volatile(id); }
+    true
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Mode {
@@ -192,7 +203,11 @@ pub fn run_mapped(
         crate::serial::hex("R18|FIXUPS|RECORDS|", plan.fixup_record_count as u64);
         crate::serial::hex("R18|FIXUPS|LOGICAL|", plan.fixup_count as u64);
     }
-    let stack = match memory::acquire(1) {
+    #[cfg(feature = "gui22")]
+    let frame_owner = active_context_id() as u8 + 1;
+    #[cfg(not(feature = "gui22"))]
+    let frame_owner = 1;
+    let stack = match memory::acquire(frame_owner) {
         Ok((lease, _, _)) => lease,
         Err(_) => {
             cleanup_images(&plan, leases, kernel_root, root_phys);
