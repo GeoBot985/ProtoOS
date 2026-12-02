@@ -254,7 +254,7 @@ pub fn dispatch(frame: *mut u64) -> bool {
             state.calls.complete(true);
             crate::serial::hex("GUI21|CALL|AX-OUT|", unsafe { slot(frame, RAX) } & 0xffff);
             crate::serial::hex("GUI21|CALL|CF-OUT|", unsafe { slot(frame, RFLAGS) } & 1);
-            crate::serial::hex("GUI21|TERM|EXIT-STATUS|", exit_code as u64);
+            crate::serial::hex("GUI21|TERM|REQUEST-EXIT-STATUS|", exit_code as u64);
             close_all(state, TerminalKind::DosExit, exit_code);
             return false;
         }
