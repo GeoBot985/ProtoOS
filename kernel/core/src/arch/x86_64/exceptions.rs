@@ -252,9 +252,15 @@ r2_exception_common:
     mov r12, rsp
     mov rdi, rsp
     and rsp, -16
+    .if {gui20_xstate}
+        fxsave64 [rip + GUI20_TRAP_EXTENDED_STATE]
+    .endif
     call r2_exception_dispatch
     cmp rax, 1
     je .Lr2_resume_compat
+    .if {gui20_xstate}
+        fxrstor64 [rip + GUI20_KERNEL_EXTENDED_STATE]
+    .endif
     mov rsp, qword ptr [rip + R2_ACTIVE_KERNEL_RSP]
     push qword ptr [rip + R2_SAVED_RFLAGS]
     popfq
@@ -273,6 +279,9 @@ r2_exception_common:
     mov es, ax
     ret
 .Lr2_resume_compat:
+    .if {gui20_xstate}
+        fxrstor64 [rip + GUI20_TRAP_EXTENDED_STATE]
+    .endif
     mov rsp, r12
     pop r15
     pop r14
@@ -339,7 +348,8 @@ r2_enter_compat32:
     xor r14d, r14d
     xor r15d, r15d
     iretq
-"#
+"#,
+    gui20_xstate = const cfg!(feature = "gui20") as u8,
 );
 
 global_asm!(

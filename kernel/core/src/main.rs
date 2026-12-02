@@ -116,8 +116,7 @@ compile_error!("R10 is an isolated Retro test mode");
             feature = "r11-invalid-relocation",
             feature = "r11-offset16",
             feature = "r11-invalid-entry",
-            feature = "r11-fail-after-map",
-            feature = "gui20"
+            feature = "r11-fail-after-map"
         ))
     ),
     all(

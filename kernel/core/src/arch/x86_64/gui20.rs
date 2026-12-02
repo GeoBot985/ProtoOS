@@ -73,6 +73,80 @@ static mut LAST_RESUME_EIP: u32 = 0;
 static mut EXPECTED_WITNESS: u32 = 0;
 static mut RESUME_PENDING: bool = false;
 
+#[repr(C, align(16))]
+pub struct ExtendedState([u8; 512]);
+
+const EMPTY_EXTENDED_STATE: ExtendedState = ExtendedState([0; 512]);
+
+#[unsafe(no_mangle)]
+pub static mut GUI20_TRAP_EXTENDED_STATE: ExtendedState = EMPTY_EXTENDED_STATE;
+#[unsafe(no_mangle)]
+pub static mut GUI20_KERNEL_EXTENDED_STATE: ExtendedState = EMPTY_EXTENDED_STATE;
+
+const _: () = {
+    assert!(core::mem::size_of::<ExtendedState>() == 512);
+    assert!(core::mem::align_of::<ExtendedState>() == 16);
+};
+
+/// Prepare the exact M-03-proven FXSAVE state subset for this one-vCPU
+/// experiment and preserve the kernel's state across terminal application exit.
+pub fn prepare_extended_state() -> bool {
+    let cpuid = unsafe { core::arch::x86_64::__cpuid(1) };
+    let required = (1 << 24) | (1 << 25); // FXSR and SSE
+    if cpuid.edx & required != required {
+        crate::serial::line("GUI20|XSTATE|CPU-FEATURES|UNSUPPORTED");
+        return false;
+    }
+    let aligned = (core::ptr::addr_of!(GUI20_KERNEL_EXTENDED_STATE) as usize & 15) == 0
+        && (core::ptr::addr_of!(GUI20_TRAP_EXTENDED_STATE) as usize & 15) == 0;
+    if !aligned {
+        crate::serial::line("GUI20|XSTATE|ALIGNMENT|16|FAIL");
+        return false;
+    }
+    let mut cr0: u64;
+    let mut cr4: u64;
+    unsafe {
+        core::arch::asm!("mov {}, cr0", out(reg) cr0, options(nomem, nostack, preserves_flags));
+        core::arch::asm!("mov {}, cr4", out(reg) cr4, options(nomem, nostack, preserves_flags));
+        cr0 |= (1 << 1) | (1 << 5); // MP, NE
+        cr0 &= !((1 << 2) | (1 << 3)); // EM=0, TS=0
+        cr4 |= (1 << 9) | (1 << 10); // OSFXSR, OSXMMEXCPT
+        cr4 &= !(1 << 18); // OSXSAVE remains disabled; no AVX state is enabled.
+        core::arch::asm!("mov cr0, {}", in(reg) cr0, options(nostack, preserves_flags));
+        core::arch::asm!("mov cr4, {}", in(reg) cr4, options(nostack, preserves_flags));
+    }
+    let mut actual_cr0: u64;
+    let mut actual_cr4: u64;
+    unsafe {
+        core::arch::asm!("mov {}, cr0", out(reg) actual_cr0, options(nomem, nostack, preserves_flags));
+        core::arch::asm!("mov {}, cr4", out(reg) actual_cr4, options(nomem, nostack, preserves_flags));
+    }
+    let configured = actual_cr0 & ((1 << 1) | (1 << 5)) == ((1 << 1) | (1 << 5))
+        && actual_cr0 & ((1 << 2) | (1 << 3)) == 0
+        && actual_cr4 & ((1 << 9) | (1 << 10)) == ((1 << 9) | (1 << 10))
+        && actual_cr4 & (1 << 18) == 0;
+    crate::serial::hex("GUI20|CPU|CPUID-FXSR-SSE|", (cpuid.edx & required) as u64);
+    crate::serial::hex("GUI20|CPU|CR0|", actual_cr0);
+    crate::serial::hex("GUI20|CPU|CR4|", actual_cr4);
+    crate::serial::line("GUI20|CPU|XSTATE|FXSAVE64_X87_MMX_XMM_MXCSR_ONLY");
+    crate::serial::line(if aligned {
+        "GUI20|XSTATE|ALIGNMENT|16|PASS"
+    } else {
+        "GUI20|XSTATE|ALIGNMENT|FAIL"
+    });
+    crate::serial::line(if configured {
+        "GUI20|XSTATE|FEATURE-STATE|PASS"
+    } else {
+        "GUI20|XSTATE|FEATURE-STATE|FAIL"
+    });
+    if configured {
+        unsafe {
+            core::arch::asm!("fxsave64 [{}]", in(reg) core::ptr::addr_of_mut!(GUI20_KERNEL_EXTENDED_STATE), options(nostack, preserves_flags));
+        }
+    }
+    configured
+}
+
 pub fn start(plan: &Plan, scenario: u32) -> bool {
     if scenario > BUDGET || plan.object_count != 2 || plan.entry_address != IMAGE_BASE {
         return false;
@@ -162,6 +236,10 @@ pub fn dispatch(frame: *mut u64) -> bool {
         crate::serial::hex("GUI20|FAULT|CPL|", cs & 3);
         crate::serial::hex("GUI20|FAULT|CR3|", cr3);
         crate::serial::hex("GUI20|FAULT|RFLAGS|", flags);
+        crate::serial::hex(
+            "GUI20|FAULT|EAX|",
+            unsafe { read_slot(frame, 14) } as u32 as u64,
+        );
         crate::serial::hex("GUI20|FAULT|ESI|", unsafe { read_slot(frame, 9) } as u32
             as u64);
     }
@@ -176,6 +254,8 @@ pub fn dispatch(frame: *mut u64) -> bool {
             return false;
         }
         unsafe { core::ptr::addr_of_mut!(RESUME_PENDING).write_volatile(false) };
+        // This is the next application trap/completion witness after iretq;
+        // it is not sampled at the immediate return instruction itself.
         crate::serial::hex("GUI20|RESUME|EIP|", rip);
         crate::serial::line("GUI20|RESUME|CPL3|PASS");
     }
@@ -340,7 +420,35 @@ pub fn validate_completion(eax: u32) -> bool {
     }
     let output = state.device.output();
     if scenario() == POSITIVE {
+        let data = (IMAGE_BASE + OBJECT_SLOT_BYTES) as *const u8;
+        let initial = unsafe { data.add(128) };
+        let after = unsafe { data.add(640) };
+        let snapshots_match = (0..512).all(|index| unsafe {
+            core::ptr::read_volatile(initial.add(index))
+                == core::ptr::read_volatile(after.add(index))
+        });
+        let x87_tag = unsafe { core::ptr::read_volatile(initial.add(4)) };
+        let mxcsr = unsafe { core::ptr::read_volatile(initial.add(24).cast::<u32>()) };
+        let xmm0 = [
+            unsafe { core::ptr::read_volatile(initial.add(160).cast::<u32>()) },
+            unsafe { core::ptr::read_volatile(initial.add(164).cast::<u32>()) },
+            unsafe { core::ptr::read_volatile(initial.add(168).cast::<u32>()) },
+            unsafe { core::ptr::read_volatile(initial.add(172).cast::<u32>()) },
+        ];
+        let xstate_valid = snapshots_match
+            && x87_tag != 0
+            && mxcsr == 0x3f80
+            && xmm0 == [0x1122_3344, 0x5566_7788, 0x99aa_bbcc, 0xddee_ff00]
+            && unsafe {
+                core::ptr::read_volatile((IMAGE_BASE + OBJECT_SLOT_BYTES + 80) as *const u32)
+            } == 0x5853_5441;
+        crate::serial::line(if xstate_valid {
+            "GUI20|XSTATE|X87-XMM-MXCSR|PRESERVED|PASS"
+        } else {
+            "GUI20|XSTATE|X87-XMM-MXCSR|PRESERVED|FAIL"
+        });
         eax == 42
+            && xstate_valid
             && output == [0x41, 0x42, 17]
             && state.virtual_if
             && unsafe {
@@ -455,6 +563,7 @@ pub fn emit_rejection_state() {
         "GUI20|REJECT|OUTPUT-LEN|",
         state.device.output().len() as u64,
     );
+    crate::serial::hex("GUI20|REJECT|VIRTUAL-IF|", state.virtual_if as u64);
 }
 
 fn checked_code_byte(address: u32) -> Option<u8> {

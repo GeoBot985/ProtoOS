@@ -261,6 +261,10 @@ pub fn run_mapped(
             "GUI20|RESOURCE|BUDGET|",
             protoos_legacy_mediator::MEDIATION_BUDGET as u64,
         );
+        crate::serial::hex(
+            "GUI20|RESOURCE|XSTATE-SAVE-BUFFERS-BYTES|",
+            2 * core::mem::size_of::<super::gui20::ExtendedState>() as u64,
+        );
         crate::serial::line("GUI20|USER|INITIAL-VIRTUAL-IF|0");
         crate::serial::line("GUI20|USER|FRAME-IF|0|IOPL|0");
     } else if gui18 {
@@ -429,6 +433,11 @@ pub fn run_mapped(
         core::ptr::addr_of_mut!(EXPECTED_CR3).write_volatile(root_phys);
         core::ptr::addr_of_mut!(ACTIVE).write_volatile(1);
     }
+    if gui20 && !super::gui20::prepare_extended_state() {
+        unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
+        cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+        fail("GUI-20 x87/SSE state cannot be safely preserved on this CPU");
+    }
     let snapshot = unsafe { exceptions::install_r2_vectors() };
     unsafe { r2::enter_r11(plan.entry_address, STACK_TOP - 16) };
     unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
@@ -463,6 +472,7 @@ pub fn run_mapped(
     crate::serial::hex("R11|TRAP|VECTOR|", vector);
     if gui20 {
         crate::serial::hex("GUI20|TRAP|EIP|", eip);
+        crate::serial::hex("GUI20|TRAP|EAX|", eax as u64);
         crate::serial::hex("GUI20|TRAP|ESI|", unsafe {
             core::ptr::addr_of!(LAST_ESI).read_volatile()
         } as u64);

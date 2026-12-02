@@ -13,6 +13,18 @@ org 0
 entry:
     mov esi, 0
 %if GUI20_MODE = 0
+    ; Self-authored extended-state control: x87 ST0, XMM0, and a non-default
+    ; but valid MXCSR value. FXSAVE snapshots are 16-byte aligned in app data.
+    fninit
+    fld1
+    mov dword [DATA_BASE + 96], 0x11223344
+    mov dword [DATA_BASE + 100], 0x55667788
+    mov dword [DATA_BASE + 104], 0x99aabbcc
+    mov dword [DATA_BASE + 108], 0xddeeff00
+    movdqu xmm0, [DATA_BASE + 96]
+    mov dword [DATA_BASE + 112], 0x00003f80
+    ldmxcsr [DATA_BASE + 112]
+    fxsave [DATA_BASE + 128]
     mov ebx, 0x11223344
     mov ecx, 0x55667788
     mov ebp, 0x13572468
@@ -56,6 +68,19 @@ entry:
     jne failed
     cmp dx, 0xe0
     jne failed
+    fxsave [DATA_BASE + 640]
+    push esi
+    push edi
+    push ecx
+    mov esi, DATA_BASE + 128
+    mov edi, DATA_BASE + 640
+    mov ecx, 512
+    repe cmpsb
+    pop ecx
+    pop edi
+    pop esi
+    jne failed
+    mov dword [DATA_BASE + 80], 0x58535441
     pop eax
     cmp eax, 0xcafebabe
     jne failed
