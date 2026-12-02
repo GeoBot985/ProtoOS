@@ -258,8 +258,11 @@ entry:
     ; Bounded experimental execution yield (INT 82h). Register and private
     ; x87/SIMD witnesses must survive the kernel continuation and iret resume.
     fld1
+    fld1
     mov eax, 0xa11a_11a1
     mov ebx, 0xb22b_22b2
+    mov esi, 0xc33c_33c3
+    movd xmm0, esi
     mov ecx, GUI22_YIELD_COUNT
 .yield_context:
     int 130
@@ -267,7 +270,13 @@ entry:
     jne failed
     cmp ebx, 0xb22b_22b2
     jne failed
+    movd edx, xmm0
+    cmp edx, 0xc33c_33c3
+    jne failed
+    fcomi st0, st1
+    jne failed
     loop .yield_context
+    fstp st0
     fstp st0
 %endif
 

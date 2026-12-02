@@ -69,8 +69,8 @@ pub unsafe fn enter_r11(entry: u32, stack: u32) {
 }
 
 #[cfg(feature = "gui22")]
-pub unsafe fn resume_r11(frame: *const u64, xstate: *const u8) {
-    unsafe { exceptions::resume_r2_compat32(frame, xstate) }
+pub unsafe fn resume_r11(frame: *const u64, xstate: *const u8, segments: *const u16) {
+    unsafe { exceptions::resume_r2_compat32(frame, xstate, segments) }
 }
 
 #[cfg(any(feature = "r3", feature = "r4", feature = "r11"))]

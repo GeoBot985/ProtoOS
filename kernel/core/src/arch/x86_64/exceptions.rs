@@ -201,7 +201,7 @@ unsafe extern "C" {
     #[cfg(feature = "r2")]
     fn r2_enter_compat32(entry: u32, stack: u32, selector: u16);
     #[cfg(feature = "r2")]
-    fn r2_resume_compat32(frame: *const u64, xstate: *const u8);
+    fn r2_resume_compat32(frame: *const u64, xstate: *const u8, segments: *const u16);
     #[cfg(feature = "r2")]
     fn r2_isr13();
     #[cfg(feature = "r2")]
@@ -335,7 +335,25 @@ r2_exception_common:
 
 .global r2_resume_compat32
 r2_resume_compat32:
+    mov qword ptr [rip + R2_ACTIVE_KERNEL_RSP], rsp
+    mov ax, ds
+    mov word ptr [rip + R2_SAVED_DS], ax
+    mov ax, es
+    mov word ptr [rip + R2_SAVED_ES], ax
+    mov ax, ss
+    mov word ptr [rip + R2_SAVED_SS], ax
+    pushfq
+    pop rax
+    mov qword ptr [rip + R2_SAVED_RFLAGS], rax
     fxrstor64 [rsi]
+    mov ax, word ptr [rdx]
+    mov ds, ax
+    mov ax, word ptr [rdx + 2]
+    mov es, ax
+    mov ax, word ptr [rdx + 4]
+    mov fs, ax
+    mov ax, word ptr [rdx + 6]
+    mov gs, ax
     mov rsp, rdi
     pop r15
     pop r14
@@ -403,7 +421,7 @@ r2_enter_compat32:
     xor r15d, r15d
     iretq
 "#,
-    gui20_xstate = const cfg!(any(feature = "gui20", feature = "gui21")) as u8,
+    gui20_xstate = const cfg!(any(feature = "gui20", feature = "gui21", feature = "gui22")) as u8,
 );
 
 #[cfg(feature = "gui22")]
@@ -1086,8 +1104,8 @@ pub unsafe fn enter_r2_compat32(entry: u32, stack: u32, selector: u16) {
 }
 
 #[cfg(feature = "r2")]
-pub unsafe fn resume_r2_compat32(frame: *const u64, xstate: *const u8) {
-    unsafe { r2_resume_compat32(frame, xstate) }
+pub unsafe fn resume_r2_compat32(frame: *const u64, xstate: *const u8, segments: *const u16) {
+    unsafe { r2_resume_compat32(frame, xstate, segments) }
 }
 
 #[cfg(feature = "r2")]

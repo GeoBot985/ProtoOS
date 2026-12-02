@@ -21,6 +21,7 @@ const EXPECTED_RESULT: u32 = 42;
 struct KernelSentinel(u32);
 static mut KERNEL_SENTINEL: KernelSentinel = KernelSentinel(SENTINEL_VALUE);
 static mut ACTIVE: u8 = 0;
+static mut CONTEXT_LIVE: [bool; 2] = [false; 2];
 static mut LAST_VECTOR: u64 = u64::MAX;
 static mut LAST_ERROR: u64 = 0;
 static mut LAST_RIP: u64 = 0;
@@ -36,6 +37,7 @@ static mut EXPECTED_CR3: [u64; 2] = [0; 2];
 static mut ACTIVE_CONTEXT_ID: usize = 0;
 static mut SUSPENDED_FRAMES: [[u64; 22]; 2] = [[0; 22]; 2];
 static mut SUSPENDED_XSTATE: [[u8; 512]; 2] = [[0; 512]; 2];
+static mut SUSPENDED_SEGMENTS: [[u16; 4]; 2] = [[0; 4]; 2];
 static mut CONTEXT_SUSPENDED: [bool; 2] = [false; 2];
 static mut CONTEXT_YIELDS: [u64; 2] = [0; 2];
 
@@ -45,7 +47,12 @@ pub fn active_context_id() -> usize {
 
 pub fn select_context(id: usize) -> bool {
     if id >= 2 { return false; }
-    unsafe { core::ptr::addr_of_mut!(ACTIVE_CONTEXT_ID).write_volatile(id); }
+    unsafe {
+        core::ptr::addr_of_mut!(ACTIVE_CONTEXT_ID).write_volatile(id);
+        core::ptr::addr_of_mut!(ACTIVE).write_volatile(
+            core::ptr::addr_of!(CONTEXT_LIVE).cast::<bool>().add(id).read_volatile() as u8,
+        );
+    }
     true
 }
 
@@ -469,14 +476,15 @@ pub fn run_mapped(
         core::ptr::addr_of_mut!(LAST_CR2).write_volatile(0);
         core::ptr::addr_of_mut!(LAST_CR3).write_volatile(0);
         core::ptr::addr_of_mut!(EXPECTED_CR3).cast::<u64>().add(active_context_id()).write_volatile(root_phys);
+        core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().add(active_context_id()).write_volatile(true);
         core::ptr::addr_of_mut!(ACTIVE).write_volatile(1);
     }
     let snapshot = unsafe { exceptions::install_r2_vectors(gui21, gui22) };
-    if (gui20 || gui21) && !super::gui20::prepare_extended_state() {
+    if (gui20 || gui21 || gui22) && !super::gui20::prepare_extended_state() {
         unsafe { exceptions::restore_r2_vectors(snapshot) };
         unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
         cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
-        fail("GUI-20/21 x87/SSE state cannot be safely preserved on this CPU");
+        fail("GUI-20/21/22 x87/SSE state cannot be safely preserved on this CPU");
     }
     unsafe { r2::enter_r11(plan.entry_address, STACK_TOP - 16) };
     loop {
@@ -485,11 +493,20 @@ pub fn run_mapped(
         let context = active_context_id();
         let frame = unsafe { core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>().add(context * 22) };
         let xstate = unsafe { core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>().add(context * 512) };
+        let segments = unsafe { core::ptr::addr_of_mut!(SUSPENDED_SEGMENTS).cast::<u16>().add(context * 4) };
         crate::serial::hex("GUI22|YIELD|RESUME|CONTEXT|", context as u64);
+        paging::activate(root_phys);
+        if unsafe { exceptions::gui22_activate_ldt(context) }.is_err() {
+            cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+            fail("GUI22 suspended address-space or LDT reactivation failed");
+        }
         unsafe { core::ptr::addr_of_mut!(CONTEXT_SUSPENDED).cast::<bool>().add(context).write_volatile(false) };
-        unsafe { r2::resume_r11(frame, xstate) };
+        unsafe { r2::resume_r11(frame, xstate, segments) };
     }
-    unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
+    unsafe {
+        core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().add(active_context_id()).write_volatile(false);
+        core::ptr::addr_of_mut!(ACTIVE).write_volatile(0);
+    }
     unsafe { exceptions::restore_r2_vectors(snapshot) };
 
     let vector = unsafe { core::ptr::addr_of!(LAST_VECTOR).read_volatile() };
@@ -540,6 +557,12 @@ pub fn run_mapped(
             if !gui22_validate_terminal(vector, error, eax, cr2) {
                 cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
                 fail("GUI-22 terminal service or protection outcome mismatch");
+            }
+            if vector == 132
+                && unsafe { core::ptr::addr_of!(CONTEXT_YIELDS).cast::<u64>().add(active_context_id()).read_volatile() } > 0
+            {
+                crate::serial::hex("GUI22|YIELD|WITNESS|CONTEXT|", active_context_id() as u64);
+                crate::serial::line("GUI22|YIELD|WITNESS|GP-X87-SSE|PASS");
             }
             let observed = unsafe { core::ptr::read_volatile((DATA_BASE + 112) as *const u32) };
             crate::serial::hex("GUI22|OBSERVED|APPLICATION-WITNESS|", observed as u64);
@@ -843,14 +866,25 @@ pub fn dispatch(frame: *mut u64) -> u64 {
     unsafe { core::ptr::addr_of_mut!(LAST_CR3).write_volatile(cr3) };
     if vector == 130 && mode == Mode::Gui22 {
         let context = active_context_id();
+        let mut segments = [0u16; 4];
+        unsafe {
+            core::arch::asm!(
+                "mov {ds:x}, ds", "mov {es:x}, es", "mov {fs:x}, fs", "mov {gs:x}, gs",
+                ds = out(reg) segments[0], es = out(reg) segments[1],
+                fs = out(reg) segments[2], gs = out(reg) segments[3],
+                options(nomem, nostack, preserves_flags)
+            );
+        }
         unsafe {
             core::ptr::copy_nonoverlapping(frame, core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>().add(context * 22), 22);
             core::ptr::copy_nonoverlapping(core::ptr::addr_of!(super::gui20::GUI20_TRAP_EXTENDED_STATE).cast::<u8>(), core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>().add(context * 512), 512);
+            core::ptr::copy_nonoverlapping(segments.as_ptr(), core::ptr::addr_of_mut!(SUSPENDED_SEGMENTS).cast::<u16>().add(context * 4), 4);
             core::ptr::addr_of_mut!(CONTEXT_SUSPENDED).cast::<bool>().add(context).write_volatile(true);
             let yields = core::ptr::addr_of!(CONTEXT_YIELDS).cast::<u64>().add(context).read_volatile();
             core::ptr::addr_of_mut!(CONTEXT_YIELDS).cast::<u64>().add(context).write_volatile(yields + 1);
         }
         crate::serial::hex("GUI22|YIELD|COUNT|", unsafe { core::ptr::addr_of!(CONTEXT_YIELDS).cast::<u64>().add(context).read_volatile() });
+        crate::serial::hex("GUI22|YIELD|CONTEXT|", context as u64);
         return 2;
     }
     if mode == Mode::Gui20 {
