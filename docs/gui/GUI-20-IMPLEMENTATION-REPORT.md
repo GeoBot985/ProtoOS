@@ -4,7 +4,8 @@
 **Baseline:** `59be25bd501961f522491954e32cd0a60432ee62`  
 **Specification-first commit:** `a4838efd26c01015a6b35d9eddd69240bcb75f7b`  
 **G0 assessment commit:** `c89b9d304888482fdeb17547d00b2269d6aec0b0`  
-**Tested source commit:** `40d8ef084181fb72a99a8931b7d5e3b1db7df160`
+**Tested source commit:** `40d8ef084181fb72a99a8931b7d5e3b1db7df160`  
+**Evidence commit:** `0d2aaf3423d142d86a00e74b990c6922ab99cf7c` (documentation/evidence only)
 
 ## Result
 
@@ -62,7 +63,10 @@ supervisor and unmapped OUTSB sources, REP OUTSB, unsupported instruction,
 and exhausted budget—were rejected through controlled `#GP(0)` and cleanup.
 All seven scenarios reported no mapping/lease leak. The complete serial logs,
 fixture binaries, generation/build logs, verifier output, summaries, and
-focused regression transcripts are under `docs/gui/evidence/gui-20/`.
+focused regression transcripts are under `docs/gui/evidence/gui-20/`. Its
+69-entry manifest matches the committed file set; all 69 SHA-256 values were
+recomputed from committed Git blobs with `git show HEAD:path` after evidence
+commit `0d2aaf3423d142d86a00e74b990c6922ab99cf7c`.
 
 ## Scope and governance
 
