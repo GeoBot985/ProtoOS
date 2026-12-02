@@ -87,12 +87,32 @@
     },
     "object_identity": {
       "principal_base": "0x08694000",
-      "unique_exact_32_byte_samples_from_object_1_pages": 110,
+      "debug_capture_unique_exact_32_byte_samples_from_object_1_pages": 110,
       "secondary_sample_cluster": {
         "base": "0x086910B4",
-        "samples": 15,
+        "debug_capture_samples": 15,
         "scope": "logical pages 1 and 2 only",
         "role": "UNRESOLVED"
+      },
+      "sample_count_comparison": {
+        "method": "For every file-backed object-1 page, searched the same selected 32-byte snippets at page offsets 0, 64, 128, 256, 512, 1024, 2048, 3072 and 4000. Counted a snippet only when it occurred exactly once in that capture; derived the candidate base from the matched runtime address minus the object-relative sample offset.",
+        "menu_capture": {
+          "memory_window_bytes": 16777216,
+          "window_start": "0x08000000",
+          "principal_base": "0x08694000",
+          "principal_unique_samples": 116,
+          "secondary_base": "0x086910B4",
+          "secondary_unique_samples": 16
+        },
+        "debugger_capture": {
+          "memory_window_bytes": 262144,
+          "window_start": "0x08690000",
+          "principal_base": "0x08694000",
+          "principal_unique_samples": 110,
+          "secondary_base": "0x086910B4",
+          "secondary_unique_samples": 15
+        },
+        "interpretation": "These are unique sample-match counts for two separate QEMU captures and their different memory windows, not counts of object pages or relocation records. The counts are capture-specific; the evidence does not explain individual sample differences. The secondary cluster's role remains unresolved."
       },
       "observed_eip": "0x0869426B",
       "object_1_relative_eip": "0x26B",
