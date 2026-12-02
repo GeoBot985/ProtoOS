@@ -1,6 +1,7 @@
 GUI-22 final kernel source: c49d3e16f76de6e65a258d3fa502890860f8c79a
 GUI-22 build: PASS, --mode gui22, exit 0; details in build.log.
 GUI-22 guest acceptance: PASS, four QEMU cold boots (combined, segment-range, released-page, stale-selector), each expected debug-exit code 33; independent validator PASS in validator-output.json.
+Main M-01 baseline build and cold QEMU boot: PASS at the same tested source SHA, exit 33; M02|BOOT|PASS and M01|BOOT|PASS. See main-baseline-build.log and main-baseline.serial.log.
 
 Component regression suites (source 0e2560a1fdd38ce3a3d0cefda1310f8a5a8ae6ff; later commits alter GUI-22-only code/specimens not compiled in these modes):
 GUI-21 QEMU: PASS 7/7; gui21-regression-runner.log and gui21-regression/summary.json.

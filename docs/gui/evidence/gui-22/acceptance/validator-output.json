@@ -4,6 +4,13 @@
   "result": "PASS",
   "checks": [
     {
+      "run": "main-baseline",
+      "result": "PASS",
+      "guest_exit": 33,
+      "boot_sha256": "ad37fb6eec6b209421c0967695b2dfbe7b7c12e55423bc0bdcf0e08cf738e777",
+      "log_sha256": "006d210d53773abc9934ce3a3896c2192abec529b34a7c5a85c5a56efc24aae6"
+    },
+    {
       "run": "combined",
       "result": "PASS",
       "guest_exit": 33,

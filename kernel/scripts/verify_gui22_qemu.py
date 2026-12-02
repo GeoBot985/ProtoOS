@@ -30,7 +30,15 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
     require(re.fullmatch(r"[0-9a-f]{40}", source_sha) is not None, "source SHA must be a full commit")
     boot = evidence / summary["boot_image"]["path"]
     require(sha256(boot) == summary["boot_image"]["sha256"], "boot image SHA-256 mismatch")
-    checks: list[dict[str, object]] = []
+    main = summary["main_baseline"]
+    main_image = evidence / main["boot_image"]
+    main_log = evidence / main["serial_log"]
+    require(main["qemu_exit"] == 33, "main baseline QEMU exit code mismatch")
+    require(sha256(main_image) == main["boot_image_sha256"], "main baseline boot image SHA-256 mismatch")
+    require(sha256(main_log) == main["serial_sha256"], "main baseline serial-log SHA-256 mismatch")
+    main_text = main_log.read_text(encoding="ascii", errors="strict")
+    require("M02|BOOT|PASS" in main_text and "M01|BOOT|PASS" in main_text, "main baseline boot markers missing")
+    checks: list[dict[str, object]] = [{"run": "main-baseline", "result": "PASS", "guest_exit": 33, "boot_sha256": main["boot_image_sha256"], "log_sha256": main["serial_sha256"]}]
     expected = {
         "combined": (33, "GUI22|SCENARIO|ID|0000000000000004", "R11|RESULT|PASS"),
         "segment-limit": (33, "GUI22|NEGATIVE|SEGMENT-RANGE|UNMAPPED-PAGE-FAULT|PASS", "R11|RESULT|PASS"),
