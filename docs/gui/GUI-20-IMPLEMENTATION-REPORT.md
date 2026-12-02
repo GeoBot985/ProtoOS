@@ -3,91 +3,122 @@
 **Status:** Bounded experimental implementation; draft review requested  
 **Baseline:** `59be25bd501961f522491954e32cd0a60432ee62`  
 **Specification-first commit:** `a4838efd26c01015a6b35d9eddd69240bcb75f7b`  
-**G0 assessment commit:** `c89b9d304888482fdeb17547d00b2269d6aec0b0`  
-**Tested source commit:** `40d8ef084181fb72a99a8931b7d5e3b1db7df160`  
-**Evidence commit:** `0d2aaf3423d142d86a00e74b990c6922ab99cf7c` (documentation/evidence only)
+**Original implementation source:** `40d8ef084181fb72a99a8931b7d5e3b1db7df160`  
+**GUI-20R tested source:** `245ab5838f31f17443fc4db39533f85415d5ac6f`  
+**GUI-20R source commits:** `585471bd0c2c8b12453718cb259878cfc3d5eece`, `0bca968fbca0b0a4cb651802ef8f4c5afbe78e0f`, `245ab5838f31f17443fc4db39533f85415d5ac6f`  
+**Evidence commit:** `512f1efc32455f1d6ff5630669f812f9d44e8da5` (documentation/evidence only; GUI-20R source remains `245ab5838f31f17443fc4db39533f85415d5ac6f`)
 
 ## Result
 
 GUI-20 demonstrates bounded, resumable CPL3 `#GP(0)` mediation in the existing
 R11 private address space. Accepted instructions update only the saved
-application frame and a private virtual-device state; the CPU resumes the same
-compatibility-mode application with `iretq`. Rejected instructions retain the
-existing R11 terminal cleanup path. This is an experiment, not a DOS, DOS/4GW,
-permanent ABI, general instruction emulator, or hardware virtualization
-facility.
+application frame and private virtual-device state; rejected instructions
+retain the R11 terminal cleanup path. This is an experiment, not DOS,
+DOS/4GW, a permanent ABI, a general instruction emulator, or hardware
+virtualization.
 
-The implementation is limited to `CLI`, `STI`, `IN AL,imm8`, `IN AL,DX`,
-`OUT imm8,AL`, `OUT DX,AL`, and `OUTSB` without prefixes. Input is the fixed
-byte `0x5a`; output is a private 32-byte buffer. The per-application mediation
-budget is 64 successful operations. No physical port I/O is issued. OUTSB is
-accepted only for a flat data selector, clear direction flag, and a complete
-source span inside the application's user-readable owned object. State and
-register updates are atomic on rejection.
+The decoder accepts only unprefixed `CLI`, `STI`, `IN AL,imm8`, `IN AL,DX`,
+`OUT imm8,AL`, `OUT DX,AL`, and `OUTSB`. Input is the fixed byte `0x5a`;
+output is a private 32-byte buffer; the successful-operation budget is 64.
+No physical port I/O is issued. OUTSB requires a flat data selector, clear
+direction flag, and a complete source span inside the application's
+user-readable owned object. State and register updates are atomic on rejection.
 
-R11 regression review uncovered a feature-wiring defect: `r11.rs` contains
-references to the GUI-20 dispatcher and mediator while ordinary R11 feature
-builds compile that module without the optional dependency. Commit
-`40d8ef084181fb72a99a8931b7d5e3b1db7df160` introduces a separate
-`gui20-module` compile feature activated by R11 and keeps actual GUI-20 mode
-selection behind the `gui20` feature. The GUI-20 binary hash remained
-`b336c28d199f1b20b2911c7b3bba151f166f3503b613989e01540d4de8383ab0` after
-this wiring correction.
+GUI-20R preserves the supported x87/SSE extended state across the resumable
+exception path. The R2 entry assembly saves the application FXSAVE image before
+Rust dispatch and restores it immediately before `iretq`; terminal returns
+restore the saved kernel image before R11 cleanup continues. `prepare_extended_state`
+checks CPUID leaf 1 FXSR and SSE, requires 16-byte-aligned 512-byte buffers,
+configures and reads back CR0.MP/NE with EM/TS clear, and CR4.OSFXSR/OSXMMEXCPT
+set. CR4.OSXSAVE remains clear. This covers the FXSAVE legacy region: x87/MMX
+aliased register bank, XMM0–XMM15 where available, and MXCSR. It does not
+enable or preserve AVX/YMM, AVX-512/ZMM, or other XSAVE-managed state.
+
+The self-authored positive specimen seeds x87, XMM0 and MXCSR sentinels,
+captures aligned 512-byte FXSAVE images before and after mediation, and
+compares the complete images. The tested configuration passed this check and
+reported the state-preservation marker. The fixture does not test MMX
+instructions, SIMD instructions beyond the sentinel setup, or floating-point
+exception behavior.
 
 ## Verification
 
-All completed results below identify tested source
-`40d8ef084181fb72a99a8931b7d5e3b1db7df160`.
+All GUI-20R source and focused QEMU results below are pinned to tested source
+`245ab5838f31f17443fc4db39533f85415d5ac6f`. Documentation/evidence commits
+follow that source and do not change it.
+
+After evidence commit `512f1efc32455f1d6ff5630669f812f9d44e8da5`, all 152
+manifest entries were recomputed against the staged Git blobs and the manifest
+path set matched the complete staged evidence file set. The report update is
+a separate documentation commit after that evidence commit.
 
 | Command / scenario | Result |
 |---|---|
-| `cargo +nightly-2026-11-08 -Z bindeps test --manifest-path kernel/legacy-mediator/Cargo.toml` | 6 passed, 0 failed |
-| `python kernel/scripts/test_verify_gui20_qemu.py` | 3 passed |
 | `python -m py_compile kernel/scripts/verify_gui20_qemu.py kernel/scripts/test_verify_gui20_qemu.py tools/retro/generate_gui20_fixture.py` | Passed |
-| `$env:PROTOOS_M01_SOURCE_SHA='40d8ef084181fb72a99a8931b7d5e3b1db7df160'; python kernel/scripts/build.py --mode gui20` (native PowerShell environment) | Passed; release kernel image 2,589,696 bytes; ELF SHA-256 `54ffda77ee24b035a8a264ba767ff61ddb926ea12ffac2f4f846d4146c926585`; 123 compiler warnings, mostly existing unrelated warnings |
-| `python kernel/scripts/verify_gui20_qemu.py --source-sha 40d8ef084181fb72a99a8931b7d5e3b1db7df160 --evidence-dir docs/gui/evidence/gui-20` | PASS 7/7; QEMU exit 33 for each bounded case |
-| `python kernel/scripts/verify_r11_qemu.py --case positive --source-sha 40d8ef084181fb72a99a8931b7d5e3b1db7df160 --evidence-dir docs/gui/evidence/gui-20/regressions/r11-positive` | PASS 1/1 |
-| `python kernel/scripts/verify_gui18_qemu.py --case positive --source-sha 40d8ef084181fb72a99a8931b7d5e3b1db7df160 --evidence-dir docs/gui/evidence/gui-20/regressions/gui18-positive` | PASS 1/1 |
-| `python kernel/scripts/verify_gui18_qemu.py --case selector-privilege --source-sha 40d8ef084181fb72a99a8931b7d5e3b1db7df160 --evidence-dir docs/gui/evidence/gui-20/regressions/gui18-selector-privilege` | PASS 1/1 |
-| `python kernel/scripts/verify_r8_qemu.py --source-sha 40d8ef084181fb72a99a8931b7d5e3b1db7df160 --evidence-dir docs/gui/evidence/gui-20/regressions/r8` | Not run: runner requires QEMU 8.2.2; available executable is QEMU 11.1.0. It exited before starting a guest. |
+| `python kernel/scripts/test_verify_gui20_qemu.py` | 12 passed, 0 failed; includes intentionally corrupted transcripts |
+| `cargo +nightly-2026-11-08 -Z bindeps test --manifest-path kernel/legacy-mediator/Cargo.toml` | 6 passed, 0 failed |
+| `python kernel/scripts/verify_gui20_qemu.py --source-sha 245ab5838f31f17443fc4db39533f85415d5ac6f --evidence-dir docs/gui/evidence/gui-20/review-hardening/gui20` | PASS 7/7 on native Windows/QEMU 11.1; bounded guest exits as expected |
+| R8 native Windows/QEMU 11.1: `r8-positive`, `r8-fault-code-write` | Both passed; original runner assertions retained |
+| R2 positive regression | PASS, 3 cold boots |
+| R2 `r2-fault-read` regression | PASS, 3 cold boots; expected debug exit 33 |
 
-The GUI-20 guest used QEMU 11.1.0, `pc-i440fx-8.2`, TCG single-thread,
-one vCPU, 256 MiB RAM, `-nic none`, `-snapshot`, no host shares, and no device
-passthrough. Each case had a 30-second host watchdog; observed case durations
-were about 1.4 seconds. These are test-run timings, not performance claims.
+R8's default QEMU 8.2.2 version-pinned mode is unchanged. The focused R8
+regressions used its explicitly selected experimental native-Windows path
+with QEMU 11.1. R2 was rerun because its shared compatibility exception
+dispatcher changed. The M-03 regression was not rerun: the modified save/restore
+path is confined to the R2 feature-gated dispatcher and does not modify M-03's
+handler or shared M-03 mechanism.
 
-The positive fixture completed seven operations and seven CPL3 resumptions,
-returned application result 42, preserved virtual IF semantics, and recorded
-output bytes `0x41`, `0x42`, `0x11`. Six negative scenarios—unauthorized port,
-supervisor and unmapped OUTSB sources, REP OUTSB, unsupported instruction,
-and exhausted budget—were rejected through controlled `#GP(0)` and cleanup.
-All seven scenarios reported no mapping/lease leak. The complete serial logs,
-fixture binaries, generation/build logs, verifier output, summaries, and
-focused regression transcripts are under `docs/gui/evidence/gui-20/`. Its
-69-entry manifest matches the committed file set; all 69 SHA-256 values were
-recomputed from committed Git blobs with `git show HEAD:path` after evidence
-commit `0d2aaf3423d142d86a00e74b990c6922ab99cf7c`.
+The QEMU runs used `pc-i440fx-8.2`, TCG single-thread, one vCPU, 256 MiB guest
+RAM, networking disabled, snapshot disk changes, no host shares and no device
+passthrough. Guest RAM is a configuration value, not measured environment
+usage. The 36-byte mediator state is distinct from the two 512-byte extended
+state buffers (1,024 bytes total). The synthetic application's before/after
+snapshots occupy another 1,024 bytes in its fixture data. Total execution
+environment memory was not measured. Run times are test timings, not
+performance claims.
+
+The validator checks the exact seven-operation sequence and encodings,
+decoded lengths and EIP advances, fault vector/error provenance, opcode-to-
+operation mapping, stable application CR3/CPL, EAX/ESI semantics, virtual IF,
+budget accounting, and continuation/terminal evidence. Resume EIP records are
+later application execution witnesses at a subsequent trap or completion;
+they are not direct observations at the immediate `iretq` return address.
+The verifier's negative tests corrupt transcripts to confirm rejection.
+
+The original QEMU 8.2.2 pin is retained where required. The R8 native path is
+labelled experimental and does not replace the default pinned mode.
+
+## Explicit limits and unsupported semantics
+
+- Encodings and prefixes outside the seven listed privileged instruction
+  forms are unsupported by the mediator and rejected. Ordinary non-privileged
+  application instructions execute natively.
+- No MMX instruction, AVX/YMM/ZMM, XSAVE-managed state, floating-point
+  exception, timer delivery, physical interrupt enablement, or interrupt
+  virtualization is implemented or claimed. The FXSAVE image includes the
+  legacy x87/MMX-aliased register storage, but this is not MMX instruction
+  support.
+- Actual IF remains disabled in the application's CPU frame. CLI/STI only
+  transition the virtual IF bit.
+- DOS services, DPMI, DOS/4GW execution and commercial executable support are
+  out of scope.
+- The 36-byte mediator-state figure is not total execution-environment memory;
+  total memory was not measured.
 
 ## Scope and governance
 
-This is feature-local R11/R2 experiment code. It introduces no permanent
+This remains feature-local R11/R2 experiment code. It adds no permanent
 exception API, public process/resource API, virtual interrupt controller,
-scheduler, general decoder, DOS services, DPMI, commercial executable support,
-or kernel architecture decision. No RAM/power efficiency or real-time timer
-delivery claim is made. The QEMU main boot path remains functional as part of
-the bounded kernel test image; **NOT APPLICABLE — no separate OS integration
-boot path is in scope.**
+scheduler, general decoder, DOS services, DPMI, commercial executable
+support, or kernel architecture decision.
 
-Applicable decisions and contracts: AD-003 (bounded DOS compatibility
-experiments), AD-005/AD-009 (prototype portfolio and evidence-driven workflow),
-AD-006 (narrow prototype scope), AD-008 (core/auxiliary boundary), AD-010,
-AD-011, AD-012 (ownership, isolation, and cleanup constraints), and AD-014/
-AD-015 (hardware-enforced isolation and authority). None is expanded by this
-experiment. OQ-3, OQ-4, OQ-6, OQ-23, and OQ-30 remain open; GUI-20 selects no
-permanent ABI, resource representation, memory policy, isolation mechanism,
-or auxiliary execution/IPC design.
+Applicable decisions and contracts: AD-003, AD-005, AD-006, AD-008, AD-009,
+AD-010, AD-011, AD-012, AD-014 and AD-015. The prototype remains bounded,
+isolated and evidence-driven; it creates no permanent ABI or core/auxiliary
+boundary change. OQ-3, OQ-4, OQ-6, OQ-23 and OQ-30 remain open.
 
-No commercial binaries were included. The synthetic fixture is self-authored.
-No GitHub Actions were run or enabled. PR remains draft pending independent
-review. The R8 regression needs a machine with the runner's pinned QEMU 8.2.2
-before that result can be added.
+No commercial binaries were included. The fixture is self-authored. No GitHub
+Actions were run or enabled. PR #40 remains draft for independent review.
+The main QEMU boot path is **NOT APPLICABLE — no kernel/boot path is in scope**
+for this hosted prototype milestone.
