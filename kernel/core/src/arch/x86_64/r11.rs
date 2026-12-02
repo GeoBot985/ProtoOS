@@ -242,7 +242,7 @@ pub fn run_mapped(
         if code_pte & (1 | 4 | (1 << 63)) != (1 | 4)
             || data_pte & (1 | 4 | 2 | (1 << 63)) != (1 | 4 | 2 | (1 << 63))
             || (gui20 && (scenario > super::gui20::BUDGET || !super::gui20::start(&plan, scenario)))
-            || (gui21 && !super::gui21::start(&plan, scenario, root_phys))
+            || (gui21 && !gui21_start(&plan, scenario, root_phys))
         {
             cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
             fail("GUI-20/21 specimen, mappings or scenario validation failed");
@@ -492,7 +492,7 @@ pub fn run_mapped(
     let sentinel_before_cleanup = unsafe { core::ptr::addr_of!(KERNEL_SENTINEL.0).read_volatile() };
     match mode {
         Mode::Gui21 => {
-            if !super::gui21::validate_terminal(vector, error, eax) {
+            if !gui21_validate_terminal(vector, error, eax) {
                 cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
                 fail("GUI-21 terminal service or unauthorized interrupt mismatch");
             }
@@ -684,6 +684,36 @@ pub fn stack_top() -> u32 {
     STACK_TOP
 }
 
+#[cfg(feature = "gui21")]
+fn gui21_start(plan: &Plan, scenario: u32, owner_cr3: u64) -> bool {
+    super::gui21::start(plan, scenario, owner_cr3)
+}
+
+#[cfg(not(feature = "gui21"))]
+fn gui21_start(_: &Plan, _: u32, _: u64) -> bool {
+    false
+}
+
+#[cfg(feature = "gui21")]
+fn gui21_dispatch(frame: *mut u64) -> bool {
+    super::gui21::dispatch(frame)
+}
+
+#[cfg(not(feature = "gui21"))]
+fn gui21_dispatch(_: *mut u64) -> bool {
+    false
+}
+
+#[cfg(feature = "gui21")]
+fn gui21_validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
+    super::gui21::validate_terminal(vector, error, eax)
+}
+
+#[cfg(not(feature = "gui21"))]
+fn gui21_validate_terminal(_: u64, _: u64, _: u32) -> bool {
+    false
+}
+
 pub fn dispatch(frame: *mut u64) -> bool {
     let vector = unsafe { frame.add(15).read_volatile() };
     let error = unsafe { frame.add(16).read_volatile() };
@@ -753,7 +783,7 @@ pub fn dispatch(frame: *mut u64) -> bool {
         return super::gui20::dispatch(frame);
     }
     if mode == Mode::Gui21 {
-        return super::gui21::dispatch(frame);
+        return gui21_dispatch(frame);
     }
     false
 }
