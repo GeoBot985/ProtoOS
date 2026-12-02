@@ -44,6 +44,7 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
         "segment-limit": (33, "GUI22|TERMINAL|FAULT-VECTOR|000000000000000d", "R11|RESULT|PASS"),
         "released-page": (33, "GUI22|TERMINAL|FAULT-VECTOR|000000000000000e", "R11|RESULT|PASS"),
         "stale-selector": (33, "GUI22|TERMINAL|FAULT-VECTOR|000000000000000e", "R11|RESULT|PASS"),
+        "fault-with-open-file": (33, "R11|RESULT|PASS", "R11|RESULT|PASS"),
     }
     for name, (exit_code, marker, result) in expected.items():
         run = summary["runs"][name]
@@ -72,9 +73,20 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
             require("GUI21|CALL|EAX-IN|0000000000003f00" in text, "combined: DOS file read missing")
             require("GUI22|NEGATIVE" not in text, "combined: unexpected negative specimen path")
         else:
-            fault = {"segment-limit": (13, 0), "released-page": (14, 4), "stale-selector": (14, 5)}[name]
             observed = tuple(int(re.search(rf"GUI22\|TERMINAL\|FAULT-{field}\|([0-9a-f]+)", text).group(1), 16) for field in ("VECTOR", "ERROR"))
-            require(observed == fault, f"{name}: observed fault {observed!r}, expected {fault!r}")
+            if name == "fault-with-open-file":
+                require(observed[0] in (13, 14), f"{name}: no protection fault was observed: {observed!r}")
+                require("GUI21|HANDLE|OPEN-BEFORE-TERMINAL|0000000000000001" in text,
+                        f"{name}: DOS file was not open at fault time")
+                require("GUI21|HANDLE|ABNORMAL-AUTO-CLOSED|0000000000000001" in text,
+                        f"{name}: abnormal cleanup did not close the DOS handle")
+                require("GUI22|TERMINAL|DESCRIPTOR-INDEX|0000000000000001" in text,
+                        f"{name}: configured LDT descriptor was not live at fault time")
+                require("GUI22|TERMINAL|OWNED-PAGE-VA|0000000040030000" in text,
+                        f"{name}: DPMI allocation was not live at fault time")
+            else:
+                fault = {"segment-limit": (13, 0), "released-page": (14, 4), "stale-selector": (14, 5)}[name]
+                require(observed == fault, f"{name}: observed fault {observed!r}, expected {fault!r}")
             if name == "segment-limit":
                 require("GUI22|OBSERVED|APPLICATION-WITNESS|0000000022a55a91" in text,
                         "segment-limit: flat access to the mapped second page did not complete")

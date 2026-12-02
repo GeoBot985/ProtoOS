@@ -22,7 +22,7 @@ EVIDENCE_DEFAULT = REPO / "docs/gui/evidence/gui-22/acceptance/gui22r"
 VOLUME_GENERATOR = REPO / "tools/retro/generate_gui21_fat.py"
 FIXTURE_GENERATOR = REPO / "tools/retro/generate_gui22_fixture.py"
 FW_NAME = "opt/org.protoos/application"
-CASES = (("combined", 0), ("segment-limit", 1), ("released-page", 2), ("stale-selector", 3))
+CASES = (("combined", 0), ("segment-limit", 1), ("released-page", 2), ("stale-selector", 3), ("fault-with-open-file", 4))
 
 
 def sha(path: Path) -> str:

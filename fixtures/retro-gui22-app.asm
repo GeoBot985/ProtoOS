@@ -258,6 +258,14 @@ entry:
     int DOS
     jc failed
     mov [DATA_BASE + 92], ax
+%if GUI22_NEGATIVE_MODE = 4
+    ; Keep the DOS handle, dynamic block and configured descriptor live at
+    ; the instant the contained protection fault occurs.
+    mov ax, [DATA_BASE + 88]
+    mov ds, ax
+    mov eax, [4096]
+    int 0x84
+%endif
     movzx ebx, ax
     mov ecx, 39
     mov edx, ebp
