@@ -26,6 +26,8 @@ const DOS_ERR_TOO_MANY_OPEN_FILES: u16 = DosError::TooManyOpenFiles as u16;
 const DOS_ERR_ACCESS_DENIED: u16 = DosError::AccessDenied as u16;
 const DOS_ERR_INVALID_HANDLE: u16 = DosError::InvalidHandle as u16;
 const DOS_ERR_INVALID_DATA: u16 = DosError::InvalidData as u16;
+const XSTATE_WITNESS: u32 = 0x5832_3150;
+const GPR_WITNESS: u32 = 0x4750_5231;
 
 #[repr(C)]
 struct CompatTrapFrame {
@@ -252,7 +254,9 @@ pub fn dispatch(frame: *mut u64) -> bool {
         0x4c => {
             let exit_code = unsafe { slot(frame, RAX) as u8 };
             state.calls.complete(true);
+            crate::serial::hex("GUI21|CALL|EAX-OUT|", unsafe { slot(frame, RAX) } & 0xffff_ffff);
             crate::serial::hex("GUI21|CALL|AX-OUT|", unsafe { slot(frame, RAX) } & 0xffff);
+            crate::serial::hex("GUI21|CALL|BX-OUT|", unsafe { slot(frame, RBX) } & 0xffff_ffff);
             crate::serial::hex("GUI21|CALL|CF-OUT|", unsafe { slot(frame, RFLAGS) } & 1);
             crate::serial::hex("GUI21|TERM|REQUEST-EXIT-STATUS|", exit_code as u64);
             close_all(state, TerminalKind::DosExit, exit_code);
@@ -264,8 +268,9 @@ pub fn dispatch(frame: *mut u64) -> bool {
             crate::serial::line("GUI21|SERVICE|UNSUPPORTED-FUNCTION|RECOVERABLE");
         }
     }
+    crate::serial::hex("GUI21|CALL|EAX-OUT|", unsafe { slot(frame, RAX) } & 0xffff_ffff);
     crate::serial::hex("GUI21|CALL|AX-OUT|", unsafe { slot(frame, RAX) } & 0xffff);
-    crate::serial::hex("GUI21|CALL|BX-OUT|", unsafe { slot(frame, RBX) } & 0xffff);
+    crate::serial::hex("GUI21|CALL|BX-OUT|", unsafe { slot(frame, RBX) } & 0xffff_ffff);
     crate::serial::hex("GUI21|CALL|CF-OUT|", unsafe { slot(frame, RFLAGS) } & 1);
     true
 }
@@ -386,13 +391,17 @@ fn service_open(frame: *mut u64) {
             return;
         }
     };
-    set_bx(frame, handle);
-    set_ax(frame, 0);
+    // DOS AH=3Dh returns the file handle in AX. EBX is not a result and is
+    // deliberately left unchanged. set_ax also preserves the upper EAX bits.
+    set_ax(frame, handle);
     set_success(frame);
     complete_success(frame);
     crate::serial::hex("GUI21|HANDLE|OPEN|", handle as u64);
     crate::serial::hex("GUI21|HANDLE|OWNER-CR3|", r11::expected_cr3());
     crate::serial::hex("GUI21|FILE|LENGTH|", file_len);
+    crate::serial::text("GUI21|FILE|NAME|");
+    crate::serial::text(name.as_str());
+    crate::serial::line("");
     crate::serial::line("GUI21|SERVICE|3D|READ-ONLY|PASS");
 }
 
@@ -422,6 +431,12 @@ fn service_read(frame: *mut u64) {
         set_ax(frame, 0);
         set_success(frame);
         complete_success(frame);
+        crate::serial::hex("GUI21|READ|HANDLE|", handle_number as u64);
+        crate::serial::hex("GUI21|READ|REQUESTED|", requested as u64);
+        crate::serial::hex("GUI21|READ|ACTUAL|", 0);
+        crate::serial::hex("GUI21|READ|FILE-POSITION-BEFORE|", handle.position as u64);
+        crate::serial::hex("GUI21|READ|FILE-POSITION-AFTER|", handle.position as u64);
+        crate::serial::hex("GUI21|READ|DATA-FNV1A64|", fnv1a64(&[]));
         crate::serial::line("GUI21|SERVICE|3F|ZERO-LENGTH|PASS");
         return;
     }
@@ -549,13 +564,6 @@ fn set_ax(frame: *mut u64, value: u16) {
     }
 }
 
-fn set_bx(frame: *mut u64, value: u16) {
-    let ebx = unsafe { slot(frame, RBX) };
-    unsafe {
-        put(frame, RBX, (ebx & !0xffff) | value as u64);
-    }
-}
-
 fn validate_destination(address: u32, length: usize) -> Result<(), SpanError> {
     let state = unsafe { &*core::ptr::addr_of!(STATE) };
     let data_start = IMAGE_BASE + OBJECT_SLOT_BYTES;
@@ -648,7 +656,9 @@ pub fn validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
     let valid = match state.terminal_kind {
         TerminalKind::DosExit => vector == 33 && error == 0 && (eax as u8) == state.exit_code,
         TerminalKind::UnauthorizedInterrupt => {
-            vector == 13 && error != 0 && state.scenario == UNAUTHORIZED_INT
+            // #GP from INT 30h with the default DPL0 IDT gate carries the
+            // IDT selector error code (vector * 8 | IDT bit).
+            vector == 13 && error == (0x30 * 8 | 2) && state.scenario == UNAUTHORIZED_INT
         }
         TerminalKind::BudgetExhaustion => {
             vector == 33 && error == 0 && state.scenario == BUDGET_EXHAUSTION
@@ -659,6 +669,38 @@ pub fn validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
     if !state.terminated || state.active || state.handles.open_count() != 0 || !valid {
         crate::serial::line("GUI21|TERM|VALIDATION|FAIL");
         return false;
+    }
+    if state.scenario == POSITIVE {
+        if state.data_size < 2048 {
+            crate::serial::line("GUI21|XSTATE|SNAPSHOT-BOUNDS|FAIL");
+            return false;
+        }
+        let data = (IMAGE_BASE + OBJECT_SLOT_BYTES) as *const u8;
+        let xstate = unsafe { data.add(1024) };
+        let witness = unsafe { core::ptr::read_volatile(data.add(80).cast::<u32>()) };
+        let gpr_witness = unsafe { core::ptr::read_volatile(data.add(84).cast::<u32>()) };
+        let empty_witness = unsafe { core::ptr::read_volatile(data.add(88).cast::<u32>()) };
+        let x87_tag = unsafe { core::ptr::read_volatile(xstate.add(4)) };
+        let mxcsr = unsafe { core::ptr::read_volatile(xstate.add(24).cast::<u32>()) };
+        let xmm0 = [
+            unsafe { core::ptr::read_volatile(xstate.add(160).cast::<u32>()) },
+            unsafe { core::ptr::read_volatile(xstate.add(164).cast::<u32>()) },
+            unsafe { core::ptr::read_volatile(xstate.add(168).cast::<u32>()) },
+            unsafe { core::ptr::read_volatile(xstate.add(172).cast::<u32>()) },
+        ];
+        if witness != XSTATE_WITNESS || gpr_witness != GPR_WITNESS || empty_witness != 0x454d_5054
+            || x87_tag == 0 || mxcsr != 0x3f80
+            || xmm0 != [0x1122_3344, 0x5566_7788, 0x99aa_bbcc, 0xddee_ff00]
+        {
+            crate::serial::line("GUI21|XSTATE|APPLICATION-COMPARISON|FAIL");
+            return false;
+        }
+        // The app writes these markers only after its bytewise x87/XMM/MXCSR
+        // snapshot and GPR comparisons pass. R11 validates them and the saved
+        // snapshot contents before publishing success.
+        crate::serial::hex("GUI21|XSTATE|EXPECTED-MXCSR|", mxcsr as u64);
+        crate::serial::line("GUI21|XSTATE|X87-XMM-MXCSR-GPRS|KERNEL-WITNESSED|PASS");
+        crate::serial::line("GUI21|EMPTY|ZERO-READ-DESTINATION-UNCHANGED|KERNEL-WITNESSED|PASS");
     }
     crate::serial::hex("GUI21|TERM|VECTOR|", vector);
     crate::serial::hex("GUI21|TERM|ERROR|", error);

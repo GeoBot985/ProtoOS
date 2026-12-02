@@ -39,6 +39,8 @@ def generate(mode: str, output: Path, nasm: str) -> tuple[str, str]:
     data[128:137] = b"TEST.TXT\0"
     data[144:153] = b"DATA.BIN\0"
     data[160:169] = b"NONE.TXT\0"
+    data[176:186] = b"EMPTY.BIN\0"
+    struct.pack_into("<I", data, 112, 0x3F80)  # valid non-default MXCSR sentinel
     data[2048:2304] = b"A" * 256
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(image)

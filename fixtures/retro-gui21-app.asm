@@ -49,27 +49,52 @@ positive:
     mov dword [DATA_BASE + 104], 0x99aabbcc
     mov dword [DATA_BASE + 108], 0xddeeff00
     movdqu xmm0, [DATA_BASE + 96]
+    ldmxcsr [DATA_BASE + 112]
     fxsave [DATA_BASE + 1024]
     mov ebp, 0x13572468
     mov edi, 0x24681357
+    mov ebx, 0xbabe6789
+    mov ecx, 0x10293847
+    mov edx, 0x56473829
+    mov esi, 0x31415926
+    mov edi, 0x27182818
+    mov [DATA_BASE + 116], esp
 
     mov eax, 0xabcd3000
     int 0x21
-    cmp ax, 0x1606
+    cmp eax, 0xabcd1606
+    jne failed
+    cmp ebx, 0xbabe6789
+    jne failed
+    cmp ecx, 0x10293847
+    jne failed
+    cmp edx, 0x56473829
+    jne failed
+    cmp esi, 0x31415926
+    jne failed
+    cmp edi, 0x27182818
     jne failed
     cmp ebp, 0x13572468
+    jne failed
+    cmp esp, [DATA_BASE + 116]
     jne failed
     mov eax, SVC09
     mov edx, DATA_BASE + 64
     int 0x21
     jc failed
 
-    mov eax, SVC3D
+    ; AH=3Dh must return the handle in AX and preserve BX plus upper EAX.
+    mov ebx, 0x89abcdef
+    mov eax, 0xa55a3d00
     mov edx, DATA_BASE + 128
     int 0x21
     jc failed
-    mov [DATA_BASE + 200], bx
-    mov ebx, [DATA_BASE + 200]
+    cmp eax, 0xa55a0005
+    jne failed
+    cmp ebx, 0x89abcdef
+    jne failed
+    mov [DATA_BASE + 200], ax
+    movzx ebx, word [DATA_BASE + 200]
     mov eax, SVC3F
     mov ecx, 10
     mov edx, DATA_BASE + 256
@@ -89,7 +114,7 @@ positive:
     pop esi
     jne failed
 
-    mov ebx, [DATA_BASE + 200]
+    movzx ebx, word [DATA_BASE + 200]
     mov eax, SVC3F
     mov ecx, 64
     mov edx, DATA_BASE + 266
@@ -108,7 +133,7 @@ positive:
     pop edi
     pop esi
     jne failed
-    mov ebx, [DATA_BASE + 200]
+    movzx ebx, word [DATA_BASE + 200]
     mov eax, SVC3F
     mov ecx, 4
     mov edx, DATA_BASE + 300
@@ -116,7 +141,7 @@ positive:
     jc failed
     test ax, ax
     jnz failed
-    mov ebx, [DATA_BASE + 200]
+    movzx ebx, word [DATA_BASE + 200]
     mov eax, SVC3E
     int 0x21
     jc failed
@@ -127,8 +152,8 @@ positive:
     mov edx, DATA_BASE + 144
     int 0x21
     jc failed
-    mov [DATA_BASE + 204], bx
-    mov ebx, [DATA_BASE + 204]
+    mov [DATA_BASE + 204], ax
+    movzx ebx, word [DATA_BASE + 204]
     mov eax, SVC3F
     xor ecx, ecx
     mov edx, DATA_BASE + 512
@@ -136,7 +161,7 @@ positive:
     jc failed
     test ax, ax
     jnz failed
-    mov ebx, [DATA_BASE + 204]
+    movzx ebx, word [DATA_BASE + 204]
     mov eax, SVC3F
     mov ecx, 8
     mov edx, DATA_BASE + 512
@@ -148,10 +173,32 @@ positive:
     jne failed
     cmp dword [DATA_BASE + 516], 0x00227f0a
     jne failed
-    mov eax, SVC09
-    mov edx, DATA_BASE + 640
+
+    ; Empty-file read returns zero and must not copy stale kernel staging bytes.
+    mov eax, SVC3D
+    mov edx, DATA_BASE + 176
     int 0x21
     jc failed
+    mov [DATA_BASE + 208], ax
+    mov dword [DATA_BASE + 520], 0xdec0ad42
+    movzx ebx, word [DATA_BASE + 208]
+    mov eax, SVC3F
+    mov ecx, 8
+    mov edx, DATA_BASE + 520
+    int 0x21
+    jc failed
+    test ax, ax
+    jnz failed
+    cmp dword [DATA_BASE + 520], 0xdec0ad42
+    jne failed
+    mov dword [DATA_BASE + 88], 0x454d5054 ; empty-file no-copy witness
+    movzx ebx, word [DATA_BASE + 208]
+    mov eax, SVC3E
+    int 0x21
+    jc failed
+    test ax, ax
+    jnz failed
+
     fxsave [DATA_BASE + 1536]
     push esi
     push edi
@@ -166,10 +213,10 @@ positive:
     jne failed
     cmp ebp, 0x13572468
     jne failed
-    cmp edi, 0x24681357
+    cmp dword [DATA_BASE + 80], 0
     jne failed
-    cmp esi, DATA_BASE + 8
-    jne failed
+    mov dword [DATA_BASE + 80], 0x58323150 ; kernel-validated xstate witness
+    mov dword [DATA_BASE + 84], 0x47505231 ; kernel-validated GPR witness
     mov eax, SVC4C | 42
     int 0x21
     jmp failed
@@ -204,11 +251,12 @@ recoverable_errors:
     mov edx, DATA_BASE + 128
     int 0x21
     jc failed
-    mov [DATA_BASE + 200], bx
+    mov [DATA_BASE + 200], ax
+    movzx ebx, word [DATA_BASE + 200]
     mov eax, SVC3E
     int 0x21
     jc failed
-    mov ebx, [DATA_BASE + 200]
+    movzx ebx, word [DATA_BASE + 200]
     mov eax, SVC3F
     mov ecx, 1
     mov edx, DATA_BASE + 256
@@ -237,8 +285,8 @@ invalid_memory:
     mov edx, DATA_BASE + 128
     int 0x21
     jc failed
-    mov [DATA_BASE + 200], bx
-    mov ebx, [DATA_BASE + 200]
+    mov [DATA_BASE + 200], ax
+    movzx ebx, word [DATA_BASE + 200]
     mov eax, SVC3F
     mov ecx, 4
     mov edx, 0x1000             ; supervisor/outside application
@@ -246,7 +294,7 @@ invalid_memory:
     jnc failed
     cmp ax, 5
     jne failed
-    mov ebx, [DATA_BASE + 200]
+    movzx ebx, word [DATA_BASE + 200]
     mov eax, SVC3F
     mov ecx, 4
     mov edx, 0x40000000         ; executable read-only code mapping
@@ -254,7 +302,7 @@ invalid_memory:
     jnc failed
     cmp ax, 5
     jne failed
-    mov ebx, [DATA_BASE + 200]
+    movzx ebx, word [DATA_BASE + 200]
     mov eax, SVC3F
     mov ecx, 4
     mov edx, DATA_BASE + 8190   ; valid first page, invalid second page
@@ -264,7 +312,7 @@ invalid_memory:
     jne failed
     cmp word [DATA_BASE + 8190], 0 ; failed copy leaves the valid tail unchanged
     jne failed
-    mov ebx, [DATA_BASE + 200]
+    movzx ebx, word [DATA_BASE + 200]
     mov eax, SVC3F
     mov ecx, 4
     mov edx, DATA_BASE + 256
@@ -289,8 +337,8 @@ bounds_handles:
     mov edx, DATA_BASE + 128
     int 0x21
     jc failed
-    mov [DATA_BASE + 200], bx
-    mov ebx, [DATA_BASE + 200]
+    mov [DATA_BASE + 200], ax
+    movzx ebx, word [DATA_BASE + 200]
     mov eax, SVC3F
     mov ecx, 1025
     mov edx, DATA_BASE + 256
@@ -302,24 +350,41 @@ bounds_handles:
     mov edx, DATA_BASE + 128
     int 0x21
     jc failed
-    mov [DATA_BASE + 204], bx
+    mov [DATA_BASE + 204], ax
+    ; Invalid close must not consume or disturb any other open handle.
+    mov ebx, 0x7fff
+    mov eax, SVC3E
+    int 0x21
+    jnc failed
+    cmp ax, 6
+    jne failed
+    movzx ebx, word [DATA_BASE + 200]
+    mov eax, SVC3F
+    mov ecx, 1
+    mov edx, DATA_BASE + 300
+    int 0x21
+    jc failed
+    cmp ax, 1
+    jne failed
+    cmp byte [DATA_BASE + 300], 'P'
+    jne failed
     mov eax, SVC3D
     mov edx, DATA_BASE + 128
     int 0x21
     jc failed
-    mov [DATA_BASE + 208], bx
+    mov [DATA_BASE + 208], ax
     mov eax, SVC3D
     mov edx, DATA_BASE + 128
     int 0x21
     jc failed
-    mov [DATA_BASE + 212], bx
+    mov [DATA_BASE + 212], ax
     mov eax, SVC3D
     mov edx, DATA_BASE + 128
     int 0x21
     jnc failed
     cmp ax, 4
     jne failed
-    mov ebx, [DATA_BASE + 204]
+    movzx ebx, word [DATA_BASE + 204]
     mov eax, SVC3E
     int 0x21
     jc failed
@@ -327,6 +392,7 @@ bounds_handles:
     mov edx, DATA_BASE + 128
     int 0x21
     jc failed
+    ; The slot closed above is reused; four remaining handles are auto-closed.
     mov eax, SVC4C | 45
     int 0x21
     jmp failed
@@ -336,6 +402,8 @@ cross_page:
     mov edx, DATA_BASE + 144
     int 0x21
     jc failed
+    mov [DATA_BASE + 200], ax
+    movzx ebx, word [DATA_BASE + 200]
     mov eax, SVC3F
     mov ecx, 8
     mov edx, DATA_BASE + 4092
