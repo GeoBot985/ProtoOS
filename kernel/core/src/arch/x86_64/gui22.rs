@@ -81,7 +81,7 @@ pub fn dispatch(frame:*mut u64)->bool {
                 setlow(frame,14,((start as u16)<<3)|7);
             } else { success=false; error=0x8011; }
         }
-        0x0001 => { let i=selector_index(bx); if let Some(i)=i.filter(|i|s.descriptors[*i].live) { let canonical=((i as u16)<<3)|7; if (slot(frame,21) as u16 & !7)==(canonical & !7) {success=false;error=ERR_INVALID_VALUE;} else {exceptions::gui22_clear_loaded_selector(canonical,frame); s.descriptors[i]=Descriptor::empty(); let _=exceptions::gui22_ldt_write(i,0);} } else {success=false;error=ERR_INVALID_SELECTOR;} }
+        0x0001 => { let i=selector_index(bx); if let Some(i)=i.filter(|i|s.descriptors[*i].live) { let canonical=((i as u16)<<3)|7; if (slot(frame,21) as u16 & !3)==(canonical & !3) {success=false;error=ERR_INVALID_VALUE;} else {exceptions::gui22_clear_loaded_selector(canonical,frame); s.descriptors[i]=Descriptor::empty(); let _=exceptions::gui22_ldt_write(i,0);} } else {success=false;error=ERR_INVALID_SELECTOR;} }
         0x0006 => { let i=selector_index(bx); if let Some(i)=i.filter(|i|s.descriptors[*i].live) { let d=s.descriptors[i]; setlow(frame,12,(d.base>>16) as u16); setlow(frame,11,d.base as u16); } else {success=false;error=ERR_INVALID_SELECTOR;} }
         0x0007 | 0x0008 => {
             let i=selector_index(bx);
@@ -92,7 +92,7 @@ pub fn dispatch(frame:*mut u64)->bool {
                 if ax==0x0007 { d.base=value; d.base_set=true; } else { d.limit=value; d.limit_set=true; }
                 let base=d.base;let limit=d.limit;let both=d.base_set&&d.limit_set;
                 let end=(base as u64).checked_add(limit as u64);
-                let ss_alias=(slot(frame,21) as u16 & !7)==((i as u16)<<3);
+                let ss_alias=(slot(frame,21) as u16 & !3)==(((i as u16)<<3)|4);
                 let outside=(ax==0x0007&&!point_owned(s,base)) || (both&&!span_owned(s,base,limit));
                 if ss_alias || limit>0x000f_ffff || end.is_none() || end.is_some_and(|last|last>u32::MAX as u64) || outside { s.descriptors[i]=old;write_descriptor(i,&old);success=false;error=if outside{ERR_INVALID_LINEAR_ADDRESS}else{ERR_INVALID_VALUE}; }
                 else { write_descriptor(i,&s.descriptors[i]); exceptions::gui22_reload_selector(((i as u16)<<3)|7,frame); }
