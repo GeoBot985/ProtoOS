@@ -1,0 +1,16 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\kernel\Cargo.toml --locked --release -p m01-image --features kernel/r11-kernel-write
+{
+  "artifact": "C:\\Users\\Geo\\.cache\\protoos-r11\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "e2e525dd1f546bfae6326b3288d90555958c962ae74864769d48eb697e822d25",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-r11\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "74fdd3ea5c7c4e5bbe6939f5ba31dea8966002ebceca06434aabe75291649dd2",
+  "mode": "r11-kernel-write",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-r11-build-v1",
+  "source_sha": "95ba269441f3713684e32d5c5022821263e39092",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-12-02T17:01:33.375847+00:00"
+}
