@@ -819,6 +819,9 @@ pub fn dispatch(frame: *mut u64) -> bool {
     if matches!(mode, Mode::Gui21 | Mode::Gui22) && vector == 33 {
         return gui21_dispatch(frame);
     }
+    if mode == Mode::Gui21 && vector == 13 {
+        return gui21_dispatch(frame);
+    }
     false
 }
 
