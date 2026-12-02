@@ -36,7 +36,7 @@ Function 0400h now identifies the implemented compatibility profile as DPMI 0.9,
 | R07 desktop integration | NOT IMPLEMENTED | The existing protected R11 launch path is a direct boot/fw_cfg runner, not a desktop DOS-window task. No claim of responsiveness, window close/fault recovery or relaunch is made. |
 | R08 ABI audit | PARTIAL | Register/error/version behavior was audited and corrected. R08's “eight functions” conflicts with nine function codes in the approved GUI-22 service table; disclosed above. |
 | R09 regression/evidence | PASS WITH SCOPE LIMIT | S-01 prerequisites restored; 121 script tests and all host suites pass. GUI desktop/QMP, native GUI application, GUI-20 7/7, GUI-21 7/7 and R11 10/10 QEMU suites pass. Evidence is checked in. GUI-22 DOS-window launch integration is the separate G08 gate. |
-| R10 delivery | IN PROGRESS | GUI-21R dependency is an ancestor of `origin/main`; PR #42 is retargeted to `main`, kept draft, with commits ready to push. |
+| R10 delivery | PASS | GUI-21R dependency is an ancestor of `origin/main`; PR #42 is retargeted to `main`, pushed at the final evidence head and remains draft. |
 
 ## GUI-22 acceptance gates
 
