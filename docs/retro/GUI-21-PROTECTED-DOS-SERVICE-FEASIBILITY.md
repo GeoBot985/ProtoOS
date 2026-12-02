@@ -1,6 +1,6 @@
 # GUI-21 Protected DOS Service Feasibility
 
-**Tested source:** `364566f8febe321c0132298b5a11131f4e5a37fc`  
+**Tested source:** `ff63e0b6767b5de70273810479e44dc006a2abfd`  
 **Baseline:** `ca04209b17d93b8b34c23b55bf5e91f1dec4c103`
 
 ## Question and finding
@@ -26,9 +26,18 @@ The path is deliberately feature-local. The handle table, DOS register profile, 
 
 The tested flat protected-mode profile uses AH for function selection, EDX for a 32-bit user pointer, ECX for a 32-bit requested byte count, and BX for the four-slot per-application file handle. This is an explicit GUI-21 experiment convention; it is distinguished from conventional 16-bit DOS registers and any extender-specific interface.
 
-AH=`30h` replies AX=`1606h`, representing a DOS 6.22 compatibility response only. AH=`09h` consumes a valid `$`-terminated UTF-8 string of at most 256 bytes and routes it to serial output after complete validation. AH=`3Dh` permits only read-only opens of a root-level 8.3 name; input is case-insensitive and stored uppercase. AH=`3Fh` reads at most 1,024 bytes and returns a short count or zero at EOF. AH=`3Eh` closes a slot. AH=`4Ch` records AL as exit status and does not resume the caller.
+The six service conventions were checked against the documented MS-DOS register descriptions in the [MS-DOS Encyclopedia, Section V](https://msarchive.pcjs.org/mspl13/msdos/encyclopedia/section5/) and termination behavior in [Section II](https://www.pcjs.org/documents/books/mspl13/msdos/encyclopedia/section2/):
 
-File-operation success clears CF; recoverable failures set CF and place the documented error in AX. Result writes preserve upper halves and unrelated saved registers. Handles 0–4 are excluded; handle 5–8 values can be reused after close, without a stale-generation claim. The only owner context in this experiment is the active R11 private CR3.
+| Service | Conventional result behavior | GUI-21 behavior and remaining difference |
+|---|---|---|
+| AH=`30h` version | AL is major version and AH minor version; optional OEM/serial fields are also described. | AX=`1606h` reports major 6, minor 22. This is a fixed experimental response; optional OEM/serial fields are not provided. |
+| AH=`09h` display string | DS:DX points to a `$`-terminated string; the reference documents no result value. | EDX is a flat experimental pointer to at most 256 bytes of UTF-8. Successful call leaves EAX unchanged, clears CF and routes validated text to serial. Malformed spans/text return a deterministic error in AX with CF set and no partial output; that error channel is an experiment-local extension to a service documented as returning nothing. |
+| AH=`3Dh` open | AL selects access/share mode, DS:DX names the file; success returns handle in AX with CF clear, failure returns error in AX with CF set. | Success returns the handle in AX and failure returns an error in AX; BX remains unchanged, and upper EAX is preserved. EDX is a flat 32-bit pointer and only root 8.3 read-only opens are accepted. The result convention is retained while pointer and access scope are narrowed. |
+| AH=`3Fh` read | BX handle, CX count and DS:DX buffer; AX returns bytes read (zero at EOF), CF indicates errors. | Same result convention and BX ownership; ECX and EDX are 32-bit experimental operands. Reads are capped at 1,024 bytes and validated atomically. Empty-file/EOF reads return zero without copying stale staging-buffer contents. |
+| AH=`3Eh` close | BX identifies handle; CF reports failure, while AX is documented as destroyed on success. | BX identifies the handle, CF reports status, and success deterministically returns AX=0. Returning zero is a deliberate deterministic choice where conventional DOS does not promise an AX result. |
+| AH=`4Ch` terminate | AL is process return code; termination closes process files and does not return. | AL becomes the recorded status; only this experiment's application-owned handles are closed before R11 cleanup. It does not model a DOS PSP or process-wide DOS file table. |
+
+For file services, success clears CF; recoverable failures set CF and place the DOS-style error code in AX. AH=`09h` success also clears CF as this experiment's uniform convention, although the reference describes no result. Result writes preserve upper EAX and unrelated saved registers. Handles 0–4 are excluded; handles 5–8 can be reused after close, without a stale-generation claim. The only owner context in this experiment is the active R11 private CR3. This register profile deliberately uses 32-bit flat pointers and a 32-bit read count instead of conventional 16-bit segmented operands; no additional service support is implied.
 
 ## Isolation, validation, and atomicity
 
@@ -54,7 +63,7 @@ The volume is generated outside Git during acceptance and is not committed. The 
 
 ## Runtime outcomes
 
-The positive specimen made 12 service calls. It checked the version response, output string, TEST.TXT bytes across two reads, short-read result, EOF result, close, a zero-length DATA.BIN read, the eight binary bytes, x87/XMM/MXCSR state, general-register sentinels, and exit status 42. It deliberately left DATA.BIN open; AH=`4Ch` closed it before the R11 private mapping cleanup.
+The positive specimen made 14 service calls. It checked the version response, output string, TEST.TXT bytes across two reads, short-read result, EOF result, close, a zero-length DATA.BIN read, the eight binary bytes, an EMPTY.BIN open/read/close cycle with an unchanged destination sentinel, x87/XMM0/MXCSR state, general-register sentinels, and exit status 42. It deliberately left DATA.BIN open; AH=`4Ch` closed it before the R11 private mapping cleanup. The xstate PASS marker is emitted only after the application compares its saved and live snapshots, writes its witness, and the kernel validates the witness and exact valid non-default MXCSR sentinel `0x3f80`.
 
 Negative controls demonstrated:
 
@@ -69,4 +78,4 @@ Negative controls demonstrated:
 
 The service subset is tested only against generated caller code with the selected flat 32-bit register profile. It says nothing about different real-mode or protected-mode DOS ABIs, PSP state, DOS environment conventions, extender-specific file calls, or additional services. Actual IF remains disabled; interrupt delivery and virtual IF semantics are outside scope. General DPMI, timers, device services, GUI output and application compatibility are not demonstrated.
 
-The next feasibility question is whether a second independently authored caller can use this same narrow profile without relying on the fixture's assumptions. Independent review should compare the call contract and runtime transcripts before any new caller or service is attempted.
+GUI-21R verification on source `ff63e0b6767b5de70273810479e44dc006a2abfd`: seven native Windows/QEMU scenarios passed; 10 service model tests and 8 positive/negative evidence-validator tests passed; the focused GUI-20 positive and R11 positive QEMU regressions each passed. The next feasibility question is whether a second independently authored caller can use this same narrow profile without relying on the fixture's assumptions. Independent review should compare the call contract and runtime transcripts before any new caller or service is attempted.
