@@ -172,7 +172,7 @@ pub fn run_mapped(
     kernel_root: u64,
     root_phys: u64,
     before: (usize, usize, usize),
-) -> ! {
+) {
     let gui21 = matches!(mode(), Mode::Gui21 | Mode::Gui22);
     let gui22 = mode() == Mode::Gui22;
     let gui20 = mode() == Mode::Gui20;
@@ -688,7 +688,6 @@ pub fn run_mapped(
     }
     crate::serial::line("R11|CLEANUP|NO-LEAK|PASS");
     crate::serial::line("R11|RESULT|PASS");
-    crate::exit_qemu(0x10)
 }
 
 pub fn expected_cr3() -> u64 {

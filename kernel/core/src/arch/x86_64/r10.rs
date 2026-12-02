@@ -33,6 +33,20 @@ pub const R11_DYNAMIC_BASE: u32 = IMAGE_BASE + 0x3_0000;
 pub const R11_DYNAMIC_END: u32 = IMAGE_BASE + 0x20_0000;
 
 pub fn run(kernel_root: u64) -> ! {
+    #[cfg(feature = "gui22")]
+    {
+        static mut EXECUTION_ORDINAL: u8 = 0;
+        let ordinal = unsafe {
+            let count = &mut *core::ptr::addr_of_mut!(EXECUTION_ORDINAL);
+            *count = count.saturating_add(1);
+            *count
+        };
+        if ordinal > 2 {
+            crate::serial::line("GUI22|LIFECYCLE|TWO-EXECUTIONS|PASS");
+            crate::exit_qemu(0x10)
+        }
+        crate::serial::hex("GUI22|LIFECYCLE|EXECUTION|", ordinal as u64);
+    }
     #[cfg(not(feature = "r11"))]
     crate::serial::line("R10|START");
     #[cfg(feature = "r11")]
@@ -294,6 +308,15 @@ pub fn run(kernel_root: u64) -> ! {
     crate::serial::line("R10|PERMISSIONS|CODE-RX-DATA-RW-NX|PASS");
     #[cfg(feature = "r11")]
     super::r11::run_mapped(plan, &leases, kernel_root, root_phys, before);
+    #[cfg(feature = "gui22")]
+    {
+        paging::activate(kernel_root);
+        crate::serial::line("GUI22|LIFECYCLE|KERNEL-CONTINUATION|PASS");
+        // `run_mapped` returns only after validating the CPL3 terminal trap,
+        // reclaiming DPMI resources, and releasing the image and stack frames.
+        // Re-enter the ordinary loader for a fresh execution in this boot.
+        return run(kernel_root);
+    }
     #[cfg(not(feature = "r11"))]
     paging::activate(root_phys);
     #[cfg(not(feature = "r11"))]
