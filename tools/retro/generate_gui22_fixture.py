@@ -20,7 +20,7 @@ def main() -> int:
     parser=argparse.ArgumentParser()
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--nasm",required=True)
-    parser.add_argument("--negative-mode",type=int,choices=(0,1,2),default=0)
+    parser.add_argument("--negative-mode",type=int,choices=(0,1,2,3),default=0)
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="protoos-gui22-") as temp:
         code_path=Path(temp)/"gui22.bin"
@@ -31,7 +31,8 @@ def main() -> int:
     le=int.from_bytes(image[0x3c:0x40],"little")
     payload=int.from_bytes(image[le+0x80:le+0x84],"little")
     data=memoryview(image)[payload+4096:payload+8192]
-    struct.pack_into("<I",data,32,4 if args.negative_mode==0 else 4+args.negative_mode)
+    scenario=4 if args.negative_mode==0 else (6 if args.negative_mode==2 else 5)
+    struct.pack_into("<I",data,32,scenario)
     data[128:137]=b"TEST.TXT\0"
     message=b"GUI22 DPMI protected test pass$"
     data[640:640+len(message)]=message

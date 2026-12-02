@@ -212,6 +212,15 @@ entry:
     jc failed
     mov eax, [ebp]                  ; released, unmapped dynamic page
     int 0x84                        ; unreachable: R11 must capture #PF
+%elif GUI22_NEGATIVE_MODE = 3
+    mov ax, [DATA_BASE + 88]
+    mov ds, ax                      ; load the live hardware LDT descriptor
+    mov ebx, [DATA_BASE + 88]
+    mov eax, 0x0001
+    int DPMI                         ; kernel clears DS before invalidating entry
+    jc failed
+    mov eax, [ds:0]                 ; a cached, freed selector must be unusable
+    int 0x84                        ; unreachable: R11 must capture #GP
 %endif
 
     mov ax, [DATA_BASE + 88]
@@ -261,6 +270,16 @@ entry:
     mov di, si
     shr esi, 16
     mov eax, 0x0502
+    int DPMI
+    jc failed
+
+    mov eax, 0x0501                 ; leave one owned block outstanding at normal exit
+    xor ebx, ebx
+    mov ecx, 4096
+    int DPMI
+    jc failed
+    mov eax, 0x0000                 ; and one not-present selector for task cleanup
+    mov ecx, 1
     int DPMI
     jc failed
 

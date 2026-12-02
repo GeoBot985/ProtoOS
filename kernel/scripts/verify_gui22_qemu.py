@@ -28,13 +28,14 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     require(summary["tested_source_sha"] == source_sha, "summary source SHA mismatch")
     require(re.fullmatch(r"[0-9a-f]{40}", source_sha) is not None, "source SHA must be a full commit")
-    boot = Path(summary["boot_image"]["path"])
+    boot = evidence / summary["boot_image"]["path"]
     require(sha256(boot) == summary["boot_image"]["sha256"], "boot image SHA-256 mismatch")
     checks: list[dict[str, object]] = []
     expected = {
         "combined": (33, "GUI22|SCENARIO|ID|0000000000000004", "R11|RESULT|PASS"),
         "segment-limit": (33, "GUI22|NEGATIVE|SEGMENT-RANGE|UNMAPPED-PAGE-FAULT|PASS", "R11|RESULT|PASS"),
         "released-page": (33, "GUI22|NEGATIVE|RELEASED-MAPPING|EXPECTED-PF|PASS", "R11|RESULT|PASS"),
+        "stale-selector": (33, "GUI22|NEGATIVE|EXPECTED-GP|PASS", "R11|RESULT|PASS"),
     }
     for name, (exit_code, marker, result) in expected.items():
         run = summary["runs"][name]

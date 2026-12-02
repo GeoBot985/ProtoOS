@@ -130,7 +130,7 @@ pub fn validate_terminal(vector:u64,error:u64,eax:u32,cr2:u64)->bool{
         crate::serial::hex("GUI22|NEGATIVE|CR2|",cr2);
         let dos_ok=super::gui21::validate_gui22_fault();
         let clean=cleanup();
-        if scenario==5 { crate::serial::line(if vector==13{"GUI22|NEGATIVE|SEGMENT-LIMIT|EXPECTED-GP|PASS"}else{"GUI22|NEGATIVE|SEGMENT-RANGE|UNMAPPED-PAGE-FAULT|PASS"}); }
+        if scenario==5 { crate::serial::line(if vector==13{"GUI22|NEGATIVE|EXPECTED-GP|PASS"}else{"GUI22|NEGATIVE|SEGMENT-RANGE|UNMAPPED-PAGE-FAULT|PASS"}); }
         else { crate::serial::line("GUI22|NEGATIVE|RELEASED-MAPPING|EXPECTED-PF|PASS"); }
         return fault_ok&&dos_ok&&clean;
     }
