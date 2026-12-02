@@ -54,6 +54,7 @@ r8-fault-code-write = ["r8"]
 r10 = []
 r10-fail-after-acquire = ["r10"]
 r11 = ["r2", "r10"]
+gui20 = ["r11", "dep:protoos-legacy-mediator"]
 r11-positive = ["r11"]
 r11-wrong-result = ["r11"]
 r11-code-page-write = ["r11"]
@@ -84,4 +85,5 @@ protoos-fwcfg = { path = "../../fwcfg" }
 protoos-fat-ro = { path = "../../fat" }
 protoos-pe32 = { path = "../../pe32", default-features = false, optional = true }
 protoos-dos16 = { path = "../../dos16", optional = true }
+protoos-legacy-mediator = { path = "../legacy-mediator", optional = true }
 protoos-gui = { path = "../../gui", default-features = false, optional = true }

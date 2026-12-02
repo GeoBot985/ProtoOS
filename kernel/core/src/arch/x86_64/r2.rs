@@ -578,26 +578,25 @@ fn fail(reason: &'static str) -> ! {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn r2_exception_dispatch(frame: *const u64) {
+extern "C" fn r2_exception_dispatch(frame: *mut u64) -> u64 {
     #[cfg(feature = "r11")]
     if super::r11::active() {
-        super::r11::dispatch(frame);
-        return;
+        return super::r11::dispatch(frame) as u64;
     }
     #[cfg(feature = "r8")]
     if super::r8::active() {
         super::r8::dispatch(frame);
-        return;
+        return 0;
     }
     #[cfg(feature = "r4")]
     if super::r4::active() {
         super::r4::dispatch(frame);
-        return;
+        return 0;
     }
     #[cfg(feature = "r3")]
     if super::r3::active() {
         super::r3::dispatch(frame);
-        return;
+        return 0;
     }
     let vector = unsafe { frame.add(15).read_volatile() };
     let error = unsafe { frame.add(16).read_volatile() };
@@ -633,9 +632,10 @@ extern "C" fn r2_exception_dispatch(frame: *const u64) {
         let cr2: u64;
         unsafe { asm!("mov {}, cr2", out(reg) cr2, options(nomem, nostack, preserves_flags)) };
         unsafe { core::ptr::addr_of_mut!(R2_LAST_CR2).write_volatile(cr2) };
-        return;
+        return 0;
     }
     if vector != 132 || error != 0 {
         fail("unexpected R2 vector or completion error code");
     }
+    0
 }

@@ -249,9 +249,12 @@ r2_exception_common:
     push r13
     push r14
     push r15
+    mov r12, rsp
     mov rdi, rsp
     and rsp, -16
     call r2_exception_dispatch
+    cmp rax, 1
+    je .Lr2_resume_compat
     mov rsp, qword ptr [rip + R2_ACTIVE_KERNEL_RSP]
     push qword ptr [rip + R2_SAVED_RFLAGS]
     popfq
@@ -269,6 +272,25 @@ r2_exception_common:
     mov ax, word ptr [rip + R2_SAVED_ES]
     mov es, ax
     ret
+.Lr2_resume_compat:
+    mov rsp, r12
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 16
+    iretq
 
 .global r2_enter_compat32
 r2_enter_compat32:

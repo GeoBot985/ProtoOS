@@ -107,6 +107,23 @@ compile_error!("R10 is an isolated Retro test mode");
         feature = "r11",
         not(any(
             feature = "r11-positive",
+            feature = "gui20",
+            feature = "r11-wrong-result",
+            feature = "r11-code-page-write",
+            feature = "r11-kernel-read",
+            feature = "r11-kernel-write",
+            feature = "r11-data-exec",
+            feature = "r11-invalid-relocation",
+            feature = "r11-offset16",
+            feature = "r11-invalid-entry",
+            feature = "r11-fail-after-map",
+            feature = "gui20"
+        ))
+    ),
+    all(
+        feature = "gui20",
+        any(
+            feature = "r11-positive",
             feature = "r11-wrong-result",
             feature = "r11-code-page-write",
             feature = "r11-kernel-read",
@@ -116,7 +133,7 @@ compile_error!("R10 is an isolated Retro test mode");
             feature = "r11-offset16",
             feature = "r11-invalid-entry",
             feature = "r11-fail-after-map"
-        ))
+        )
     ),
     all(
         feature = "r11-positive",
