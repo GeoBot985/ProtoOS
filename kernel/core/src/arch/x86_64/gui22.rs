@@ -33,11 +33,19 @@ impl Block { const fn empty()->Self { Self{live:false,pages:0,base:0,bytes:0,gen
 #[derive(Clone, Copy)]
 struct Descriptor { live:bool, base:u32, limit:u32, base_set:bool, limit_set:bool }
 impl Descriptor { const fn empty()->Self { Self{live:false,base:0,limit:0,base_set:false,limit_set:false} } }
-struct State { active:bool, owner_cr3:u64, blocks:[Block;MAX_BLOCKS], descriptors:[Descriptor;16], scenario:u32, baseline:(usize,usize,usize), calls:u16 }
-impl State { const fn new()->Self { Self{active:false,owner_cr3:0,blocks:[Block::empty();MAX_BLOCKS],descriptors:[Descriptor::empty();16],scenario:0,baseline:(0,0,0),calls:0} } }
+struct State { active:bool, owner_cr3:u64, blocks:[Block;MAX_BLOCKS], descriptors:[Descriptor;16], scenario:u32, baseline:(usize,usize,usize), owner_baseline:(usize,usize), calls:u16 }
+impl State { const fn new()->Self { Self{active:false,owner_cr3:0,blocks:[Block::empty();MAX_BLOCKS],descriptors:[Descriptor::empty();16],scenario:0,baseline:(0,0,0),owner_baseline:(0,0),calls:0} } }
 static mut STATES:[State;2]=[State::new(),State::new()];
+static mut MULTI_CONTEXT_SESSION: bool = false;
 fn state_ptr() -> *mut State {
     unsafe { core::ptr::addr_of_mut!(STATES).cast::<State>().add(r11::active_context_id()) }
+}
+fn peer_is_active(context: usize) -> bool {
+    let peer = unsafe { core::ptr::addr_of!(STATES).cast::<State>().add(context ^ 1) };
+    unsafe { core::ptr::addr_of!((*peer).active).read_volatile() }
+}
+pub fn enable_multi_context_session() {
+    unsafe { core::ptr::addr_of_mut!(MULTI_CONTEXT_SESSION).write_volatile(true); }
 }
 // Never reset this counter between task launches. Exhaustion fails closed rather
 // than wrapping and making an old application's opaque handle valid again.
@@ -55,7 +63,7 @@ pub fn start(plan:&Plan, scenario:u32, cr3:u64)->bool {
     crate::serial::hex("GUI22|CONTEXT|LDT-ADDRESS|",this_ldt);
     if this_ldt==0 || peer_ldt==0 || this_ldt==peer_ldt { return false; }
     unsafe { state_ptr().write(State::new()); }
-    unsafe { let s=&mut *state_ptr(); s.active=true; s.owner_cr3=cr3; s.scenario=scenario; s.baseline=memory::counts(); }
+    unsafe { let s=&mut *state_ptr(); s.active=true; s.owner_cr3=cr3; s.scenario=scenario; s.baseline=memory::counts(); s.owner_baseline=memory::owner_counts(context as u8+1); }
     crate::serial::line("GUI22|LDT|HARDWARE-LOADED|PASS");
     let counts=memory::counts();crate::serial::hex("GUI22|RESOURCE|BASELINE-FREE|",counts.0 as u64);crate::serial::hex("GUI22|RESOURCE|BASELINE-OWNED|",counts.1 as u64);crate::serial::hex("GUI22|RESOURCE|BASELINE-MAPPED|",counts.2 as u64);
     true
@@ -148,7 +156,7 @@ fn free(context:usize,s:&mut State,handle:u32)->Result<(),()>{let encoded_slot=h
     for p in (0..b.pages as usize).rev(){if r10::unmap_r11_dynamic_page(b.base+p as u32*PAGE_SIZE as u32,b.leases[p].expect("prevalidated lease missing")).is_err(){panic!("GUI22 multi-page release invariant failed after prevalidation")}}
     let start=((b.base-r10::R11_DYNAMIC_BASE)/PAGE_SIZE as u32) as usize;let used=unsafe{&mut (*core::ptr::addr_of_mut!(USED))[context]};for x in &mut used[start..start+b.pages as usize]{*x=false;}s.blocks[slot]=Block::empty();Ok(())}
 
-pub fn cleanup()->bool{let s=unsafe{&mut *state_ptr()};if !s.active{return false}let context=r11::active_context_id();for d in 1..16{if s.descriptors[d].live{exceptions::gui22_clear_loaded_selector(((d as u16)<<3)|7,core::ptr::null_mut());s.descriptors[d]=Descriptor::empty();let _=exceptions::gui22_ldt_write(context,d,0);}}for i in (0..MAX_BLOCKS).rev(){if s.blocks[i].live{let handle=(s.blocks[i].generation<<HANDLE_SLOT_BITS)|(i as u32+1);if free(context,s,handle).is_err(){crate::serial::line("GUI22|RESOURCE|RELEASE|FAIL");return false;}}}exceptions::gui22_unload_ldt(context);s.active=false;let counts=memory::counts();crate::serial::hex("GUI22|RESOURCE|FREE|",counts.0 as u64);crate::serial::hex("GUI22|RESOURCE|OWNED|",counts.1 as u64);crate::serial::hex("GUI22|RESOURCE|MAPPED|",counts.2 as u64);let clean=s.baseline==counts;crate::serial::hex("GUI22|CONTEXT|CLEANED|",context as u64);crate::serial::line(if clean{"GUI22|RESOURCE|CLEANUP|PASS"}else{"GUI22|RESOURCE|CLEANUP|FAIL"});clean}
+pub fn cleanup()->bool{let s=unsafe{&mut *state_ptr()};if !s.active{return false}let context=r11::active_context_id();for d in 1..16{if s.descriptors[d].live{exceptions::gui22_clear_loaded_selector(((d as u16)<<3)|7,core::ptr::null_mut());s.descriptors[d]=Descriptor::empty();let _=exceptions::gui22_ldt_write(context,d,0);}}for i in (0..MAX_BLOCKS).rev(){if s.blocks[i].live{let handle=(s.blocks[i].generation<<HANDLE_SLOT_BITS)|(i as u32+1);if free(context,s,handle).is_err(){crate::serial::line("GUI22|RESOURCE|RELEASE|FAIL");return false;}}}exceptions::gui22_unload_ldt(context);s.active=false;let counts=memory::counts();let owner_counts=memory::owner_counts(context as u8+1);crate::serial::hex("GUI22|RESOURCE|FREE|",counts.0 as u64);crate::serial::hex("GUI22|RESOURCE|OWNED|",counts.1 as u64);crate::serial::hex("GUI22|RESOURCE|MAPPED|",counts.2 as u64);crate::serial::hex("GUI22|RESOURCE|OWNER-OWNED|",owner_counts.0 as u64);crate::serial::hex("GUI22|RESOURCE|OWNER-MAPPED|",owner_counts.1 as u64);let clean=owner_counts==s.owner_baseline&&(unsafe{core::ptr::addr_of!(MULTI_CONTEXT_SESSION).read_volatile()}||peer_is_active(context)||s.baseline==counts);crate::serial::hex("GUI22|CONTEXT|CLEANED|",context as u64);crate::serial::line(if clean{"GUI22|RESOURCE|CLEANUP|PASS"}else{"GUI22|RESOURCE|CLEANUP|FAIL"});clean}
 
 pub fn validate_terminal(vector:u64,error:u64,eax:u32,cr2:u64)->bool{
     // This is lifecycle handling only. Specimen expectations (which vector,

@@ -261,6 +261,10 @@ pub fn counts() -> (usize, usize, usize) {
     (a.free_count(), a.owned_count(), a.mapped_count())
 }
 
+pub fn owner_counts(owner: u8) -> (usize, usize) {
+    unsafe { (&*core::ptr::addr_of!(ALLOCATOR)).owner_counts(owner) }
+}
+
 pub fn high_water() -> usize {
     unsafe { (&*core::ptr::addr_of!(ALLOCATOR)).high_water() }
 }

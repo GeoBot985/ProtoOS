@@ -34,6 +34,7 @@ def main() -> int:
     data=memoryview(image)[payload+4096:payload+8192]
     scenario=4 if args.negative_mode==0 else (6 if args.negative_mode==2 else 5)
     struct.pack_into("<I",data,32,scenario)
+    struct.pack_into("<I",data,176,args.yield_count)
     data[128:137]=b"TEST.TXT\0"
     message=b"GUI22 DPMI protected test pass$"
     data[640:640+len(message)]=message

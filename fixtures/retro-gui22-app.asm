@@ -20,6 +20,15 @@ entry:
     nop
     nop
     cld
+    cmp dword [DATA_BASE + 160], 0x47554100
+    je .context_a
+    cmp dword [DATA_BASE + 160], 0x47554101
+    jne failed
+    jmp .context_ready_b
+.context_a:
+    jmp .context_ready
+.context_ready_b:
+.context_ready:
     mov eax, 0x0400
     int DPMI
     jc failed
@@ -259,19 +268,19 @@ entry:
     ; x87/SIMD witnesses must survive the kernel continuation and iret resume.
     fld1
     fld1
-    mov eax, 0xa11a_11a1
-    mov ebx, 0xb22b_22b2
-    mov esi, 0xc33c_33c3
+    mov eax, [DATA_BASE + 164]
+    mov ebx, [DATA_BASE + 168]
+    mov esi, [DATA_BASE + 172]
     movd xmm0, esi
     mov ecx, GUI22_YIELD_COUNT
 .yield_context:
     int 130
-    cmp eax, 0xa11a_11a1
+    cmp eax, [DATA_BASE + 164]
     jne failed
-    cmp ebx, 0xb22b_22b2
+    cmp ebx, [DATA_BASE + 168]
     jne failed
     movd edx, xmm0
-    cmp edx, 0xc33c_33c3
+    cmp edx, [DATA_BASE + 172]
     jne failed
     fcomi st0, st1
     jne failed

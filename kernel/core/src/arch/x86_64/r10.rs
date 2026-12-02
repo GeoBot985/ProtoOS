@@ -23,6 +23,8 @@ static mut PDPTS: [Table; 2] = [const { Table([0; 512]) }; 2];
 static mut PDS: [Table; 2] = [const { Table([0; 512]) }; 2];
 static mut PTS: [Table; 2] = [const { Table([0; 512]) }; 2];
 static mut STAGING: [[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS] = [[0; MAX_IMAGE_BYTES]; MAX_OBJECTS];
+#[cfg(feature = "gui22")]
+static mut PEER_STAGING: [[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS] = [[0; MAX_IMAGE_BYTES]; MAX_OBJECTS];
 const R11_STACK_VA: u32 = IMAGE_BASE + 0x2_0000;
 const R11_STACK_SLOT: usize = (R11_STACK_VA >> 12) as usize & 0x1ff;
 // Bounded experimental heap in the already-owned 2 MiB R11 user leaf table.
@@ -277,6 +279,20 @@ pub fn run(kernel_root: u64) -> ! {
     }
     crate::serial::line("R10|RELOCATIONS|APPLIED|PASS");
 
+    #[cfg(feature = "gui22")]
+    {
+        let context = super::r11::active_context_id();
+        let data = unsafe { core::ptr::addr_of_mut!(STAGING[1]).cast::<u8>().add(160).cast::<u32>() };
+        let witnesses = if context == 0 {
+            [0x4755_4100, 0xa11a_11a1, 0xb22b_22b2, 0xc33c_33c3]
+        } else {
+            [0x4755_4101, 0xd44d_44d4, 0xe55e_55e5, 0xf66f_66f6]
+        };
+        for (index, value) in witnesses.into_iter().enumerate() {
+            unsafe { data.add(index).write_unaligned(value) };
+        }
+    }
+
     for i in 0..plan.page_count {
         let page = plan.pages[i];
         let object = &plan.objects[page.object as usize - 1];
@@ -326,12 +342,22 @@ pub fn run(kernel_root: u64) -> ! {
     }
     crate::serial::line("R10|MAPPING|PRIVATE-USER-RANGE|PASS");
     crate::serial::line("R10|PERMISSIONS|CODE-RX-DATA-RW-NX|PASS");
+    #[cfg(feature = "gui22")]
+    let yield_count = unsafe {
+        core::ptr::addr_of!(STAGING[1]).cast::<u8>().add(176).cast::<u32>().read_unaligned()
+    };
+    #[cfg(not(feature = "gui22"))]
+    let yield_count = 0;
     #[cfg(feature = "r11")]
-    super::r11::run_mapped(plan, &leases, kernel_root, root_phys, before);
+    super::r11::run_mapped(plan, &leases, kernel_root, root_phys, before, yield_count);
     #[cfg(feature = "gui22")]
     {
         paging::activate(kernel_root);
         crate::serial::line("GUI22|LIFECYCLE|KERNEL-CONTINUATION|PASS");
+        if yield_count > 0 {
+            crate::serial::line("GUI22|LIFECYCLE|TWO-EXECUTIONS|PASS");
+            crate::exit_qemu(0x10)
+        }
         // `run_mapped` returns only after validating the CPL3 terminal trap,
         // reclaiming DPMI resources, and releasing the image and stack frames.
         // The enclosing loop starts a fresh load after complete reclamation.
@@ -404,6 +430,165 @@ pub fn map_r11_stack(lease: Lease) -> Result<(), &'static str> {
         return Err("R11 stack lease mapping ownership update failed");
     }
     Ok(())
+}
+
+/// Creates the second private GUI-22 image mapping while the first image is
+/// still live. Image contents are copied to independently leased frames and
+/// the child page-table tree is rebuilt with private table frames in static
+/// kernel storage. The caller owns the returned image/stack leases.
+#[cfg(feature = "gui22")]
+pub fn prepare_gui22_peer(
+    plan: &Plan,
+    source_leases: &[Option<Lease>; MAX_PAGES],
+) -> Result<(u64, [Option<Lease>; MAX_PAGES], Lease), &'static str> {
+    if context_index() != 0 {
+        return Err("GUI-22 peer cloning must start from context zero");
+    }
+    let source_pt = unsafe { pt_table() as *const u64 };
+    let source_root = unsafe { root_table() as *const u64 };
+    let source_pdpt = unsafe { pdpt_table() as *const u64 };
+    let source_pd = unsafe { pd_table() as *const u64 };
+    let destination_root = unsafe { core::ptr::addr_of_mut!(ROOTS).cast::<Table>().add(1) };
+    let destination_pdpt = unsafe { core::ptr::addr_of_mut!(PDPTS).cast::<Table>().add(1) };
+    let destination_pd = unsafe { core::ptr::addr_of_mut!(PDS).cast::<Table>().add(1) };
+    let destination_pt = unsafe { core::ptr::addr_of_mut!(PTS).cast::<Table>().add(1) };
+    unsafe {
+        core::ptr::copy_nonoverlapping(source_root, destination_root.cast::<u64>(), 512);
+        core::ptr::copy_nonoverlapping(source_pdpt, destination_pdpt.cast::<u64>(), 512);
+        core::ptr::copy_nonoverlapping(source_pd, destination_pd.cast::<u64>(), 512);
+        core::ptr::copy_nonoverlapping(source_pt, destination_pt.cast::<u64>(), 512);
+    }
+    let table_physical = [
+        physical(destination_root as u64),
+        physical(destination_pdpt as u64),
+        physical(destination_pd as u64),
+        physical(destination_pt as u64),
+    ];
+    for physical in table_physical {
+        if physical == 0 { return Err("GUI-22 peer page-table physical address unavailable"); }
+    }
+    // GUI-22's bounded image lies under PML4[0]/PDPT[1]/PD[0].
+    unsafe {
+        destination_root.cast::<u64>().write_volatile(
+            table_physical[1] | PRESENT | WRITABLE | USER,
+        );
+        destination_pdpt.cast::<u64>().add(1).write_volatile(
+            table_physical[2] | PRESENT | WRITABLE | USER,
+        );
+        destination_pd.cast::<u64>().write_volatile(
+            table_physical[3] | PRESENT | WRITABLE | USER,
+        );
+    }
+    // The source may already own DPMI pages at its first yield. Never inherit
+    // either its stack mapping or any dynamic arena PTE into the peer context.
+    let target_pt = destination_pt.cast::<u64>();
+    unsafe {
+        target_pt.add(R11_STACK_SLOT).write_volatile(0);
+        let first_dynamic = ((R11_DYNAMIC_BASE >> 12) & 0x1ff) as usize;
+        let end_dynamic = ((R11_DYNAMIC_END >> 12) & 0x1ff) as usize;
+        for slot in first_dynamic..end_dynamic {
+            target_pt.add(slot).write_volatile(0);
+        }
+    }
+    let root_phys = table_physical[0];
+    let mut peer_leases: [Option<Lease>; MAX_PAGES] = [None; MAX_PAGES];
+    let source_pt = source_pt;
+    unsafe {
+        core::ptr::copy_nonoverlapping(
+            core::ptr::addr_of!(STAGING).cast::<u8>(),
+            core::ptr::addr_of_mut!(PEER_STAGING).cast::<u8>(),
+            core::mem::size_of::<[[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS]>(),
+        );
+        let peer_witnesses = [0x4755_4101u32, 0xd44d_44d4, 0xe55e_55e5, 0xf66f_66f6];
+        let peer_data = core::ptr::addr_of_mut!(PEER_STAGING[1]).cast::<u8>().add(160).cast::<u32>();
+        for (index, value) in peer_witnesses.into_iter().enumerate() {
+            peer_data.add(index).write_unaligned(value);
+        }
+    }
+    for index in 0..plan.page_count {
+        let Some(source) = source_leases[index] else {
+            rollback_gui22_peer(plan, target_pt, &peer_leases);
+            return Err("GUI-22 source image lease missing");
+        };
+        let source_va = IMAGE_BASE
+            + ((plan.pages[index].object as u32 - 1) * OBJECT_SLOT_BYTES)
+            + plan.pages[index].object_offset;
+        let slot = ((source_va >> 12) & 0x1ff) as usize;
+        let old_pte = unsafe { source_pt.add(slot).read_volatile() };
+        if old_pte & PRESENT == 0
+            || old_pte & 0x000f_ffff_ffff_f000 != source.frame as u64 * PAGE_SIZE
+        {
+            rollback_gui22_peer(plan, target_pt, &peer_leases);
+            return Err("GUI-22 source image PTE did not match its lease");
+        }
+        let (lease, _, _) = match memory::acquire(2) {
+            Ok(value) => value,
+            Err(_) => {
+                rollback_gui22_peer(plan, target_pt, &peer_leases);
+                return Err("GUI-22 peer image frame acquisition failed");
+            }
+        };
+        let destination_physical = lease.frame as u64 * PAGE_SIZE;
+        let page = plan.pages[index];
+        let object_index = page.object as usize - 1;
+        let offset = page.object_offset as usize;
+        let bytes = unsafe {
+            core::slice::from_raw_parts(
+                core::ptr::addr_of!(PEER_STAGING[object_index]).cast::<u8>().add(offset),
+                page.logical_len as usize,
+            )
+        };
+        if unsafe { paging::copy_to_physical(destination_physical, bytes) }.is_err() {
+            let _ = memory::release(lease);
+            rollback_gui22_peer(plan, target_pt, &peer_leases);
+            return Err("GUI-22 peer image frame copy failed");
+        }
+        let pte = (old_pte & !0x000f_ffff_ffff_f000) | destination_physical;
+        unsafe { target_pt.add(slot).write_volatile(pte) };
+        if memory::mark_mapped(lease, true).is_err() {
+            unsafe { target_pt.add(slot).write_volatile(0) };
+            let _ = memory::release(lease);
+            rollback_gui22_peer(plan, target_pt, &peer_leases);
+            return Err("GUI-22 peer image mapping accounting failed");
+        }
+        peer_leases[index] = Some(lease);
+    }
+    if !super::r11::select_context(1) {
+        rollback_gui22_peer(plan, target_pt, &peer_leases);
+        return Err("GUI-22 peer context selection failed");
+    }
+    let (stack, _, _) = match memory::acquire(2) {
+        Ok(value) => value,
+        Err(_) => {
+            rollback_gui22_peer(plan, target_pt, &peer_leases);
+            return Err("GUI-22 peer stack frame acquisition failed");
+        }
+    };
+    if map_r11_stack(stack).is_err() {
+        let _ = memory::release(stack);
+        rollback_gui22_peer(plan, target_pt, &peer_leases);
+        return Err("GUI-22 peer stack mapping failed");
+    }
+    Ok((root_phys, peer_leases, stack))
+}
+
+#[cfg(feature = "gui22")]
+fn rollback_gui22_peer(
+    plan: &Plan,
+    peer_pt: *mut u64,
+    peer_leases: &[Option<Lease>; MAX_PAGES],
+) {
+    for index in (0..plan.page_count).rev() {
+        let Some(lease) = peer_leases[index] else { continue };
+        let va = IMAGE_BASE
+            + ((plan.pages[index].object as u32 - 1) * OBJECT_SLOT_BYTES)
+            + plan.pages[index].object_offset;
+        let slot = ((va >> 12) & 0x1ff) as usize;
+        unsafe { peer_pt.add(slot).write_volatile(0) };
+        if memory::mark_mapped(lease, false).is_err() || memory::release(lease).is_err() {
+            panic!("GUI-22 peer image rollback failed after validated lease acquisition");
+        }
+    }
 }
 
 /// Map one freshly acquired frame into the bounded dynamic R11 user window.

@@ -45,6 +45,15 @@ pub static mut R2_SAVED_RFLAGS: u64 = 0;
 #[cfg(feature = "r2")]
 #[unsafe(no_mangle)]
 pub static mut R2_RESTORED_RFLAGS: u64 = 0;
+#[cfg(feature = "gui22")]
+#[unsafe(no_mangle)]
+pub static mut R2_SWITCH_FRAME: u64 = 0;
+#[cfg(feature = "gui22")]
+#[unsafe(no_mangle)]
+pub static mut R2_SWITCH_XSTATE: u64 = 0;
+#[cfg(feature = "gui22")]
+#[unsafe(no_mangle)]
+pub static mut R2_SWITCH_SEGMENTS: u64 = 0;
 
 #[derive(Clone, Copy)]
 pub struct UserOutcome {
@@ -137,6 +146,8 @@ static mut GUI22_LDTS: [[u64; 16]; 2] = [[0; 16]; 2];
 static mut TSS: Tss = Tss::new();
 static mut IDT: [Gate; 256] = [Gate::missing(); 256];
 static mut RING0_STACK: Stack = Stack([0; 16 * 1024]);
+#[cfg(feature = "gui22")]
+static mut GUI22_KERNEL_STACKS: [Stack; 2] = [const { Stack([0; 16 * 1024]) }; 2];
 static mut DOUBLE_FAULT_STACK: Stack = Stack([0; 16 * 1024]);
 static mut NMI_STACK: Stack = Stack([0; 16 * 1024]);
 static mut EXPECTING_PAGE_FAULT: bool = false;
@@ -202,6 +213,8 @@ unsafe extern "C" {
     fn r2_enter_compat32(entry: u32, stack: u32, selector: u16);
     #[cfg(feature = "r2")]
     fn r2_resume_compat32(frame: *const u64, xstate: *const u8, segments: *const u16);
+    #[cfg(feature = "gui22")]
+    fn r2_switch_compat32();
     #[cfg(feature = "r2")]
     fn r2_isr13();
     #[cfg(feature = "r2")]
@@ -272,6 +285,8 @@ r2_exception_common:
     je .Lr2_resume_compat
     cmp rax, 2
     je .Lr2_yield_to_kernel
+    cmp rax, 3
+    je .Lr2_switch_compat
     .if {gui20_xstate}
         fxrstor64 [rip + GUI20_KERNEL_EXTENDED_STATE]
     .endif
@@ -310,6 +325,8 @@ r2_exception_common:
     mov ax, word ptr [rip + R2_SAVED_ES]
     mov es, ax
     ret
+.Lr2_switch_compat:
+    jmp r2_switch_compat32
 .Lr2_resume_compat:
     .if {gui20_xstate}
         fxrstor64 [rip + GUI20_TRAP_EXTENDED_STATE]
@@ -361,6 +378,38 @@ r2_resume_compat32:
     mov ax, word ptr [rdx + 6]
     mov gs, ax
     mov rsp, rdi
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 16
+    iretq
+
+.global r2_switch_compat32
+r2_switch_compat32:
+    mov rsi, qword ptr [rip + R2_SWITCH_XSTATE]
+    fxrstor64 [rsi]
+    mov rdx, qword ptr [rip + R2_SWITCH_SEGMENTS]
+    mov ax, word ptr [rdx]
+    mov ds, ax
+    mov ax, word ptr [rdx + 2]
+    mov es, ax
+    mov ax, word ptr [rdx + 4]
+    mov fs, ax
+    mov ax, word ptr [rdx + 6]
+    mov gs, ax
+    mov rsp, qword ptr [rip + R2_SWITCH_FRAME]
     pop r15
     pop r14
     pop r13
@@ -1112,6 +1161,26 @@ pub unsafe fn enter_r2_compat32(entry: u32, stack: u32, selector: u16) {
 #[cfg(feature = "r2")]
 pub unsafe fn resume_r2_compat32(frame: *const u64, xstate: *const u8, segments: *const u16) {
     unsafe { r2_resume_compat32(frame, xstate, segments) }
+}
+
+#[cfg(feature = "gui22")]
+pub unsafe fn gui22_set_switch_target(frame: *const u64, xstate: *const u8, segments: *const u16) {
+    core::ptr::addr_of_mut!(R2_SWITCH_FRAME).write_volatile(frame as u64);
+    core::ptr::addr_of_mut!(R2_SWITCH_XSTATE).write_volatile(xstate as u64);
+    core::ptr::addr_of_mut!(R2_SWITCH_SEGMENTS).write_volatile(segments as u64);
+}
+
+#[cfg(feature = "gui22")]
+pub unsafe fn gui22_set_kernel_stack(context: usize) -> Result<u64, &'static str> {
+    if context >= 2 { return Err("GUI-22 kernel-stack context index out of range"); }
+    let stack = core::ptr::addr_of_mut!(GUI22_KERNEL_STACKS).cast::<Stack>().add(context);
+    let bytes = stack.cast::<u8>();
+    unsafe {
+        core::ptr::write_bytes(bytes, 0xa5, 64);
+        let top = bytes.add(core::mem::size_of::<Stack>()) as u64 - 256;
+        core::ptr::addr_of_mut!(TSS.rsp0).write_unaligned(top);
+    }
+    Ok(unsafe { core::ptr::addr_of!(TSS.rsp0).read_unaligned() })
 }
 
 #[cfg(feature = "r2")]

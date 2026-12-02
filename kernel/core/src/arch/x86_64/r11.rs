@@ -4,6 +4,7 @@
 use crate::{
     arch::x86_64::{exceptions, memory, paging, r2, r10},
     frames::{Lease, PAGE_SIZE},
+    m03_state::{Lifecycle, State},
 };
 
 use r10::le32::{IMAGE_BASE, MAX_IMAGE_BYTES, MAX_OBJECTS, MAX_PAGES, OBJECT_SLOT_BYTES, Plan};
@@ -40,6 +41,28 @@ static mut SUSPENDED_XSTATE: [[u8; 512]; 2] = [[0; 512]; 2];
 static mut SUSPENDED_SEGMENTS: [[u16; 4]; 2] = [[0; 4]; 2];
 static mut CONTEXT_SUSPENDED: [bool; 2] = [false; 2];
 static mut CONTEXT_YIELDS: [u64; 2] = [0; 2];
+static mut CONTEXT_LAST_VECTOR: [u64; 2] = [u64::MAX; 2];
+static mut CONTEXT_TERMINATED: [bool; 2] = [false; 2];
+static mut GUI22_PAIR_ENABLED: bool = false;
+static mut GUI22_PAIR_YIELD_BUDGET: u32 = 0;
+static mut GUI22_LIFECYCLE: Lifecycle = Lifecycle::new();
+
+#[derive(Clone, Copy)]
+struct ContextResources {
+    plan: *const Plan,
+    leases: *const [Option<Lease>; MAX_PAGES],
+    stack: Option<Lease>,
+    root: u64,
+    kernel_root: u64,
+}
+
+impl ContextResources {
+    const fn empty() -> Self {
+        Self { plan: core::ptr::null(), leases: core::ptr::null(), stack: None, root: 0, kernel_root: 0 }
+    }
+}
+
+static mut CONTEXT_RESOURCES: [ContextResources; 2] = [ContextResources::empty(), ContextResources::empty()];
 
 pub fn active_context_id() -> usize {
     unsafe { core::ptr::addr_of!(ACTIVE_CONTEXT_ID).read_volatile().min(1) }
@@ -194,6 +217,7 @@ pub fn run_mapped(
     kernel_root: u64,
     root_phys: u64,
     before: (usize, usize, usize),
+    yield_count: u32,
 ) {
     let gui21 = matches!(mode(), Mode::Gui21 | Mode::Gui22);
     let gui22 = mode() == Mode::Gui22;
@@ -443,6 +467,86 @@ pub fn run_mapped(
         crate::serial::line("R11|RESULT|PASS");
         crate::exit_qemu(0x10)
     }
+    #[cfg(feature = "gui22")]
+    if gui22 && yield_count > 0 {
+        if active_context_id() != 0 || yield_count > 100 {
+            cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+            fail("GUI22 controlled-pair configuration is invalid");
+        }
+        unsafe {
+            core::ptr::addr_of_mut!(CONTEXT_RESOURCES).cast::<ContextResources>().write_volatile(ContextResources {
+                plan: core::ptr::addr_of!(plan),
+                leases,
+                stack: Some(stack),
+                root: root_phys,
+                kernel_root,
+            });
+        }
+        super::gui22::enable_multi_context_session();
+        let (peer_root, peer_leases, peer_stack) = match r10::prepare_gui22_peer(&plan, leases) {
+            Ok(peer) => peer,
+            Err(_) => {
+                select_context(0);
+                paging::activate(root_phys);
+                cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+                fail("GUI22 second private application image preparation failed");
+            }
+        };
+        let peer_leases_ptr = core::ptr::addr_of!(peer_leases);
+        paging::activate(peer_root);
+        let peer_scenario = unsafe { core::ptr::read_volatile((DATA_BASE + 32) as *const u32) };
+        if !super::gui21::start(&plan, peer_scenario, peer_root)
+            || !super::gui22::start(&plan, peer_scenario, peer_root)
+        {
+            paging::activate(kernel_root);
+            fail("GUI22 peer DOS/DPMI state initialization failed");
+        }
+        unsafe {
+            core::ptr::addr_of_mut!(CONTEXT_RESOURCES).cast::<ContextResources>().add(1).write_volatile(ContextResources {
+                plan: core::ptr::addr_of!(plan),
+                leases: peer_leases_ptr,
+                stack: Some(peer_stack),
+                root: peer_root,
+                kernel_root,
+            });
+            core::ptr::addr_of_mut!(EXPECTED_CR3).cast::<u64>().add(1).write_volatile(peer_root);
+            let frame = core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>().add(22);
+            core::ptr::write_bytes(frame, 0, 22);
+            frame.add(17).write_volatile(plan.entry_address as u64);
+            frame.add(18).write_volatile(COMPAT_CODE_SELECTOR as u64);
+            frame.add(19).write_volatile(0x202);
+            frame.add(20).write_volatile((STACK_TOP - 16) as u64);
+            frame.add(21).write_volatile(USER_DATA_SELECTOR as u64);
+            let segments = core::ptr::addr_of_mut!(SUSPENDED_SEGMENTS).cast::<u16>().add(4);
+            segments.write_volatile(USER_DATA_SELECTOR);
+            segments.add(1).write_volatile(USER_DATA_SELECTOR);
+            segments.add(2).write_volatile(0);
+            segments.add(3).write_volatile(0);
+            core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().write_volatile(true);
+            core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().add(1).write_volatile(true);
+            core::ptr::addr_of_mut!(GUI22_PAIR_ENABLED).write_volatile(true);
+            core::ptr::addr_of_mut!(GUI22_PAIR_YIELD_BUDGET).write_volatile(yield_count);
+            core::ptr::addr_of_mut!(CONTEXT_TERMINATED).cast::<bool>().write_volatile(false);
+            core::ptr::addr_of_mut!(CONTEXT_TERMINATED).cast::<bool>().add(1).write_volatile(false);
+            core::ptr::addr_of_mut!(GUI22_LIFECYCLE).write_volatile(Lifecycle::new());
+            let lifecycle = &mut *core::ptr::addr_of_mut!(GUI22_LIFECYCLE);
+            if lifecycle.initialize().is_err() || lifecycle.dispatch().and_then(|s| s.task.ok_or(crate::m03_state::Error::NoCurrentTask)).unwrap_or(usize::MAX) != 0 {
+                fail("GUI22 native M03 lifecycle initialization failed");
+            }
+        }
+        crate::serial::line("GUI22|CONTEXT|A-AND-B|READY");
+        crate::serial::hex("GUI22|CONTEXT|CR3|", root_phys);
+        crate::serial::hex("GUI22|CONTEXT|CR3|", peer_root);
+        select_context(0);
+        paging::activate(root_phys);
+        if unsafe { exceptions::gui22_activate_ldt(0) }.is_err()
+            || unsafe { exceptions::gui22_set_kernel_stack(0) }.is_err()
+        {
+            cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
+            fail("GUI22 initial M03 task context activation failed");
+        }
+        crate::serial::hex("GUI22|LIFECYCLE|YIELD-BUDGET|", yield_count as u64);
+    }
     crate::serial::hex("R11|USER|ENTRY-EIP|", plan.entry_address as u64);
     crate::serial::hex("R11|USER|STACK-TOP|", STACK_TOP as u64);
     crate::serial::hex("R11|ADDRESS-SPACE|CR3|", active_cr3);
@@ -486,7 +590,52 @@ pub fn run_mapped(
         cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
         fail("GUI-20/21/22 x87/SSE state cannot be safely preserved on this CPU");
     }
+    if gui22 && unsafe { core::ptr::addr_of!(GUI22_PAIR_ENABLED).read_volatile() } {
+        unsafe {
+            core::arch::asm!(
+                "fxsave64 [{}]",
+                in(reg) core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>().add(512),
+                options(nostack, preserves_flags)
+            );
+        }
+    }
     unsafe { r2::enter_r11(plan.entry_address, STACK_TOP - 16) };
+    if gui22 && unsafe { core::ptr::addr_of!(GUI22_PAIR_ENABLED).read_volatile() } {
+        unsafe {
+            core::ptr::addr_of_mut!(ACTIVE).write_volatile(0);
+            core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().write_volatile(false);
+            core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().add(1).write_volatile(false);
+            exceptions::restore_r2_vectors(snapshot);
+        }
+        let lifecycle = unsafe { core::ptr::addr_of!(GUI22_LIFECYCLE).read_volatile() };
+        let budget = unsafe { core::ptr::addr_of!(GUI22_PAIR_YIELD_BUDGET).read_volatile() } as u64;
+        let expected_total = budget * 2;
+        let final_counts = memory::counts();
+        if lifecycle.state(0) != Ok(State::Terminated)
+            || lifecycle.state(1) != Ok(State::Terminated)
+            || lifecycle.voluntary_yields != expected_total
+            || lifecycle.context_switches < expected_total
+            || unsafe { core::ptr::addr_of!(CONTEXT_YIELDS).cast::<u64>().read_volatile() } != budget
+            || unsafe { core::ptr::addr_of!(CONTEXT_YIELDS).cast::<u64>().add(1).read_volatile() } != budget
+            || unsafe { core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().read_volatile() } != 33
+            || unsafe { core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().add(1).read_volatile() } != 33
+            || final_counts != before
+            || !r2::compat_return_valid(kernel_root)
+        {
+            fail("GUI22 alternating context lifecycle or final resource accounting failed");
+        }
+        crate::serial::hex("GUI22|SCHED|YIELD-TRANSITIONS|", lifecycle.voluntary_yields);
+        crate::serial::hex("GUI22|SCHED|CONTEXT-SWITCHES|", lifecycle.context_switches);
+        crate::serial::hex("GUI22|RESOURCE|GLOBAL-BASELINE|", before.1 as u64);
+        crate::serial::hex("GUI22|RESOURCE|GLOBAL-FINAL|", final_counts.1 as u64);
+        crate::serial::line("GUI22|SCHED|ALTERNATING|PASS");
+        crate::serial::line("GUI22|LIFECYCLE|PAIR-TERMINATED|PASS");
+        crate::serial::line("GUI22|LIFECYCLE|KERNEL-CONTINUATION|PASS");
+        crate::serial::line("R11|KERNEL|CONTINUATION|PASS");
+        crate::serial::line("R11|CLEANUP|NO-LEAK|PASS");
+        crate::serial::line("R11|RESULT|PASS");
+        return;
+    }
     loop {
         let vector = unsafe { core::ptr::addr_of!(LAST_VECTOR).read_volatile() };
         if vector != 130 { break; }
@@ -855,6 +1004,7 @@ pub fn dispatch(frame: *mut u64) -> u64 {
         core::ptr::addr_of_mut!(LAST_SS).write_volatile(ss);
         core::ptr::addr_of_mut!(LAST_EAX).write_volatile(frame.add(14).read_volatile() as u32);
         core::ptr::addr_of_mut!(LAST_ESI).write_volatile(frame.add(9).read_volatile() as u32);
+        core::ptr::addr_of_mut!(CONTEXT_LAST_VECTOR).cast::<u64>().add(active_context_id()).write_volatile(vector);
     }
     if vector == 14 {
         let cr2: u64;
@@ -897,6 +1047,15 @@ pub fn dispatch(frame: *mut u64) -> u64 {
         }
         crate::serial::hex("GUI22|YIELD|COUNT|", unsafe { core::ptr::addr_of!(CONTEXT_YIELDS).cast::<u64>().add(context).read_volatile() });
         crate::serial::hex("GUI22|YIELD|CONTEXT|", context as u64);
+        if unsafe { core::ptr::addr_of!(GUI22_PAIR_ENABLED).read_volatile() } {
+            let schedule = unsafe { (&mut *core::ptr::addr_of_mut!(GUI22_LIFECYCLE)).yield_current() }
+                .unwrap_or_else(|_| fail("GUI22 M03 voluntary-yield transition failed"));
+            let next = schedule.task.unwrap_or_else(|| fail("GUI22 scheduler has no runnable peer"));
+            crate::serial::hex("GUI22|SCHED|SWITCH|FROM|", context as u64);
+            crate::serial::hex("GUI22|SCHED|SWITCH|TO|", next as u64);
+            switch_gui22_context(next);
+            return 3;
+        }
         return 2;
     }
     if mode == Mode::Gui20 {
@@ -905,6 +1064,17 @@ pub fn dispatch(frame: *mut u64) -> u64 {
     if mode == Mode::Gui22 && vector == 49 {
         return gui22_dispatch(frame) as u64;
     }
+    if mode == Mode::Gui22
+        && vector == 33
+        && unsafe { core::ptr::addr_of!(GUI22_PAIR_ENABLED).read_volatile() }
+    {
+        if gui21_dispatch(frame) {
+            return 1;
+        }
+        let cr2 = unsafe { core::ptr::addr_of!(LAST_CR2).read_volatile() };
+        let eax = unsafe { frame.add(14).read_volatile() as u32 };
+        return terminate_gui22_context(vector, error, eax, cr2);
+    }
     if matches!(mode, Mode::Gui21 | Mode::Gui22) && vector == 33 {
         return gui21_dispatch(frame) as u64;
     }
@@ -912,6 +1082,76 @@ pub fn dispatch(frame: *mut u64) -> u64 {
         return gui21_dispatch(frame) as u64;
     }
     0
+}
+
+#[cfg(feature = "gui22")]
+fn switch_gui22_context(next: usize) {
+    if next >= 2 || !select_context(next) {
+        fail("GUI22 scheduler selected an invalid or dead context");
+    }
+    let resource = unsafe { core::ptr::addr_of!(CONTEXT_RESOURCES).cast::<ContextResources>().add(next).read_volatile() };
+    if resource.root == 0 || resource.plan.is_null() || resource.leases.is_null() {
+        fail("GUI22 scheduler selected a context without owned resources");
+    }
+    paging::activate(resource.root);
+    if unsafe { exceptions::gui22_activate_ldt(next) }.is_err()
+        || unsafe { exceptions::gui22_set_kernel_stack(next) }.is_err()
+    {
+        fail("GUI22 context CR3/LDT/kernel-stack activation failed");
+    }
+    let actual_cr3: u64;
+    unsafe { core::arch::asm!("mov {}, cr3", out(reg) actual_cr3, options(nomem, nostack, preserves_flags)); }
+    if actual_cr3 & 0x000f_ffff_ffff_f000 != resource.root & 0x000f_ffff_ffff_f000 {
+        fail("GUI22 context switch did not activate its private CR3");
+    }
+    let frame = unsafe { core::ptr::addr_of!(SUSPENDED_FRAMES).cast::<u64>().add(next * 22) };
+    let xstate = unsafe { core::ptr::addr_of!(SUSPENDED_XSTATE).cast::<u8>().add(next * 512) };
+    let segments = unsafe { core::ptr::addr_of!(SUSPENDED_SEGMENTS).cast::<u16>().add(next * 4) };
+    unsafe { exceptions::gui22_set_switch_target(frame, xstate, segments) };
+}
+
+#[cfg(feature = "gui22")]
+fn terminate_gui22_context(vector: u64, error: u64, eax: u32, cr2: u64) -> u64 {
+    let context = active_context_id();
+    if vector != 33 || error != 0 || !gui22_validate_terminal(vector, error, eax, cr2) {
+        fail("GUI22 task terminal validation or DPMI cleanup failed");
+    }
+    let resource = unsafe { core::ptr::addr_of!(CONTEXT_RESOURCES).cast::<ContextResources>().add(context).read_volatile() };
+    let Some(stack) = resource.stack else {
+        fail("GUI22 terminal task stack lease missing");
+    };
+    if resource.plan.is_null() || resource.leases.is_null()
+        || r10::cleanup_r11(unsafe { &*resource.plan }, unsafe { &*resource.leases }, stack, resource.kernel_root, resource.root).is_err()
+    {
+        fail("GUI22 per-context image, stack or frame cleanup failed");
+    }
+    unsafe {
+        core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().add(context).write_volatile(false);
+        core::ptr::addr_of_mut!(CONTEXT_TERMINATED).cast::<bool>().add(context).write_volatile(true);
+        core::ptr::addr_of_mut!(CONTEXT_RESOURCES).cast::<ContextResources>().add(context).write_volatile(ContextResources::empty());
+    }
+    if memory::owner_counts(context as u8 + 1) != (0, 0) {
+        fail("GUI22 terminating context retained task-owned physical frames");
+    }
+    crate::serial::line("R11|TRAP|CPL|3");
+    crate::serial::hex("GUI22|CONTEXT|TERMINATED|", context as u64);
+    crate::serial::hex("GUI22|CONTEXT|CR3|", unsafe { core::ptr::addr_of!(LAST_CR3).read_volatile() });
+    crate::serial::line("GUI22|CONTEXT|OWNER-RECLAIMED|PASS");
+    crate::serial::hex("GUI22|YIELD|WITNESS|CONTEXT|", context as u64);
+    crate::serial::line("GUI22|YIELD|WITNESS|GP-X87-SSE|PASS");
+    crate::serial::line("R11|CLEANUP|NO-LEAK|PASS");
+    let schedule = unsafe { (&mut *core::ptr::addr_of_mut!(GUI22_LIFECYCLE)).terminate_current() }
+        .unwrap_or_else(|_| fail("GUI22 M03 task termination transition failed"));
+    if let Some(next) = schedule.task {
+        crate::serial::hex("GUI22|SCHED|TERMINATE-SWITCH|FROM|", context as u64);
+        crate::serial::hex("GUI22|SCHED|TERMINATE-SWITCH|TO|", next as u64);
+        switch_gui22_context(next);
+        3
+    } else {
+        unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0); }
+        paging::activate(resource.kernel_root);
+        0
+    }
 }
 
 fn plan_valid(plan: &Plan) -> bool {
