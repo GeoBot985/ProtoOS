@@ -12,7 +12,7 @@ pub mod paging;
 pub mod r10;
 #[cfg(feature = "r11")]
 pub mod r11;
-#[cfg(feature = "gui20")]
+#[cfg(feature = "gui20-module")]
 pub mod gui20;
 #[cfg(feature = "r2")]
 pub mod r2;
