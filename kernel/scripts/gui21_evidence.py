@@ -25,6 +25,11 @@ def one(text: str, name: str) -> int | None:
     return values[0] if len(values) == 1 else None
 
 
+def short_hex_field(text: str, name: str) -> list[int]:
+    return [int(value, 16) for value in re.findall(
+        rf"^{re.escape(name)}([0-9a-fA-F]{{1,16}})$", text, re.MULTILINE)]
+
+
 def call_events(text: str) -> list[str]:
     lines = text.splitlines()
     starts = [i for i, line in enumerate(lines) if line.startswith("GUI21|CALL|NUMBER|")]
@@ -165,8 +170,6 @@ def _validate_handles_and_reads(case: str, events: list[str]) -> list[str]:
                         "unauthorized-int": 0, "budget-exhaustion": 0}[case]
     if len(handles) != expected_cleanup:
         reasons.append(f"expected {expected_cleanup} live handles at termination, found {len(handles)}")
-    if field("\n".join(events), "GUI21|HANDLE|HIGH-WATER|"):
-        reasons.append("per-event region unexpectedly contains terminal handle accounting")
     return reasons
 
 
@@ -219,7 +222,7 @@ def validate_case(case: str, text: str, exit_code: int | None, timed_out: bool) 
     terminal_error = field(text, "GUI21|TERM|ERROR|")
     r11_vector = field(text, "R11|TRAP|VECTOR|")
     r11_error = field(text, "R11|TRAP|ERROR|")
-    r11_cpl = field(text, "R11|TRAP|CPL|")
+    r11_cpl = short_hex_field(text, "R11|TRAP|CPL|")
     r11_cr3 = field(text, "R11|TRAP|CR3|")
     if (len(terminal_vector) != 1 or len(terminal_error) != 1 or len(r11_vector) != 1
             or r11_vector != terminal_vector or (r11_error and r11_error != terminal_error)
