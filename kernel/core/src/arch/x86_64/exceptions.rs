@@ -335,6 +335,12 @@ r2_exception_common:
 
 .global r2_resume_compat32
 r2_resume_compat32:
+    push rbp
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
     mov qword ptr [rip + R2_ACTIVE_KERNEL_RSP], rsp
     mov ax, ds
     mov word ptr [rip + R2_SAVED_DS], ax

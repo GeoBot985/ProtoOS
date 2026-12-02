@@ -830,6 +830,18 @@ pub fn dispatch(frame: *mut u64) -> u64 {
             && !(vector == 49 && mode == Mode::Gui22)
             && !(vector == 130 && mode == Mode::Gui22))
     {
+        crate::serial::hex("R11|REJECT|VECTOR|", vector);
+        crate::serial::hex("R11|REJECT|RIP|", rip);
+        crate::serial::hex("R11|REJECT|CS|", cs);
+        crate::serial::hex("R11|REJECT|FLAGS|", flags);
+        crate::serial::hex("R11|REJECT|RSP|", rsp);
+        crate::serial::hex("R11|REJECT|SS|", ss);
+        if vector == 14 {
+            let cr2: u64;
+            unsafe { core::arch::asm!("mov {}, cr2", out(reg) cr2, options(nomem, nostack, preserves_flags)) };
+            crate::serial::hex("R11|REJECT|ERROR|", error);
+            crate::serial::hex("R11|REJECT|CR2|", cr2);
+        }
         crate::serial::line("R11|FAIL|UNEXPECTED-TRAP-CONTEXT");
         crate::exit_qemu(0x11)
     }
