@@ -582,6 +582,144 @@ pub fn prepare_gui22_peer(
     Ok((root_phys, peer_leases, stack))
 }
 
+/// Rebuild one GUI-22 task slot from the validated, relocated kernel staging
+/// image. This is used after a desktop-launched application has terminated and
+/// its fixed slot has completed full cleanup.
+#[cfg(all(feature = "gui22", feature = "gui"))]
+pub fn prepare_gui22_fresh(
+    plan: &Plan,
+    context: usize,
+    kernel_root: u64,
+) -> Result<(u64, [Option<Lease>; MAX_PAGES], Lease), &'static str> {
+    if context >= 2 || !super::r11::select_context(context) {
+        return Err("GUI-22 fresh launch selected an invalid slot");
+    }
+    unsafe {
+        let peer_witnesses = if context == 0 {
+            [0x4755_4100u32, 0xa11a_11a1, 0xb22b_22b2, 0xc33c_33c3]
+        } else {
+            [0x4755_4101u32, 0xd44d_44d4, 0xe55e_55e5, 0xf66f_66f6]
+        };
+        let peer_data = core::ptr::addr_of_mut!(STAGING[1]).cast::<u8>().add(160).cast::<u32>();
+        for (index, value) in peer_witnesses.into_iter().enumerate() {
+            peer_data.add(index).write_unaligned(value);
+        }
+    }
+    let root = root_table();
+    let pdpt = pdpt_table();
+    let pd = pd_table();
+    let pt = pt_table();
+    for table in [root, pdpt, pd, pt] {
+        unsafe { core::ptr::write_bytes(table, 0, 512) };
+    }
+    let table_phys = [
+        physical(unsafe { core::ptr::addr_of!(ROOTS).cast::<Table>().add(context) as u64 }),
+        physical(unsafe { core::ptr::addr_of!(PDPTS).cast::<Table>().add(context) as u64 }),
+        physical(unsafe { core::ptr::addr_of!(PDS).cast::<Table>().add(context) as u64 }),
+        physical(unsafe { core::ptr::addr_of!(PTS).cast::<Table>().add(context) as u64 }),
+    ];
+    if table_phys.contains(&0) {
+        return Err("GUI-22 fresh page-table physical address unavailable");
+    }
+    paging::seed_supervisor_entries(root);
+    unsafe {
+        pdpt.write_volatile(
+            paging::supervisor_identity_pdpt_entry_zero()
+                .map_err(|_| "GUI-22 supervisor identity map unavailable")?,
+        );
+        root.write_volatile(table_phys[1] | PRESENT | WRITABLE | USER);
+        pdpt.add(1).write_volatile(table_phys[2] | PRESENT | WRITABLE | USER);
+        pd.write_volatile(table_phys[3] | PRESENT | WRITABLE | USER);
+    }
+    let root_phys = table_phys[0];
+    let mut leases = [None; MAX_PAGES];
+    for index in 0..plan.page_count {
+        let lease = match memory::acquire(context as u8 + 1) {
+            Ok((lease, _, _)) => lease,
+            Err(_) => {
+                rollback_gui22_fresh(plan, pt, &leases, None, kernel_root, root_phys);
+                return Err("GUI-22 fresh launch image-frame acquisition failed");
+            }
+        };
+        leases[index] = Some(lease);
+        let page = plan.pages[index];
+        let object = plan.objects[page.object as usize - 1];
+        let va = IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
+        let slot = ((va >> 12) & 0x1ff) as usize;
+        let offset = page.object_offset as usize;
+        let bytes = unsafe {
+            core::slice::from_raw_parts(
+                core::ptr::addr_of!(STAGING[page.object as usize - 1])
+                    .cast::<u8>()
+                    .add(offset),
+                page.logical_len as usize,
+            )
+        };
+        let phys = lease.frame as u64 * PAGE_SIZE;
+        if unsafe { paging::copy_to_physical(phys, bytes) }.is_err() {
+            rollback_gui22_fresh(plan, pt, &leases, None, kernel_root, root_phys);
+            return Err("GUI-22 fresh launch image copy failed");
+        }
+        let mut pte = phys | PRESENT | USER;
+        if object.flags & 2 != 0 { pte |= WRITABLE; }
+        if object.flags & 4 == 0 { pte |= NX; }
+        unsafe { pt.add(slot).write_volatile(pte); }
+        if memory::mark_mapped(lease, true).is_err() {
+            unsafe { pt.add(slot).write_volatile(0); }
+            let _ = memory::release(lease);
+            leases[index] = None;
+            rollback_gui22_fresh(plan, pt, &leases, None, kernel_root, root_phys);
+            return Err("GUI-22 fresh launch mapping ownership failed");
+        }
+    }
+    let stack = match memory::acquire(context as u8 + 1) {
+        Ok((stack, _, _)) => stack,
+        Err(_) => {
+            rollback_gui22_fresh(plan, pt, &leases, None, kernel_root, root_phys);
+            return Err("GUI-22 fresh launch stack acquisition failed");
+        }
+    };
+    if map_r11_stack(stack).is_err() {
+        let _ = memory::release(stack);
+        rollback_gui22_fresh(plan, pt, &leases, None, kernel_root, root_phys);
+        return Err("GUI-22 fresh launch stack mapping failed");
+    }
+    let actual_root = unsafe { core::ptr::addr_of!(ROOTS).cast::<Table>().add(context) as u64 };
+    if actual_root == 0 || kernel_root == 0 {
+        rollback_gui22_fresh(plan, pt, &leases, Some(stack), kernel_root, root_phys);
+        return Err("GUI-22 fresh launch root validation failed");
+    }
+    Ok((root_phys, leases, stack))
+}
+
+#[cfg(all(feature = "gui22", feature = "gui"))]
+fn rollback_gui22_fresh(
+    plan: &Plan,
+    pt: *mut u64,
+    leases: &[Option<Lease>; MAX_PAGES],
+    stack: Option<Lease>,
+    kernel_root: u64,
+    root_phys: u64,
+) {
+    paging::activate(root_phys);
+    for index in (0..plan.page_count).rev() {
+        let Some(lease) = leases[index] else { continue };
+        let page = plan.pages[index];
+        let va = IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
+        let slot = ((va >> 12) & 0x1ff) as usize;
+        unsafe { pt.add(slot).write_volatile(0); }
+        let _ = memory::mark_mapped(lease, false);
+        let _ = memory::release(lease);
+    }
+    if let Some(stack) = stack {
+        let slot = ((R11_STACK_VA >> 12) & 0x1ff) as usize;
+        unsafe { pt.add(slot).write_volatile(0); }
+        let _ = memory::mark_mapped(stack, false);
+        let _ = memory::release(stack);
+    }
+    paging::activate(kernel_root);
+}
+
 #[cfg(feature = "gui22")]
 fn rollback_gui22_peer(
     plan: &Plan,

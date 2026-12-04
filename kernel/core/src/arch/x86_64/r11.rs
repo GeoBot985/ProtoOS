@@ -77,11 +77,19 @@ static mut GUI22_DESKTOP_TERMINATE: [bool; 2] = [false; 2];
 #[cfg(feature = "gui")]
 static mut GUI22_DESKTOP_WINDOWS: [u32; 2] = [0; 2];
 #[cfg(feature = "gui")]
+static mut GUI22_DESKTOP_STARTED: [bool; 2] = [false; 2];
+#[cfg(feature = "gui")]
 static mut GUI22_DESKTOP_NEXT: usize = 0;
 #[cfg(feature = "gui")]
 static mut GUI22_DESKTOP_OUTPUT: [[u8; 512]; 2] = [[0; 512]; 2];
 #[cfg(feature = "gui")]
 static mut GUI22_DESKTOP_OUTPUT_LEN: [usize; 2] = [0; 2];
+#[cfg(feature = "gui")]
+static mut GUI22_DESKTOP_KERNEL_ROOT: u64 = 0;
+#[cfg(feature = "gui")]
+static mut GUI22_DESKTOP_NEXT_LIFETIME: u64 = 1;
+#[cfg(feature = "gui")]
+static mut GUI22_DESKTOP_QUIESCENT_REPORTED: bool = false;
 
 #[derive(Clone, Copy)]
 struct ContextResources {
@@ -583,6 +591,7 @@ pub fn run_mapped(
         }
         #[cfg(feature = "gui")]
         unsafe {
+            core::ptr::addr_of_mut!(GUI22_DESKTOP_KERNEL_ROOT).write_volatile(kernel_root);
             core::ptr::addr_of_mut!(GUI22_DESKTOP_PLANS)
                 .cast::<core::mem::MaybeUninit<Plan>>()
                 .write(core::mem::MaybeUninit::new(plan));
@@ -688,6 +697,10 @@ pub fn run_mapped(
                 .cast::<bool>()
                 .write_volatile(true);
             core::ptr::addr_of_mut!(CONTEXT_LIVE)
+                .cast::<bool>()
+                .add(1)
+                .write_volatile(true);
+            core::ptr::addr_of_mut!(CONTEXT_SUSPENDED)
                 .cast::<bool>()
                 .add(1)
                 .write_volatile(true);
@@ -808,6 +821,34 @@ pub fn run_mapped(
         cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
         fail("GUI-20/21/22 x87/SSE state cannot be safely preserved on this CPU");
     }
+    #[cfg(all(feature = "gui", feature = "gui22"))]
+    if gui22 && preemptible_pair {
+        // Desktop builds prepare the protected task frames, then return to the
+        // desktop before the first guest instruction. A user-created DOS Lab
+        // window is the launch action that makes its context runnable.
+        unsafe {
+            let frame = core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>();
+            core::ptr::write_bytes(frame, 0, 22);
+            frame.add(17).write_volatile(plan.entry_address as u64);
+            frame.add(18).write_volatile(COMPAT_CODE_SELECTOR as u64);
+            frame.add(19).write_volatile(0x202);
+            frame.add(20).write_volatile((STACK_TOP - 16) as u64);
+            frame.add(21).write_volatile(USER_DATA_SELECTOR as u64);
+            let segments = core::ptr::addr_of_mut!(SUSPENDED_SEGMENTS).cast::<u16>();
+            segments.write_volatile(USER_DATA_SELECTOR);
+            segments.add(1).write_volatile(USER_DATA_SELECTOR);
+            segments.add(2).write_volatile(0);
+            segments.add(3).write_volatile(0);
+            core::ptr::addr_of_mut!(CONTEXT_SUSPENDED).cast::<bool>().write_volatile(true);
+            core::arch::asm!("fxsave64 [{}]", in(reg) core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>(), options(nostack, preserves_flags));
+            core::ptr::addr_of_mut!(ACTIVE).write_volatile(0);
+            core::ptr::addr_of_mut!(GUI22_DESKTOP_HANDOFF).write_volatile(true);
+            exceptions::restore_r2_vectors(snapshot);
+        }
+        paging::activate(kernel_root);
+        crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|CONTEXTS-READY|PASS");
+        return;
+    }
     if gui22 && unsafe { core::ptr::addr_of!(GUI22_PAIR_ENABLED).read_volatile() } {
         unsafe {
             core::arch::asm!(
@@ -827,7 +868,7 @@ pub fn run_mapped(
         unsafe {
             core::arch::asm!("cli", options(nomem, nostack));
         }
-        start_preemption_timer();
+        start_preemption_timer(false);
         crate::serial::line("GUI22|PREEMPT|KERNEL-SERVICES|INTERRUPTS-MASKED|PASS");
         unsafe { enter_preemptible_image(plan.entry_address, STACK_TOP - 16) };
         stop_preemption_timer();
@@ -1277,9 +1318,15 @@ pub fn run_mapped(
     crate::serial::line("R11|RESULT|PASS");
 }
 
-fn start_preemption_timer() {
+fn start_preemption_timer(desktop_input: bool) {
     #[cfg(feature = "gui22")]
-    super::m03::gui22_timer_start();
+    if desktop_input {
+        super::m03::gui22_desktop_timer_start();
+    } else {
+        super::m03::gui22_timer_start();
+    }
+    #[cfg(not(feature = "gui22"))]
+    let _ = desktop_input;
 }
 
 fn stop_preemption_timer() {
@@ -1730,17 +1777,36 @@ fn gui22_timer_interrupt(frame: *mut u64, error: u64, cs: u64, flags: u64, cr3: 
                 .add(context)
                 .read_volatile()
         };
-        let next = unsafe { (&mut *core::ptr::addr_of_mut!(GUI22_LIFECYCLE)).timer_tick() }
-            .ok()
-            .and_then(|decision| decision.task)
-            .unwrap_or(context ^ 1);
+        // The desktop handoff schedules the two fixed protected contexts
+        // independently of the legacy M-03 lifecycle table. A dynamically
+        // rebuilt slot may be the only member of that table, so consulting
+        // timer_tick() here would pin the desktop scheduler to task zero and
+        // starve the rebuilt context after its first quantum.
+        let next = context ^ 1;
         unsafe { core::ptr::addr_of_mut!(GUI22_DESKTOP_NEXT).write_volatile(next); }
         super::m03::gui22_timer_stop();
+        unsafe {
+            let switches = core::ptr::addr_of_mut!(GUI22_TIMER_SWITCHES);
+            switches.write_volatile(switches.read_volatile().saturating_add(1));
+        }
         unsafe {
             core::ptr::addr_of_mut!(ACTIVE).write_volatile(0);
         }
         paging::activate(resources.kernel_root);
-        crate::serial::hex("GUI22|DESKTOP|QUANTUM-RETURN|CONTEXT|", context as u64);
+        // Preserve detailed transition provenance for the acceptance minimum,
+        // then rely on bounded periodic counters so serial I/O cannot starve
+        // the desktop input loop during long lifecycle stress runs.
+        if irq <= 200 {
+            crate::serial::hex("GUI22|DESKTOP|QUANTUM-RETURN|CONTEXT|", context as u64);
+        }
+        if irq % 10 == 0 {
+            crate::serial::hex("GUI22|DESKTOP|TIMER-IRQ-COUNT|", irq);
+            crate::serial::hex("GUI22|DESKTOP|INVOLUNTARY-SWITCHES|", unsafe { core::ptr::addr_of!(GUI22_TIMER_SWITCHES).read_volatile() });
+            crate::serial::hex("GUI22|DESKTOP|PROGRESS|CONTEXT-0|", unsafe { core::ptr::addr_of!(GUI22_PROGRESS).cast::<u32>().read_volatile() as u64 });
+            crate::serial::hex("GUI22|DESKTOP|PROGRESS|CONTEXT-1|", unsafe { core::ptr::addr_of!(GUI22_PROGRESS).cast::<u32>().add(1).read_volatile() as u64 });
+            crate::serial::hex("GUI22|DESKTOP|INTERVAL-TSC-MIN|", unsafe { core::ptr::addr_of!(GUI22_TIMER_MIN_TSC_DELTA).read_volatile() });
+            crate::serial::hex("GUI22|DESKTOP|INTERVAL-TSC-MAX|", unsafe { core::ptr::addr_of!(GUI22_TIMER_MAX_TSC_DELTA).read_volatile() });
+        }
         return 2;
     }
     if kind == 2
@@ -1802,7 +1868,199 @@ pub fn desktop_bind_window(context: usize, window: u16) -> bool {
             .cast::<u32>()
             .add(context)
             .write_volatile(window as u32);
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_STARTED)
+            .cast::<bool>()
+            .add(context)
+            .write_volatile(true);
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_TERMINATE)
+            .cast::<bool>()
+            .add(context)
+            .write_volatile(false);
     }
+    let lifetime = desktop_next_lifetime();
+    crate::serial::hex("GUI22|DESKTOP|LIFETIME|", lifetime);
+    crate::serial::hex("GUI22|DESKTOP|DYNAMIC-LAUNCH|CONTEXT|", context as u64);
+    crate::serial::hex("GUI22|DESKTOP|DYNAMIC-LAUNCH|WINDOW|", window as u64);
+    crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|PASS");
+    true
+}
+
+#[cfg(feature = "gui")]
+fn desktop_next_lifetime() -> u64 {
+    unsafe {
+        let next = core::ptr::addr_of_mut!(GUI22_DESKTOP_NEXT_LIFETIME);
+        let value = next.read_volatile();
+        if value == 0 || value == u64::MAX { fail("GUI22 desktop lifetime identity exhausted"); }
+        next.write_volatile(value + 1);
+        value
+    }
+}
+
+/// Assign a desktop-created DOS Lab window to a ready protected context.
+/// Context ids remain kernel-owned; the desktop supplies only its window id.
+#[cfg(feature = "gui")]
+pub fn desktop_launch_window(window: u16) -> Option<usize> {
+    if window == 0 { return None; }
+    for context in 0..2 {
+        let live = unsafe {
+            core::ptr::addr_of!(CONTEXT_LIVE).cast::<bool>().add(context).read_volatile()
+        };
+        let assigned = unsafe {
+            core::ptr::addr_of!(GUI22_DESKTOP_WINDOWS).cast::<u32>().add(context).read_volatile()
+        };
+        if live && assigned == 0 && desktop_bind_window(context, window) {
+            return Some(context);
+        }
+    }
+    for context in 0..2 {
+        let dead = unsafe {
+            !core::ptr::addr_of!(CONTEXT_LIVE).cast::<bool>().add(context).read_volatile()
+                && core::ptr::addr_of!(CONTEXT_TERMINATED).cast::<bool>().add(context).read_volatile()
+        };
+        let unbound = unsafe {
+            core::ptr::addr_of!(GUI22_DESKTOP_WINDOWS).cast::<u32>().add(context).read_volatile() == 0
+        };
+        crate::serial::hex("GUI22|DESKTOP|REUSE-CANDIDATE|CONTEXT|", context as u64);
+        crate::serial::hex("GUI22|DESKTOP|REUSE-CANDIDATE|DEAD|", dead as u64);
+        crate::serial::hex("GUI22|DESKTOP|REUSE-CANDIDATE|UNBOUND|", unbound as u64);
+        if dead && unbound && launch_gui22_desktop_context(context, window) {
+            return Some(context);
+        }
+    }
+    crate::serial::hex("GUI22|DESKTOP|DYNAMIC-LAUNCH|REJECTED|WINDOW|", window as u64);
+    None
+}
+
+#[cfg(feature = "gui")]
+fn launch_gui22_desktop_context(context: usize, window: u16) -> bool {
+    let kernel_root = unsafe { core::ptr::addr_of!(GUI22_DESKTOP_KERNEL_ROOT).read_volatile() };
+    if context >= 2 || window == 0 || kernel_root == 0 {
+        return false;
+    }
+    let plan_ptr = unsafe {
+        core::ptr::addr_of!(GUI22_DESKTOP_PLANS)
+            .cast::<core::mem::MaybeUninit<Plan>>()
+            .add(context)
+            .cast::<Plan>()
+    };
+    let plan = unsafe { plan_ptr.read() };
+    if !plan_valid(&plan) {
+        crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|TEMPLATE-INVALID|FAIL");
+        return false;
+    }
+    crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|REBUILD-BEGIN");
+    if !select_context(context) {
+        return false;
+    }
+    let launch_frame_baseline = memory::counts();
+    let (root, leases, stack) = match r10::prepare_gui22_fresh(&plan, context, kernel_root) {
+        Ok(resources) => resources,
+        Err(_) => {
+            paging::activate(kernel_root);
+            crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|PREPARATION-ROLLBACK|PASS");
+            return false;
+        }
+    };
+    let lease_ptr = unsafe {
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_LEASES)
+            .cast::<core::mem::MaybeUninit<[Option<Lease>; MAX_PAGES]>>()
+            .add(context)
+    };
+    unsafe {
+        lease_ptr.cast::<[Option<Lease>; MAX_PAGES]>().write(leases);
+    }
+    paging::activate(root);
+    let scenario = unsafe {
+        core::ptr::read_volatile(
+            (r10::le32::IMAGE_BASE + r10::le32::OBJECT_SLOT_BYTES + 32) as *const u32,
+        )
+    };
+    crate::serial::hex("GUI22|DESKTOP|DYNAMIC-LAUNCH|REBUILD-SCENARIO|", scenario as u64);
+    let dos_started = super::gui21::start(&plan, scenario, root);
+    crate::serial::line(if dos_started { "GUI22|DESKTOP|REBUILD-DOS|PASS" } else { "GUI22|DESKTOP|REBUILD-DOS|FAIL" });
+    let dpmi_started = dos_started && super::gui22::start(&plan, scenario, root);
+    crate::serial::line(if dpmi_started { "GUI22|DESKTOP|REBUILD-DPMI|PASS" } else { "GUI22|DESKTOP|REBUILD-DPMI|FAIL" });
+    if !dpmi_started {
+        let _ = super::gui22::cleanup();
+        let _ = super::gui21::terminate_for_kernel();
+        if r10::cleanup_r11(&plan, unsafe { &*lease_ptr.cast::<[Option<Lease>; MAX_PAGES]>() }, stack, kernel_root, root).is_err() {
+            fail("GUI22 failed launch transaction could not release task resources");
+        }
+        paging::activate(kernel_root);
+        return false;
+    }
+    if unsafe { exceptions::gui22_set_kernel_stack(context) }.is_err() {
+        fail("GUI22 dynamic launch failed to install context kernel stack");
+    }
+    let ready_counts = memory::counts();
+    let ready_owner = memory::owner_counts(context as u8 + 1);
+    crate::serial::hex("GUI22|DESKTOP|REBUILD|GLOBAL-OWNED-BASELINE|", launch_frame_baseline.1 as u64);
+    crate::serial::hex("GUI22|DESKTOP|REBUILD|GLOBAL-OWNED-READY|", ready_counts.1 as u64);
+    crate::serial::hex("GUI22|DESKTOP|REBUILD|OWNER-FRAMES-READY|", ready_owner.0 as u64);
+    let lifetime = desktop_next_lifetime();
+    unsafe {
+        core::ptr::write_bytes(
+            core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>().add(context * 22),
+            0,
+            22,
+        );
+        let frame = core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>().add(context * 22);
+        frame.add(17).write_volatile(plan.entry_address as u64);
+        frame.add(18).write_volatile(COMPAT_CODE_SELECTOR as u64);
+        frame.add(19).write_volatile(0x202);
+        frame.add(20).write_volatile((STACK_TOP - 16) as u64);
+        frame.add(21).write_volatile(USER_DATA_SELECTOR as u64);
+        let segments = core::ptr::addr_of_mut!(SUSPENDED_SEGMENTS).cast::<u16>().add(context * 4);
+        segments.write_volatile(USER_DATA_SELECTOR);
+        segments.add(1).write_volatile(USER_DATA_SELECTOR);
+        segments.add(2).write_volatile(0);
+        segments.add(3).write_volatile(0);
+        core::arch::asm!(
+            "fxsave64 [{}]",
+            in(reg) core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>().add(context * 512),
+            options(nostack, preserves_flags)
+        );
+        core::ptr::addr_of_mut!(CONTEXT_YIELDS).cast::<u64>().add(context).write_volatile(0);
+        core::ptr::addr_of_mut!(CONTEXT_LAST_VECTOR).cast::<u64>().add(context).write_volatile(u64::MAX);
+        core::ptr::addr_of_mut!(GUI22_RESOURCE_CRITICAL_DEPTH).write_volatile(0);
+        core::ptr::addr_of_mut!(CONTEXT_RESOURCES)
+            .cast::<ContextResources>()
+            .add(context)
+            .write_volatile(ContextResources {
+                plan: plan_ptr,
+                leases: lease_ptr.cast::<[Option<Lease>; MAX_PAGES]>(),
+                stack: Some(stack),
+                root,
+                kernel_root,
+            });
+        core::ptr::addr_of_mut!(EXPECTED_CR3).cast::<u64>().add(context).write_volatile(root);
+        core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().add(context).write_volatile(true);
+        core::ptr::addr_of_mut!(CONTEXT_SUSPENDED).cast::<bool>().add(context).write_volatile(true);
+        core::ptr::addr_of_mut!(CONTEXT_TERMINATED).cast::<bool>().add(context).write_volatile(false);
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_WINDOWS).cast::<u32>().add(context).write_volatile(window as u32);
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_STARTED).cast::<bool>().add(context).write_volatile(true);
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_TERMINATE).cast::<bool>().add(context).write_volatile(false);
+        core::ptr::write_bytes(core::ptr::addr_of_mut!(GUI22_DESKTOP_OUTPUT).cast::<u8>().add(context * 512), 0, 512);
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_OUTPUT_LEN).cast::<usize>().add(context).write_volatile(0);
+        core::ptr::addr_of_mut!(GUI22_PROGRESS).cast::<u32>().add(context).write_volatile(0);
+        core::ptr::addr_of_mut!(GUI22_STATE_WITNESSED).cast::<bool>().add(context).write_volatile(false);
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_QUIESCENT_REPORTED).write_volatile(false);
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_NEXT).write_volatile(context);
+        core::ptr::addr_of_mut!(GUI22_LIFECYCLE).write_volatile(Lifecycle::new());
+        let lifecycle = &mut *core::ptr::addr_of_mut!(GUI22_LIFECYCLE);
+        if lifecycle.initialize().is_err() || lifecycle.dispatch().and_then(|s| s.task.ok_or(crate::m03_state::Error::NoCurrentTask)).unwrap_or(usize::MAX) != 0 {
+            fail("GUI22 dynamic launch scheduler initialization failed");
+        }
+    }
+    paging::activate(kernel_root);
+    // Terminating the previous lifetime disarms its one-shot scheduling
+    // source. A reused desktop slot must kick the timer again so the GUI loop
+    // can enter the protected scheduler without waiting for unrelated input.
+    super::m03::gui22_desktop_timer_start();
+    crate::serial::hex("GUI22|DESKTOP|LIFETIME|", lifetime);
+    crate::serial::hex("GUI22|DESKTOP|DYNAMIC-LAUNCH|CONTEXT|", context as u64);
+    crate::serial::hex("GUI22|DESKTOP|DYNAMIC-LAUNCH|WINDOW|", window as u64);
+    crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|REUSED-SLOT|PASS");
     true
 }
 
@@ -1873,13 +2131,19 @@ pub fn desktop_runtime_active() -> bool {
     };
     if !active
         && unsafe { core::ptr::addr_of!(GUI22_DESKTOP_HANDOFF).read_volatile() }
+        && !unsafe { core::ptr::addr_of!(GUI22_DESKTOP_QUIESCENT_REPORTED).read_volatile() }
     {
         unsafe {
-            core::ptr::addr_of_mut!(GUI22_DESKTOP_HANDOFF).write_volatile(false);
+            core::ptr::addr_of_mut!(GUI22_DESKTOP_QUIESCENT_REPORTED).write_volatile(true);
         }
         crate::serial::line("GUI22|DESKTOP|RUNTIME-QUIESCENT|PASS");
     }
     active
+}
+
+#[cfg(feature = "gui")]
+pub fn desktop_runtime_enabled() -> bool {
+    unsafe { core::ptr::addr_of!(GUI22_DESKTOP_HANDOFF).read_volatile() }
 }
 
 /// Run one bounded hardware-timer quantum for the next suspended task. The
@@ -1899,13 +2163,19 @@ pub fn desktop_run_quantum() -> bool {
                 .add(id)
                 .read_volatile()
         };
+        let started = unsafe {
+            core::ptr::addr_of!(GUI22_DESKTOP_STARTED)
+                .cast::<bool>()
+                .add(id)
+                .read_volatile()
+        };
         let suspended = unsafe {
             core::ptr::addr_of!(CONTEXT_SUSPENDED)
                 .cast::<bool>()
                 .add(id)
                 .read_volatile()
         };
-        if live && suspended {
+        if live && started && suspended {
             selected = Some(id);
             break;
         }
@@ -1948,7 +2218,7 @@ pub fn desktop_run_quantum() -> bool {
     unsafe {
         core::ptr::addr_of_mut!(ACTIVE).write_volatile(1);
     }
-    start_preemption_timer();
+    start_preemption_timer(true);
     let frame = unsafe {
         core::ptr::addr_of!(SUSPENDED_FRAMES)
             .cast::<u64>()
@@ -2066,11 +2336,21 @@ fn terminate_gui22_kernel_requested() -> u64 {
             .add(context)
             .write_volatile(ContextResources::empty());
     }
-    if memory::owner_counts(context as u8 + 1) != (0, 0) {
+    let remaining_owner_frames = memory::owner_counts(context as u8 + 1);
+    crate::serial::hex("GUI22|DESKTOP|OWNER-FRAMES-AFTER-TERMINATION|", remaining_owner_frames.0 as u64);
+    if remaining_owner_frames != (0, 0) {
         fail("GUI22 kernel termination left task-owned frames")
     }
     crate::serial::hex("GUI22|CONTEXT|KERNEL-TERMINATED|", context as u64);
     crate::serial::line("GUI22|CONTEXT|OWNER-RECLAIMED|PASS");
+    #[cfg(feature = "gui")]
+    if unsafe { core::ptr::addr_of!(GUI22_DESKTOP_HANDOFF).read_volatile() }
+        && unsafe { core::ptr::addr_of!(GUI22_DESKTOP_STEP_ACTIVE).read_volatile() }
+    {
+        unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
+        paging::activate(resource.kernel_root);
+        return 2;
+    }
     let schedule = unsafe { (&mut *core::ptr::addr_of_mut!(GUI22_LIFECYCLE)).terminate_current() }
         .unwrap_or_else(|_| fail("GUI22 M03 kernel termination transition failed"));
     if let Some(next) = schedule.task {
@@ -2132,7 +2412,9 @@ fn terminate_gui22_context(vector: u64, error: u64, eax: u32, cr2: u64) -> u64 {
             .add(context)
             .write_volatile(ContextResources::empty());
     }
-    if memory::owner_counts(context as u8 + 1) != (0, 0) {
+    let remaining_owner_frames = memory::owner_counts(context as u8 + 1);
+    crate::serial::hex("GUI22|DESKTOP|OWNER-FRAMES-AFTER-TERMINATION|", remaining_owner_frames.0 as u64);
+    if remaining_owner_frames != (0, 0) {
         fail("GUI22 terminating context retained task-owned physical frames");
     }
     crate::serial::line("R11|TRAP|CPL|3");
@@ -2144,6 +2426,14 @@ fn terminate_gui22_context(vector: u64, error: u64, eax: u32, cr2: u64) -> u64 {
     crate::serial::hex("GUI22|YIELD|WITNESS|CONTEXT|", context as u64);
     crate::serial::line("GUI22|YIELD|WITNESS|GP-X87-SSE|PASS");
     crate::serial::line("R11|CLEANUP|NO-LEAK|PASS");
+    #[cfg(feature = "gui")]
+    if unsafe { core::ptr::addr_of!(GUI22_DESKTOP_HANDOFF).read_volatile() }
+        && unsafe { core::ptr::addr_of!(GUI22_DESKTOP_STEP_ACTIVE).read_volatile() }
+    {
+        unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
+        paging::activate(resource.kernel_root);
+        return 2;
+    }
     let schedule = unsafe { (&mut *core::ptr::addr_of_mut!(GUI22_LIFECYCLE)).terminate_current() }
         .unwrap_or_else(|_| fail("GUI22 M03 task termination transition failed"));
     if let Some(next) = schedule.task {

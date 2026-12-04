@@ -288,6 +288,8 @@ r2_exception_common:
     je .Lr2_yield_to_kernel
     cmp rax, 3
     je .Lr2_switch_compat
+    cmp rax, 4
+    je .Lr2_irq_return
     .if {gui20_xstate}
         fxrstor64 [rip + GUI20_KERNEL_EXTENDED_STATE]
     .endif
@@ -331,6 +333,28 @@ r2_exception_common:
     ret
 .Lr2_switch_compat:
     jmp r2_switch_compat32
+.Lr2_irq_return:
+    .if {gui20_xstate}
+        fxrstor64 [rip + GUI20_KERNEL_EXTENDED_STATE]
+    .endif
+    mov rsp, r12
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 16
+    iretq
 .Lr2_resume_compat:
     .if {gui20_xstate}
         fxrstor64 [rip + GUI20_TRAP_EXTENDED_STATE]
@@ -1247,6 +1271,18 @@ pub unsafe fn install_gui_irq_vectors() {
             .write_unaligned(Gate::interrupt(gui_irq1 as *const () as u64, 0));
         idt.add(44)
             .write_unaligned(Gate::interrupt(gui_irq12 as *const () as u64, 0));
+        #[cfg(feature = "gui22")]
+        {
+            // GUI-22's DOS INT 21h service occupies vector 0x21. Keep the
+            // hardware keyboard IRQ on a distinct temporary PIC vector range.
+            let mut timer = Gate::interrupt(r2_isr32 as *const () as u64, 0);
+            timer.attributes = 0x8e;
+            idt.add(0x50).write_unaligned(timer);
+            idt.add(0x51)
+                .write_unaligned(Gate::interrupt(gui_irq1 as *const () as u64, 0));
+            idt.add(0x5c)
+                .write_unaligned(Gate::interrupt(gui_irq12 as *const () as u64, 0));
+        }
     }
 }
 

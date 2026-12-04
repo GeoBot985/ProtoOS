@@ -595,6 +595,19 @@ extern "C" fn r2_exception_dispatch(frame: *mut u64) -> u64 {
     if super::r11::active() {
         return super::r11::dispatch(frame) as u64;
     }
+    #[cfg(all(feature = "gui22", feature = "gui"))]
+    if super::r11::desktop_runtime_enabled() {
+        let vector = unsafe { frame.add(15).read_volatile() } as u32;
+        if matches!(vector, 32 | 33 | 44) {
+            // Desktop protected scheduling arms the same bounded PIT source
+            // between guest quanta. Route those interrupts back to the GUI
+            // input/tick queue while no protected context owns execution.
+            super::gui::gui_irq_dispatch(vector);
+            // Use the kernel interrupt frame's own iret path; the R2 fallback
+            // continuation is valid only while an R2/R11 guest is suspended.
+            return 4;
+        }
+    }
     #[cfg(feature = "r8")]
     if super::r8::active() {
         super::r8::dispatch(frame);
