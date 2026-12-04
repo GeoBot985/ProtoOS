@@ -22,7 +22,7 @@ def main() -> int:
     parser.add_argument("--nasm",required=True)
     parser.add_argument("--negative-mode",type=int,choices=(0,1,2,3,4),default=0)
     parser.add_argument("--yield-count",type=int,choices=range(0,101),default=0)
-    parser.add_argument("--preemption-kind",type=int,choices=(0,1,2),default=0)
+    parser.add_argument("--preemption-kind",type=int,choices=(0,1,2,3),default=0)
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="protoos-gui22-") as temp:
         code_path=Path(temp)/"gui22.bin"

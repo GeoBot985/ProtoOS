@@ -308,6 +308,16 @@ impl InteractiveDesktop {
         self.windows.windows()
     }
 
+    /// Create a native application window by its registered id. The kernel
+    /// GUI bridge uses this only after protected-runtime preparation succeeds,
+    /// so the window becomes the owner handle for that execution context.
+    pub fn open_application_by_id(&mut self, application_id: u16) -> Option<WindowId> {
+        match self.launch_application(application_id) {
+            DesktopNotice::AppOpened(window) => Some(window),
+            _ => None,
+        }
+    }
+
     #[cfg(feature = "dos-console")]
     pub fn application_id(&self, window: WindowId) -> Option<u16> {
         let instance = self.runtime.instance_for_window(window)?;
@@ -409,6 +419,17 @@ impl InteractiveDesktop {
             NativeApplication::DosLab(application) => application.session(),
             _ => None,
         }
+    }
+
+    #[cfg(feature = "dos-console")]
+    pub fn append_protected_dos_output(&mut self, window: WindowId, bytes: &[u8]) -> bool {
+        let Some(instance) = self.runtime.instance_for_window(window) else { return false; };
+        let Ok(NativeApplication::DosLab(application)) = self.runtime.application_mut(instance) else { return false; };
+        if application.append_protected_output(bytes) == 0 { return false; }
+        if let Some(state) = self.windows.get(window) {
+            self.invalidate(content_bounds(state.bounds, Theme::get(self.theme)));
+        }
+        true
     }
 
     /// Advance at most one bounded slice for the first runnable console.

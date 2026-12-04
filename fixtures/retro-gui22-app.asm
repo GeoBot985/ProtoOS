@@ -321,6 +321,15 @@ entry:
     int DOS
     jc failed
 .timer_keep_file_open:
+    ; The desktop-hosted fixture also exercises the kernel-to-window output
+    ; handoff before entering its non-yielding computation loop.
+    cmp dword [DATA_BASE + 180], 3
+    jne .timer_output_done
+    mov eax, 0x0900
+    mov edx, DATA_BASE + 640
+    int DOS
+    jc failed
+.timer_output_done:
     mov eax, 0x0400
     int DPMI
     jc failed

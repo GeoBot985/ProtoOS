@@ -323,6 +323,8 @@ fn service_display_string(frame: *mut u64) {
     };
     crate::serial::text(text);
     crate::serial::line("");
+    #[cfg(all(feature = "gui22", feature = "gui"))]
+    super::r11::desktop_output_append(super::r11::active_context_id(), bytes);
     complete_success(frame);
     crate::serial::hex("GUI21|SERVICE|09|OUTPUT-BYTES|", length as u64);
     crate::serial::line("GUI21|SERVICE|09|OUTPUT|PASS");

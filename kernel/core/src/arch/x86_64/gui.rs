@@ -213,6 +213,34 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
     crate::serial::line("GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS");
     crate::serial::line("GUI|DESKTOP|READY|PASS");
 
+    #[cfg(feature = "gui22")]
+    if crate::arch::x86_64::r11::desktop_runtime_active() {
+        let first = desktop
+            .open_application_by_id(protoos_gui::applications::DOS_LAB_APP_ID)
+            .unwrap_or_else(|| fail("GUI22 protected DOS context-0 window launch failed"));
+        let second = desktop
+            .open_application_by_id(protoos_gui::applications::DOS_LAB_APP_ID)
+            .unwrap_or_else(|| fail("GUI22 protected DOS context-1 window launch failed"));
+        if !crate::arch::x86_64::r11::desktop_bind_window(0, first.0)
+            || !crate::arch::x86_64::r11::desktop_bind_window(1, second.0)
+        {
+            fail("GUI22 protected DOS window ownership binding failed");
+        }
+        crate::serial::hex("GUI22|DESKTOP|WINDOW|CONTEXT-0|", first.0 as u64);
+        crate::serial::hex("GUI22|DESKTOP|WINDOW|CONTEXT-1|", second.0 as u64);
+        for (context, id) in [(0u64, first), (1u64, second)] {
+            if let Some(window) = desktop.windows().find(|window| window.id == id) {
+                let bounds = window.bounds;
+                crate::serial::hex("GUI22|DESKTOP|BOUNDS|CONTEXT|", context);
+                crate::serial::hex("GUI22|DESKTOP|BOUNDS|X|", bounds.x as u64);
+                crate::serial::hex("GUI22|DESKTOP|BOUNDS|Y|", bounds.y as u64);
+                crate::serial::hex("GUI22|DESKTOP|BOUNDS|WIDTH|", bounds.width as u64);
+                crate::serial::hex("GUI22|DESKTOP|BOUNDS|HEIGHT|", bounds.height as u64);
+            }
+        }
+        crate::serial::line("GUI22|DESKTOP|DOS-WINDOWS|OWNER-BOUND|PASS");
+    }
+
     unsafe {
         asm!("cli", options(nomem, nostack));
         crate::arch::x86_64::exceptions::install_gui_irq_vectors();
@@ -362,8 +390,32 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
             if !desktop.task_active()
                 && !desktop.double_click_pending()
                 && !desktop.dos_execution_runnable()
+                && !protected_runtime_active()
             {
                 mask_timer_irq();
+            }
+            if protected_runtime_active() {
+                unmask_timer_irq();
+                if crate::arch::x86_64::r11::desktop_run_quantum() {
+                    let mut routed_output = false;
+                    for context in 0..2 {
+                        let mut output = [0u8; 512];
+                        let length = crate::arch::x86_64::r11::desktop_output_drain(context, &mut output);
+                        if length == 0 { continue; }
+                        if let Some(raw_window) = crate::arch::x86_64::r11::desktop_window_for_context(context) {
+                            routed_output |= desktop.append_protected_dos_output(
+                                protoos_gui::window::WindowId(raw_window),
+                                &output[..length],
+                            );
+                            crate::serial::hex("GUI22|DESKTOP|OUTPUT|CONTEXT|", context as u64);
+                            crate::serial::hex("GUI22|DESKTOP|OUTPUT|BYTES|", length as u64);
+                        }
+                    }
+                    let composed = desktop.compose(&mut surface);
+                    if routed_output || composed {
+                        crate::serial::line("GUI22|DESKTOP|SCHEDULED-QUANTUM|COMPOSED");
+                    }
+                }
             }
             #[cfg(feature = "gui")]
             log_waiting_dos_tick(&desktop);
@@ -449,7 +501,10 @@ fn handle_event(
             let _ = request;
         }
     }
-    if desktop.double_click_pending() || desktop.dos_execution_runnable() {
+    if desktop.double_click_pending()
+        || desktop.dos_execution_runnable()
+        || protected_runtime_active()
+    {
         unmask_timer_irq();
     } else if !desktop.task_active() {
         mask_timer_irq();
@@ -505,6 +560,10 @@ fn handle_event(
                         protoos_gui::dos_execution::workspace_active() as u64,
                     );
                     DOS11_WINDOW.store(0, Ordering::Release);
+                }
+                #[cfg(feature = "gui22")]
+                if crate::arch::x86_64::r11::desktop_window_closed(id.0) {
+                    crate::serial::hex("GUI22|DESKTOP|OWNER-CLOSE|WINDOW|", id.0 as u64);
                 }
                 let stats = desktop.paint_stats();
                 crate::serial::hex("GUI|METRIC|EVENTS_PROCESSED|", desktop.processed_events());
@@ -977,6 +1036,17 @@ fn read_tsc() -> u64 {
         asm!("lfence", "rdtsc", out("eax") low, out("edx") high, options(nomem, nostack, preserves_flags));
     }
     ((high as u64) << 32) | low as u64
+}
+
+fn protected_runtime_active() -> bool {
+    #[cfg(feature = "gui22")]
+    {
+        return crate::arch::x86_64::r11::desktop_runtime_active();
+    }
+    #[cfg(not(feature = "gui22"))]
+    {
+        false
+    }
 }
 
 fn service_file_explorer(

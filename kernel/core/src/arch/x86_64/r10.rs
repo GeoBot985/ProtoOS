@@ -46,7 +46,7 @@ fn pdpt_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(PDPTS).cast::<Tab
 fn pd_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(PDS).cast::<Table>().add(context_index()).cast::<u64>() } }
 fn pt_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(PTS).cast::<Table>().add(context_index()).cast::<u64>() } }
 
-pub fn run(kernel_root: u64) -> ! {
+pub fn run(kernel_root: u64, ramdisk_len: u64) -> ! {
     loop {
     #[cfg(feature = "gui22")]
     {
@@ -361,7 +361,11 @@ pub fn run(kernel_root: u64) -> ! {
         paging::activate(kernel_root);
         crate::serial::line("GUI22|LIFECYCLE|KERNEL-CONTINUATION|PASS");
         if yield_count > 0 || preemption_kind > 0 {
+            #[cfg(feature = "gui")]
+            super::gui::run(kernel_root, ramdisk_len);
+            #[cfg(not(feature = "gui"))]
             crate::serial::line("GUI22|LIFECYCLE|TWO-EXECUTIONS|PASS");
+            #[cfg(not(feature = "gui"))]
             crate::exit_qemu(0x10)
         }
         // `run_mapped` returns only after validating the CPL3 terminal trap,

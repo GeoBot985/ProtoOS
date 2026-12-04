@@ -342,6 +342,8 @@ pub struct DosLabInstance {
     bounds: Rect,
     selected: usize,
     session: Option<crate::dos_execution::DosLabSession>,
+    protected_output: [u8; 256],
+    protected_output_len: usize,
 }
 
 #[cfg(feature = "dos-console")]
@@ -351,7 +353,18 @@ impl DosLabInstance {
             bounds: Rect::new(0, 0, 900, 620),
             selected: 0,
             session: None,
+            protected_output: [0; 256],
+            protected_output_len: 0,
         }
+    }
+
+    pub fn append_protected_output(&mut self, bytes: &[u8]) -> usize {
+        let available = self.protected_output.len().saturating_sub(self.protected_output_len);
+        let copied = available.min(bytes.len());
+        self.protected_output[self.protected_output_len..self.protected_output_len + copied]
+            .copy_from_slice(&bytes[..copied]);
+        self.protected_output_len += copied;
+        copied
     }
 
     pub fn session(&self) -> Option<&crate::dos_execution::DosLabSession> {
@@ -493,6 +506,32 @@ impl DosLabInstance {
                     "Select Run to execute",
                     theme.text,
                 );
+            }
+        } else if self.protected_output_len != 0 {
+            let mut x = display.x + 8;
+            let mut y = display.y + 10;
+            for &byte in &self.protected_output[..self.protected_output_len] {
+                if byte == b'\n' {
+                    y += 14;
+                    x = display.x + 8;
+                    continue;
+                }
+                if byte == b'\r' {
+                    continue;
+                }
+                let ch = if byte.is_ascii_graphic() || byte == b' ' { byte } else { b'?' };
+                surface.text(
+                    x,
+                    y,
+                    core::str::from_utf8(&[ch]).unwrap_or("?"),
+                    Color::rgb(185, 255, 190),
+                );
+                x += 7;
+                if x > display.x + display.width as i32 - 8 {
+                    y += 14;
+                    x = display.x + 8;
+                }
+                if y > display.y + display.height as i32 - 14 { break; }
             }
         } else if let Some(session) = self.session.as_ref() {
             let mut x = display.x + 8;
