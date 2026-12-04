@@ -1,0 +1,50 @@
+{
+  "schema": "protoos-gui22-qemu-validator-v2",
+  "tested_source_sha": "720f675af0554e9641ac00ac5abb7ae0576ae2cf",
+  "result": "SPECIMENS_PASS_MILESTONE_PARTIAL",
+  "specimens": [
+    {
+      "run": "main-baseline",
+      "result": "PASS",
+      "guest_exit": 33,
+      "boot_sha256": "781239ee00bd9dc878f494251f77878f32f62a941473d47b4b2691884f29cea9",
+      "log_sha256": "8263c2ead489c78b8abe9089c2e6e287c861770d3f901f8d69cb62fd3afb230a"
+    },
+    {
+      "run": "combined",
+      "result": "PASS",
+      "guest_exit": 33,
+      "log_sha256": "bb93a969e036373a3dd1fc9021c30ceb886b5aaacfac388d04122a6561d56926"
+    },
+    {
+      "run": "segment-limit",
+      "result": "PASS",
+      "guest_exit": 33,
+      "log_sha256": "0f1e3157a9ba0684c85e9b1b14b4128e54416db9c0c5ee28bd8b78f43ef86e1a"
+    },
+    {
+      "run": "released-page",
+      "result": "PASS",
+      "guest_exit": 33,
+      "log_sha256": "cf8da2fb8c566c1be79cf6c7da5274ca5e94a43882ba0fb9e7d7dd5a3d90509d"
+    },
+    {
+      "run": "stale-selector",
+      "result": "PASS",
+      "guest_exit": 33,
+      "log_sha256": "f7e98ed1812f3908b8065db48c6a4424244fea01a7194666301192c9ebded945"
+    },
+    {
+      "run": "fault-with-open-file",
+      "result": "PASS",
+      "guest_exit": 33,
+      "log_sha256": "b9553efcced8b1eb0c2a0365a7baa63905e618fc840a05635b1cf565d61f7eb9"
+    }
+  ],
+  "milestone_acceptance": {
+    "result": "PARTIAL",
+    "unmet_gates": [
+      "G08 desktop/DOS-window lifecycle integration"
+    ]
+  }
+}
