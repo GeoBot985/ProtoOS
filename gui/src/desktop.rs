@@ -1367,9 +1367,30 @@ impl InteractiveDesktop {
         let bounds = if matches!(application_id, 8 | 9 | 12 | 13) {
             let width = (self.screen.width * 7 / 10).clamp(220, 760);
             let height = (self.screen.height * 7 / 10).clamp(160, 560);
+            // Keep multiple protected DOS Lab instances independently
+            // visible so each execution context has a distinct desktop owner
+            // window and can be closed without covering its peer.
+            let dos_lab_offset = if application_id == crate::applications::DOS_LAB_APP_ID {
+                self.windows
+                    .windows()
+                    .filter_map(|window| {
+                        let existing = self.runtime.instance_for_window(window.id)?;
+                        self.runtime.application_id(existing).ok()
+                    })
+                    .filter(|existing_id| *existing_id == application_id)
+                    .count()
+                    .min(i32::MAX as usize) as i32
+                    * 32
+            } else {
+                0
+            };
             Rect::new(
-                self.screen.x + (self.screen.width.saturating_sub(width) / 2) as i32,
-                self.screen.y + (self.screen.height.saturating_sub(height) / 2) as i32,
+                self.screen.x
+                    + (self.screen.width.saturating_sub(width) / 2) as i32
+                    + dos_lab_offset,
+                self.screen.y
+                    + (self.screen.height.saturating_sub(height) / 2) as i32
+                    + dos_lab_offset,
                 width,
                 height,
             )
@@ -3561,6 +3582,35 @@ mod tests {
         }
         assert_eq!(desktop.dos_lab_session(lab).unwrap().exit_code(), Some(42));
         assert!(!crate::dos_execution::workspace_active());
+    }
+
+    #[cfg(feature = "dos-console")]
+    #[test]
+    fn protected_dos_lab_instances_receive_distinct_visible_bounds() {
+        let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 1280, 720));
+        let first = desktop
+            .open_application_by_id(crate::applications::DOS_LAB_APP_ID)
+            .expect("first DOS Lab instance should open");
+        let second = desktop
+            .open_application_by_id(crate::applications::DOS_LAB_APP_ID)
+            .expect("second DOS Lab instance should open");
+        let first_bounds = desktop
+            .windows()
+            .find(|window| window.id == first)
+            .unwrap()
+            .bounds;
+        let second_bounds = desktop
+            .windows()
+            .find(|window| window.id == second)
+            .unwrap()
+            .bounds;
+
+        assert_eq!(second_bounds.x - first_bounds.x, 32);
+        assert_eq!(second_bounds.y - first_bounds.y, 32);
+        assert!(first_bounds.intersection(second_bounds).is_some());
+        desktop.close_window(second);
+        assert!(desktop.windows().any(|window| window.id == first));
+        assert!(desktop.runtime.instance_for_window(first).is_some());
     }
 
     fn click(desktop: &mut InteractiveDesktop, position: Point) -> Option<DesktopNotice> {
