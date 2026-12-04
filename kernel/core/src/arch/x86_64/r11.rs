@@ -1913,8 +1913,9 @@ pub fn desktop_run_quantum() -> bool {
     let Some(context) = selected else {
         return false;
     };
+    let kernel_flags: u64;
     unsafe {
-        core::ptr::addr_of_mut!(GUI22_DESKTOP_STEP_ACTIVE).write_volatile(true);
+        core::arch::asm!("pushfq", "pop {}", "cli", out(reg) kernel_flags, options(nomem));
     }
     let resources = unsafe {
         core::ptr::addr_of!(CONTEXT_RESOURCES)
@@ -1924,6 +1925,9 @@ pub fn desktop_run_quantum() -> bool {
     };
     if resources.kernel_root == 0 || resources.root == 0 || !select_context(context) {
         crate::serial::line("GUI22|DESKTOP|RESUME|FAIL");
+        if kernel_flags & 0x200 != 0 {
+            unsafe { core::arch::asm!("sti", options(nomem, nostack)) };
+        }
         return false;
     }
     paging::activate(resources.root);
@@ -1931,7 +1935,14 @@ pub fn desktop_run_quantum() -> bool {
         || unsafe { exceptions::gui22_set_kernel_stack(context) }.is_err()
     {
         crate::serial::line("GUI22|DESKTOP|RESUME|FAIL");
+        paging::activate(resources.kernel_root);
+        if kernel_flags & 0x200 != 0 {
+            unsafe { core::arch::asm!("sti", options(nomem, nostack)) };
+        }
         return false;
+    }
+    unsafe {
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_STEP_ACTIVE).write_volatile(true);
     }
     let snapshot = unsafe { exceptions::install_r2_vectors(true, true, true) };
     unsafe {
@@ -1969,6 +1980,9 @@ pub fn desktop_run_quantum() -> bool {
         exceptions::restore_r2_vectors(snapshot);
     }
     paging::activate(resources.kernel_root);
+    if kernel_flags & 0x200 != 0 {
+        unsafe { core::arch::asm!("sti", options(nomem, nostack)) };
+    }
     for id in 0..2 {
         if unsafe {
             core::ptr::addr_of!(GUI22_DESKTOP_TERMINATE)
