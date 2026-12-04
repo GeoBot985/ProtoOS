@@ -1861,7 +1861,7 @@ pub fn desktop_output_drain(context: usize, output: &mut [u8]) -> usize {
 
 #[cfg(feature = "gui")]
 pub fn desktop_runtime_active() -> bool {
-    return unsafe {
+    let active = unsafe {
         core::ptr::addr_of!(CONTEXT_LIVE)
             .cast::<bool>()
             .read_volatile()
@@ -1871,6 +1871,15 @@ pub fn desktop_runtime_active() -> bool {
             .add(1)
             .read_volatile()
     };
+    if !active
+        && unsafe { core::ptr::addr_of!(GUI22_DESKTOP_HANDOFF).read_volatile() }
+    {
+        unsafe {
+            core::ptr::addr_of_mut!(GUI22_DESKTOP_HANDOFF).write_volatile(false);
+        }
+        crate::serial::line("GUI22|DESKTOP|RUNTIME-QUIESCENT|PASS");
+    }
+    active
 }
 
 /// Run one bounded hardware-timer quantum for the next suspended task. The
