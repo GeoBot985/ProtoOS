@@ -501,8 +501,8 @@ def main() -> int:
         pic = run.qmp("human-monitor-command", {"command-line": "info pic"})
         pic_text = str(pic.get("return", ""))
         pic_master = re.search(r"pic0:\s+irr=([0-9a-f]+)\s+imr=([0-9a-f]+)\s+isr=([0-9a-f]+)", pic_text, re.IGNORECASE)
-        if pic_master is None or not re.search(r"pic0:.*irq_base=0x50", pic_text, re.IGNORECASE) \
-                or not re.search(r"pic1:.*irq_base=0x58", pic_text, re.IGNORECASE):
+        if pic_master is None or not re.search(r"pic0:.*irq_base=(?:0x)?50", pic_text, re.IGNORECASE) \
+                or not re.search(r"pic1:.*irq_base=(?:0x)?58", pic_text, re.IGNORECASE):
             raise RuntimeError(f"QEMU info pic did not retain 0x50/0x58 PIC routes and expose PIC state: {pic_text!r}")
         qmp_irr, qmp_imr, qmp_isr = (int(value, 16) for value in pic_master.groups())
         serial_irr = re.findall(r"GUI22\|TIMER\|PIC-IRR\|MASTER\|([0-9a-f]+)", final_text)
