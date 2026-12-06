@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 import argparse
+import ctypes
 import hashlib
 import os
 import re
 import socket
+import shutil
 import subprocess
 import sys
 import time
@@ -17,7 +19,8 @@ from protoos_native_toolchain import qemu_path, qemu_path_arg
 from verify_gui_qemu import mouse_button, qmp_execute, qmp_read_line
 
 ROOT = Path(__file__).resolve().parents[2]
-EVIDENCE = ROOT / "docs/gui/evidence/gui-22/acceptance/gui22l-h-uncommitted"
+EVIDENCE = ROOT / "docs/gui/evidence/gui-22/acceptance/gui22l-h-final"
+SOURCE_IMAGE = ROOT / "target/gui22l-h-final-build/artifacts/m01-bios.img"
 
 
 class Run:
@@ -25,11 +28,25 @@ class Run:
         # Every attempt is immutable evidence. Never unlink a prior run when
         # restarting QEMU; a failed run is often the evidence needed to debug
         # timing or input-loss behavior.
+        EVIDENCE.mkdir(parents=True, exist_ok=True)
+        if any((EVIDENCE / f"{label}{suffix}").exists() for suffix in
+               (".serial.log", ".steps.jsonl", ".qemu-command.json", ".validation.json",
+                ".qemu.stdout.log", ".qemu.stderr.log", "-concurrent.ppm")):
+            raise FileExistsError(f"refusing to overwrite prior immutable evidence for {label}")
         self.serial = EVIDENCE / f"{label}.serial.log"
         self.events = EVIDENCE / f"{label}.steps.jsonl"
-        self.image = ROOT / "target/gui22l-h-build-fresh/artifacts/m01-bios.img"
-        self.fixture = fixture or EVIDENCE / "gui22-desktop.fixture.le"
+        self.image = EVIDENCE / "m01-bios.img"
+        source_fixture = fixture or ROOT / "docs/gui/evidence/gui-22/acceptance/gui22l-h-uncommitted/gui22-desktop.fixture.le"
+        self.fixture = EVIDENCE / "fixtures" / f"{label}.fixture.le"
         self.label = label
+        if not SOURCE_IMAGE.is_file():
+            raise FileNotFoundError(f"exact-source desktop image is missing: {SOURCE_IMAGE}")
+        if not self.image.exists():
+            shutil.copy2(SOURCE_IMAGE, self.image)
+        elif hashlib.sha256(self.image.read_bytes()).digest() != hashlib.sha256(SOURCE_IMAGE.read_bytes()).digest():
+            raise RuntimeError("evidence boot image already exists with a different hash")
+        self.fixture.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_fixture, self.fixture)
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             self.port = listener.getsockname()[1]
@@ -52,6 +69,7 @@ class Run:
         self.pointer_absolute = False
         self.serial_offset = 0
         self.serial_text = ""
+        self.memory_peak = {"working_set_bytes": 0, "private_bytes": 0}
 
     def log(self, name: str, status: str, detail: object = None) -> None:
         self.step += 1
@@ -98,6 +116,48 @@ class Run:
         self.request += 1
         response, self.buffer = qmp_execute(self.sock, self.buffer, command, args, self.request)
         return response
+
+    def sample_host_memory(self) -> dict[str, int]:
+        """Sample the QEMU process working set/private commit on native Windows."""
+        class Counters(ctypes.Structure):
+            _fields_ = [("cb", ctypes.c_ulong), ("PageFaultCount", ctypes.c_ulong),
+                        ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                        ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t),
+                        ("PrivateUsage", ctypes.c_size_t)]
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        psapi = ctypes.WinDLL("psapi", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel32.CloseHandle.restype = ctypes.c_int
+        psapi.GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
+        psapi.GetProcessMemoryInfo.restype = ctypes.c_int
+        handle = kernel32.OpenProcess(0x1000, False, self.proc.pid)
+        if not handle:
+            raise OSError(ctypes.get_last_error(), "OpenProcess failed for QEMU")
+        try:
+            values = Counters()
+            values.cb = ctypes.sizeof(values)
+            if not psapi.GetProcessMemoryInfo(handle, ctypes.byref(values), values.cb):
+                raise OSError(ctypes.get_last_error(), "GetProcessMemoryInfo failed for QEMU")
+            sample = {"working_set_bytes": int(values.WorkingSetSize),
+                      "peak_working_set_bytes": int(values.PeakWorkingSetSize),
+                      "private_bytes": int(values.PrivateUsage)}
+            self.memory_peak["working_set_bytes"] = max(self.memory_peak["working_set_bytes"], sample["working_set_bytes"])
+            self.memory_peak["private_bytes"] = max(self.memory_peak["private_bytes"], sample["private_bytes"])
+            self.log("qemu_host_memory_sample", "PASS", sample)
+            return sample
+        finally:
+            kernel32.CloseHandle(handle)
+
+    def send_key(self, qcode: str, label: str) -> str:
+        before = self.text().count("GUI|INPUT|KEY_EVENT|HANDLED|PASS")
+        self.qmp("human-monitor-command", {"command-line": f"sendkey {qcode}"})
+        self.log(label + "_sent", "PASS", {"qcode": qcode})
+        return self.wait(label + "_guest_routed", lambda t, n=before:
+                         t.count("GUI|INPUT|KEY_EVENT|HANDLED|PASS") > n, 5)
 
     def connect(self) -> None:
         self.wait("desktop_ready", lambda t: "GUI22|DESKTOP|DYNAMIC-LAUNCH|WAITING-FOR-USER|PASS" in t, 45)
@@ -318,10 +378,54 @@ def main() -> int:
                   "context1_progress_max": max(progress, default=0),
                   "serial_sha256": __import__("hashlib").sha256(run.serial.read_bytes()).hexdigest()}
         run.log("two_context_launch_observation", "PASS" if len(launches) >= 2 and result["context1_progress_max"] > 0 else "FAIL", result)
-        (EVIDENCE / "lifecycle-smoke.validation.json").write_text(json.dumps(result, indent=2) + "\n")
+        (EVIDENCE / f"{label}.smoke.validation.json").write_text(json.dumps(result, indent=2) + "\n")
         if len(launches) < 2 or not result["context1_progress_max"]:
             return 1
 
+        run.sample_host_memory()
+        # Open the Text Editor while both protected DOS contexts are active,
+        # focus its client area, and require the guest keyboard IRQ and routed
+        # key event to reach the expected application before continuing.
+        desktop_text = run.text()
+        height = int(re.findall(r"GUI\|DISPLAY\|HEIGHT\|([0-9a-f]+)", desktop_text)[-1], 16)
+        menu_count = desktop_text.count("GUI|START_MENU|OPEN|PASS")
+        run.click(54, height - 20, "keyboard_editor_start")
+        menu = run.wait("keyboard_editor_menu", lambda t: t.count("GUI|START_MENU|OPEN|PASS") > menu_count, 5)
+        opened_before_editor = menu.count("GUI|APP|OPENED|")
+        menu_y = height - 40 - (12 * 30 + 14)
+        run.click(112, menu_y + 26 + 2 * 30, "keyboard_editor_item")
+        editor_text = run.wait("keyboard_editor_open", lambda t: t.count("GUI|APP|OPENED|") > opened_before_editor, 5)
+        editor_window = None
+        current_window = None
+        current_app = None
+        for line in editor_text.splitlines():
+            m = re.fullmatch(r"GUI\|APP\|IDENTITY\|WINDOW\|([0-9a-f]{16})", line)
+            if m: current_window = int(m.group(1), 16)
+            m = re.fullmatch(r"GUI\|APP\|IDENTITY\|APPLICATION\|([0-9a-f]+)", line)
+            if m:
+                current_app = int(m.group(1), 16)
+                if current_app == 4: editor_window = current_window
+        if editor_window is None:
+            raise RuntimeError("keyboard acceptance could not identify the Text Editor window")
+        bounds = run.window_bounds().get(editor_window)
+        if bounds is None: raise RuntimeError("keyboard acceptance could not read Text Editor bounds")
+        ex, ey, ew, _ = bounds
+        run.click(ex + min(70, ew // 3), ey + 80, "keyboard_editor_focus")
+        key_count = run.text().count("GUI22|DESKTOP|KEYBOARD-ROUTE|APPLICATION|")
+        run.send_key("a", "keyboard_editor_key_a")
+        routed = re.findall(r"GUI22\|DESKTOP\|KEYBOARD-ROUTE\|APPLICATION\|([0-9a-f]+)", run.text())
+        if len(routed) <= key_count or int(routed[-1], 16) != 4:
+            raise RuntimeError(f"keyboard key did not route to focused Text Editor (routes={routed[-3:]})")
+        editor_bounds = run.window_bounds()[editor_window]
+        ex, ey, ew, _ = editor_bounds
+        run.click(ex + ew - 17, ey + 15, "keyboard_editor_close")
+        run.wait("keyboard_editor_closed", lambda t: t.count("GUI|WINDOW|CLOSED|") > 0, 5)
+        run.log("keyboard_responsive_during_protected_execution", "PASS", {
+            "keyboard_irq_delivered": "GUI|IRQ|KEYBOARD|DELIVERED|PASS" in run.text(),
+            "keyboard_event_decoded": "GUI|INPUT|KEY_EVENT|HANDLED|PASS" in run.text(),
+            "focused_application_id": int(routed[-1], 16), "editor_window": editor_window})
+
+        text = run.text()
         menu_count = text.count("GUI|START_MENU|OPEN|PASS")
         run.click(54, int(re.findall(r"GUI\|DISPLAY\|HEIGHT\|([0-9a-f]+)", text)[-1], 16) - 20,
                   "third_context_start")
@@ -379,6 +483,22 @@ def main() -> int:
         final_irq_values = [int(v, 16) for v in re.findall(r"GUI22\|DESKTOP\|TIMER-IRQ-COUNT\|([0-9a-f]+)", final_text)]
         if max(final_irq_values, default=0) != timer_before:
             raise RuntimeError("GUI-22 timer continued after the last protected desktop context terminated")
+        hw_status = re.findall(r"GUI22\|TIMER\|PIT-STATUS\|([0-9a-f]+)", final_text)
+        hw_count = re.findall(r"GUI22\|TIMER\|PIT-COUNT\|([0-9a-f]+)", final_text)
+        irq0_masks = re.findall(r"GUI22\|TIMER\|PIC-IMR\|MASTER\|([0-9a-f]+)", final_text)
+        irq0_isr = re.findall(r"GUI22\|TIMER\|PIC-ISR\|MASTER\|([0-9a-f]+)", final_text)
+        if not hw_status or not hw_count or not irq0_masks or not irq0_isr:
+            raise RuntimeError("missing independent PIT/PIC hardware quiescence diagnostics")
+        pit_status, pit_count = int(hw_status[-1], 16), int(hw_count[-1], 16)
+        if pit_status & 0x80 == 0 or pit_status & 0x40 != 0 or pit_count != 0:
+            raise RuntimeError(f"PIT not stopped: status={pit_status:#x}, count={pit_count:#x}")
+        imr, isr = int(irq0_masks[-1], 16), int(irq0_isr[-1], 16)
+        if imr & 1 == 0 or isr & 1:
+            raise RuntimeError(f"IRQ0 not masked/idle after protected runtime: IMR={imr:#x}, ISR={isr:#x}")
+        pic = run.qmp("human-monitor-command", {"command-line": "info pic"})
+        run.log("hardware_timer_quiescence_verified", "PASS", {
+            "quiet_interval_seconds": 0.5, "pit_status": pit_status, "pit_count": pit_count,
+            "pic_master_imr": imr, "pic_master_isr": isr, "qemu_info_pic": pic})
         windows_opened = final_text.count("GUI|APP|OPENED|")
         windows_closed = final_text.count("GUI|WINDOW|CLOSED|")
         if windows_opened != windows_closed:
@@ -391,6 +511,10 @@ def main() -> int:
                   "owner_frame_zero_observations": final_text.count("GUI22|DESKTOP|OWNER-FRAMES-AFTER-TERMINATION|0000000000000000"),
                   "windows_opened": windows_opened, "windows_closed": windows_closed,
                   "runtime_quiescent": True, "timer_count_after_quiescence": 0,
+                  "hardware_timer_quiescence": {"pit_status": pit_status, "pit_count": pit_count,
+                                                 "pic_master_imr": imr, "pic_master_isr": isr,
+                                                 "quiet_interval_seconds": 0.5},
+                  "qemu_host_memory_peak": run.memory_peak,
                   "serial_sha256": hashlib.sha256(run.serial.read_bytes()).hexdigest()}
         (EVIDENCE / f"{label}.validation.json").write_text(json.dumps(report, indent=2) + "\n")
         run.log("twenty_cycle_desktop_acceptance", "PASS", report)

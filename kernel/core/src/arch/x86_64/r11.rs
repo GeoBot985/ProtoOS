@@ -2282,6 +2282,13 @@ pub fn desktop_run_quantum() -> bool {
         core::ptr::addr_of_mut!(ACTIVE).write_volatile(0);
         exceptions::restore_r2_vectors(snapshot);
     }
+    let contexts_remain = unsafe {
+        core::ptr::addr_of!(CONTEXT_LIVE).cast::<bool>().read_volatile()
+            || core::ptr::addr_of!(CONTEXT_LIVE).cast::<bool>().add(1).read_volatile()
+    };
+    if !contexts_remain {
+        super::m03::gui22_desktop_timer_quiesce();
+    }
     paging::activate(resources.kernel_root);
     if kernel_flags & 0x200 != 0 {
         unsafe { core::arch::asm!("sti", options(nomem, nostack)) };

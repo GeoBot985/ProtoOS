@@ -1399,6 +1399,57 @@ pub fn gui22_desktop_timer_start() {
 #[cfg(feature = "gui22")]
 pub fn gui22_desktop_timer_stop() {}
 
+/// Stop the desktop's one-shot PIT only when the combined protected runtime
+/// has no live contexts. The GUI keeps the dedicated PIC mapping for its
+/// lifetime so queued keyboard and mouse IRQs retain their vectors. Masking
+/// IRQ0 and loading a one-clock mode-0 count makes the PIT output settle high
+/// with count zero; the QMP acceptance runner independently samples that
+/// hardware state after a quiet interval.
+#[cfg(feature = "gui22")]
+pub fn gui22_desktop_timer_quiesce() {
+    outb(0x21, inb(0x21) | 1);
+    outb(0x43, 0x30); // channel 0, lo/hi, one-shot mode 0, binary.
+    outb(0x40, 1);
+    outb(0x40, 0);
+    let mut ready = false;
+    let mut final_status = 0;
+    for _ in 0..100_000 {
+        outb(0x43, 0xe2); // 8254 read-back status for channel 0.
+        let status = inb(0x40);
+        final_status = status;
+        if status & 0x80 != 0 && status & 0x40 == 0 {
+            ready = true;
+            break;
+        }
+        core::hint::spin_loop();
+    }
+    crate::serial::line(if ready {
+        "GUI22|TIMER|HARDWARE-QUIESCED|PASS"
+    } else {
+        "GUI22|TIMER|HARDWARE-QUIESCED|FAIL"
+    });
+    crate::serial::hex("GUI22|TIMER|PIT-STATUS|", final_status as u64);
+    outb(0x43, 0x00); // latch channel-0 count for the independent sampler.
+    let count = inb(0x40) as u16 | ((inb(0x40) as u16) << 8);
+    crate::serial::hex("GUI22|TIMER|PIT-COUNT|", count as u64);
+    let master_mask = inb(0x21);
+    let slave_mask = inb(0xa1);
+    outb(0x20, 0x0a);
+    outb(0xa0, 0x0a);
+    let master_irr = inb(0x20);
+    let slave_irr = inb(0xa0);
+    outb(0x20, 0x0b);
+    outb(0xa0, 0x0b);
+    let master_isr = inb(0x20);
+    let slave_isr = inb(0xa0);
+    crate::serial::hex("GUI22|TIMER|PIC-IMR|MASTER|", master_mask as u64);
+    crate::serial::hex("GUI22|TIMER|PIC-IMR|SLAVE|", slave_mask as u64);
+    crate::serial::hex("GUI22|TIMER|PIC-IRR|MASTER|", master_irr as u64);
+    crate::serial::hex("GUI22|TIMER|PIC-IRR|SLAVE|", slave_irr as u64);
+    crate::serial::hex("GUI22|TIMER|PIC-ISR|MASTER|", master_isr as u64);
+    crate::serial::hex("GUI22|TIMER|PIC-ISR|SLAVE|", slave_isr as u64);
+}
+
 #[cfg(feature = "gui22")]
 fn gui22_timer_start_inner(desktop_input: bool) {
     let log_configuration = if desktop_input {
