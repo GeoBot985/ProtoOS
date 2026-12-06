@@ -1403,8 +1403,8 @@ pub fn gui22_desktop_timer_stop() {}
 /// has no live contexts. The GUI keeps the dedicated PIC mapping for its
 /// lifetime so queued keyboard and mouse IRQs retain their vectors. Masking
 /// IRQ0 and loading a one-clock mode-0 count makes the PIT output settle high
-/// with count zero; the QMP acceptance runner independently samples that
-/// hardware state after a quiet interval.
+/// high after terminal count; the QMP acceptance runner independently samples
+/// the PIT status and PIC request/service/mask state after a quiet interval.
 #[cfg(feature = "gui22")]
 pub fn gui22_desktop_timer_quiesce() {
     outb(0x21, inb(0x21) | 1);
@@ -1414,7 +1414,7 @@ pub fn gui22_desktop_timer_quiesce() {
     let mut ready = false;
     let mut final_status = 0;
     for _ in 0..100_000 {
-        outb(0x43, 0xe2); // 8254 read-back status for channel 0.
+        outb(0x43, 0xe0); // 8254 read-back status for channel 0 (selected).
         let status = inb(0x40);
         final_status = status;
         if status & 0x80 != 0 && status & 0x40 == 0 {
@@ -1423,14 +1423,14 @@ pub fn gui22_desktop_timer_quiesce() {
         }
         core::hint::spin_loop();
     }
+    outb(0x43, 0x00); // latch channel-0 count for the independent sampler.
+    let count = inb(0x40) as u16 | ((inb(0x40) as u16) << 8);
     crate::serial::line(if ready {
         "GUI22|TIMER|HARDWARE-QUIESCED|PASS"
     } else {
         "GUI22|TIMER|HARDWARE-QUIESCED|FAIL"
     });
     crate::serial::hex("GUI22|TIMER|PIT-STATUS|", final_status as u64);
-    outb(0x43, 0x00); // latch channel-0 count for the independent sampler.
-    let count = inb(0x40) as u16 | ((inb(0x40) as u16) << 8);
     crate::serial::hex("GUI22|TIMER|PIT-COUNT|", count as u64);
     let master_mask = inb(0x21);
     let slave_mask = inb(0xa1);

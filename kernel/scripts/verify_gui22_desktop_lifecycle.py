@@ -490,15 +490,24 @@ def main() -> int:
         if not hw_status or not hw_count or not irq0_masks or not irq0_isr:
             raise RuntimeError("missing independent PIT/PIC hardware quiescence diagnostics")
         pit_status, pit_count = int(hw_status[-1], 16), int(hw_count[-1], 16)
-        if pit_status & 0x80 == 0 or pit_status & 0x40 != 0 or pit_count != 0:
-            raise RuntimeError(f"PIT not stopped: status={pit_status:#x}, count={pit_count:#x}")
+        if pit_status & 0x80 == 0 or pit_status & 0x40 != 0 or ((pit_status >> 1) & 7) != 0:
+            raise RuntimeError(f"PIT channel 0 did not reach terminal mode-0 output: status={pit_status:#x}, count={pit_count:#x}")
         imr, isr = int(irq0_masks[-1], 16), int(irq0_isr[-1], 16)
         if imr & 1 == 0 or isr & 1:
             raise RuntimeError(f"IRQ0 not masked/idle after protected runtime: IMR={imr:#x}, ISR={isr:#x}")
         pic = run.qmp("human-monitor-command", {"command-line": "info pic"})
+        pic_text = str(pic.get("return", ""))
+        pic_master = re.search(r"pic0:\s+irr=([0-9a-f]+)\s+imr=([0-9a-f]+)\s+isr=([0-9a-f]+)", pic_text, re.IGNORECASE)
+        if pic_master is None:
+            raise RuntimeError(f"QEMU info pic did not expose PIC master IRR/IMR/ISR: {pic_text!r}")
+        qmp_irr, qmp_imr, qmp_isr = (int(value, 16) for value in pic_master.groups())
+        serial_irr = re.findall(r"GUI22\|TIMER\|PIC-IRR\|MASTER\|([0-9a-f]+)", final_text)
+        if not serial_irr or qmp_irr != int(serial_irr[-1], 16) or qmp_imr != imr or qmp_isr != isr:
+            raise RuntimeError("PIC IRR/IMR/ISR changed across quiet interval or disagreed with guest sample")
         run.log("hardware_timer_quiescence_verified", "PASS", {
             "quiet_interval_seconds": 0.5, "pit_status": pit_status, "pit_count": pit_count,
-            "pic_master_imr": imr, "pic_master_isr": isr, "qemu_info_pic": pic})
+            "pic_master_irr": qmp_irr, "pic_master_imr": qmp_imr,
+            "pic_master_isr": qmp_isr, "qemu_info_pic": pic})
         windows_opened = final_text.count("GUI|APP|OPENED|")
         windows_closed = final_text.count("GUI|WINDOW|CLOSED|")
         if windows_opened != windows_closed:
@@ -512,7 +521,8 @@ def main() -> int:
                   "windows_opened": windows_opened, "windows_closed": windows_closed,
                   "runtime_quiescent": True, "timer_count_after_quiescence": 0,
                   "hardware_timer_quiescence": {"pit_status": pit_status, "pit_count": pit_count,
-                                                 "pic_master_imr": imr, "pic_master_isr": isr,
+                                                 "pic_master_irr": qmp_irr, "pic_master_imr": imr,
+                                                 "pic_master_isr": isr,
                                                  "quiet_interval_seconds": 0.5},
                   "qemu_host_memory_peak": run.memory_peak,
                   "serial_sha256": hashlib.sha256(run.serial.read_bytes()).hexdigest()}
