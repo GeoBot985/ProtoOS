@@ -1414,7 +1414,7 @@ pub fn gui22_desktop_timer_quiesce() {
     let mut ready = false;
     let mut final_status = 0;
     for _ in 0..100_000 {
-        outb(0x43, 0xe0); // 8254 read-back status for channel 0 (selected).
+        outb(0x43, 0xe2); // 8254 read-back status for channel 0 (D1 selects counter 0).
         let status = inb(0x40);
         final_status = status;
         if status & 0x80 != 0 && status & 0x40 == 0 {
