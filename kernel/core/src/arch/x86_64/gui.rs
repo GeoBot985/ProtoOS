@@ -29,6 +29,9 @@ static KEYBOARD_SEEN: AtomicBool = AtomicBool::new(false);
 static KEYBOARD_IRQ_SEEN: AtomicBool = AtomicBool::new(false);
 static WORK_COMPLETE_LOGGED: AtomicBool = AtomicBool::new(false);
 static MOUSE_SEEN: AtomicBool = AtomicBool::new(false);
+static MOUSE_IRQ_BYTES: AtomicU32 = AtomicU32::new(0);
+static MOUSE_RAW_LOGGED: AtomicU32 = AtomicU32::new(0);
+static GUI22_INPUT_DIAGNOSTIC_TICK: AtomicU32 = AtomicU32::new(0);
 static DISPATCH_SEEN: AtomicBool = AtomicBool::new(false);
 #[cfg(feature = "gui")]
 static DOS09_WINDOW: AtomicU32 = AtomicU32::new(0);
@@ -201,6 +204,7 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
     };
     desktop.set_task_active(true);
     let mut decoder = Ps2Decoder::new(screen);
+    let mut logged_mouse_irq_bytes = 0;
     let initial_pointer = decoder.pointer();
     desktop.handle(Event::PointerMove(initial_pointer));
     if !desktop.compose(&mut surface) {
@@ -330,6 +334,11 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
 
         for _ in 0..128 {
             let Some(raw) = INPUT.pop() else { break };
+            if raw.device == InputDevice::Mouse
+                && MOUSE_RAW_LOGGED.fetch_add(1, Ordering::AcqRel) < 150
+            {
+                crate::serial::hex("GUI22|DESKTOP|MOUSE-RAW|BYTE|", raw.byte as u64);
+            }
             match raw.device {
                 InputDevice::Keyboard if !KEYBOARD_SEEN.swap(true, Ordering::AcqRel) => {
                     crate::serial::line("GUI|INPUT|KEYBOARD|PASS")
@@ -346,6 +355,16 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
                 }
                 handle_event(event, &mut desktop, &mut surface, ramdisk_len);
             }
+        }
+        let mouse_irq_bytes = MOUSE_IRQ_BYTES.load(Ordering::Acquire);
+        if mouse_irq_bytes != logged_mouse_irq_bytes {
+            crate::serial::hex("GUI22|DESKTOP|MOUSE-IRQ-BYTES|", mouse_irq_bytes as u64);
+            logged_mouse_irq_bytes = mouse_irq_bytes;
+        }
+        let diagnostic_tick = GUI22_INPUT_DIAGNOSTIC_TICK.fetch_add(1, Ordering::Relaxed);
+        if diagnostic_tick % 100 == 0 {
+            crate::serial::hex("GUI22|DESKTOP|INPUT-QUEUE-DROPPED|", INPUT.dropped() as u64);
+            crate::serial::hex("GUI22|DESKTOP|INPUT-QUEUE-HIGH-WATER|", INPUT.high_water() as u64);
         }
 
         let ticks = TICKS.swap(0, Ordering::AcqRel).min(4);
@@ -401,7 +420,10 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
             }
             #[cfg(feature = "gui")]
             log_waiting_dos_tick(&desktop);
-            if !desktop.task_active() && !WORK_COMPLETE_LOGGED.swap(true, Ordering::AcqRel) {
+            if !desktop.task_active()
+                && !protected_runtime_active()
+                && !WORK_COMPLETE_LOGGED.swap(true, Ordering::AcqRel)
+            {
                 crate::serial::line("GUI|WORK|COOPERATIVE|COMPLETE|PASS");
                 let stats = desktop.paint_stats();
                 crate::serial::hex(
@@ -1256,6 +1278,9 @@ pub extern "C" fn gui_irq_dispatch(vector: u32) {
                     InputDevice::Keyboard
                 };
                 INPUT.push_from_irq(RawInput { device, byte });
+                if vector == 44 {
+                    MOUSE_IRQ_BYTES.fetch_add(1, Ordering::Release);
+                }
             }
             if vector == 44 {
                 outb(0xa0, 0x20);

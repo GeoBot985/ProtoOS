@@ -88,7 +88,12 @@ pub fn dispatch(frame:*mut u64)->bool {
     if slot(frame,15)!=49 || slot(frame,16)!=0 { crate::serial::line("GUI22|TRAP|INVALID-PROVENANCE"); return false; }
     let ax=slot(frame,14) as u16; let bx=slot(frame,13) as u16; let cx=slot(frame,12) as u16; let dx=slot(frame,11) as u16; let si=slot(frame,9) as u16; let di=slot(frame,8) as u16;
     s.calls=s.calls.saturating_add(1);if s.calls>128{crate::serial::line("GUI22|BUDGET|EXHAUSTED|CONTAINED");return false;}
-    crate::serial::hex("GUI22|CALL|NUMBER|",s.calls as u64);crate::serial::hex("GUI22|CALL|AX-IN|",ax as u64);crate::serial::hex("GUI22|CALL|BX-IN|",bx as u64);crate::serial::hex("GUI22|CALL|CX-IN|",cx as u64);crate::serial::hex("GUI22|CALL|DX-IN|",dx as u64);crate::serial::hex("GUI22|CALL|SI-IN|",si as u64);crate::serial::hex("GUI22|CALL|DI-IN|",di as u64);crate::serial::hex("GUI22|CALL|CPL|",slot(frame,18)&3);crate::serial::hex("GUI22|CALL|CR3|",cr3);
+    // Keep a short register-level trace for acceptance provenance. Emitting
+    // fifteen serial records for every call (up to the 128-call task budget)
+    // lets diagnostics dominate the desktop event loop during the repeated
+    // lifecycle workload. Functional result markers and the call budget stay
+    // unchanged; only the detailed trace is bounded per context.
+    if s.calls <= 8 { crate::serial::hex("GUI22|CALL|NUMBER|",s.calls as u64);crate::serial::hex("GUI22|CALL|AX-IN|",ax as u64);crate::serial::hex("GUI22|CALL|BX-IN|",bx as u64);crate::serial::hex("GUI22|CALL|CX-IN|",cx as u64);crate::serial::hex("GUI22|CALL|DX-IN|",dx as u64);crate::serial::hex("GUI22|CALL|SI-IN|",si as u64);crate::serial::hex("GUI22|CALL|DI-IN|",di as u64);crate::serial::hex("GUI22|CALL|CPL|",slot(frame,18)&3);crate::serial::hex("GUI22|CALL|CR3|",cr3); }
     let mut success=true; let mut error=0u16;
     match ax {
         // Report the 0.9 base revision (version bytes AH:AL = 00:5a), not
@@ -130,7 +135,7 @@ pub fn dispatch(frame:*mut u64)->bool {
     }
     let flags=slot(frame,19);
     if success { set(frame,19,flags&!1); } else { setlow(frame,14,error); set(frame,19,flags|1); }
-    crate::serial::hex("GUI22|CALL|AX-OUT|",slot(frame,14)&0xffff);crate::serial::hex("GUI22|CALL|BX-OUT|",slot(frame,13)&0xffff);crate::serial::hex("GUI22|CALL|CX-OUT|",slot(frame,12)&0xffff);crate::serial::hex("GUI22|CALL|SI-OUT|",slot(frame,9)&0xffff);crate::serial::hex("GUI22|CALL|DI-OUT|",slot(frame,8)&0xffff);crate::serial::hex("GUI22|CALL|CF-OUT|",slot(frame,19)&1);
+    if s.calls <= 8 { crate::serial::hex("GUI22|CALL|AX-OUT|",slot(frame,14)&0xffff);crate::serial::hex("GUI22|CALL|BX-OUT|",slot(frame,13)&0xffff);crate::serial::hex("GUI22|CALL|CX-OUT|",slot(frame,12)&0xffff);crate::serial::hex("GUI22|CALL|SI-OUT|",slot(frame,9)&0xffff);crate::serial::hex("GUI22|CALL|DI-OUT|",slot(frame,8)&0xffff);crate::serial::hex("GUI22|CALL|CF-OUT|",slot(frame,19)&1); }
     true
 }
 

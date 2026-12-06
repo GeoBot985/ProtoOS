@@ -80,6 +80,10 @@ static mut GUI22_DESKTOP_WINDOWS: [u32; 2] = [0; 2];
 static mut GUI22_DESKTOP_STARTED: [bool; 2] = [false; 2];
 #[cfg(feature = "gui")]
 static mut GUI22_DESKTOP_NEXT: usize = 0;
+// Per-lifetime proof that a dynamically launched context received user-mode
+// timer interrupts. Reset at each owner-window bind/rebuild; the global IRQ
+// counter continues across slot reuse and cannot provide this evidence.
+static mut GUI22_DESKTOP_CONTEXT_IRQS: [u32; 2] = [0; 2];
 #[cfg(feature = "gui")]
 static mut GUI22_DESKTOP_OUTPUT: [[u8; 512]; 2] = [[0; 512]; 2];
 #[cfg(feature = "gui")]
@@ -1759,10 +1763,39 @@ fn gui22_timer_interrupt(frame: *mut u64, error: u64, cs: u64, flags: u64, cr3: 
         fail("GUI22 asynchronous preemption observed the wrong LDTR");
     }
     let kind = unsafe { core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile() };
+    // The existing kind-2 acceptance fixture injects one contained CPL3 page
+    // fault after context 1 has entered its CPU-bound loop. Keep that same
+    // bounded fault path available when the fixture is hosted by the desktop;
+    // the desktop timer branch below otherwise returns before the legacy
+    // preemption-test injection point is reached.
+    if kind == 2
+        && context == 1
+        && irq >= 220
+        && !unsafe { core::ptr::addr_of!(GUI22_PREEMPT_FAULT_INJECTED).read_volatile() }
+    {
+        unsafe {
+            core::ptr::write_volatile((DATA_BASE + 188) as *mut u32, 0x4755_4641);
+            core::ptr::addr_of_mut!(GUI22_PREEMPT_FAULT_INJECTED).write_volatile(true);
+        }
+        crate::serial::line("GUI22|PREEMPT|FAULT-ARMED|CONTEXT-1");
+    }
     #[cfg(feature = "gui")]
     if unsafe { core::ptr::addr_of!(GUI22_DESKTOP_HANDOFF).read_volatile() }
         && (irq >= 2 || unsafe { core::ptr::addr_of!(GUI22_DESKTOP_STEP_ACTIVE).read_volatile() })
     {
+        let context_irqs = unsafe {
+            let p = core::ptr::addr_of_mut!(GUI22_DESKTOP_CONTEXT_IRQS)
+                .cast::<u32>()
+                .add(context);
+            let count = p.read_volatile().saturating_add(1);
+            p.write_volatile(count);
+            count
+        };
+        if context_irqs <= 3 {
+            crate::serial::hex("GUI22|DESKTOP|CONTEXT-TIMER|CONTEXT|", context as u64);
+            crate::serial::hex("GUI22|DESKTOP|CONTEXT-TIMER|COUNT|", context_irqs as u64);
+            crate::serial::hex("GUI22|DESKTOP|CONTEXT-TIMER|PROGRESS|", progress as u64);
+        }
         if unsafe {
             core::ptr::addr_of!(GUI22_DESKTOP_TERMINATE)
                 .cast::<bool>()
@@ -1782,7 +1815,17 @@ fn gui22_timer_interrupt(frame: *mut u64, error: u64, cs: u64, flags: u64, cr3: 
         // rebuilt slot may be the only member of that table, so consulting
         // timer_tick() here would pin the desktop scheduler to task zero and
         // starve the rebuilt context after its first quantum.
-        let next = context ^ 1;
+        // A one-shot timer is re-armed by the desktop immediately after this
+        // return. Select the other slot only when it is live, bound to an
+        // owner window, and suspended; otherwise resume this runnable task.
+        // A launch that becomes runnable after an idle gap sets NEXT itself.
+        let other = context ^ 1;
+        let other_runnable = unsafe {
+            core::ptr::addr_of!(CONTEXT_LIVE).cast::<bool>().add(other).read_volatile()
+                && core::ptr::addr_of!(GUI22_DESKTOP_STARTED).cast::<bool>().add(other).read_volatile()
+                && core::ptr::addr_of!(CONTEXT_SUSPENDED).cast::<bool>().add(other).read_volatile()
+        };
+        let next = if other_runnable { other } else { context };
         unsafe { core::ptr::addr_of_mut!(GUI22_DESKTOP_NEXT).write_volatile(next); }
         super::m03::gui22_timer_stop();
         unsafe {
@@ -1793,10 +1836,11 @@ fn gui22_timer_interrupt(frame: *mut u64, error: u64, cs: u64, flags: u64, cr3: 
             core::ptr::addr_of_mut!(ACTIVE).write_volatile(0);
         }
         paging::activate(resources.kernel_root);
-        // Preserve detailed transition provenance for the acceptance minimum,
-        // then rely on bounded periodic counters so serial I/O cannot starve
-        // the desktop input loop during long lifecycle stress runs.
-        if irq <= 200 {
+        // Preserve the first two transition records for provenance, then use
+        // bounded periodic counters. Logging every 10 ms quantum through 200
+        // serialized tens of kilobytes before desktop lifecycle checks could
+        // service input, obscuring the scheduling behavior under test.
+        if irq <= 2 {
             crate::serial::hex("GUI22|DESKTOP|QUANTUM-RETURN|CONTEXT|", context as u64);
         }
         if irq % 10 == 0 {
@@ -1808,17 +1852,6 @@ fn gui22_timer_interrupt(frame: *mut u64, error: u64, cs: u64, flags: u64, cr3: 
             crate::serial::hex("GUI22|DESKTOP|INTERVAL-TSC-MAX|", unsafe { core::ptr::addr_of!(GUI22_TIMER_MAX_TSC_DELTA).read_volatile() });
         }
         return 2;
-    }
-    if kind == 2
-        && context == 1
-        && irq >= 220
-        && !unsafe { core::ptr::addr_of!(GUI22_PREEMPT_FAULT_INJECTED).read_volatile() }
-    {
-        unsafe {
-            core::ptr::write_volatile((DATA_BASE + 188) as *mut u32, 0x4755_4641);
-            core::ptr::addr_of_mut!(GUI22_PREEMPT_FAULT_INJECTED).write_volatile(true);
-        }
-        crate::serial::line("GUI22|PREEMPT|FAULT-ARMED|CONTEXT-1");
     }
     let terminate = if kind == 1 {
         (context == 0 && irq >= 221) || (context == 1 && irq >= 240)
@@ -1864,6 +1897,10 @@ pub fn desktop_bind_window(context: usize, window: u16) -> bool {
         return false;
     }
     unsafe {
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_CONTEXT_IRQS)
+            .cast::<u32>()
+            .add(context)
+            .write_volatile(0);
         core::ptr::addr_of_mut!(GUI22_DESKTOP_WINDOWS)
             .cast::<u32>()
             .add(context)
@@ -2037,6 +2074,7 @@ fn launch_gui22_desktop_context(context: usize, window: u16) -> bool {
         core::ptr::addr_of_mut!(CONTEXT_LIVE).cast::<bool>().add(context).write_volatile(true);
         core::ptr::addr_of_mut!(CONTEXT_SUSPENDED).cast::<bool>().add(context).write_volatile(true);
         core::ptr::addr_of_mut!(CONTEXT_TERMINATED).cast::<bool>().add(context).write_volatile(false);
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_CONTEXT_IRQS).cast::<u32>().add(context).write_volatile(0);
         core::ptr::addr_of_mut!(GUI22_DESKTOP_WINDOWS).cast::<u32>().add(context).write_volatile(window as u32);
         core::ptr::addr_of_mut!(GUI22_DESKTOP_STARTED).cast::<bool>().add(context).write_volatile(true);
         core::ptr::addr_of_mut!(GUI22_DESKTOP_TERMINATE).cast::<bool>().add(context).write_volatile(false);
@@ -2046,11 +2084,6 @@ fn launch_gui22_desktop_context(context: usize, window: u16) -> bool {
         core::ptr::addr_of_mut!(GUI22_STATE_WITNESSED).cast::<bool>().add(context).write_volatile(false);
         core::ptr::addr_of_mut!(GUI22_DESKTOP_QUIESCENT_REPORTED).write_volatile(false);
         core::ptr::addr_of_mut!(GUI22_DESKTOP_NEXT).write_volatile(context);
-        core::ptr::addr_of_mut!(GUI22_LIFECYCLE).write_volatile(Lifecycle::new());
-        let lifecycle = &mut *core::ptr::addr_of_mut!(GUI22_LIFECYCLE);
-        if lifecycle.initialize().is_err() || lifecycle.dispatch().and_then(|s| s.task.ok_or(crate::m03_state::Error::NoCurrentTask)).unwrap_or(usize::MAX) != 0 {
-            fail("GUI22 dynamic launch scheduler initialization failed");
-        }
     }
     paging::activate(kernel_root);
     // Terminating the previous lifetime disarms its one-shot scheduling

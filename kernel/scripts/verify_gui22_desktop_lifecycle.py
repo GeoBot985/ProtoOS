@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""Bounded, serial-observed QMP driver for GUI-22 desktop lifecycle acceptance."""
+from __future__ import annotations
+
+import json
+import argparse
+import hashlib
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from protoos_native_toolchain import qemu_path, qemu_path_arg
+from verify_gui_qemu import mouse_button, qmp_execute, qmp_read_line
+
+ROOT = Path(__file__).resolve().parents[2]
+EVIDENCE = ROOT / "docs/gui/evidence/gui-22/acceptance/gui22l-h-uncommitted"
+
+
+class Run:
+    def __init__(self, fixture: Path | None = None, label: str = "lifecycle") -> None:
+        # Every attempt is immutable evidence. Never unlink a prior run when
+        # restarting QEMU; a failed run is often the evidence needed to debug
+        # timing or input-loss behavior.
+        self.serial = EVIDENCE / f"{label}.serial.log"
+        self.events = EVIDENCE / f"{label}.steps.jsonl"
+        self.image = ROOT / "target/gui22l-h-build-fresh/artifacts/m01-bios.img"
+        self.fixture = fixture or EVIDENCE / "gui22-desktop.fixture.le"
+        self.label = label
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            self.port = listener.getsockname()[1]
+        command = [qemu_path(), "-machine", "pc-i440fx-8.2", "-accel", "tcg,thread=single",
+                   "-cpu", "qemu64", "-smp", "1,maxcpus=1", "-m", "256M", "-display", "none",
+                   "-vga", "std", "-monitor", "none", "-qmp",
+                   f"tcp:127.0.0.1:{self.port},server=on,wait=off", "-serial",
+                   f"file:{qemu_path_arg(self.serial)}", "-nic", "none", "-no-reboot", "-snapshot",
+                   "-drive", f"format=raw,file={qemu_path_arg(self.image)},if=ide", "-fw_cfg",
+                   f"name=opt/org.protoos/application,file={qemu_path_arg(self.fixture)}"]
+        (EVIDENCE / f"{label}.qemu-command.json").write_text(json.dumps(command, indent=2) + "\n")
+        self.out = (EVIDENCE / f"{label}.qemu.stdout.log").open("wb")
+        self.err = (EVIDENCE / f"{label}.qemu.stderr.log").open("wb")
+        self.proc = subprocess.Popen(command, cwd=ROOT, stdout=self.out, stderr=self.err)
+        self.sock: socket.socket | None = None
+        self.buffer = b""
+        self.request = 1
+        self.step = 0
+        self.pointer = [640, 360]
+        self.pointer_absolute = False
+        self.serial_offset = 0
+        self.serial_text = ""
+
+    def log(self, name: str, status: str, detail: object = None) -> None:
+        self.step += 1
+        row = {"step": self.step, "name": name, "status": status, "time_monotonic": time.monotonic(),
+               "serial_bytes": self.serial.stat().st_size if self.serial.exists() else 0}
+        if detail is not None:
+            row["detail"] = detail
+        with self.events.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(row, sort_keys=True) + "\n")
+        print(json.dumps(row, sort_keys=True), flush=True)
+
+    def text(self) -> str:
+        if not self.serial.exists():
+            return self.serial_text
+        size = self.serial.stat().st_size
+        if size < self.serial_offset:
+            self.serial_offset = 0
+            self.serial_text = ""
+        if size > self.serial_offset:
+            with self.serial.open("rb") as stream:
+                stream.seek(self.serial_offset)
+                added = stream.read()
+            self.serial_offset += len(added)
+            self.serial_text += added.decode("utf-8", errors="replace")
+        return self.serial_text
+
+    def wait(self, name: str, predicate, timeout: float = 5.0) -> str:
+        start = time.monotonic()
+        deadline = start + timeout
+        while time.monotonic() < deadline:
+            content = self.text()
+            if predicate(content):
+                self.log(name, "PASS", {"elapsed_seconds": round(time.monotonic() - start, 3)})
+                return content
+            if self.proc.poll() is not None:
+                raise RuntimeError(f"QEMU exited ({self.proc.returncode}) waiting for {name}; tail={content[-1600:]}")
+            time.sleep(0.05)
+        self.log(name, "TIMEOUT", {"timeout_seconds": timeout, "serial_tail": self.text()[-1200:]})
+        raise TimeoutError(f"timed out waiting for {name}")
+
+    def qmp(self, command: str, args: dict | None = None, timeout: float = 5.0) -> dict:
+        assert self.sock is not None
+        self.sock.settimeout(timeout)
+        self.request += 1
+        response, self.buffer = qmp_execute(self.sock, self.buffer, command, args, self.request)
+        return response
+
+    def connect(self) -> None:
+        self.wait("desktop_ready", lambda t: "GUI22|DESKTOP|DYNAMIC-LAUNCH|WAITING-FOR-USER|PASS" in t, 45)
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                self.sock = socket.create_connection(("127.0.0.1", self.port), timeout=1)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
+        self.sock.settimeout(3)
+        greeting, self.buffer = qmp_read_line(self.sock, self.buffer)
+        if "QMP" not in greeting:
+            raise RuntimeError(f"invalid QMP greeting {greeting!r}")
+        self.qmp("qmp_capabilities")
+        self.log("qmp_connected", "PASS")
+        mice = self.qmp("query-mice").get("return", [])
+        self.log("qmp_active_mice", "PASS", mice)
+        self.pointer_absolute = any(mouse.get("current") and mouse.get("absolute") for mouse in mice)
+
+    def move(self, x: int, y: int, timeout: float = 8.0) -> None:
+        # HMP mouse_move accepts relative deltas and lets QEMU translate them
+        # to the active mouse device. Keep each delta bounded and wait for the
+        # guest's pointer-state marker before sending the next one.
+        display = self.text()
+        width = int(re.findall(r"GUI\|DISPLAY\|WIDTH\|([0-9a-f]+)", display)[-1], 16)
+        height = int(re.findall(r"GUI\|DISPLAY\|HEIGHT\|([0-9a-f]+)", display)[-1], 16)
+        retries = 0
+        while abs(self.pointer[0] - x) > 3 or abs(self.pointer[1] - y) > 3:
+            dx = max(-80, min(80, x - self.pointer[0]))
+            dy = max(-80, min(80, y - self.pointer[1]))
+            if dx and not dy:
+                dy = 1 if self.pointer[1] < height - 1 else -1
+            elif dy and not dx:
+                dx = 1 if self.pointer[0] < width - 1 else -1
+            previous_x = re.findall(r"GUI22\|DESKTOP\|POINTER-STATE\|X\|([0-9a-f]+)", self.text())
+            previous_y = re.findall(r"GUI22\|DESKTOP\|POINTER-STATE\|Y\|([0-9a-f]+)", self.text())
+            old = (int(previous_x[-1], 16), int(previous_y[-1], 16)) if previous_x and previous_y else tuple(self.pointer)
+            before = self.text().count("GUI22|DESKTOP|POINTER-STATE|X|")
+            self.qmp("human-monitor-command", {"command-line": f"mouse_move {dx} {dy}"})
+            try:
+                content = self.wait("pointer_hmp_packet", lambda t, n=before, p=old:
+                                    t.count("GUI22|DESKTOP|POINTER-STATE|X|") > n
+                                    and tuple([int(re.findall(r"GUI22\|DESKTOP\|POINTER-STATE\|X\|([0-9a-f]+)", t)[-1], 16),
+                                               int(re.findall(r"GUI22\|DESKTOP\|POINTER-STATE\|Y\|([0-9a-f]+)", t)[-1], 16)]) != p,
+                                    min(timeout, 3.0))
+                xs = re.findall(r"GUI22\|DESKTOP\|POINTER-STATE\|X\|([0-9a-f]+)", content)
+                ys = re.findall(r"GUI22\|DESKTOP\|POINTER-STATE\|Y\|([0-9a-f]+)", content)
+                self.pointer[:] = [int(xs[-1], 16), int(ys[-1], 16)]
+            except TimeoutError:
+                content = self.text()
+                xs = re.findall(r"GUI22\|DESKTOP\|POINTER-STATE\|X\|([0-9a-f]+)", content)
+                ys = re.findall(r"GUI22\|DESKTOP\|POINTER-STATE\|Y\|([0-9a-f]+)", content)
+                observed = [int(xs[-1], 16), int(ys[-1], 16)] if xs and ys else self.pointer[:]
+                self.log("pointer_position_reconciled", "RETRY", {
+                    "delta": [dx, dy], "target": [x, y], "observed": observed, "retry": retries + 1})
+                retries += 1
+                if retries >= 5:
+                    raise TimeoutError(f"HMP pointer failed toward {x,y}; guest reports {observed}")
+                self.pointer[:] = observed
+                continue
+            retries = 0
+        self.log("pointer_target_reached", "PASS", {"target": [x, y], "observed": self.pointer[:]})
+
+    def click(self, x: int, y: int, label: str) -> str:
+        self.move(x, y, timeout=15.0)
+        before = self.text().count("GUI|INPUT|POINTER_EVENT|HANDLED|PASS")
+        self.qmp("input-send-event", {"events": [mouse_button(True)]})
+        self.log(label + "_press_sent", "PASS", {"x": x, "y": y})
+        self.wait(label + "_press_dispatched", lambda t, n=before:
+                  t.count("GUI|INPUT|POINTER_EVENT|HANDLED|PASS") > n, 8)
+        time.sleep(0.18)
+        # A release must be observed as a second decoded pointer-button event.
+        # Do not let a quiet fixed delay stand in for guest acknowledgement.
+        before_release = self.text().count("GUI|INPUT|POINTER_EVENT|HANDLED|PASS")
+        self.qmp("input-send-event", {"events": [mouse_button(False)]})
+        self.log(label + "_release_sent", "PASS", {"x": x, "y": y})
+        self.wait(label + "_release_dispatched", lambda t, n=before_release:
+                  t.count("GUI|INPUT|POINTER_EVENT|HANDLED|PASS") > n, 5)
+        return self.text()
+
+    def open_dos(self, index: int, label: str) -> str:
+        content = self.text()
+        height = int(re.findall(r"GUI\|DISPLAY\|HEIGHT\|([0-9a-f]+)", content)[-1], 16)
+        menu_count = content.count("GUI|START_MENU|OPEN|PASS")
+        content = self.click(54, height - 20, label + "_start")
+        self.wait(label + "_menu", lambda t: t.count("GUI|START_MENU|OPEN|PASS") > menu_count, 5)
+        opened = content.count("GUI|APP|OPENED|")
+        menu_y = height - 40 - (12 * 30 + 14)
+        content = self.click(112, menu_y + 26 + index * 30, label + "_item")
+        return self.wait(label + "_window", lambda t: t.count("GUI|APP|OPENED|") > opened, 5)
+
+    def window_bounds(self) -> dict[int, tuple[int, int, int, int]]:
+        result: dict[int, tuple[int, int, int, int]] = {}
+        current: int | None = None
+        for line in self.text().splitlines():
+            match = re.fullmatch(r"GUI\|APP\|IDENTITY\|WINDOW\|([0-9a-f]{16})", line)
+            if match:
+                current = int(match.group(1), 16)
+                continue
+            match = re.fullmatch(r"GUI\|APP\|BOUNDS\|([0-9a-f]{16})", line)
+            if match and current is not None:
+                packed = int(match.group(1), 16)
+                result[current] = ((packed >> 48) & 0xFFFF, (packed >> 32) & 0xFFFF,
+                                   (packed >> 16) & 0xFFFF, packed & 0xFFFF)
+                current = None
+        return result
+
+    def context_windows(self) -> dict[int, int]:
+        launches = re.findall(
+            r"GUI22\|DESKTOP\|DYNAMIC-LAUNCH\|CONTEXT\|([0-9a-f]+)\r?\n"
+            r"GUI22\|DESKTOP\|DYNAMIC-LAUNCH\|WINDOW\|([0-9a-f]+)", self.text())
+        return {int(context, 16): int(window, 16) for context, window in launches}
+
+    def close_context(self, context: int, label: str) -> str:
+        window = self.context_windows().get(context)
+        if window is None:
+            raise RuntimeError(f"no desktop window is bound to protected context {context}")
+        bounds = self.window_bounds().get(window)
+        if bounds is None:
+            raise RuntimeError(f"no reported bounds for context {context} window {window:#x}")
+        x, y, width, _height = bounds
+        terminations = self.text().count(f"GUI22|CONTEXT|KERNEL-TERMINATED|{context:016x}")
+        content = self.click(x + width - 17, y + 15, label + "_close")
+        content = self.wait(
+            label + "_owner_close",
+            lambda t: f"GUI22|DESKTOP|OWNER-CLOSE|WINDOW|{window:016x}" in t,
+            5,
+        )
+        return self.wait(
+            label + "_kernel_termination",
+            lambda t: t.count(f"GUI22|CONTEXT|KERNEL-TERMINATED|{context:016x}") > terminations,
+            10,
+        )
+
+    def finish(self) -> None:
+        if self.sock:
+            try:
+                self.qmp("quit")
+            except Exception:
+                pass
+            self.sock.close()
+        try:
+            self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.proc.terminate()
+            self.proc.wait(timeout=5)
+        self.out.close()
+        self.err.close()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--phase", choices=("lifecycle", "fault-relaunch"), default="lifecycle")
+    parser.add_argument("--fixture", type=Path)
+    parser.add_argument("--label", help="unique evidence label; existing run artifacts are never overwritten")
+    args = parser.parse_args()
+    label = args.label or f"gui22h-{args.phase}"
+    run = Run(args.fixture, label)
+    try:
+        run.connect()
+        run.open_dos(11, "first_dos_launch")
+        run.open_dos(11, "second_dos_launch")
+        if args.phase == "fault-relaunch":
+            run.wait("contained_context1_fault", lambda t: (
+                "GUI22|PREEMPT|FAULT-ARMED|CONTEXT-1" in t
+                and "GUI22|CONTEXT|TERMINATED|0000000000000001" in t
+                and "GUI22|RESOURCE|CLEANUP|PASS" in t
+            ), 30)
+            fault_window = run.context_windows().get(1)
+            if fault_window is None or fault_window not in run.window_bounds():
+                raise RuntimeError("the faulted protected task lost its desktop owner window")
+            old_launches = run.text().count("GUI22|DESKTOP|DYNAMIC-LAUNCH|CONTEXT|0000000000000001")
+            menu_count = run.text().count("GUI|START_MENU|OPEN|PASS")
+            content = run.click(54, 700, "faulted_context_start")
+            height = int(re.findall(r"GUI\|DISPLAY\|HEIGHT\|([0-9a-f]+)", content)[-1], 16)
+            content = run.wait("faulted_context_menu", lambda t: t.count("GUI|START_MENU|OPEN|PASS") > menu_count, 5)
+            opened = run.text().count("GUI|APP|OPENED|")
+            menu_y = height - 40 - (12 * 30 + 14)
+            run.click(112, menu_y + 26 + 11 * 30, "fault_relaunch_item")
+            run.wait("post_fault_relaunch", lambda t: (
+                t.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|CONTEXT|0000000000000001") > old_launches
+                and t.count("GUI|APP|OPENED|") > opened
+            ), 10)
+            progress_count = run.text().count("GUI22|DESKTOP|PROGRESS|CONTEXT-1|")
+            text = run.wait("post_fault_context_progress", lambda t: (
+                len(re.findall(r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|[0-9a-f]+", t)) > progress_count
+                and int(re.findall(r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|([0-9a-f]+)", t)[-1], 16) > 0
+            ), 20)
+            result = {"result": "PASS", "fault_injection": "GUI22 kind-2 timer specimen",
+                      "fault_cleanup": "kernel resource cleanup marker observed",
+                      "post_fault_context1_relaunch": True,
+                      "context1_progress_after_relaunch": int(re.findall(
+                          r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|([0-9a-f]+)", text)[-1], 16),
+                      "serial_sha256": hashlib.sha256(run.serial.read_bytes()).hexdigest()}
+            (EVIDENCE / f"{label}.validation.json").write_text(json.dumps(result, indent=2) + "\n")
+            run.log("post_fault_relaunch_acceptance", "PASS", result)
+            return 0
+        run.log("waiting_for_concurrent_progress", "STARTED", {"timeout_seconds": 45})
+        text = run.wait(
+            "concurrent_progress",
+            lambda t: max((int(v, 16) for v in re.findall(
+                r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|([0-9a-f]+)", t)), default=0) > 0
+            and max((int(v, 16) for v in re.findall(
+                r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-0\|([0-9a-f]+)", t)), default=0) > 0
+            and max((int(v, 16) for v in re.findall(
+                r"GUI22\|DESKTOP\|INVOLUNTARY-SWITCHES\|([0-9a-f]+)", t)), default=0) >= 40,
+            45,
+        )
+        screenshot = EVIDENCE / f"{label}-concurrent.ppm"
+        run.qmp("human-monitor-command", {"command-line": f"screendump {qemu_path_arg(screenshot)}"})
+        run.log("concurrent_framebuffer", "PASS", {"path": screenshot.name, "bytes": screenshot.stat().st_size})
+        launches = re.findall(r"GUI22\|DESKTOP\|DYNAMIC-LAUNCH\|CONTEXT\|([0-9a-f]+)", text)
+        progress = [int(v, 16) for v in re.findall(r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|([0-9a-f]+)", text)]
+        result = {"dynamic_launch_contexts": launches,
+                  "context1_progress_max": max(progress, default=0),
+                  "serial_sha256": __import__("hashlib").sha256(run.serial.read_bytes()).hexdigest()}
+        run.log("two_context_launch_observation", "PASS" if len(launches) >= 2 and result["context1_progress_max"] > 0 else "FAIL", result)
+        (EVIDENCE / "lifecycle-smoke.validation.json").write_text(json.dumps(result, indent=2) + "\n")
+        if len(launches) < 2 or not result["context1_progress_max"]:
+            return 1
+
+        menu_count = text.count("GUI|START_MENU|OPEN|PASS")
+        run.click(54, int(re.findall(r"GUI\|DISPLAY\|HEIGHT\|([0-9a-f]+)", text)[-1], 16) - 20,
+                  "third_context_start")
+        menu = run.wait("third_context_menu", lambda t: t.count("GUI|START_MENU|OPEN|PASS") > menu_count, 5)
+        height = int(re.findall(r"GUI\|DISPLAY\|HEIGHT\|([0-9a-f]+)", menu)[-1], 16)
+        opened = menu.count("GUI|APP|OPENED|")
+        rejected = menu.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|THIRD-CONTEXT-REJECTED|PASS")
+        menu_y = height - 40 - (12 * 30 + 14)
+        run.click(112, menu_y + 26 + 11 * 30, "third_context_item")
+        run.wait("third_context_rejected", lambda t:
+                 t.count("GUI|APP|OPENED|") > opened
+                 and t.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|THIRD-CONTEXT-REJECTED|PASS") > rejected, 8)
+
+        values0 = [int(v, 16) for v in re.findall(
+            r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-0\|([0-9a-f]+)", run.text())]
+        before0 = max(values0, default=0)
+        count0 = len(values0)
+        for cycle in range(1, 21):
+            text = run.close_context(1, f"context1_cycle_{cycle:02d}")
+            run.log(f"cycle_{cycle:02d}_cleanup", "PASS", {
+                "owner_zero_count": text.count("GUI22|DESKTOP|OWNER-FRAMES-AFTER-TERMINATION|0000000000000000"),
+                "context1_terminated": text.count("GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000001"),
+            })
+            if cycle == 1:
+                run.wait("context0_survives_context1_termination", lambda t:
+                         len(re.findall(r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-0\|[0-9a-f]+", t)) > count0
+                         and max((int(v, 16) for v in re.findall(
+                             r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-0\|([0-9a-f]+)", t)), default=0) > before0, 10)
+            if cycle == 20:
+                break
+            before_launch = text.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|REUSED-SLOT|PASS")
+            run.open_dos(11, f"context1_cycle_{cycle + 1:02d}_relaunch")
+            run.wait(f"context1_cycle_{cycle + 1:02d}_slot_reused", lambda t, n=before_launch:
+                     t.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|REUSED-SLOT|PASS") > n, 10)
+            progress_count = run.text().count("GUI22|DESKTOP|PROGRESS|CONTEXT-1|")
+            run.wait(f"context1_cycle_{cycle + 1:02d}_progress", lambda t, n=progress_count:
+                     len(re.findall(r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|[0-9a-f]+", t)) > n
+                     and int(re.findall(r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|([0-9a-f]+)", t)[-1], 16) > 0, 20)
+
+        text = run.text()
+        if text.count("GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000001") != 20:
+            raise RuntimeError("expected exactly twenty protected context-1 terminations")
+        if text.count("GUI22|DESKTOP|OWNER-FRAMES-AFTER-TERMINATION|0000000000000000") < 20:
+            raise RuntimeError("context-1 owner frame count did not return to zero twenty times")
+        if text.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|REUSED-SLOT|PASS") != 19:
+            raise RuntimeError("expected nineteen clean fixed-slot reuse launches")
+        context0_terminations = text.count("GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000000")
+        run.close_context(0, "surviving_context0")
+        text = run.wait("desktop_runtime_quiescent", lambda t:
+                        "GUI22|DESKTOP|RUNTIME-QUIESCENT|PASS" in t, 10)
+        irq_values = [int(v, 16) for v in re.findall(r"GUI22\|DESKTOP\|TIMER-IRQ-COUNT\|([0-9a-f]+)", text)]
+        timer_before = max(irq_values, default=0)
+        time.sleep(0.5)
+        final_text = run.text()
+        final_irq_values = [int(v, 16) for v in re.findall(r"GUI22\|DESKTOP\|TIMER-IRQ-COUNT\|([0-9a-f]+)", final_text)]
+        if max(final_irq_values, default=0) != timer_before:
+            raise RuntimeError("GUI-22 timer continued after the last protected desktop context terminated")
+        windows_opened = final_text.count("GUI|APP|OPENED|")
+        windows_closed = final_text.count("GUI|WINDOW|CLOSED|")
+        if windows_opened != windows_closed:
+            raise RuntimeError(f"desktop window lifecycle did not return to baseline: opened={windows_opened}, closed={windows_closed}")
+        report = {"result": "PASS", "tested_source_sha": subprocess.check_output(
+                      ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+                  "concurrent_progress": result["context1_progress_max"] > 0,
+                  "context1_terminations": final_text.count("GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000001"),
+                  "context1_slot_reuse_launches": final_text.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|REUSED-SLOT|PASS"),
+                  "owner_frame_zero_observations": final_text.count("GUI22|DESKTOP|OWNER-FRAMES-AFTER-TERMINATION|0000000000000000"),
+                  "windows_opened": windows_opened, "windows_closed": windows_closed,
+                  "runtime_quiescent": True, "timer_count_after_quiescence": 0,
+                  "serial_sha256": hashlib.sha256(run.serial.read_bytes()).hexdigest()}
+        (EVIDENCE / f"{label}.validation.json").write_text(json.dumps(report, indent=2) + "\n")
+        run.log("twenty_cycle_desktop_acceptance", "PASS", report)
+        return 0
+    except Exception as error:
+        run.log("run_failure", "FAIL", {"error": repr(error), "serial_tail": run.text()[-2000:]})
+        raise
+    finally:
+        run.finish()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
