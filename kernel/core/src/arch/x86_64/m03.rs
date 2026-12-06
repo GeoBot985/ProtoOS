@@ -1390,8 +1390,14 @@ pub fn gui22_timer_start() {
 /// interrupts through their kernel handlers during protected execution.
 #[cfg(feature = "gui22")]
 pub fn gui22_desktop_timer_start() {
-    gui22_timer_start_inner(true);
+    program_gui22_one_shot();
+    outb(0x21, inb(0x21) & !1);
 }
+
+/// The desktop retains its PIC mapping and input masks between quanta.
+/// The acknowledged one-shot remains armed to wake the event loop.
+#[cfg(feature = "gui22")]
+pub fn gui22_desktop_timer_stop() {}
 
 #[cfg(feature = "gui22")]
 fn gui22_timer_start_inner(desktop_input: bool) {

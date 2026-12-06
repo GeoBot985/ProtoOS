@@ -1827,7 +1827,7 @@ fn gui22_timer_interrupt(frame: *mut u64, error: u64, cs: u64, flags: u64, cr3: 
         };
         let next = if other_runnable { other } else { context };
         unsafe { core::ptr::addr_of_mut!(GUI22_DESKTOP_NEXT).write_volatile(next); }
-        super::m03::gui22_timer_stop();
+        super::m03::gui22_desktop_timer_stop();
         unsafe {
             let switches = core::ptr::addr_of_mut!(GUI22_TIMER_SWITCHES);
             switches.write_volatile(switches.read_volatile().saturating_add(1));
@@ -2276,7 +2276,7 @@ pub fn desktop_run_quantum() -> bool {
     unsafe {
         r2::resume_r11(frame, state, segments);
     }
-    stop_preemption_timer();
+    super::m03::gui22_desktop_timer_stop();
     unsafe {
         core::ptr::addr_of_mut!(GUI22_DESKTOP_STEP_ACTIVE).write_volatile(false);
         core::ptr::addr_of_mut!(ACTIVE).write_volatile(0);
@@ -2463,6 +2463,10 @@ fn terminate_gui22_context(vector: u64, error: u64, eax: u32, cr2: u64) -> u64 {
     if unsafe { core::ptr::addr_of!(GUI22_DESKTOP_HANDOFF).read_volatile() }
         && unsafe { core::ptr::addr_of!(GUI22_DESKTOP_STEP_ACTIVE).read_volatile() }
     {
+        unsafe {
+            core::ptr::addr_of_mut!(GUI22_DESKTOP_WINDOWS).cast::<u32>().add(context).write_volatile(0);
+            core::ptr::addr_of_mut!(GUI22_DESKTOP_STARTED).cast::<bool>().add(context).write_volatile(false);
+        }
         unsafe { core::ptr::addr_of_mut!(ACTIVE).write_volatile(0) };
         paging::activate(resource.kernel_root);
         return 2;

@@ -365,6 +365,23 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
         if diagnostic_tick % 100 == 0 {
             crate::serial::hex("GUI22|DESKTOP|INPUT-QUEUE-DROPPED|", INPUT.dropped() as u64);
             crate::serial::hex("GUI22|DESKTOP|INPUT-QUEUE-HIGH-WATER|", INPUT.high_water() as u64);
+            unsafe { asm!("cli", options(nomem, nostack)) };
+            let status = inb(0x64);
+            let master_mask = inb(0x21);
+            let slave_mask = inb(0xa1);
+            outb(0x20, 0x0a); outb(0xa0, 0x0a);
+            let master_irr = inb(0x20); let slave_irr = inb(0xa0);
+            outb(0x20, 0x0b); outb(0xa0, 0x0b);
+            let master_isr = inb(0x20); let slave_isr = inb(0xa0);
+            outb(0x20, 0x0a); outb(0xa0, 0x0a);
+            unsafe { asm!("sti", options(nomem, nostack)) };
+            crate::serial::hex("GUI22|DIAG|I8042-STATUS|", status as u64);
+            crate::serial::hex("GUI22|DIAG|MASTER-IMR|", master_mask as u64);
+            crate::serial::hex("GUI22|DIAG|SLAVE-IMR|", slave_mask as u64);
+            crate::serial::hex("GUI22|DIAG|MASTER-IRR|", master_irr as u64);
+            crate::serial::hex("GUI22|DIAG|SLAVE-IRR|", slave_irr as u64);
+            crate::serial::hex("GUI22|DIAG|MASTER-ISR|", master_isr as u64);
+            crate::serial::hex("GUI22|DIAG|SLAVE-ISR|", slave_isr as u64);
         }
 
         let ticks = TICKS.swap(0, Ordering::AcqRel).min(4);
@@ -704,6 +721,7 @@ fn handle_event(
                             crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|THIRD-CONTEXT-REJECTED|FAIL");
                             fail("GUI22 could not close an unowned third protected application window");
                         }
+                        crate::serial::hex("GUI|WINDOW|CLOSED|", id.0 as u64);
                         crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|THIRD-CONTEXT-REJECTED|PASS");
                     }
                     #[cfg(feature = "gui22")]
@@ -1292,13 +1310,17 @@ pub extern "C" fn gui_irq_dispatch(vector: u32) {
 }
 
 fn remap_pic_and_mask_gui() {
+    #[cfg(feature = "gui22")]
+    let protected_desktop = crate::arch::x86_64::r11::desktop_runtime_enabled();
+    #[cfg(not(feature = "gui22"))]
+    let protected_desktop = false;
     outb(0x20, 0x11);
     io_wait();
     outb(0xa0, 0x11);
     io_wait();
-    outb(0x21, 0x20);
+    outb(0x21, if protected_desktop { 0x50 } else { 0x20 });
     io_wait();
-    outb(0xa1, 0x28);
+    outb(0xa1, if protected_desktop { 0x58 } else { 0x28 });
     io_wait();
     outb(0x21, 0x04);
     io_wait();
