@@ -31,11 +31,12 @@ class Run:
         EVIDENCE.mkdir(parents=True, exist_ok=True)
         if any((EVIDENCE / f"{label}{suffix}").exists() for suffix in
                (".serial.log", ".steps.jsonl", ".qemu-command.json", ".validation.json",
-                ".qemu.stdout.log", ".qemu.stderr.log", "-concurrent.ppm")):
+                ".qemu.stdout.log", ".qemu.stderr.log", "-concurrent.ppm", ".m01-bios.img")) \
+                or (EVIDENCE / "fixtures" / f"{label}.fixture.le").exists():
             raise FileExistsError(f"refusing to overwrite prior immutable evidence for {label}")
         self.serial = EVIDENCE / f"{label}.serial.log"
         self.events = EVIDENCE / f"{label}.steps.jsonl"
-        self.image = EVIDENCE / "m01-bios.img"
+        self.image = EVIDENCE / f"{label}.m01-bios.img"
         source_fixture = fixture or ROOT / "docs/gui/evidence/gui-22/acceptance/gui22l-h-uncommitted/gui22-desktop.fixture.le"
         self.fixture = EVIDENCE / "fixtures" / f"{label}.fixture.le"
         self.label = label
@@ -47,6 +48,8 @@ class Run:
             raise RuntimeError("evidence boot image already exists with a different hash")
         self.fixture.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source_fixture, self.fixture)
+        self.image_sha256 = hashlib.sha256(self.image.read_bytes()).hexdigest()
+        self.fixture_sha256 = hashlib.sha256(self.fixture.read_bytes()).hexdigest()
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             self.port = listener.getsockname()[1]
@@ -521,6 +524,10 @@ def main() -> int:
                   "owner_frame_zero_observations": final_text.count("GUI22|DESKTOP|OWNER-FRAMES-AFTER-TERMINATION|0000000000000000"),
                   "windows_opened": windows_opened, "windows_closed": windows_closed,
                   "runtime_quiescent": True, "timer_count_after_quiescence": 0,
+                  "boot_image": {"path": self.image.name, "sha256": self.image_sha256,
+                                 "bytes": self.image.stat().st_size},
+                  "fixture": {"path": self.fixture.name, "sha256": self.fixture_sha256,
+                              "bytes": self.fixture.stat().st_size},
                   "hardware_timer_quiescence": {"pit_status": pit_status, "pit_count": pit_count,
                                                  "pic_master_irr": qmp_irr, "pic_master_imr": imr,
                                                  "pic_master_isr": isr,
