@@ -234,6 +234,14 @@ impl FrameAllocator {
         Ok(())
     }
 
+    pub fn validate_unmap(&self, lease: Lease) -> Result<(), Error> {
+        self.validate_live(lease)?;
+        if !self.is_mapped(lease.frame as usize) {
+            return Err(Error::InvalidMapping);
+        }
+        Ok(())
+    }
+
     pub fn set_mapped(&mut self, lease: Lease, mapped: bool) -> Result<(), Error> {
         self.validate_live(lease)?;
         let frame = lease.frame as usize;
@@ -274,6 +282,19 @@ impl FrameAllocator {
             .iter()
             .map(|word| word.count_ones() as usize)
             .sum()
+    }
+    pub fn owner_counts(&self, owner: u8) -> (usize, usize) {
+        let mut owned = 0usize;
+        let mut mapped = 0usize;
+        for frame in 0..FRAME_COUNT {
+            if self.owner[frame] == owner {
+                owned += 1;
+                if self.mapped[frame / 64] & (1u64 << (frame % 64)) != 0 {
+                    mapped += 1;
+                }
+            }
+        }
+        (owned, mapped)
     }
     pub fn high_water(&self) -> usize {
         self.high_water
@@ -418,6 +439,8 @@ mod tests {
             &[],
         );
         let a = p.acquire(1).unwrap();
+        assert_eq!(p.owner_counts(1), (1, 0));
+        assert_eq!(p.owner_counts(2), (0, 0));
         let free = p.free_count();
         assert_eq!(p.release(Lease { owner: 2, ..a }), Err(Error::WrongOwner));
         assert_eq!(
@@ -429,9 +452,11 @@ mod tests {
         );
         assert_eq!(p.free_count(), free);
         p.set_mapped(a, true).unwrap();
+        assert_eq!(p.owner_counts(1), (1, 1));
         assert_eq!(p.release(a), Err(Error::StillMapped));
         p.set_mapped(a, false).unwrap();
         p.release(a).unwrap();
+        assert_eq!(p.owner_counts(1), (0, 0));
         assert_eq!(p.release(a), Err(Error::AlreadyReleased));
         let b = p.acquire(2).unwrap();
         assert_eq!(a.frame, b.frame);

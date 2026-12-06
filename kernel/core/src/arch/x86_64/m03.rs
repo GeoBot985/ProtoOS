@@ -154,6 +154,8 @@ static mut MIN_TSC_DELTA: u64 = u64::MAX;
 static mut MAX_TSC_DELTA: u64 = 0;
 static mut CURRENT_TIMER_ARMED: bool = false;
 static mut ORIGINAL_PIC_MASKS: (u8, u8) = (0xff, 0xff);
+static mut GUI22_DESKTOP_TIMER_CONFIG_LOGGED: bool = false;
+static mut GUI22_DESKTOP_TIMER_STOP_LOGGED: bool = false;
 static mut MODE_RESULT_FAULT: bool = false;
 static mut BLOCKED_B_SERVICE_BASE: u64 = 0;
 static mut APPLICATION_IMAGE: Option<crate::arch::x86_64::m04::LoadedImage> = None;
@@ -1291,18 +1293,31 @@ fn timer_observed() {
 }
 
 fn initialize_pic() {
+    initialize_pic_at_offsets(0x20, 0x28);
+}
+
+/// Reinitialize the 8259 pair with caller-selected interrupt vectors while
+/// retaining the masks to restore when this bounded timer lease ends.
+fn initialize_pic_at_offsets(master_offset: u8, slave_offset: u8) {
     let mask_master = inb(0x21);
     let mask_slave = inb(0xa1);
     unsafe {
         core::ptr::addr_of_mut!(ORIGINAL_PIC_MASKS).write_volatile((mask_master, mask_slave));
     }
+    remap_pic_without_saving_masks(master_offset, slave_offset);
+    if master_offset == 0x20 {
+        crate::serial::line("M03|PIC|REMAP|IRQ0_VECTOR_20|PASS");
+    }
+}
+
+fn remap_pic_without_saving_masks(master_offset: u8, slave_offset: u8) {
     outb(0x20, 0x11);
     io_wait();
     outb(0xa0, 0x11);
     io_wait();
-    outb(0x21, 0x20);
+    outb(0x21, master_offset);
     io_wait();
-    outb(0xa1, 0x28);
+    outb(0xa1, slave_offset);
     io_wait();
     outb(0x21, 0x04);
     io_wait();
@@ -1314,7 +1329,6 @@ fn initialize_pic() {
     io_wait();
     outb(0x21, 0xff);
     outb(0xa1, 0xff);
-    crate::serial::line("M03|PIC|REMAP|IRQ0_VECTOR_20|PASS");
 }
 
 fn restore_pic_masks() {
@@ -1355,6 +1369,159 @@ fn acknowledge_timer() {
         core::ptr::addr_of_mut!(TIMER_EOIS).write_volatile(count + 1);
     }
     crate::serial::line("M03|TIMER|EOI|MASTER_PIC|PASS");
+}
+
+/// Arm the bounded GUI-22 preemption timer using the already-tested M-03
+/// single-CPU PIT/PIC setup. GUI-22 owns only the duration of its paired
+/// protected execution; the previous PIC masks are restored at continuation.
+#[cfg(feature = "gui22")]
+pub const GUI22_QUANTUM_MS: u16 = 10;
+
+#[cfg(feature = "gui22")]
+pub const GUI22_PIT_DIVISOR: u16 =
+    ((PIT_INPUT_HZ as u64 * GUI22_QUANTUM_MS as u64) / 1000) as u16;
+
+#[cfg(feature = "gui22")]
+pub fn gui22_timer_start() {
+    gui22_timer_start_inner(false);
+}
+
+/// Arm GUI-22 preemption while also routing the desktop's keyboard and mouse
+/// interrupts through their kernel handlers during protected execution.
+#[cfg(feature = "gui22")]
+pub fn gui22_desktop_timer_start() {
+    program_gui22_one_shot();
+    outb(0x21, inb(0x21) & !1);
+}
+
+/// The desktop retains its PIC mapping and input masks between quanta.
+/// The acknowledged one-shot remains armed to wake the event loop.
+#[cfg(feature = "gui22")]
+pub fn gui22_desktop_timer_stop() {}
+
+/// Stop the desktop's one-shot PIT only when the combined protected runtime
+/// has no live contexts. The GUI keeps the dedicated PIC mapping for its
+/// lifetime so queued keyboard and mouse IRQs retain their vectors. Masking
+/// IRQ0 and loading a one-clock mode-0 count makes the PIT output settle high
+/// high after terminal count; the QMP acceptance runner independently samples
+/// the PIT status and PIC request/service/mask state after a quiet interval.
+#[cfg(feature = "gui22")]
+pub fn gui22_desktop_timer_quiesce() {
+    outb(0x21, inb(0x21) | 1);
+    outb(0x43, 0x30); // channel 0, lo/hi, one-shot mode 0, binary.
+    outb(0x40, 1);
+    outb(0x40, 0);
+    let mut ready = false;
+    let mut final_status = 0;
+    for _ in 0..100_000 {
+        outb(0x43, 0xe2); // 8254 read-back status for channel 0 (D1 selects counter 0).
+        let status = inb(0x40);
+        final_status = status;
+        if status & 0x80 != 0 && status & 0x40 == 0 {
+            ready = true;
+            break;
+        }
+        core::hint::spin_loop();
+    }
+    outb(0x43, 0x00); // latch channel-0 count for the independent sampler.
+    let count = inb(0x40) as u16 | ((inb(0x40) as u16) << 8);
+    crate::serial::line(if ready {
+        "GUI22|TIMER|HARDWARE-QUIESCED|PASS"
+    } else {
+        "GUI22|TIMER|HARDWARE-QUIESCED|FAIL"
+    });
+    crate::serial::hex("GUI22|TIMER|PIT-STATUS|", final_status as u64);
+    crate::serial::hex("GUI22|TIMER|PIT-COUNT|", count as u64);
+    let master_mask = inb(0x21);
+    let slave_mask = inb(0xa1);
+    outb(0x20, 0x0a);
+    outb(0xa0, 0x0a);
+    let master_irr = inb(0x20);
+    let slave_irr = inb(0xa0);
+    outb(0x20, 0x0b);
+    outb(0xa0, 0x0b);
+    let master_isr = inb(0x20);
+    let slave_isr = inb(0xa0);
+    crate::serial::hex("GUI22|TIMER|PIC-IMR|MASTER|", master_mask as u64);
+    crate::serial::hex("GUI22|TIMER|PIC-IMR|SLAVE|", slave_mask as u64);
+    crate::serial::hex("GUI22|TIMER|PIC-IRR|MASTER|", master_irr as u64);
+    crate::serial::hex("GUI22|TIMER|PIC-IRR|SLAVE|", slave_irr as u64);
+    crate::serial::hex("GUI22|TIMER|PIC-ISR|MASTER|", master_isr as u64);
+    crate::serial::hex("GUI22|TIMER|PIC-ISR|SLAVE|", slave_isr as u64);
+}
+
+#[cfg(feature = "gui22")]
+fn gui22_timer_start_inner(desktop_input: bool) {
+    let log_configuration = if desktop_input {
+        unsafe {
+            let logged = core::ptr::addr_of!(GUI22_DESKTOP_TIMER_CONFIG_LOGGED).read_volatile();
+            core::ptr::addr_of_mut!(GUI22_DESKTOP_TIMER_CONFIG_LOGGED).write_volatile(true);
+            !logged
+        }
+    } else {
+        true
+    };
+    if desktop_input {
+        // INT 21h is the protected DOS API gate. The conventional PIC keyboard
+        // vector 0x21 would replace it, so GUI-22 temporarily routes hardware
+        // IRQs through the dedicated 0x50..0x5f IDT range instead.
+        initialize_pic_at_offsets(0x50, 0x58);
+    } else {
+        initialize_pic();
+    }
+    program_gui22_one_shot();
+    if desktop_input {
+        // IRQ0 drives the scheduling quantum, IRQ1 receives keyboard input,
+        // and IRQ12 (through cascade IRQ2) receives mouse input. All three
+        // enter kernel IDT handlers; CPL3 cannot access PIC I/O or acknowledge
+        // these lines.
+        outb(0x21, 0xf8);
+        outb(0xa1, 0xef);
+        if log_configuration {
+            crate::serial::hex("M03|PIC|REMAP|MASTER_VECTOR|", 0x50);
+            crate::serial::hex("M03|PIC|REMAP|SLAVE_VECTOR|", 0x58);
+            crate::serial::line("GUI22|TIMER|DESKTOP-INPUT-IRQS|KEYBOARD-MOUSE|UNMASKED");
+        }
+    } else {
+        outb(0x21, 0xfe); // direct specimens unmask only the scheduling IRQ.
+        outb(0xa1, 0xff);
+    }
+    if log_configuration {
+        crate::serial::hex("GUI22|TIMER|QUANTUM-MS|", GUI22_QUANTUM_MS as u64);
+        crate::serial::hex("GUI22|TIMER|PIT-DIVISOR|", GUI22_PIT_DIVISOR as u64);
+        crate::serial::line("GUI22|TIMER|IRQ0|ARMED");
+    }
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_timer_ack_rearm() {
+    outb(0x20, 0x20); // EOI before rearming the one-shot channel.
+    program_gui22_one_shot();
+}
+
+#[cfg(feature = "gui22")]
+fn program_gui22_one_shot() {
+    outb(0x43, 0x30); // channel 0, lobyte/hibyte, one-shot mode 0, binary.
+    outb(0x40, GUI22_PIT_DIVISOR as u8);
+    outb(0x40, (GUI22_PIT_DIVISOR >> 8) as u8);
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_timer_stop() {
+    let current = inb(0x21);
+    outb(0x21, current | 1); // mask the source before restoring the PIC masks.
+    // Restore the GUI's normal vectors before returning to its event loop.
+    remap_pic_without_saving_masks(0x20, 0x28);
+    restore_pic_masks();
+    let log_stop = unsafe {
+        let logged = core::ptr::addr_of!(GUI22_DESKTOP_TIMER_STOP_LOGGED).read_volatile();
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_TIMER_STOP_LOGGED).write_volatile(true);
+        !logged
+    };
+    if log_stop {
+        crate::serial::line("GUI22|TIMER|IRQ0|DISARMED");
+        crate::serial::line("GUI22|TIMER|PIC-MASKS|RESTORED");
+    }
 }
 
 fn configure_fp_state() {

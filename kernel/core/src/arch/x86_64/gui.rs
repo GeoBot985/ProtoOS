@@ -26,7 +26,12 @@ static mut GUI_DESKTOP: MaybeUninit<InteractiveDesktop> = MaybeUninit::uninit();
 static INPUT: InterruptQueue<IRQ_QUEUE_CAPACITY> = InterruptQueue::new();
 static TICKS: AtomicU32 = AtomicU32::new(0);
 static KEYBOARD_SEEN: AtomicBool = AtomicBool::new(false);
+static KEYBOARD_IRQ_SEEN: AtomicBool = AtomicBool::new(false);
+static WORK_COMPLETE_LOGGED: AtomicBool = AtomicBool::new(false);
 static MOUSE_SEEN: AtomicBool = AtomicBool::new(false);
+static MOUSE_IRQ_BYTES: AtomicU32 = AtomicU32::new(0);
+static MOUSE_RAW_LOGGED: AtomicU32 = AtomicU32::new(0);
+static GUI22_INPUT_DIAGNOSTIC_TICK: AtomicU32 = AtomicU32::new(0);
 static DISPATCH_SEEN: AtomicBool = AtomicBool::new(false);
 #[cfg(feature = "gui")]
 static DOS09_WINDOW: AtomicU32 = AtomicU32::new(0);
@@ -199,6 +204,7 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
     };
     desktop.set_task_active(true);
     let mut decoder = Ps2Decoder::new(screen);
+    let mut logged_mouse_irq_bytes = 0;
     let initial_pointer = decoder.pointer();
     desktop.handle(Event::PointerMove(initial_pointer));
     if !desktop.compose(&mut surface) {
@@ -212,6 +218,11 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
     crate::serial::hex("GUI|DISPLAY|BUFFER_BYTES|", info.byte_len as u64);
     crate::serial::line("GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS");
     crate::serial::line("GUI|DESKTOP|READY|PASS");
+
+    #[cfg(feature = "gui22")]
+    if crate::arch::x86_64::r11::desktop_runtime_active() {
+        crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|WAITING-FOR-USER|PASS");
+    }
 
     unsafe {
         asm!("cli", options(nomem, nostack));
@@ -323,6 +334,11 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
 
         for _ in 0..128 {
             let Some(raw) = INPUT.pop() else { break };
+            if raw.device == InputDevice::Mouse
+                && MOUSE_RAW_LOGGED.fetch_add(1, Ordering::AcqRel) < 150
+            {
+                crate::serial::hex("GUI22|DESKTOP|MOUSE-RAW|BYTE|", raw.byte as u64);
+            }
             match raw.device {
                 InputDevice::Keyboard if !KEYBOARD_SEEN.swap(true, Ordering::AcqRel) => {
                     crate::serial::line("GUI|INPUT|KEYBOARD|PASS")
@@ -340,8 +356,38 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
                 handle_event(event, &mut desktop, &mut surface, ramdisk_len);
             }
         }
+        let mouse_irq_bytes = MOUSE_IRQ_BYTES.load(Ordering::Acquire);
+        if mouse_irq_bytes != logged_mouse_irq_bytes {
+            crate::serial::hex("GUI22|DESKTOP|MOUSE-IRQ-BYTES|", mouse_irq_bytes as u64);
+            logged_mouse_irq_bytes = mouse_irq_bytes;
+        }
+        let diagnostic_tick = GUI22_INPUT_DIAGNOSTIC_TICK.fetch_add(1, Ordering::Relaxed);
+        if diagnostic_tick % 100 == 0 {
+            crate::serial::hex("GUI22|DESKTOP|INPUT-QUEUE-DROPPED|", INPUT.dropped() as u64);
+            crate::serial::hex("GUI22|DESKTOP|INPUT-QUEUE-HIGH-WATER|", INPUT.high_water() as u64);
+            unsafe { asm!("cli", options(nomem, nostack)) };
+            let status = inb(0x64);
+            let master_mask = inb(0x21);
+            let slave_mask = inb(0xa1);
+            outb(0x20, 0x0a); outb(0xa0, 0x0a);
+            let master_irr = inb(0x20); let slave_irr = inb(0xa0);
+            outb(0x20, 0x0b); outb(0xa0, 0x0b);
+            let master_isr = inb(0x20); let slave_isr = inb(0xa0);
+            outb(0x20, 0x0a); outb(0xa0, 0x0a);
+            unsafe { asm!("sti", options(nomem, nostack)) };
+            crate::serial::hex("GUI22|DIAG|I8042-STATUS|", status as u64);
+            crate::serial::hex("GUI22|DIAG|MASTER-IMR|", master_mask as u64);
+            crate::serial::hex("GUI22|DIAG|SLAVE-IMR|", slave_mask as u64);
+            crate::serial::hex("GUI22|DIAG|MASTER-IRR|", master_irr as u64);
+            crate::serial::hex("GUI22|DIAG|SLAVE-IRR|", slave_irr as u64);
+            crate::serial::hex("GUI22|DIAG|MASTER-ISR|", master_isr as u64);
+            crate::serial::hex("GUI22|DIAG|SLAVE-ISR|", slave_isr as u64);
+        }
 
         let ticks = TICKS.swap(0, Ordering::AcqRel).min(4);
+        if desktop.task_active() {
+            WORK_COMPLETE_LOGGED.store(false, Ordering::Release);
+        }
         for _ in 0..ticks {
             desktop.advance_double_click_tick();
             if let Some(DesktopNotice::WorkAdvanced(progress)) = desktop.advance_task_chunk() {
@@ -362,12 +408,39 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
             if !desktop.task_active()
                 && !desktop.double_click_pending()
                 && !desktop.dos_execution_runnable()
+                && !protected_runtime_active()
             {
                 mask_timer_irq();
             }
+            if protected_runtime_active() {
+                unmask_timer_irq();
+                if crate::arch::x86_64::r11::desktop_run_quantum() {
+                    let mut routed_output = false;
+                    for context in 0..2 {
+                        let mut output = [0u8; 512];
+                        let length = crate::arch::x86_64::r11::desktop_output_drain(context, &mut output);
+                        if length == 0 { continue; }
+                        if let Some(raw_window) = crate::arch::x86_64::r11::desktop_window_for_context(context) {
+                            routed_output |= desktop.append_protected_dos_output(
+                                protoos_gui::window::WindowId(raw_window),
+                                &output[..length],
+                            );
+                            crate::serial::hex("GUI22|DESKTOP|OUTPUT|CONTEXT|", context as u64);
+                            crate::serial::hex("GUI22|DESKTOP|OUTPUT|BYTES|", length as u64);
+                        }
+                    }
+                    let composed = desktop.compose(&mut surface);
+                    if routed_output || composed {
+                        crate::serial::line("GUI22|DESKTOP|SCHEDULED-QUANTUM|COMPOSED");
+                    }
+                }
+            }
             #[cfg(feature = "gui")]
             log_waiting_dos_tick(&desktop);
-            if !desktop.task_active() {
+            if !desktop.task_active()
+                && !protected_runtime_active()
+                && !WORK_COMPLETE_LOGGED.swap(true, Ordering::AcqRel)
+            {
                 crate::serial::line("GUI|WORK|COOPERATIVE|COMPLETE|PASS");
                 let stats = desktop.paint_stats();
                 crate::serial::hex(
@@ -396,7 +469,24 @@ fn handle_event(
         Event::PointerButton { .. } => Some("GUI|INPUT|POINTER_EVENT|HANDLED|PASS"),
         _ => None,
     };
+    #[cfg(all(feature = "gui22", feature = "gui"))]
+    let key_target = match &event {
+        Event::Key { pressed: true, .. } => desktop
+            .focused()
+            .and_then(|window| desktop.application_id(window).map(|application| (window, application))),
+        _ => None,
+    };
+    #[cfg(feature = "gui22")]
+    let pointer_position = match &event {
+        Event::PointerMove(point) => Some(*point),
+        _ => None,
+    };
     let notice = desktop.handle(event);
+    #[cfg(feature = "gui22")]
+    if let Some(point) = pointer_position {
+        crate::serial::hex("GUI22|DESKTOP|POINTER-STATE|X|", point.x as u64);
+        crate::serial::hex("GUI22|DESKTOP|POINTER-STATE|Y|", point.y as u64);
+    }
     #[cfg(feature = "gui")]
     let dos_advanced = service_dos_slice(desktop, "EVENT");
     let event_elapsed_tsc = read_tsc().saturating_sub(event_start_tsc);
@@ -449,7 +539,10 @@ fn handle_event(
             let _ = request;
         }
     }
-    if desktop.double_click_pending() || desktop.dos_execution_runnable() {
+    if desktop.double_click_pending()
+        || desktop.dos_execution_runnable()
+        || protected_runtime_active()
+    {
         unmask_timer_irq();
     } else if !desktop.task_active() {
         mask_timer_irq();
@@ -506,6 +599,10 @@ fn handle_event(
                     );
                     DOS11_WINDOW.store(0, Ordering::Release);
                 }
+                #[cfg(feature = "gui22")]
+                if crate::arch::x86_64::r11::desktop_window_closed(id.0) {
+                    crate::serial::hex("GUI22|DESKTOP|OWNER-CLOSE|WINDOW|", id.0 as u64);
+                }
                 let stats = desktop.paint_stats();
                 crate::serial::hex("GUI|METRIC|EVENTS_PROCESSED|", desktop.processed_events());
                 crate::serial::hex("GUI|METRIC|QUEUE_HIGH_WATER|", INPUT.high_water() as u64);
@@ -559,6 +656,11 @@ fn handle_event(
             Some(DesktopNotice::AppOpened(id)) => {
                 crate::serial::hex("GUI|APP|OPENED|", id.0 as u64);
                 #[cfg(feature = "gui")]
+                if let Some(application) = desktop.application_id(id) {
+                    crate::serial::hex("GUI|APP|IDENTITY|WINDOW|", id.0 as u64);
+                    crate::serial::hex("GUI|APP|IDENTITY|APPLICATION|", application as u64);
+                }
+                #[cfg(feature = "gui")]
                 if desktop.dos_console_session(id).is_some() {
                     DOS09_WINDOW.store(id.0 as u32, Ordering::Release);
                     crate::serial::hex("GUI|DOS09|WINDOW|", id.0 as u64);
@@ -608,6 +710,26 @@ fn handle_event(
                             8,
                         >() as u64,
                     );
+                    #[cfg(feature = "gui22")]
+                    if crate::arch::x86_64::r11::desktop_runtime_enabled()
+                        && crate::arch::x86_64::r11::desktop_launch_window(id.0).is_none()
+                    {
+                        if !matches!(
+                            desktop.handle(Event::Close { window: id.0 }),
+                            Some(DesktopNotice::WindowClosed(closed)) if closed == id
+                        ) {
+                            crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|THIRD-CONTEXT-REJECTED|FAIL");
+                            fail("GUI22 could not close an unowned third protected application window");
+                        }
+                        crate::serial::hex("GUI|WINDOW|CLOSED|", id.0 as u64);
+                        crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|THIRD-CONTEXT-REJECTED|PASS");
+                    }
+                    #[cfg(feature = "gui22")]
+                    if crate::arch::x86_64::r11::desktop_window_for_context(0) == Some(id.0)
+                        || crate::arch::x86_64::r11::desktop_window_for_context(1) == Some(id.0)
+                    {
+                        unmask_timer_irq();
+                    }
                 }
                 if let Some(window) = desktop.windows().find(|window| window.id == id) {
                     let packed_bounds = ((window.bounds.x as u16 as u64) << 48)
@@ -679,6 +801,11 @@ fn handle_event(
     }
     if let Some(marker) = input_marker {
         crate::serial::line(marker);
+    }
+    #[cfg(all(feature = "gui22", feature = "gui"))]
+    if let Some((window, application)) = key_target {
+        crate::serial::hex("GUI22|DESKTOP|KEYBOARD-ROUTE|WINDOW|", window.0 as u64);
+        crate::serial::hex("GUI22|DESKTOP|KEYBOARD-ROUTE|APPLICATION|", application as u64);
     }
 }
 
@@ -979,6 +1106,17 @@ fn read_tsc() -> u64 {
     ((high as u64) << 32) | low as u64
 }
 
+fn protected_runtime_active() -> bool {
+    #[cfg(feature = "gui22")]
+    {
+        return crate::arch::x86_64::r11::desktop_runtime_active();
+    }
+    #[cfg(not(feature = "gui22"))]
+    {
+        false
+    }
+}
+
 fn service_file_explorer(
     desktop: &mut InteractiveDesktop,
     window: protoos_gui::window::WindowId,
@@ -1146,6 +1284,9 @@ pub extern "C" fn gui_irq_dispatch(vector: u32) {
             outb(0x20, 0x20);
         }
         33 | 44 => {
+            if vector == 33 && !KEYBOARD_IRQ_SEEN.swap(true, Ordering::AcqRel) {
+                crate::serial::line("GUI|IRQ|KEYBOARD|DELIVERED|PASS");
+            }
             let status = inb(0x64);
             if status & 1 != 0 {
                 let byte = inb(0x60);
@@ -1155,6 +1296,9 @@ pub extern "C" fn gui_irq_dispatch(vector: u32) {
                     InputDevice::Keyboard
                 };
                 INPUT.push_from_irq(RawInput { device, byte });
+                if vector == 44 {
+                    MOUSE_IRQ_BYTES.fetch_add(1, Ordering::Release);
+                }
             }
             if vector == 44 {
                 outb(0xa0, 0x20);
@@ -1166,13 +1310,17 @@ pub extern "C" fn gui_irq_dispatch(vector: u32) {
 }
 
 fn remap_pic_and_mask_gui() {
+    #[cfg(feature = "gui22")]
+    let protected_desktop = crate::arch::x86_64::r11::desktop_runtime_enabled();
+    #[cfg(not(feature = "gui22"))]
+    let protected_desktop = false;
     outb(0x20, 0x11);
     io_wait();
     outb(0xa0, 0x11);
     io_wait();
-    outb(0x21, 0x20);
+    outb(0x21, if protected_desktop { 0x50 } else { 0x20 });
     io_wait();
-    outb(0xa1, 0x28);
+    outb(0xa1, if protected_desktop { 0x58 } else { 0x28 });
     io_wait();
     outb(0x21, 0x04);
     io_wait();

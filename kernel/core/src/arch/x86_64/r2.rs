@@ -68,6 +68,18 @@ pub unsafe fn enter_r11(entry: u32, stack: u32) {
     unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(0) };
 }
 
+#[cfg(feature = "gui22")]
+pub unsafe fn enter_r11_preemptible(entry: u32, stack: u32) {
+    unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(1) };
+    unsafe { exceptions::enter_gui22_compat32_preemptible(entry, stack, COMPAT_CODE) };
+    unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(0) };
+}
+
+#[cfg(feature = "gui22")]
+pub unsafe fn resume_r11(frame: *const u64, xstate: *const u8, segments: *const u16) {
+    unsafe { exceptions::resume_r2_compat32(frame, xstate, segments) }
+}
+
 #[cfg(any(feature = "r3", feature = "r4", feature = "r11"))]
 pub fn compat_return_valid(expected_cr3: u64) -> bool {
     let cs: u16;
@@ -185,7 +197,7 @@ pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64) -> ! {
             let prior_b = unsafe { contexts::read_data(user_contexts[1]) };
             let prior_supervisor = unsafe { contexts::supervisor_sentinel() };
             crate::serial::hex("R2|G2|TARGET|SUPERVISOR-ALIAS|", denied_target);
-            let snapshot = unsafe { exceptions::install_r2_vectors(false) };
+            let snapshot = unsafe { exceptions::install_r2_vectors(false, false, false) };
             unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(1) };
             paging::activate(r2_root);
             unsafe {
@@ -582,6 +594,19 @@ extern "C" fn r2_exception_dispatch(frame: *mut u64) -> u64 {
     #[cfg(feature = "r11")]
     if super::r11::active() {
         return super::r11::dispatch(frame) as u64;
+    }
+    #[cfg(all(feature = "gui22", feature = "gui"))]
+    if super::r11::desktop_runtime_enabled() {
+        let vector = unsafe { frame.add(15).read_volatile() } as u32;
+        if matches!(vector, 32 | 33 | 44) {
+            // Desktop protected scheduling arms the same bounded PIT source
+            // between guest quanta. Route those interrupts back to the GUI
+            // input/tick queue while no protected context owns execution.
+            super::gui::gui_irq_dispatch(vector);
+            // Use the kernel interrupt frame's own iret path; the R2 fallback
+            // continuation is valid only while an R2/R11 guest is suspended.
+            return 4;
+        }
     }
     #[cfg(feature = "r8")]
     if super::r8::active() {

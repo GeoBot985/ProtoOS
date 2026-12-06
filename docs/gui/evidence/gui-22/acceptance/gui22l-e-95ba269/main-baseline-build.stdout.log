@@ -1,0 +1,16 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\kernel\Cargo.toml --locked --release -p m01-image
+{
+  "artifact": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "781239ee00bd9dc878f494251f77878f32f62a941473d47b4b2691884f29cea9",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "72460acb355fabba12c1f72d4b8c897f0f593bbbd9acad6fb230f8d383396175",
+  "mode": "baseline",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-m01-build-v1",
+  "source_sha": "95ba269441f3713684e32d5c5022821263e39092",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-12-02T16:59:40.833721+00:00"
+}

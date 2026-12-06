@@ -236,6 +236,10 @@ pub fn validate_map(lease: Lease) -> Result<(), Error> {
     unsafe { (&*core::ptr::addr_of!(ALLOCATOR)).validate_map(lease) }
 }
 
+pub fn validate_unmap(lease: Lease) -> Result<(), Error> {
+    unsafe { (&*core::ptr::addr_of!(ALLOCATOR)).validate_unmap(lease) }
+}
+
 pub fn validate_live(lease: Lease) -> Result<(), Error> {
     unsafe { (&*core::ptr::addr_of!(ALLOCATOR)).validate_live(lease) }
 }
@@ -255,6 +259,10 @@ pub fn release(lease: Lease) -> Result<(), Error> {
 pub fn counts() -> (usize, usize, usize) {
     let a = unsafe { &*core::ptr::addr_of!(ALLOCATOR) };
     (a.free_count(), a.owned_count(), a.mapped_count())
+}
+
+pub fn owner_counts(owner: u8) -> (usize, usize) {
+    unsafe { (&*core::ptr::addr_of!(ALLOCATOR)).owner_counts(owner) }
 }
 
 pub fn high_water() -> usize {

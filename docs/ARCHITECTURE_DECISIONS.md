@@ -1295,6 +1295,30 @@ This approves a **storage foundation and bounded experiment**, not a permanent p
 
 **Issuance:** AD-020 registration on `main` and passing documentation-integrity checks are prerequisites to S-01 implementation. The owner separately authorizes S-01; approval of this architecture alone never authorizes S-02 or subsequent phases.
 
+## AD-021 — GUI-22L Protected DOS Application Lifecycle Extension
+
+**Status:** OWNER-ISSUED IMPLEMENTATION SCOPE — GUI-22 BRANCH ONLY  
+**Date:** 2026-12-02  
+**Authority:** Explicit GUI-22L request on PR #42.
+
+### Decision and bounded extension
+
+The owner authorizes extending the existing protected execution path into a reusable, desktop-hosted GUI-22 runtime on the current x86-64 QEMU platform. Reuse R11 loading, the two fixed protected contexts and native scheduling mechanisms; support two simultaneously existing GUI-22 application contexts with independent address spaces, saved CPU/extended state, DPMI LDTs, DOS handle tables, mappings, lifecycle state and DOS-window association. Permit the minimum single-CPU preemption, suspension/resumption, termination and GUI event/output routing changes required by GUI-22L. Normal exit, owner close, and contained user faults must reclaim per-context resources and return to the desktop. Keep direct-boot R11 as a separate regression path.
+
+This scoped direction authorizes the GUI-22L requirements only. It does not create a third protected application task, permit task-ID reuse, choose a permanent scheduler/process/handle/IPC/ABI contract, or authorize SMP, a general process manager, GUI redesign, external emulation, or later milestones.
+
+### Superseded limits and retained boundaries
+
+For this GUI-22L branch scope only, this decision supersedes AD-019's single fixed application slot and one-app execution limit. It extends AD-018's two fixed CPL3 task identities so both can host independently owned GUI-22 applications; it does not supersede AD-018's fixed two-task ceiling or single-CPU boundary. AD-018/AD-019 remain authoritative for their own M-03/M-04 scopes and for all other exclusions. The work must keep existing M-01 through M-04 and GUI-20/21 regressions independently executable.
+
+The application format and INT 31h/DOS interfaces remain experiment-local. The current approved GUI-22 subset contains all nine function codes listed by `docs/gui/GUI-22-SPECIFICATION.md`; the later GUI-22R “eight functions” wording is superseded by the explicit GUI-22L correction.
+
+### Open questions and compatibility
+
+This bounded implementation does not resolve OQ-3, OQ-4, OQ-5, OQ-6, OQ-23 or OQ-30 for ProtoOS generally. Existing R11 one-shot evidence remains valid as subsystem evidence, but GUI-22 acceptance must additionally prove desktop resumption, multi-context isolation, window ownership and repeated lifecycle at the new exact source SHA. No compatibility claim is expanded beyond the bounded DOS/DPMI subset and tested x86-64 QEMU configuration.
+
+**Change record:** GUI-22L explicitly authorized this branch-scoped extension to close GUI-22 G04/G08 and R01–R10 lifecycle gaps. It supersedes only the listed AD-019/AD-018 limits inside this bounded GUI-22 scope; no charter or permanent contract changed, and `main` is not modified.
+
 ## Directional choices that are not yet architectural approvals
 
 | Topic | Current direction | Status |

@@ -1,0 +1,16 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\kernel\Cargo.toml --locked --release -p m01-image --features kernel/r11-fail-after-map
+{
+  "artifact": "C:\\Users\\Geo\\.cache\\protoos-r11\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "7d307f63853a92832b9957615de160eb604306c543b4d980db8105b5f6d63ade",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-r11\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "4bf38c47789ef65bbc0d1185e092300c801c6e3ccf355f81365dd698a58c0730",
+  "mode": "r11-fail-after-map",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-r11-build-v1",
+  "source_sha": "97b87e902cf41bb68ebfb6a37583fd84b5173380",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-12-06T10:02:03.974723+00:00"
+}

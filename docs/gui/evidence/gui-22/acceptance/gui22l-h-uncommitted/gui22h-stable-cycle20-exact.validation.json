@@ -1,0 +1,13 @@
+{
+  "result": "PASS",
+  "tested_source_sha": "b0b9d989b2f95497aee393685bfaefc819e1ef06",
+  "concurrent_progress": true,
+  "context1_terminations": 20,
+  "context1_slot_reuse_launches": 19,
+  "owner_frame_zero_observations": 21,
+  "windows_opened": 22,
+  "windows_closed": 22,
+  "runtime_quiescent": true,
+  "timer_count_after_quiescence": 0,
+  "serial_sha256": "e74a5deb835baa0c384176c84c957b804767f14b8acb88be5d57e2ec8fe4c87c"
+}

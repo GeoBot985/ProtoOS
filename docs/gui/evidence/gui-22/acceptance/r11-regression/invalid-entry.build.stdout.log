@@ -1,0 +1,16 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\kernel\Cargo.toml --locked --release -p m01-image --features kernel/r11-invalid-entry
+{
+  "artifact": "C:\\Users\\Geo\\.cache\\protoos-r11\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "4e2d9c1d34acb98d09e0ac274f9d5d577295c7154b5d58dac4da14bc5a563c89",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-r11\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "49079a8094b6202f3c70b500584f2fb34277f9495edd051ecd3fee8af1a591bd",
+  "mode": "r11-invalid-entry",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-r11-build-v1",
+  "source_sha": "0e2560a1fdd38ce3a3d0cefda1310f8a5a8ae6ff",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-12-02T12:11:48.428044+00:00"
+}

@@ -1,0 +1,93 @@
+{
+  "runs": {
+    "combined": {
+      "qemu_output": "gui22-combined.qemu.log",
+      "qemu_exit": 33,
+      "fixture": "gui22-combined.fixture.le",
+      "fixture_sha256": "808a45bb396f54566d3301be77ebb4bd992d4a27f0032abadc6602e118d175b8",
+      "serial_sha256": "4b16bb514858ca9d40025614ddb2da303ba44d3c1e6e9f3a716ca2cb84ca9077",
+      "serial_log": "gui22-combined.serial.log"
+    },
+    "segment-limit": {
+      "qemu_output": "gui22-segment-limit.qemu.log",
+      "qemu_exit": 33,
+      "fixture": "gui22-segment-limit.fixture.le",
+      "fixture_sha256": "435b00cfa8fd49a3b44cacfb977021a79afc82376e1671dce69af721d324c85a",
+      "serial_sha256": "05400884419aecbb599721e4458495e04202cb7e4c053a9f5a5c9e6b12a92eb5",
+      "serial_log": "gui22-segment-limit.serial.log"
+    },
+    "released-page": {
+      "qemu_output": "gui22-released-page.qemu.log",
+      "qemu_exit": 33,
+      "fixture": "gui22-released-page.fixture.le",
+      "fixture_sha256": "8f3a1a92df47b7cc8a254221da2dae9c64960c1919c224b3a90834d8824f0f99",
+      "serial_sha256": "33e9bd76447e5d921e02f98b1236f77abfabfcfdb7b8336e3670570e4d269c26",
+      "serial_log": "gui22-released-page.serial.log"
+    },
+    "stale-selector": {
+      "qemu_output": "gui22-stale-selector.qemu.log",
+      "qemu_exit": 33,
+      "fixture": "gui22-stale-selector.fixture.le",
+      "fixture_sha256": "2341a5b545b26c33bb4b561b1ef47fe248bce8bfee4d2085ff05e5195a142488",
+      "serial_sha256": "1787dc9588af9b7e5e17635dff65ce3cfe7ee124c251b24651a9db287a10593d",
+      "serial_log": "gui22-stale-selector.serial.log"
+    }
+  },
+  "implementation_branch": "codex/gui-22-dpmi-memory-descriptors",
+  "cpl3_evidence": "INT 31h call logs record CPL=3; trap frames record CPL3, CS=0x3b and a task CR3.",
+  "qemu_invocation": "qemu-system-x86_64 -machine pc-i440fx-8.2 -accel tcg,thread=single -cpu qemu64 -smp 1,maxcpus=1 -m 256M -display none -monitor none -nic none -no-reboot -snapshot -device isa-debug-exit,iobase=0xf4,iosize=0x04 -drive format=raw,file=m01-bios.img,if=ide -fw_cfg name=opt/org.protoos/application,file=fixture",
+  "tested_source_sha": "c49d3e16f76de6e65a258d3fa502890860f8c79a",
+  "schema": "protoos-gui22-acceptance-v1",
+  "toolchain": {
+    "qemu": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)",
+    "nasm": "2.16.01",
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "rust_toolchain": "nightly-2026-11-08"
+  },
+  "limitations": [
+    "The segment-range negative is contained by an unmapped-page #PF, not a demonstrated segment-limit #GP.",
+    "GUI desktop/window integration is not exercised by the direct R11 runner."
+  ],
+  "descriptor_evidence": "Guest CPL3 FS segment-relative write/read compares equal to linear access; combined terminal validation is reached only after comparisons pass.",
+  "build_command": "python kernel/scripts/build.py --mode gui22",
+  "fixture_volume": {
+    "sha256": "ea8fd0d53635bd4efb13dba168ec768a8d671be1978aeccde29c926b3931cfc6",
+    "bytes": 4194304,
+    "path": "gui21-fat16.img"
+  },
+  "build_log": "build.log",
+  "boot_image": {
+    "sha256": "21b1e57197b226f34d3214d9e075bb17f106bf2c9aab0536512bdfed9f7220d8",
+    "bytes": 6784000,
+    "path": "m01-bios.img"
+  },
+  "resource_counters": "Kernel-logged free/owned/mapped frame counts exactly match task-start baseline after each run.",
+  "result": "PASS_WITH_GUI_INTEGRATION_GAPS",
+  "regression_suites": {
+    "r11": {
+      "source_sha": "0e2560a1fdd38ce3a3d0cefda1310f8a5a8ae6ff",
+      "result": "PASS",
+      "cases": "10/10"
+    },
+    "gui21": {
+      "source_sha": "0e2560a1fdd38ce3a3d0cefda1310f8a5a8ae6ff",
+      "result": "PASS",
+      "cases": "7/7"
+    },
+    "gui20": {
+      "source_sha": "0e2560a1fdd38ce3a3d0cefda1310f8a5a8ae6ff",
+      "result": "PASS",
+      "cases": "7/7"
+    }
+  },
+  "main_baseline": {
+    "boot_image": "m01-baseline-bios.img",
+    "serial_sha256": "006d210d53773abc9934ce3a3896c2192abec529b34a7c5a85c5a56efc24aae6",
+    "qemu_exit": 33,
+    "qemu_output": "main-baseline.qemu.log",
+    "build_log": "main-baseline-build.log",
+    "serial_log": "main-baseline.serial.log",
+    "boot_image_sha256": "ad37fb6eec6b209421c0967695b2dfbe7b7c12e55423bc0bdcf0e08cf738e777"
+  }
+}

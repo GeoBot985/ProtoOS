@@ -1,0 +1,25 @@
+{
+  "schema": "protoos-gui22l-h-evidence-v1",
+  "tested_source_sha": "a7165eacee87d61df4ef96e9e5f3fa48d09f0d80",
+  "branch": "codex/gui-22-dpmi-memory-descriptors",
+  "pull_request": 42,
+  "acceptance_result": "PARTIAL",
+  "source_paths": [
+    "kernel/core/src/arch/x86_64/exceptions.rs",
+    "kernel/core/src/arch/x86_64/gui.rs",
+    "kernel/core/src/arch/x86_64/m03.rs",
+    "kernel/core/src/arch/x86_64/r10.rs",
+    "kernel/core/src/arch/x86_64/r11.rs",
+    "kernel/core/src/arch/x86_64/r2.rs",
+    "docs/gui/GUI-22-IMPLEMENTATION-REPORT.md",
+    "docs/PROJECT_STATUS.md"
+  ],
+  "unmet_gates": [
+    "20 launch/termination lifecycle cycles",
+    "post-fault desktop relaunch",
+    "stable desktop window/resource counts",
+    "final timer quiescence",
+    "exact-source GUI-20/21, R11, M-02/M-03/M-04 and historical slice full regression matrix"
+  ],
+  "historical_evidence_overwritten": false
+}

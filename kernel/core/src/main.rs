@@ -961,7 +961,7 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     arch::x86_64::s01_fs::configure_gui21_ramdisk(paging.ramdisk_len);
 
     #[cfg(feature = "r10")]
-    arch::x86_64::r10::run(kernel_root);
+    arch::x86_64::r10::run(kernel_root, paging.ramdisk_len);
 
     #[cfg(not(any(
         feature = "gui",
@@ -983,7 +983,7 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
         serial::line("M01|BOOT|SERIAL_OK");
         serial::line("M01|BOOT|PASS");
     }
-    #[cfg(feature = "gui")]
+    #[cfg(all(feature = "gui", not(feature = "r10")))]
     arch::x86_64::gui::run(kernel_root, paging.ramdisk_len);
 
     #[cfg(all(

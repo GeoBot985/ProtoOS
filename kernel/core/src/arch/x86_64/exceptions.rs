@@ -45,6 +45,12 @@ pub static mut R2_SAVED_RFLAGS: u64 = 0;
 #[cfg(feature = "r2")]
 #[unsafe(no_mangle)]
 pub static mut R2_RESTORED_RFLAGS: u64 = 0;
+#[unsafe(no_mangle)]
+pub static mut R2_SWITCH_FRAME: u64 = 0;
+#[unsafe(no_mangle)]
+pub static mut R2_SWITCH_XSTATE: u64 = 0;
+#[unsafe(no_mangle)]
+pub static mut R2_SWITCH_SEGMENTS: u64 = 0;
 
 #[derive(Clone, Copy)]
 pub struct UserOutcome {
@@ -131,10 +137,14 @@ struct DescriptorPointer {
 #[repr(C, align(16))]
 struct Stack([u8; 16 * 1024]);
 
-static mut GDT: [u64; 8] = [0; 8];
+static mut GDT: [u64; 12] = [0; 12];
+#[cfg(feature = "gui22")]
+static mut GUI22_LDTS: [[u64; 16]; 2] = [[0; 16]; 2];
 static mut TSS: Tss = Tss::new();
 static mut IDT: [Gate; 256] = [Gate::missing(); 256];
 static mut RING0_STACK: Stack = Stack([0; 16 * 1024]);
+#[cfg(feature = "gui22")]
+static mut GUI22_KERNEL_STACKS: [Stack; 2] = [const { Stack([0; 16 * 1024]) }; 2];
 static mut DOUBLE_FAULT_STACK: Stack = Stack([0; 16 * 1024]);
 static mut NMI_STACK: Stack = Stack([0; 16 * 1024]);
 static mut EXPECTING_PAGE_FAULT: bool = false;
@@ -198,14 +208,26 @@ unsafe extern "C" {
     fn m01_enter_user(entry: u64, stack: u64);
     #[cfg(feature = "r2")]
     fn r2_enter_compat32(entry: u32, stack: u32, selector: u16);
+    #[cfg(feature = "gui22")]
+    fn r2_enter_compat32_flags(entry: u32, stack: u32, selector: u16, flags: u64);
+    #[cfg(feature = "r2")]
+    fn r2_resume_compat32(frame: *const u64, xstate: *const u8, segments: *const u16);
+    #[cfg(feature = "gui22")]
+    fn r2_switch_compat32();
     #[cfg(feature = "r2")]
     fn r2_isr13();
     #[cfg(feature = "r2")]
     fn r2_isr14();
+    #[cfg(feature = "gui22")]
+    fn r2_isr32();
     #[cfg(feature = "r2")]
     fn r2_isr132();
+    #[cfg(feature = "gui22")]
+    fn r2_isr130();
     #[cfg(feature = "r2")]
     fn r2_isr33();
+    #[cfg(feature = "gui22")]
+    fn r2_isr49();
     fn m03_enter_tasks(
         frame: *mut crate::arch::x86_64::m03::TrapFrame,
         xstate: *const u8,
@@ -233,6 +255,7 @@ R2_ISR_ERR 14
 R2_ISR_ERR 13
 R2_ISR_NOERR 132
 R2_ISR_NOERR 33
+R2_ISR_NOERR 32
 
 .global r2_exception_common
 r2_exception_common:
@@ -261,6 +284,12 @@ r2_exception_common:
     call r2_exception_dispatch
     cmp rax, 1
     je .Lr2_resume_compat
+    cmp rax, 2
+    je .Lr2_yield_to_kernel
+    cmp rax, 3
+    je .Lr2_switch_compat
+    cmp rax, 4
+    je .Lr2_irq_return
     .if {gui20_xstate}
         fxrstor64 [rip + GUI20_KERNEL_EXTENDED_STATE]
     .endif
@@ -281,6 +310,51 @@ r2_exception_common:
     mov ax, word ptr [rip + R2_SAVED_ES]
     mov es, ax
     ret
+.Lr2_yield_to_kernel:
+    .if {gui20_xstate}
+        fxrstor64 [rip + GUI20_KERNEL_EXTENDED_STATE]
+    .endif
+    mov rsp, qword ptr [rip + R2_ACTIVE_KERNEL_RSP]
+    push qword ptr [rip + R2_SAVED_RFLAGS]
+    popfq
+    pushfq
+    pop rax
+    mov qword ptr [rip + R2_RESTORED_RFLAGS], rax
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    pop rbp
+    mov ax, word ptr [rip + R2_SAVED_DS]
+    mov ds, ax
+    mov ax, word ptr [rip + R2_SAVED_ES]
+    mov es, ax
+    ret
+.Lr2_switch_compat:
+    jmp r2_switch_compat32
+.Lr2_irq_return:
+    .if {gui20_xstate}
+        fxrstor64 [rip + GUI20_KERNEL_EXTENDED_STATE]
+    .endif
+    mov rsp, r12
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 16
+    iretq
 .Lr2_resume_compat:
     .if {gui20_xstate}
         fxrstor64 [rip + GUI20_TRAP_EXTENDED_STATE]
@@ -304,8 +378,91 @@ r2_exception_common:
     add rsp, 16
     iretq
 
+.global r2_resume_compat32
+r2_resume_compat32:
+    push rbp
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    mov qword ptr [rip + R2_ACTIVE_KERNEL_RSP], rsp
+    mov ax, ds
+    mov word ptr [rip + R2_SAVED_DS], ax
+    mov ax, es
+    mov word ptr [rip + R2_SAVED_ES], ax
+    mov ax, ss
+    mov word ptr [rip + R2_SAVED_SS], ax
+    pushfq
+    pop rax
+    mov qword ptr [rip + R2_SAVED_RFLAGS], rax
+    fxrstor64 [rsi]
+    mov ax, word ptr [rdx]
+    mov ds, ax
+    mov ax, word ptr [rdx + 2]
+    mov es, ax
+    mov ax, word ptr [rdx + 4]
+    mov fs, ax
+    mov ax, word ptr [rdx + 6]
+    mov gs, ax
+    mov rsp, rdi
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 16
+    iretq
+
+.global r2_switch_compat32
+r2_switch_compat32:
+    mov rsi, qword ptr [rip + R2_SWITCH_XSTATE]
+    fxrstor64 [rsi]
+    mov rdx, qword ptr [rip + R2_SWITCH_SEGMENTS]
+    mov ax, word ptr [rdx]
+    mov ds, ax
+    mov ax, word ptr [rdx + 2]
+    mov es, ax
+    mov ax, word ptr [rdx + 4]
+    mov fs, ax
+    mov ax, word ptr [rdx + 6]
+    mov gs, ax
+    mov rsp, qword ptr [rip + R2_SWITCH_FRAME]
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 16
+    iretq
+
 .global r2_enter_compat32
 r2_enter_compat32:
+    mov ecx, 0x2
+    jmp r2_enter_compat32_flags
+
+.global r2_enter_compat32_flags
+r2_enter_compat32_flags:
     push rbp
     push rbx
     push r12
@@ -328,7 +485,7 @@ r2_enter_compat32:
     push 0x1b
     mov eax, esi
     push rax
-    push 0x2
+    push rcx
     movzx eax, dx
     push rax
     mov eax, edi
@@ -352,8 +509,22 @@ r2_enter_compat32:
     xor r15d, r15d
     iretq
 "#,
-    gui20_xstate = const cfg!(any(feature = "gui20", feature = "gui21")) as u8,
+    gui20_xstate = const cfg!(any(feature = "gui20", feature = "gui21", feature = "gui22")) as u8,
 );
+
+#[cfg(feature = "gui22")]
+global_asm!(
+    r#"
+.global r2_isr49
+r2_isr49:
+    push 0
+    push 49
+    jmp r2_exception_common
+"#
+);
+
+#[cfg(feature = "gui22")]
+global_asm!(".global r2_isr130\nr2_isr130:\n    push 0\n    push 130\n    jmp r2_exception_common");
 
 global_asm!(
     r#"
@@ -806,12 +977,12 @@ pub unsafe fn install() -> Result<(), &'static str> {
 
 #[cfg(feature = "r2")]
 #[derive(Clone, Copy)]
-pub struct R2IdtSnapshot([Gate; 4]);
+pub struct R2IdtSnapshot([Gate; 7]);
 
 /// Install only the R2 completion and guest page-fault gates, preserving all
 /// existing exception and completion vectors for restoration after the probe.
 #[cfg(feature = "r2")]
-pub unsafe fn install_r2_vectors(gui21: bool) -> R2IdtSnapshot {
+pub unsafe fn install_r2_vectors(gui21: bool, gui22: bool, gui22_timer: bool) -> R2IdtSnapshot {
     let idt = core::ptr::addr_of_mut!(IDT).cast::<Gate>();
     let saved = unsafe {
         [
@@ -819,6 +990,9 @@ pub unsafe fn install_r2_vectors(gui21: bool) -> R2IdtSnapshot {
             idt.add(14).read_unaligned(),
             idt.add(132).read_unaligned(),
             idt.add(33).read_unaligned(),
+            idt.add(49).read_unaligned(),
+            idt.add(130).read_unaligned(),
+            idt.add(32).read_unaligned(),
         ]
     };
     let mut general_protection_gate = Gate::interrupt(r2_isr13 as *const () as u64, 0);
@@ -836,6 +1010,21 @@ pub unsafe fn install_r2_vectors(gui21: bool) -> R2IdtSnapshot {
         if gui21 {
             idt.add(33).write_unaligned(dos_service_gate);
         }
+        #[cfg(feature = "gui22")]
+        if gui22 {
+            let mut dpmi_gate = Gate::interrupt(r2_isr49 as *const () as u64, 0);
+            dpmi_gate.attributes = 0xee;
+            idt.add(49).write_unaligned(dpmi_gate);
+            let mut yield_gate = Gate::interrupt(r2_isr130 as *const () as u64, 0);
+            yield_gate.attributes = 0xee;
+            idt.add(130).write_unaligned(yield_gate);
+        }
+        #[cfg(feature = "gui22")]
+        if gui22_timer {
+            let mut timer_gate = Gate::interrupt(r2_isr32 as *const () as u64, 0);
+            timer_gate.attributes = 0x8e; // DPL0 interrupt gate clears IF on entry.
+            idt.add(32).write_unaligned(timer_gate);
+        }
     }
     R2IdtSnapshot(saved)
 }
@@ -848,7 +1037,105 @@ pub unsafe fn restore_r2_vectors(snapshot: R2IdtSnapshot) {
         idt.add(14).write_unaligned(snapshot.0[1]);
         idt.add(132).write_unaligned(snapshot.0[2]);
         idt.add(33).write_unaligned(snapshot.0[3]);
+        idt.add(49).write_unaligned(snapshot.0[4]);
+        idt.add(130).write_unaligned(snapshot.0[5]);
+        idt.add(32).write_unaligned(snapshot.0[6]);
     }
+}
+
+/// Install and load the one-task GUI-22 LDT. The table is supervisor-only;
+/// user code can address entries only through checked DPMI selectors.
+#[cfg(feature = "gui22")]
+pub unsafe fn gui22_load_ldt(context: usize) -> Result<(), &'static str> {
+    if context >= 2 { return Err("GUI-22 context index out of range"); }
+    let gdt = core::ptr::addr_of_mut!(GDT).cast::<u64>();
+    let ldt = unsafe { core::ptr::addr_of_mut!(GUI22_LDTS).cast::<u64>().add(context * 16) };
+    unsafe { core::ptr::write_bytes(ldt, 0, 16) };
+    let base = ldt as u64;
+    let limit = (core::mem::size_of::<[u64; 16]>() - 1) as u64;
+    let low = (limit & 0xffff) | ((base & 0x00ff_ffff) << 16) | (0x82 << 40)
+        | (((limit >> 16) & 0xf) << 48) | (((base >> 24) & 0xff) << 56);
+    let gdt_index = 8 + context * 2;
+    unsafe { gdt.add(gdt_index).write_volatile(low) };
+    // Expand the active descriptor-table limit before LLDT uses selector 0x40.
+    unsafe { gdt.add(gdt_index + 1).write_volatile(base >> 32) };
+    let gdtr = DescriptorPointer { limit: 12 * 8 - 1, base: gdt as u64 };
+    unsafe { asm!("lgdt [{}]", in(reg) &gdtr, options(readonly, nostack, preserves_flags)) };
+    let selector = 0x40u16 + (context as u16) * 0x10;
+    unsafe { asm!("lldt {0:x}", in(reg) selector, options(nostack, preserves_flags)) };
+    Ok(())
+}
+
+#[cfg(feature = "gui22")]
+pub unsafe fn gui22_activate_ldt(context: usize) -> Result<(), &'static str> {
+    if context >= 2 { return Err("GUI-22 context index out of range"); }
+    let selector = 0x40u16 + context as u16 * 0x10;
+    unsafe { asm!("lldt {0:x}", in(reg) selector, options(nostack, preserves_flags)) };
+    Ok(())
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_ldt_storage_address(context: usize) -> Option<u64> {
+    if context >= 2 { return None; }
+    Some(unsafe { core::ptr::addr_of!(GUI22_LDTS).cast::<u64>().add(context * 16) as u64 })
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_ldt_read(context: usize, index: usize) -> Option<u64> {
+    if context >= 2 || index == 0 || index >= 16 { return None; }
+    let ldt = core::ptr::addr_of!(GUI22_LDTS).cast::<u64>().wrapping_add(context * 16);
+    Some(unsafe { ldt.add(index).read_volatile() })
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_ldt_write(context: usize, index: usize, raw: u64) -> bool {
+    if context >= 2 || index == 0 || index >= 16 { return false; }
+    let ldt = core::ptr::addr_of_mut!(GUI22_LDTS).cast::<u64>().wrapping_add(context * 16);
+    unsafe { ldt.add(index).write_volatile(raw) };
+    true
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_unload_ldt(context: usize) {
+    if context >= 2 { return; }
+    let active: u16;
+    unsafe { asm!("sldt {0:x}", out(reg) active, options(nostack, preserves_flags)) };
+    let selector = 0x40u16 + context as u16 * 0x10;
+    if active == selector {
+        unsafe { asm!("mov ax, 0", "lldt ax", out("ax") _, options(nostack, preserves_flags)) };
+    }
+    let gdt = core::ptr::addr_of_mut!(GDT).cast::<u64>();
+    let index = 8 + context * 2;
+    unsafe { gdt.add(index).write_volatile(0) };
+    unsafe { gdt.add(index + 1).write_volatile(0) };
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_clear_loaded_selector(selector:u16, frame:*mut u64) {
+    let selector = selector & !3;
+    unsafe { asm!(
+        "mov ax, ds", "and ax, 0xfffc", "cmp ax, di", "jne 2f", "xor ax, ax", "mov ds, ax", "2:",
+        "mov ax, es", "and ax, 0xfffc", "cmp ax, di", "jne 3f", "xor ax, ax", "mov es, ax", "3:",
+        "mov ax, fs", "and ax, 0xfffc", "cmp ax, di", "jne 4f", "xor ax, ax", "mov fs, ax", "4:",
+        "mov ax, gs", "and ax, 0xfffc", "cmp ax, di", "jne 5f", "xor ax, ax", "mov gs, ax", "5:",
+        in("di") selector, out("ax") _, options(nostack)
+    ) };
+    // SS is part of the saved IRET context on a privilege transition. The live
+    // kernel SS is not the application's selector, so update the saved slot.
+    unsafe { if !frame.is_null() && ((frame.add(21).read_volatile() as u16) & !3) == selector { frame.add(21).write_volatile(0); } }
+}
+
+#[cfg(feature = "gui22")]
+pub fn gui22_reload_selector(selector:u16, frame:*mut u64) {
+    let selector = selector & !3;
+    unsafe { asm!(
+        "mov ax, ds", "and ax, 0xfffc", "cmp ax, di", "jne 2f", "mov ds, di", "2:",
+        "mov ax, es", "and ax, 0xfffc", "cmp ax, di", "jne 3f", "mov es, di", "3:",
+        "mov ax, fs", "and ax, 0xfffc", "cmp ax, di", "jne 4f", "mov fs, di", "4:",
+        "mov ax, gs", "and ax, 0xfffc", "cmp ax, di", "jne 5f", "mov gs, di", "5:",
+        in("di") selector, out("ax") _, options(nostack)
+    ) };
+    unsafe { if !frame.is_null() && ((frame.add(21).read_volatile() as u16) & !3) == selector { frame.add(21).write_volatile((selector | 3) as u64); } }
 }
 
 #[cfg(feature = "r11")]
@@ -912,6 +1199,36 @@ pub unsafe fn enter_r2_compat32(entry: u32, stack: u32, selector: u16) {
     unsafe { r2_enter_compat32(entry, stack, selector) }
 }
 
+#[cfg(feature = "gui22")]
+pub unsafe fn enter_gui22_compat32_preemptible(entry: u32, stack: u32, selector: u16) {
+    unsafe { r2_enter_compat32_flags(entry, stack, selector, 0x202) }
+}
+
+#[cfg(feature = "r2")]
+pub unsafe fn resume_r2_compat32(frame: *const u64, xstate: *const u8, segments: *const u16) {
+    unsafe { r2_resume_compat32(frame, xstate, segments) }
+}
+
+#[cfg(feature = "gui22")]
+pub unsafe fn gui22_set_switch_target(frame: *const u64, xstate: *const u8, segments: *const u16) {
+    core::ptr::addr_of_mut!(R2_SWITCH_FRAME).write_volatile(frame as u64);
+    core::ptr::addr_of_mut!(R2_SWITCH_XSTATE).write_volatile(xstate as u64);
+    core::ptr::addr_of_mut!(R2_SWITCH_SEGMENTS).write_volatile(segments as u64);
+}
+
+#[cfg(feature = "gui22")]
+pub unsafe fn gui22_set_kernel_stack(context: usize) -> Result<u64, &'static str> {
+    if context >= 2 { return Err("GUI-22 kernel-stack context index out of range"); }
+    let stack = core::ptr::addr_of_mut!(GUI22_KERNEL_STACKS).cast::<Stack>().add(context);
+    let bytes = stack.cast::<u8>();
+    unsafe {
+        core::ptr::write_bytes(bytes, 0xa5, 64);
+        let top = bytes.add(core::mem::size_of::<Stack>()) as u64 - 256;
+        core::ptr::addr_of_mut!(TSS.rsp0).write_unaligned(top);
+    }
+    Ok(unsafe { core::ptr::addr_of!(TSS.rsp0).read_unaligned() })
+}
+
 #[cfg(feature = "r2")]
 pub fn r2_compat_descriptor_valid() -> bool {
     let code = R2_COMPAT_CODE;
@@ -954,6 +1271,18 @@ pub unsafe fn install_gui_irq_vectors() {
             .write_unaligned(Gate::interrupt(gui_irq1 as *const () as u64, 0));
         idt.add(44)
             .write_unaligned(Gate::interrupt(gui_irq12 as *const () as u64, 0));
+        #[cfg(feature = "gui22")]
+        {
+            // GUI-22's DOS INT 21h service occupies vector 0x21. Keep the
+            // hardware keyboard IRQ on a distinct temporary PIC vector range.
+            let mut timer = Gate::interrupt(r2_isr32 as *const () as u64, 0);
+            timer.attributes = 0x8e;
+            idt.add(0x50).write_unaligned(timer);
+            idt.add(0x51)
+                .write_unaligned(Gate::interrupt(gui_irq1 as *const () as u64, 0));
+            idt.add(0x5c)
+                .write_unaligned(Gate::interrupt(gui_irq12 as *const () as u64, 0));
+        }
     }
 }
 

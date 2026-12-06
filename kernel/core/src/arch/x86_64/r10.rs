@@ -18,15 +18,53 @@ const USER: u64 = 4;
 const NX: u64 = 1 << 63;
 #[repr(C, align(4096))]
 struct Table([u64; 512]);
-static mut ROOT: Table = Table([0; 512]);
-static mut PDPT: Table = Table([0; 512]);
-static mut PD: Table = Table([0; 512]);
-static mut PT: Table = Table([0; 512]);
+static mut ROOTS: [Table; 2] = [const { Table([0; 512]) }; 2];
+static mut PDPTS: [Table; 2] = [const { Table([0; 512]) }; 2];
+static mut PDS: [Table; 2] = [const { Table([0; 512]) }; 2];
+static mut PTS: [Table; 2] = [const { Table([0; 512]) }; 2];
 static mut STAGING: [[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS] = [[0; MAX_IMAGE_BYTES]; MAX_OBJECTS];
+#[cfg(feature = "gui22")]
+static mut PEER_STAGING: [[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS] = [[0; MAX_IMAGE_BYTES]; MAX_OBJECTS];
 const R11_STACK_VA: u32 = IMAGE_BASE + 0x2_0000;
 const R11_STACK_SLOT: usize = (R11_STACK_VA >> 12) as usize & 0x1ff;
+// Bounded experimental heap in the already-owned 2 MiB R11 user leaf table.
+// The backing frames are still acquired on demand from the native allocator.
+#[cfg(feature = "r11")]
+pub const R11_DYNAMIC_BASE: u32 = IMAGE_BASE + 0x3_0000;
+#[cfg(feature = "r11")]
+pub const R11_DYNAMIC_END: u32 = IMAGE_BASE + 0x20_0000;
 
-pub fn run(kernel_root: u64) -> ! {
+fn context_index() -> usize {
+    #[cfg(feature = "gui22")]
+    { return super::r11::active_context_id(); }
+    #[cfg(not(feature = "gui22"))]
+    { 0 }
+}
+
+fn root_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(ROOTS).cast::<Table>().add(context_index()).cast::<u64>() } }
+fn pdpt_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(PDPTS).cast::<Table>().add(context_index()).cast::<u64>() } }
+fn pd_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(PDS).cast::<Table>().add(context_index()).cast::<u64>() } }
+fn pt_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(PTS).cast::<Table>().add(context_index()).cast::<u64>() } }
+
+pub fn run(kernel_root: u64, ramdisk_len: u64) -> ! {
+    loop {
+    #[cfg(feature = "gui22")]
+    {
+        static mut EXECUTION_ORDINAL: u8 = 0;
+        let ordinal = unsafe {
+            let count = &mut *core::ptr::addr_of_mut!(EXECUTION_ORDINAL);
+            *count = count.saturating_add(1);
+            *count
+        };
+        if ordinal > 2 {
+            crate::serial::line("GUI22|LIFECYCLE|TWO-EXECUTIONS|PASS");
+            crate::exit_qemu(0x10)
+        }
+        if !super::r11::select_context((ordinal - 1) as usize) {
+            fail("GUI-22 execution context selection failed")
+        }
+        crate::serial::hex("GUI22|LIFECYCLE|EXECUTION|", ordinal as u64);
+    }
     #[cfg(not(feature = "r11"))]
     crate::serial::line("R10|START");
     #[cfg(feature = "r11")]
@@ -58,18 +96,18 @@ pub fn run(kernel_root: u64) -> ! {
 
     // All fallible address translation for the private root is completed
     // before acquiring image frames, so a table setup error cannot leak them.
-    let root = unsafe { core::ptr::addr_of_mut!(ROOT.0).cast::<u64>() };
-    let pdpt = unsafe { core::ptr::addr_of_mut!(PDPT.0).cast::<u64>() };
-    let pd = unsafe { core::ptr::addr_of_mut!(PD.0).cast::<u64>() };
-    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let root = root_table();
+    let pdpt = pdpt_table();
+    let pd = pd_table();
+    let pt = pt_table();
     for t in [root, pdpt, pd, pt] {
         unsafe { core::ptr::write_bytes(t, 0, 512) }
     }
     let table_phys = [
-        physical(core::ptr::addr_of!(ROOT) as u64),
-        physical(core::ptr::addr_of!(PDPT) as u64),
-        physical(core::ptr::addr_of!(PD) as u64),
-        physical(core::ptr::addr_of!(PT) as u64),
+        physical(unsafe { core::ptr::addr_of!(ROOTS).cast::<Table>().add(context_index()) } as u64),
+        physical(unsafe { core::ptr::addr_of!(PDPTS).cast::<Table>().add(context_index()) } as u64),
+        physical(unsafe { core::ptr::addr_of!(PDS).cast::<Table>().add(context_index()) } as u64),
+        physical(unsafe { core::ptr::addr_of!(PTS).cast::<Table>().add(context_index()) } as u64),
     ];
     paging::seed_supervisor_entries(root);
     #[cfg(feature = "r11")]
@@ -90,7 +128,11 @@ pub fn run(kernel_root: u64) -> ! {
     let before = memory::counts();
     let mut leases: [Option<Lease>; MAX_PAGES] = [None; MAX_PAGES];
     for i in 0..plan.page_count {
-        let lease = match memory::acquire(1) {
+        #[cfg(feature = "gui22")]
+        let frame_owner = super::r11::active_context_id() as u8 + 1;
+        #[cfg(not(feature = "gui22"))]
+        let frame_owner = 1;
+        let lease = match memory::acquire(frame_owner) {
             Ok((l, _, _)) => l,
             Err(_) => {
                 cleanup(&leases, kernel_root);
@@ -237,6 +279,20 @@ pub fn run(kernel_root: u64) -> ! {
     }
     crate::serial::line("R10|RELOCATIONS|APPLIED|PASS");
 
+    #[cfg(feature = "gui22")]
+    {
+        let context = super::r11::active_context_id();
+        let data = unsafe { core::ptr::addr_of_mut!(STAGING[1]).cast::<u8>().add(160).cast::<u32>() };
+        let witnesses = if context == 0 {
+            [0x4755_4100, 0xa11a_11a1, 0xb22b_22b2, 0xc33c_33c3]
+        } else {
+            [0x4755_4101, 0xd44d_44d4, 0xe55e_55e5, 0xf66f_66f6]
+        };
+        for (index, value) in witnesses.into_iter().enumerate() {
+            unsafe { data.add(index).write_unaligned(value) };
+        }
+    }
+
     for i in 0..plan.page_count {
         let page = plan.pages[i];
         let object = &plan.objects[page.object as usize - 1];
@@ -286,8 +342,37 @@ pub fn run(kernel_root: u64) -> ! {
     }
     crate::serial::line("R10|MAPPING|PRIVATE-USER-RANGE|PASS");
     crate::serial::line("R10|PERMISSIONS|CODE-RX-DATA-RW-NX|PASS");
+    #[cfg(feature = "gui22")]
+    let yield_count = unsafe {
+        core::ptr::addr_of!(STAGING[1]).cast::<u8>().add(176).cast::<u32>().read_unaligned()
+    };
+    #[cfg(feature = "gui22")]
+    let preemption_kind = unsafe {
+        core::ptr::addr_of!(STAGING[1]).cast::<u8>().add(180).cast::<u32>().read_unaligned()
+    };
+    #[cfg(not(feature = "gui22"))]
+    let yield_count = 0;
+    #[cfg(not(feature = "gui22"))]
+    let preemption_kind = 0;
     #[cfg(feature = "r11")]
-    super::r11::run_mapped(plan, &leases, kernel_root, root_phys, before);
+    super::r11::run_mapped(plan, &leases, kernel_root, root_phys, before, yield_count, preemption_kind);
+    #[cfg(feature = "gui22")]
+    {
+        paging::activate(kernel_root);
+        crate::serial::line("GUI22|LIFECYCLE|KERNEL-CONTINUATION|PASS");
+        if yield_count > 0 || preemption_kind > 0 {
+            #[cfg(feature = "gui")]
+            super::gui::run(kernel_root, ramdisk_len);
+            #[cfg(not(feature = "gui"))]
+            crate::serial::line("GUI22|LIFECYCLE|TWO-EXECUTIONS|PASS");
+            #[cfg(not(feature = "gui"))]
+            crate::exit_qemu(0x10)
+        }
+        // `run_mapped` returns only after validating the CPL3 terminal trap,
+        // reclaiming DPMI resources, and releasing the image and stack frames.
+        // The enclosing loop starts a fresh load after complete reclamation.
+        continue;
+    }
     #[cfg(not(feature = "r11"))]
     paging::activate(root_phys);
     #[cfg(not(feature = "r11"))]
@@ -336,12 +421,13 @@ pub fn run(kernel_root: u64) -> ! {
     crate::serial::line("R10|CLEANUP|NO-LEAK|PASS");
     crate::serial::line("R10|RESULT|PASS");
     crate::exit_qemu(0x10)
+    }
 }
 
 /// Adds the R11 user stack to the already validated private R10 map.
 #[cfg(feature = "r11")]
 pub fn map_r11_stack(lease: Lease) -> Result<(), &'static str> {
-    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() };
     let leaf = unsafe { pt.add(R11_STACK_SLOT) };
     if unsafe { leaf.read_volatile() } & PRESENT != 0 {
         return Err("R11 stack slot is already mapped");
@@ -356,21 +442,372 @@ pub fn map_r11_stack(lease: Lease) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// Creates the second private GUI-22 image mapping while the first image is
+/// still live. Image contents are copied to independently leased frames and
+/// the child page-table tree is rebuilt with private table frames in static
+/// kernel storage. The caller owns the returned image/stack leases.
+#[cfg(feature = "gui22")]
+pub fn prepare_gui22_peer(
+    plan: &Plan,
+    source_leases: &[Option<Lease>; MAX_PAGES],
+) -> Result<(u64, [Option<Lease>; MAX_PAGES], Lease), &'static str> {
+    if context_index() != 0 {
+        return Err("GUI-22 peer cloning must start from context zero");
+    }
+    let source_pt = unsafe { pt_table() as *const u64 };
+    let source_root = unsafe { root_table() as *const u64 };
+    let source_pdpt = unsafe { pdpt_table() as *const u64 };
+    let source_pd = unsafe { pd_table() as *const u64 };
+    let destination_root = unsafe { core::ptr::addr_of_mut!(ROOTS).cast::<Table>().add(1) };
+    let destination_pdpt = unsafe { core::ptr::addr_of_mut!(PDPTS).cast::<Table>().add(1) };
+    let destination_pd = unsafe { core::ptr::addr_of_mut!(PDS).cast::<Table>().add(1) };
+    let destination_pt = unsafe { core::ptr::addr_of_mut!(PTS).cast::<Table>().add(1) };
+    unsafe {
+        core::ptr::copy_nonoverlapping(source_root, destination_root.cast::<u64>(), 512);
+        core::ptr::copy_nonoverlapping(source_pdpt, destination_pdpt.cast::<u64>(), 512);
+        core::ptr::copy_nonoverlapping(source_pd, destination_pd.cast::<u64>(), 512);
+        core::ptr::copy_nonoverlapping(source_pt, destination_pt.cast::<u64>(), 512);
+    }
+    let table_physical = [
+        physical(destination_root as u64),
+        physical(destination_pdpt as u64),
+        physical(destination_pd as u64),
+        physical(destination_pt as u64),
+    ];
+    for physical in table_physical {
+        if physical == 0 { return Err("GUI-22 peer page-table physical address unavailable"); }
+    }
+    // GUI-22's bounded image lies under PML4[0]/PDPT[1]/PD[0].
+    unsafe {
+        destination_root.cast::<u64>().write_volatile(
+            table_physical[1] | PRESENT | WRITABLE | USER,
+        );
+        destination_pdpt.cast::<u64>().add(1).write_volatile(
+            table_physical[2] | PRESENT | WRITABLE | USER,
+        );
+        destination_pd.cast::<u64>().write_volatile(
+            table_physical[3] | PRESENT | WRITABLE | USER,
+        );
+    }
+    // The source may already own DPMI pages at its first yield. Never inherit
+    // either its stack mapping or any dynamic arena PTE into the peer context.
+    let target_pt = destination_pt.cast::<u64>();
+    unsafe {
+        target_pt.add(R11_STACK_SLOT).write_volatile(0);
+        let first_dynamic = ((R11_DYNAMIC_BASE >> 12) & 0x1ff) as usize;
+        let end_dynamic = ((R11_DYNAMIC_END >> 12) & 0x1ff) as usize;
+        for slot in first_dynamic..end_dynamic {
+            target_pt.add(slot).write_volatile(0);
+        }
+    }
+    let root_phys = table_physical[0];
+    let mut peer_leases: [Option<Lease>; MAX_PAGES] = [None; MAX_PAGES];
+    let source_pt = source_pt;
+    unsafe {
+        core::ptr::copy_nonoverlapping(
+            core::ptr::addr_of!(STAGING).cast::<u8>(),
+            core::ptr::addr_of_mut!(PEER_STAGING).cast::<u8>(),
+            core::mem::size_of::<[[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS]>(),
+        );
+        let peer_witnesses = [0x4755_4101u32, 0xd44d_44d4, 0xe55e_55e5, 0xf66f_66f6];
+        let peer_data = core::ptr::addr_of_mut!(PEER_STAGING[1]).cast::<u8>().add(160).cast::<u32>();
+        for (index, value) in peer_witnesses.into_iter().enumerate() {
+            peer_data.add(index).write_unaligned(value);
+        }
+    }
+    for index in 0..plan.page_count {
+        let Some(source) = source_leases[index] else {
+            rollback_gui22_peer(plan, target_pt, &peer_leases);
+            return Err("GUI-22 source image lease missing");
+        };
+        let source_va = IMAGE_BASE
+            + ((plan.pages[index].object as u32 - 1) * OBJECT_SLOT_BYTES)
+            + plan.pages[index].object_offset;
+        let slot = ((source_va >> 12) & 0x1ff) as usize;
+        let old_pte = unsafe { source_pt.add(slot).read_volatile() };
+        if old_pte & PRESENT == 0
+            || old_pte & 0x000f_ffff_ffff_f000 != source.frame as u64 * PAGE_SIZE
+        {
+            rollback_gui22_peer(plan, target_pt, &peer_leases);
+            return Err("GUI-22 source image PTE did not match its lease");
+        }
+        let (lease, _, _) = match memory::acquire(2) {
+            Ok(value) => value,
+            Err(_) => {
+                rollback_gui22_peer(plan, target_pt, &peer_leases);
+                return Err("GUI-22 peer image frame acquisition failed");
+            }
+        };
+        let destination_physical = lease.frame as u64 * PAGE_SIZE;
+        let page = plan.pages[index];
+        let object_index = page.object as usize - 1;
+        let offset = page.object_offset as usize;
+        let bytes = unsafe {
+            core::slice::from_raw_parts(
+                core::ptr::addr_of!(PEER_STAGING[object_index]).cast::<u8>().add(offset),
+                page.logical_len as usize,
+            )
+        };
+        if unsafe { paging::copy_to_physical(destination_physical, bytes) }.is_err() {
+            let _ = memory::release(lease);
+            rollback_gui22_peer(plan, target_pt, &peer_leases);
+            return Err("GUI-22 peer image frame copy failed");
+        }
+        let pte = (old_pte & !0x000f_ffff_ffff_f000) | destination_physical;
+        unsafe { target_pt.add(slot).write_volatile(pte) };
+        if memory::mark_mapped(lease, true).is_err() {
+            unsafe { target_pt.add(slot).write_volatile(0) };
+            let _ = memory::release(lease);
+            rollback_gui22_peer(plan, target_pt, &peer_leases);
+            return Err("GUI-22 peer image mapping accounting failed");
+        }
+        peer_leases[index] = Some(lease);
+    }
+    if !super::r11::select_context(1) {
+        rollback_gui22_peer(plan, target_pt, &peer_leases);
+        return Err("GUI-22 peer context selection failed");
+    }
+    let (stack, _, _) = match memory::acquire(2) {
+        Ok(value) => value,
+        Err(_) => {
+            rollback_gui22_peer(plan, target_pt, &peer_leases);
+            return Err("GUI-22 peer stack frame acquisition failed");
+        }
+    };
+    if map_r11_stack(stack).is_err() {
+        let _ = memory::release(stack);
+        rollback_gui22_peer(plan, target_pt, &peer_leases);
+        return Err("GUI-22 peer stack mapping failed");
+    }
+    Ok((root_phys, peer_leases, stack))
+}
+
+/// Rebuild one GUI-22 task slot from the validated, relocated kernel staging
+/// image. This is used after a desktop-launched application has terminated and
+/// its fixed slot has completed full cleanup.
+#[cfg(all(feature = "gui22", feature = "gui"))]
+pub fn prepare_gui22_fresh(
+    plan: &Plan,
+    context: usize,
+    kernel_root: u64,
+) -> Result<(u64, [Option<Lease>; MAX_PAGES], Lease), &'static str> {
+    if context >= 2 || !super::r11::select_context(context) {
+        return Err("GUI-22 fresh launch selected an invalid slot");
+    }
+    unsafe {
+        let peer_witnesses = if context == 0 {
+            [0x4755_4100u32, 0xa11a_11a1, 0xb22b_22b2, 0xc33c_33c3]
+        } else {
+            [0x4755_4101u32, 0xd44d_44d4, 0xe55e_55e5, 0xf66f_66f6]
+        };
+        let peer_data = core::ptr::addr_of_mut!(STAGING[1]).cast::<u8>().add(160).cast::<u32>();
+        for (index, value) in peer_witnesses.into_iter().enumerate() {
+            peer_data.add(index).write_unaligned(value);
+        }
+    }
+    let root = root_table();
+    let pdpt = pdpt_table();
+    let pd = pd_table();
+    let pt = pt_table();
+    for table in [root, pdpt, pd, pt] {
+        unsafe { core::ptr::write_bytes(table, 0, 512) };
+    }
+    let table_phys = [
+        physical(unsafe { core::ptr::addr_of!(ROOTS).cast::<Table>().add(context) as u64 }),
+        physical(unsafe { core::ptr::addr_of!(PDPTS).cast::<Table>().add(context) as u64 }),
+        physical(unsafe { core::ptr::addr_of!(PDS).cast::<Table>().add(context) as u64 }),
+        physical(unsafe { core::ptr::addr_of!(PTS).cast::<Table>().add(context) as u64 }),
+    ];
+    if table_phys.contains(&0) {
+        return Err("GUI-22 fresh page-table physical address unavailable");
+    }
+    paging::seed_supervisor_entries(root);
+    unsafe {
+        pdpt.write_volatile(
+            paging::supervisor_identity_pdpt_entry_zero()
+                .map_err(|_| "GUI-22 supervisor identity map unavailable")?,
+        );
+        root.write_volatile(table_phys[1] | PRESENT | WRITABLE | USER);
+        pdpt.add(1).write_volatile(table_phys[2] | PRESENT | WRITABLE | USER);
+        pd.write_volatile(table_phys[3] | PRESENT | WRITABLE | USER);
+    }
+    let root_phys = table_phys[0];
+    let mut leases = [None; MAX_PAGES];
+    for index in 0..plan.page_count {
+        let lease = match memory::acquire(context as u8 + 1) {
+            Ok((lease, _, _)) => lease,
+            Err(_) => {
+                rollback_gui22_fresh(plan, pt, &leases, None, kernel_root, root_phys);
+                return Err("GUI-22 fresh launch image-frame acquisition failed");
+            }
+        };
+        leases[index] = Some(lease);
+        let page = plan.pages[index];
+        let object = plan.objects[page.object as usize - 1];
+        let va = IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
+        let slot = ((va >> 12) & 0x1ff) as usize;
+        let offset = page.object_offset as usize;
+        let bytes = unsafe {
+            core::slice::from_raw_parts(
+                core::ptr::addr_of!(STAGING[page.object as usize - 1])
+                    .cast::<u8>()
+                    .add(offset),
+                page.logical_len as usize,
+            )
+        };
+        let phys = lease.frame as u64 * PAGE_SIZE;
+        if unsafe { paging::copy_to_physical(phys, bytes) }.is_err() {
+            rollback_gui22_fresh(plan, pt, &leases, None, kernel_root, root_phys);
+            return Err("GUI-22 fresh launch image copy failed");
+        }
+        let mut pte = phys | PRESENT | USER;
+        if object.flags & 2 != 0 { pte |= WRITABLE; }
+        if object.flags & 4 == 0 { pte |= NX; }
+        unsafe { pt.add(slot).write_volatile(pte); }
+        if memory::mark_mapped(lease, true).is_err() {
+            unsafe { pt.add(slot).write_volatile(0); }
+            let _ = memory::release(lease);
+            leases[index] = None;
+            rollback_gui22_fresh(plan, pt, &leases, None, kernel_root, root_phys);
+            return Err("GUI-22 fresh launch mapping ownership failed");
+        }
+    }
+    let stack = match memory::acquire(context as u8 + 1) {
+        Ok((stack, _, _)) => stack,
+        Err(_) => {
+            rollback_gui22_fresh(plan, pt, &leases, None, kernel_root, root_phys);
+            return Err("GUI-22 fresh launch stack acquisition failed");
+        }
+    };
+    if map_r11_stack(stack).is_err() {
+        let _ = memory::release(stack);
+        rollback_gui22_fresh(plan, pt, &leases, None, kernel_root, root_phys);
+        return Err("GUI-22 fresh launch stack mapping failed");
+    }
+    let actual_root = unsafe { core::ptr::addr_of!(ROOTS).cast::<Table>().add(context) as u64 };
+    if actual_root == 0 || kernel_root == 0 {
+        rollback_gui22_fresh(plan, pt, &leases, Some(stack), kernel_root, root_phys);
+        return Err("GUI-22 fresh launch root validation failed");
+    }
+    Ok((root_phys, leases, stack))
+}
+
+#[cfg(all(feature = "gui22", feature = "gui"))]
+fn rollback_gui22_fresh(
+    plan: &Plan,
+    pt: *mut u64,
+    leases: &[Option<Lease>; MAX_PAGES],
+    stack: Option<Lease>,
+    kernel_root: u64,
+    root_phys: u64,
+) {
+    paging::activate(root_phys);
+    for index in (0..plan.page_count).rev() {
+        let Some(lease) = leases[index] else { continue };
+        let page = plan.pages[index];
+        let va = IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
+        let slot = ((va >> 12) & 0x1ff) as usize;
+        unsafe { pt.add(slot).write_volatile(0); }
+        let _ = memory::mark_mapped(lease, false);
+        let _ = memory::release(lease);
+    }
+    if let Some(stack) = stack {
+        let slot = ((R11_STACK_VA >> 12) & 0x1ff) as usize;
+        unsafe { pt.add(slot).write_volatile(0); }
+        let _ = memory::mark_mapped(stack, false);
+        let _ = memory::release(stack);
+    }
+    paging::activate(kernel_root);
+}
+
+#[cfg(feature = "gui22")]
+fn rollback_gui22_peer(
+    plan: &Plan,
+    peer_pt: *mut u64,
+    peer_leases: &[Option<Lease>; MAX_PAGES],
+) {
+    for index in (0..plan.page_count).rev() {
+        let Some(lease) = peer_leases[index] else { continue };
+        let va = IMAGE_BASE
+            + ((plan.pages[index].object as u32 - 1) * OBJECT_SLOT_BYTES)
+            + plan.pages[index].object_offset;
+        let slot = ((va >> 12) & 0x1ff) as usize;
+        unsafe { peer_pt.add(slot).write_volatile(0) };
+        if memory::mark_mapped(lease, false).is_err() || memory::release(lease).is_err() {
+            panic!("GUI-22 peer image rollback failed after validated lease acquisition");
+        }
+    }
+}
+
+/// Map one freshly acquired frame into the bounded dynamic R11 user window.
+/// This changes a leaf entry only; the containing page table belongs to R11.
+#[cfg(feature = "r11")]
+pub fn map_r11_dynamic_page(va: u32, lease: Lease) -> Result<(), &'static str> {
+    if va < R11_DYNAMIC_BASE || va >= R11_DYNAMIC_END || va & 0xfff != 0 {
+        return Err("dynamic user address outside bounded R11 arena");
+    }
+    memory::validate_map(lease).map_err(|_| "dynamic frame lease is not mappable")?;
+    let pt = unsafe { pt_table() };
+    let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize) };
+    if unsafe { leaf.read_volatile() } & PRESENT != 0 {
+        return Err("dynamic user address already mapped");
+    }
+    unsafe { leaf.write_volatile((lease.frame as u64 * PAGE_SIZE) | PRESENT | USER | WRITABLE | NX) };
+    if memory::mark_mapped(lease, true).is_err() {
+        unsafe { leaf.write_volatile(0) };
+        return Err("dynamic frame mapping ownership update failed");
+    }
+    unsafe { core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags)) };
+    Ok(())
+}
+
+/// Unmap and invalidate before returning the backing frame to the allocator.
+#[cfg(feature = "r11")]
+pub fn unmap_r11_dynamic_page(va: u32, lease: Lease) -> Result<(), &'static str> {
+    if va < R11_DYNAMIC_BASE || va >= R11_DYNAMIC_END || va & 0xfff != 0 {
+        return Err("dynamic user address outside bounded R11 arena");
+    }
+    memory::validate_live(lease).map_err(|_| "dynamic frame lease is not live")?;
+    let pt = unsafe { pt_table() };
+    let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize) };
+    let old = unsafe { leaf.read_volatile() };
+    let expected = (lease.frame as u64 * PAGE_SIZE) | PRESENT | USER | WRITABLE | NX;
+    // Hardware sets Accessed and Dirty when CPL3 touches a live mapping. Those
+    // architecturally maintained bits do not change which frame is leased.
+    if old & !((1 << 5) | (1 << 6)) != expected { return Err("dynamic mapping does not match owned frame lease"); }
+    unsafe { leaf.write_volatile(0) };
+    unsafe { core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags)) };
+    memory::mark_mapped(lease, false).map_err(|_| "dynamic frame unmap accounting failed")?;
+    memory::release(lease).map_err(|_| "dynamic frame release failed")
+}
+
 #[cfg(feature = "r11")]
 pub fn r11_stack_pte() -> u64 {
-    let pt = unsafe { core::ptr::addr_of!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() as *const u64 };
     unsafe { pt.add(R11_STACK_SLOT).read_volatile() }
 }
 
 #[cfg(feature = "r11")]
 pub fn r11_leaf_pte(va: u32) -> u64 {
-    let pt = unsafe { core::ptr::addr_of!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() as *const u64 };
     unsafe { pt.add(((va >> 12) & 0x1ff) as usize).read_volatile() }
 }
 
 #[cfg(feature = "r11")]
+pub fn r11_dynamic_page_matches(va: u32, lease: Lease) -> bool {
+    if va < R11_DYNAMIC_BASE || va >= R11_DYNAMIC_END || va & 0xfff != 0
+        || memory::validate_unmap(lease).is_err() {
+        return false;
+    }
+    let pt = unsafe { pt_table() as *const u64 };
+    let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize).read_volatile() };
+    let expected = (lease.frame as u64 * PAGE_SIZE) | PRESENT | USER | WRITABLE | NX;
+    leaf & !((1 << 5) | (1 << 6)) == expected
+}
+
+#[cfg(feature = "r11")]
 pub fn r11_supervisor_pdpt_zero() -> u64 {
-    let pdpt = unsafe { core::ptr::addr_of!(PDPT.0).cast::<u64>() };
+    let pdpt = unsafe { pdpt_table() as *const u64 };
     unsafe { pdpt.read_volatile() }
 }
 
@@ -385,7 +822,7 @@ pub fn cleanup_r11(
     root_phys: u64,
 ) -> Result<(), &'static str> {
     paging::activate(root_phys);
-    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() };
     for page in &plan.pages[..plan.page_count] {
         let va = IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
         let slot = ((va >> 12) & 0x1ff) as usize;
@@ -438,7 +875,7 @@ pub fn cleanup_r11_images(
     root_phys: u64,
 ) -> Result<(), &'static str> {
     paging::activate(root_phys);
-    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() };
     for page in &plan.pages[..plan.page_count] {
         let va = IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
         let leaf = unsafe { pt.add(((va >> 12) & 0x1ff) as usize) };
@@ -507,7 +944,7 @@ fn permissions_valid(
     })
 }
 fn cleanup(leases: &[Option<Lease>; MAX_PAGES], kernel_root: u64) {
-    let pt = unsafe { core::ptr::addr_of_mut!(PT.0).cast::<u64>() };
+    let pt = unsafe { pt_table() };
     paging::activate(kernel_root);
     unsafe { core::ptr::write_bytes(pt, 0, 512) };
     for item in leases.iter() {
