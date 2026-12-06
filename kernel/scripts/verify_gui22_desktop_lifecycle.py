@@ -72,7 +72,7 @@ class Run:
         self.pointer_absolute = False
         self.serial_offset = 0
         self.serial_text = ""
-        self.memory_peak = {"working_set_bytes": 0, "private_bytes": 0}
+        self.memory_peak = {"peak_working_set_bytes": 0, "maximum_sampled_private_bytes": 0}
 
     def log(self, name: str, status: str, detail: object = None) -> None:
         self.step += 1
@@ -148,8 +148,10 @@ class Run:
             sample = {"working_set_bytes": int(values.WorkingSetSize),
                       "peak_working_set_bytes": int(values.PeakWorkingSetSize),
                       "private_bytes": int(values.PrivateUsage)}
-            self.memory_peak["working_set_bytes"] = max(self.memory_peak["working_set_bytes"], sample["working_set_bytes"])
-            self.memory_peak["private_bytes"] = max(self.memory_peak["private_bytes"], sample["private_bytes"])
+            self.memory_peak["peak_working_set_bytes"] = max(
+                self.memory_peak["peak_working_set_bytes"], sample["peak_working_set_bytes"])
+            self.memory_peak["maximum_sampled_private_bytes"] = max(
+                self.memory_peak["maximum_sampled_private_bytes"], sample["private_bytes"])
             self.log("qemu_host_memory_sample", "PASS", sample)
             return sample
         finally:
@@ -419,14 +421,17 @@ def main() -> int:
         routed = re.findall(r"GUI22\|DESKTOP\|KEYBOARD-ROUTE\|APPLICATION\|([0-9a-f]+)", run.text())
         if len(routed) <= key_count or int(routed[-1], 16) != 4:
             raise RuntimeError(f"keyboard key did not route to focused Text Editor (routes={routed[-3:]})")
+        if "GUI|IRQ|KEYBOARD|DELIVERED|PASS" not in run.text():
+            raise RuntimeError("keyboard input was decoded without a guest-observed hardware keyboard IRQ")
         editor_bounds = run.window_bounds()[editor_window]
         ex, ey, ew, _ = editor_bounds
         run.click(ex + ew - 17, ey + 15, "keyboard_editor_close")
         run.wait("keyboard_editor_closed", lambda t: t.count("GUI|WINDOW|CLOSED|") > 0, 5)
-        run.log("keyboard_responsive_during_protected_execution", "PASS", {
+        keyboard = {
             "keyboard_irq_delivered": "GUI|IRQ|KEYBOARD|DELIVERED|PASS" in run.text(),
             "keyboard_event_decoded": "GUI|INPUT|KEY_EVENT|HANDLED|PASS" in run.text(),
-            "focused_application_id": int(routed[-1], 16), "editor_window": editor_window})
+            "focused_application_id": int(routed[-1], 16), "editor_window": editor_window}
+        run.log("keyboard_responsive_during_protected_execution", "PASS", keyboard)
 
         text = run.text()
         menu_count = text.count("GUI|START_MENU|OPEN|PASS")
@@ -452,6 +457,7 @@ def main() -> int:
                 "owner_zero_count": text.count("GUI22|DESKTOP|OWNER-FRAMES-AFTER-TERMINATION|0000000000000000"),
                 "context1_terminated": text.count("GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000001"),
             })
+            run.sample_host_memory()
             if cycle == 1:
                 run.wait("context0_survives_context1_termination", lambda t:
                          len(re.findall(r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-0\|[0-9a-f]+", t)) > count0
@@ -516,6 +522,9 @@ def main() -> int:
         windows_closed = final_text.count("GUI|WINDOW|CLOSED|")
         if windows_opened != windows_closed:
             raise RuntimeError(f"desktop window lifecycle did not return to baseline: opened={windows_opened}, closed={windows_closed}")
+        mouse_pointer_events = final_text.count("GUI|INPUT|POINTER_EVENT|HANDLED|PASS")
+        if mouse_pointer_events < 20 or "GUI|INPUT|MOUSE|PASS" not in final_text:
+            raise RuntimeError(f"mouse IRQ/decoder responsiveness evidence incomplete: events={mouse_pointer_events}")
         report = {"result": "PASS", "tested_source_sha": subprocess.check_output(
                       ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                   "concurrent_progress": result["context1_progress_max"] > 0,
@@ -523,7 +532,14 @@ def main() -> int:
                   "context1_slot_reuse_launches": final_text.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|REUSED-SLOT|PASS"),
                   "owner_frame_zero_observations": final_text.count("GUI22|DESKTOP|OWNER-FRAMES-AFTER-TERMINATION|0000000000000000"),
                   "windows_opened": windows_opened, "windows_closed": windows_closed,
-                  "runtime_quiescent": True, "timer_count_after_quiescence": 0,
+                  "keyboard": keyboard,
+                  "mouse": {"input_marker": "GUI|INPUT|MOUSE|PASS" in final_text,
+                            "pointer_events_handled": mouse_pointer_events,
+                            "irq_bytes": max([int(v, 16) for v in re.findall(
+                                r"GUI22\|DESKTOP\|MOUSE-IRQ-BYTES\|([0-9a-f]+)", final_text)] or [0]),
+                            "queue_dropped": max([int(v, 16) for v in re.findall(
+                                r"GUI22\|DESKTOP\|INPUT-QUEUE-DROPPED\|([0-9a-f]+)", final_text)] or [0])},
+                  "runtime_quiescent": True, "serial_timer_count_unchanged_after_quiescence": True,
                   "boot_image": {"path": self.image.name, "sha256": self.image_sha256,
                                  "bytes": self.image.stat().st_size},
                   "fixture": {"path": self.fixture.name, "sha256": self.fixture_sha256,
@@ -532,7 +548,10 @@ def main() -> int:
                                                  "pic_master_irr": qmp_irr, "pic_master_imr": imr,
                                                  "pic_master_isr": isr,
                                                  "quiet_interval_seconds": 0.5},
-                  "qemu_host_memory_peak": run.memory_peak,
+                  "qemu_host_memory": run.memory_peak,
+                  "guest_static_memory_bytes": {
+                      label: int(value, 16) for label, value in re.findall(
+                          r"GUI(?:22)?\|(?:MEMORY|DOS)\|([A-Z0-9_]+)\|([0-9a-f]+)", final_text)},
                   "serial_sha256": hashlib.sha256(run.serial.read_bytes()).hexdigest()}
         (EVIDENCE / f"{label}.validation.json").write_text(json.dumps(report, indent=2) + "\n")
         run.log("twenty_cycle_desktop_acceptance", "PASS", report)
