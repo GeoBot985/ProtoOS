@@ -1,0 +1,264 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\kernel\Cargo.toml --locked --release -p m01-image --features kernel/m04
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling radium v0.7.0
+   Compiling zmij v1.0.23
+   Compiling thiserror v1.0.69
+   Compiling getrandom v0.4.3
+   Compiling tap v1.0.1
+   Compiling windows-link v0.2.1
+   Compiling cfg-if v1.0.5
+   Compiling llvm-tools v0.1.1
+   Compiling anyhow v1.0.104
+   Compiling serde_json v1.0.154
+   Compiling funty v2.0.0
+   Compiling wyz v0.5.1
+   Compiling windows-sys v0.61.2
+   Compiling byteorder v1.5.0
+   Compiling itoa v1.0.19
+   Compiling bootloader v0.11.17
+   Compiling bitflags v1.3.2
+   Compiling once_cell v1.21.4
+   Compiling bootloader_api v0.11.17
+   Compiling memchr v2.8.3
+   Compiling log v0.4.35
+   Compiling fastrand v2.5.0
+   Compiling protoos-elf64 v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\elf64)
+   Compiling protoos-fwcfg v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\fwcfg)
+   Compiling protoos-fat-ro v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\fat)
+   Compiling fatfs v0.3.6
+   Compiling tempfile v3.27.0
+   Compiling bitvec v1.1.1
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling kernel v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\kernel\core)
+warning: unreachable statement
+   --> core\src\main.rs:982:5
+    |
+924 |       arch::x86_64::m04::run(user_contexts, kernel_root);
+    |       -------------------------------------------------- any code following this expression is unreachable
+...
+982 | /     {
+983 | |         serial::line("M01|BOOT|SERIAL_OK");
+984 | |         serial::line("M01|BOOT|PASS");
+985 | |     }
+    | |_____^ unreachable statement
+    |
+    = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary `unsafe` block
+   --> core\src\arch\x86_64\m03.rs:242:17
+    |
+242 |     let cpuid = unsafe { core::arch::x86_64::__cpuid(1) };
+    |                 ^^^^^^ unnecessary `unsafe` block
+    |
+    = note: `#[warn(unused_unsafe)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary `unsafe` block
+   --> core\src\arch\x86_64\m03.rs:381:19
+    |
+381 |     let initial = unsafe { task_ref(0).frame };
+    |                   ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+   --> core\src\arch\x86_64\m03.rs:382:26
+    |
+382 |     let initial_xstate = unsafe { task_ref(0).xstate.cast::<u8>() };
+    |                          ^^^^^^ unnecessary `unsafe` block
+
+warning: variable does not need to be mutable
+   --> core\src\arch\x86_64\m03.rs:260:13
+    |
+260 |     let mut lifecycle = unsafe { &mut *core::ptr::addr_of_mut!(LIFECYCLE) };
+    |         ----^^^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary `unsafe` block
+   --> core\src\arch\x86_64\m03.rs:725:5
+    |
+725 |     unsafe {
+    |     ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+   --> core\src\arch\x86_64\m03.rs:802:17
+    |
+802 |     let stack = unsafe { core::ptr::addr_of!(IDLE_STACK).cast::<u8>() };
+    |                 ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+    --> core\src\arch\x86_64\m03.rs:1015:9
+     |
+1015 |         unsafe {
+     |         ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+    --> core\src\arch\x86_64\m03.rs:1053:5
+     |
+1053 |     unsafe {
+     |     ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+    --> core\src\arch\x86_64\m03.rs:1079:9
+     |
+1079 |         unsafe {
+     |         ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+    --> core\src\arch\x86_64\m03.rs:1157:5
+     |
+1157 |     unsafe {
+     |     ^^^^^^ unnecessary `unsafe` block
+
+warning: unnecessary `unsafe` block
+    --> core\src\arch\x86_64\m03.rs:1528:17
+     |
+1528 |     let cpuid = unsafe { core::arch::x86_64::__cpuid(1) };
+     |                 ^^^^^^ unnecessary `unsafe` block
+
+warning: function `s01_expect_write_fault` is never used
+    --> core\src\arch\x86_64\exceptions.rs:1327:15
+     |
+1327 | pub unsafe fn s01_expect_write_fault(address: u64) -> bool {
+     |               ^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `s01_expect_fetch_fault` is never used
+    --> core\src\arch\x86_64\exceptions.rs:1341:15
+     |
+1341 | pub unsafe fn s01_expect_fetch_fault(address: u64) -> bool {
+     |               ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `s01_privileged_write_probe` is never used
+   --> core\src\arch\x86_64\exceptions.rs:204:8
+    |
+204 |     fn s01_privileged_write_probe(address: u64);
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `s01_privileged_fetch_probe` is never used
+   --> core\src\arch\x86_64\exceptions.rs:206:8
+    |
+206 |     fn s01_privileged_fetch_probe(address: u64);
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `GUI22_DESKTOP_TIMER_CONFIG_LOGGED` is never used
+   --> core\src\arch\x86_64\m03.rs:157:12
+    |
+157 | static mut GUI22_DESKTOP_TIMER_CONFIG_LOGGED: bool = false;
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `GUI22_DESKTOP_TIMER_STOP_LOGGED` is never used
+   --> core\src\arch\x86_64\m03.rs:158:12
+    |
+158 | static mut GUI22_DESKTOP_TIMER_STOP_LOGGED: bool = false;
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `run` is never used
+   --> core\src\arch\x86_64\m03.rs:184:8
+    |
+184 | pub fn run(user_contexts: [contexts::Context; 2], kernel_root: u64, mode: Mode) {
+    |        ^^^
+
+warning: function `read_r3_payload` is never used
+   --> core\src\arch\x86_64\m04.rs:430:15
+    |
+430 | pub unsafe fn read_r3_payload() -> Result<&'static [u8], Failure> {
+    |               ^^^^^^^^^^^^^^^
+
+warning: function `range_is_not_usable` is never used
+   --> core\src\arch\x86_64\memory.rs:102:8
+    |
+102 | pub fn range_is_not_usable(start: u64, length: u64) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: function `validate_unmap` is never used
+   --> core\src\arch\x86_64\memory.rs:239:8
+    |
+239 | pub fn validate_unmap(lease: Lease) -> Result<(), Error> {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `frame_is_free` is never used
+   --> core\src\arch\x86_64\memory.rs:247:8
+    |
+247 | pub fn frame_is_free(frame: u32) -> Result<bool, Error> {
+    |        ^^^^^^^^^^^^^
+
+warning: function `owner_counts` is never used
+   --> core\src\arch\x86_64\memory.rs:264:8
+    |
+264 | pub fn owner_counts(owner: u8) -> (usize, usize) {
+    |        ^^^^^^^^^^^^
+
+warning: function `mapping_permissions` is never used
+   --> core\src\arch\x86_64\paging.rs:404:8
+    |
+404 | pub fn mapping_permissions(virtual_address: u64) -> Result<(bool, bool, bool), &'static str> {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: function `next_table` is never used
+   --> core\src\arch\x86_64\paging.rs:525:4
+    |
+525 | fn next_table(entry: u64, physical_offset: u64) -> Result<*const u64, &'static str> {
+    |    ^^^^^^^^^^
+
+warning: function `copy_physical_frame` is never used
+   --> core\src\arch\x86_64\paging.rs:619:15
+    |
+619 | pub unsafe fn copy_physical_frame(source: u64, destination: u64) -> Result<(), &'static str> {
+    |               ^^^^^^^^^^^^^^^^^^^
+
+warning: methods `validate_unmap`, `owner_counts`, and `frame_is_free` are never used
+   --> core\src\frames.rs:237:12
+    |
+ 74 | impl FrameAllocator {
+    | ------------------- methods in this implementation
+...
+237 |     pub fn validate_unmap(&self, lease: Lease) -> Result<(), Error> {
+    |            ^^^^^^^^^^^^^^
+...
+286 |     pub fn owner_counts(&self, owner: u8) -> (usize, usize) {
+    |            ^^^^^^^^^^^^
+...
+302 |     pub fn frame_is_free(&self, frame: u32) -> Result<bool, Error> {
+    |            ^^^^^^^^^^^^^
+
+warning: method `generation` is never used
+   --> core\src\m03_state.rs:105:12
+    |
+ 59 | impl Lifecycle {
+    | -------------- method in this implementation
+...
+105 |     pub fn generation(&self) -> u64 {
+    |            ^^^^^^^^^^
+
+warning: `kernel` (bin "kernel") generated 29 warnings (run `cargo fix --bin "kernel" -p kernel` to apply 1 suggestion)
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v1.0.69
+   Compiling serde-big-array v0.5.1
+   Compiling bincode v1.3.3
+   Compiling bootloader-boot-config v0.11.17
+   Compiling mbrman v0.5.4
+   Compiling m01-image v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\kernel\image)
+warning: m01-image@0.1.0: M-01 BIOS image: C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\target\gui22l-h-final-m04\kernel-build\artifacts\m04-fail-copy\m01-bios.img
+    Finished `release` profile [optimized] target(s) in 53.37s
+{
+  "artifact": "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-22-dpmi-memory-descriptors\\target\\gui22l-h-final-m04\\kernel-build\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "12bf3607065cb37ee0dd5a8ec5181f64e1e350d4f685ab14e547cd4055b2ab4a",
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\gui-22-dpmi-memory-descriptors\\target\\gui22l-h-final-m04\\kernel-build\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "52dc52516de765e6553dd0de97ed11d30a6b33afedeb8cf45186f1d36a7a1a03",
+  "mode": "m04-fail-copy",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-m04-build-v1",
+  "source_sha": "97b87e902cf41bb68ebfb6a37583fd84b5173380",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-12-06T10:11:07.500666+00:00"
+}

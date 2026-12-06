@@ -1,0 +1,16 @@
+
+running 12 tests
+test a_sole_runnable_task_is_not_needlessly_rotated ... ok
+test block_then_signal_wakes_exactly_once ... ok
+test terminated_waiter_is_detached_and_never_woken ... ok
+test duplicate_signal_does_not_duplicate_runnable_entry ... ok
+test initializes_two_unique_ready_tasks ... ok
+test rejects_reinitialization_and_invalid_identity ... ok
+test signal_with_runnable_peer_only_advances_generation ... ok
+test continuously_runnable_peer_is_served_within_one_tick ... ok
+test timer_preempts_cpu_bound_task_and_rotates_fifo ... ok
+test termination_removes_ready_task_and_rejects_rescheduling ... ok
+test wake_before_block_returns_without_blocking ... ok
+test yield_and_termination_account_for_dispatches ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

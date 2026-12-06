@@ -1,0 +1,60 @@
+{
+  "result": "PASS",
+  "tested_source_sha": "97b87e902cf41bb68ebfb6a37583fd84b5173380",
+  "concurrent_progress": true,
+  "context1_terminations": 20,
+  "context1_slot_reuse_launches": 19,
+  "owner_frame_zero_observations": 21,
+  "windows_opened": 23,
+  "windows_closed": 23,
+  "keyboard": {
+    "keyboard_irq_delivered": true,
+    "keyboard_event_decoded": true,
+    "focused_application_id": 4,
+    "editor_window": 258
+  },
+  "mouse": {
+    "input_marker": true,
+    "pointer_events_handled": 138,
+    "irq_bytes": 2016,
+    "queue_dropped": 0
+  },
+  "runtime_quiescent": true,
+  "serial_timer_count_unchanged_after_quiescence": true,
+  "boot_image": {
+    "path": "gui22h-final-cycle20-r7.m01-bios.img",
+    "sha256": "592260f1233e449d1c8aeb8b965339671b18608e9a56a0c124dc619902a51a03",
+    "bytes": 8881152
+  },
+  "fixture": {
+    "path": "gui22h-final-cycle20-r7.fixture.le",
+    "sha256": "1d5b349f9922f883ec75e3e8915be589a42aa1ddc4e346dd971062426004eba0",
+    "bytes": 8545
+  },
+  "hardware_timer_quiescence": {
+    "pit_status": 176,
+    "pit_count": 65404,
+    "pic_master_irr": 1,
+    "pic_master_imr": 249,
+    "pic_master_isr": 0,
+    "quiet_interval_seconds": 0.5
+  },
+  "qemu_host_memory": {
+    "peak_working_set_bytes": 92696576,
+    "maximum_sampled_private_bytes": 1666392064
+  },
+  "guest_static_memory_bytes": {
+    "DESKTOP_STATE_BYTES": 103696,
+    "DESKTOP_STORAGE_BYTES": 103696,
+    "EXPLORER_INSTANCE_BYTES": 4516,
+    "DOCUMENT_VIEWER_INSTANCE_BYTES": 4464,
+    "MACHINE_BYTES": 1049224,
+    "GUEST_RAM_BYTES": 1048576,
+    "ADAPTER_BYTES": 240,
+    "APPLICATION_ENUM_BYTES": 4520,
+    "APP_SLOT_BYTES": 4744,
+    "WORKSPACES": 1,
+    "IRQ_QUEUE_BYTES": 544
+  },
+  "serial_sha256": "1ab331d003f852f05cac9a45eca2d94ce61e95cdf2f0fc59d328811cc6678cd6"
+}
