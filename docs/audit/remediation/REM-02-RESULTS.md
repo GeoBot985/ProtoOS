@@ -72,7 +72,7 @@ Generated acceptance artifacts total 43,072,064 bytes (approximately 41.1 MiB) a
 
 ## REM-02R — Independent review follow-up
 
-The implementation and affected QEMU paths were retested from clean source commit `dbe56af4fab77c62d57eb1d87b699149219e6c5c` (tree `7023d4dafa2c885f588e9ed7151db1275de38fdc`). This follow-up preserves the original accepted evidence above and records new evidence separately under `docs/audit/remediation/rem-02-evidence/r2-accepted/dbe56af4fab77c62d57eb1d87b699149219e6c5c/`.
+The implementation and affected QEMU paths were retested from clean source commit `dbe56af4fab77c62d57eb1d87b699149219e6c5c` (tree `7023d4dafa2c885f588e9ed7151db1275de38fdc`). This follow-up preserves the original accepted evidence above and records the definitive REM-02R evidence separately under `docs/audit/remediation/rem-02-evidence/r2-accepted/dbe56af4fab77c62d57eb1d87b699149219e6c5c/`. Earlier focused runs from source commit `d5b4c9629b57a85dcfc5e67a71250a53f8f0cb60` remain under the parent `r2-accepted/` directory as historical evidence; they are not used as the final source attribution.
 
 ### R1 — Explicit test configuration: PASS
 
