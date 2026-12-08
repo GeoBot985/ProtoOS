@@ -7,6 +7,10 @@ org 0
 %define DATA_BASE 0x40010000
 
 entry:
+    mov esi, 0                    ; relocation operand reserved by the LE fixture helper
+    nop
+    nop
+    nop
     cld
     xor esi, esi
 .check:

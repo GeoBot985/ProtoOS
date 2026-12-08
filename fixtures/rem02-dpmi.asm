@@ -6,6 +6,11 @@ org 0
 %define DATA_BASE 0x40010000
 
 entry:
+    mov esi, 0                    ; relocation operand reserved by the LE fixture helper
+    nop
+    nop
+    nop
+    cld
     mov eax, 0x0400
     int 0x31
     jc failed
