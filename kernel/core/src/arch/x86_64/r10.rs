@@ -279,19 +279,6 @@ pub fn run(kernel_root: u64, ramdisk_len: u64) -> ! {
     }
     crate::serial::line("R10|RELOCATIONS|APPLIED|PASS");
 
-    #[cfg(feature = "gui22")]
-    {
-        let context = super::r11::active_context_id();
-        let data = unsafe { core::ptr::addr_of_mut!(STAGING[1]).cast::<u8>().add(160).cast::<u32>() };
-        let witnesses = if context == 0 {
-            [0x4755_4100, 0xa11a_11a1, 0xb22b_22b2, 0xc33c_33c3]
-        } else {
-            [0x4755_4101, 0xd44d_44d4, 0xe55e_55e5, 0xf66f_66f6]
-        };
-        for (index, value) in witnesses.into_iter().enumerate() {
-            unsafe { data.add(index).write_unaligned(value) };
-        }
-    }
 
     for i in 0..plan.page_count {
         let page = plan.pages[i];
@@ -342,17 +329,21 @@ pub fn run(kernel_root: u64, ramdisk_len: u64) -> ! {
     }
     crate::serial::line("R10|MAPPING|PRIVATE-USER-RANGE|PASS");
     crate::serial::line("R10|PERMISSIONS|CODE-RX-DATA-RW-NX|PASS");
-    #[cfg(feature = "gui22")]
+    #[cfg(all(feature = "gui22", feature = "gui22-test-yield-100"))]
+    let yield_count = 100;
+    #[cfg(all(feature = "gui22", feature = "gui22-test", not(feature = "gui22-test-yield-100")))]
     let yield_count = unsafe {
         core::ptr::addr_of!(STAGING[1]).cast::<u8>().add(176).cast::<u32>().read_unaligned()
     };
-    #[cfg(feature = "gui22")]
+    #[cfg(all(feature = "gui22", feature = "gui22-test-yield-100"))]
+    let preemption_kind = 0;
+    #[cfg(all(feature = "gui22", feature = "gui22-test", not(feature = "gui22-test-yield-100")))]
     let preemption_kind = unsafe {
         core::ptr::addr_of!(STAGING[1]).cast::<u8>().add(180).cast::<u32>().read_unaligned()
     };
-    #[cfg(not(feature = "gui22"))]
+    #[cfg(not(all(feature = "gui22", feature = "gui22-test")))]
     let yield_count = 0;
-    #[cfg(not(feature = "gui22"))]
+    #[cfg(not(all(feature = "gui22", feature = "gui22-test")))]
     let preemption_kind = 0;
     #[cfg(feature = "r11")]
     super::r11::run_mapped(plan, &leases, kernel_root, root_phys, before, yield_count, preemption_kind);
@@ -509,11 +500,6 @@ pub fn prepare_gui22_peer(
             core::ptr::addr_of_mut!(PEER_STAGING).cast::<u8>(),
             core::mem::size_of::<[[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS]>(),
         );
-        let peer_witnesses = [0x4755_4101u32, 0xd44d_44d4, 0xe55e_55e5, 0xf66f_66f6];
-        let peer_data = core::ptr::addr_of_mut!(PEER_STAGING[1]).cast::<u8>().add(160).cast::<u32>();
-        for (index, value) in peer_witnesses.into_iter().enumerate() {
-            peer_data.add(index).write_unaligned(value);
-        }
     }
     for index in 0..plan.page_count {
         let Some(source) = source_leases[index] else {
@@ -593,17 +579,6 @@ pub fn prepare_gui22_fresh(
 ) -> Result<(u64, [Option<Lease>; MAX_PAGES], Lease), &'static str> {
     if context >= 2 || !super::r11::select_context(context) {
         return Err("GUI-22 fresh launch selected an invalid slot");
-    }
-    unsafe {
-        let peer_witnesses = if context == 0 {
-            [0x4755_4100u32, 0xa11a_11a1, 0xb22b_22b2, 0xc33c_33c3]
-        } else {
-            [0x4755_4101u32, 0xd44d_44d4, 0xe55e_55e5, 0xf66f_66f6]
-        };
-        let peer_data = core::ptr::addr_of_mut!(STAGING[1]).cast::<u8>().add(160).cast::<u32>();
-        for (index, value) in peer_witnesses.into_iter().enumerate() {
-            peer_data.add(index).write_unaligned(value);
-        }
     }
     let root = root_table();
     let pdpt = pdpt_table();

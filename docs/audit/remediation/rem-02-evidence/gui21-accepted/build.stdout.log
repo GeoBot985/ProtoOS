@@ -1,0 +1,33 @@
+COMMAND: cargo -Z bindeps build --manifest-path C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\rem-02\kernel\Cargo.toml --locked --release -p m01-image --features kernel/gui21,kernel/gui21-test
+{
+  "artifact": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\m01-bios.img",
+  "artifact_bytes": 6784000,
+  "artifact_sha256": "910b9f35fa617f778c019877a1ff3dd45fd050e15d0e0f87b651539cfae0cb0d",
+  "build_command": [
+    "cargo",
+    "-Z",
+    "bindeps",
+    "build",
+    "--manifest-path",
+    "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\rem-02\\kernel\\Cargo.toml",
+    "--locked",
+    "--release",
+    "-p",
+    "m01-image",
+    "--features",
+    "kernel/gui21,kernel/gui21-test"
+  ],
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "29659f915fed875bf985ab8de2d3594bf7b5b7e071a52abd40962bee8148e4c3",
+  "mode": "gui21",
+  "production_source_clean": true,
+  "ramdisk_sha256": "ea8fd0d53635bd4efb13dba168ec768a8d671be1978aeccde29c926b3931cfc6",
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-gui21-build-v1",
+  "source_sha": "594a70014a6b74609c7f7d1323959faa37e802de",
+  "source_tree": "5137916c19bca582ed457c8f5d7ca9f6e6cfc97c",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-12-08T09:08:26.527159+00:00"
+}

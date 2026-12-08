@@ -1,0 +1,109 @@
+{
+  "build": {
+    "artifact": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\m01-bios.img",
+    "artifact_bytes": 8881152,
+    "artifact_sha256": "c7d593ec95d30e21c1f42e2567d84384c685c5aba45d94932ae717f6024389a6",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\rem-02\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui22-desktop,kernel/gui22-test"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "74918abd2b76cb22975a462193572c41d082611543f3e539f5e158c41798ed51",
+    "mode": "gui22-desktop",
+    "production_source_clean": true,
+    "ramdisk_sha256": "ea8fd0d53635bd4efb13dba168ec768a8d671be1978aeccde29c926b3931cfc6",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui22-desktop-build-v1",
+    "source_sha": "594a70014a6b74609c7f7d1323959faa37e802de",
+    "source_tree": "5137916c19bca582ed457c8f5d7ca9f6e6cfc97c",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-08T09:10:05.916658+00:00"
+  },
+  "fixture": {
+    "bytes": 8545,
+    "path": "fixtures/rem02-clean-source-cycle20.fixture.le",
+    "sha256": "aa26c1021525801c626d0aa685e57f1ce6cef550ce57f83a714cae2c049f39b2"
+  },
+  "image": {
+    "bytes": 8881152,
+    "path": "rem02-clean-source-cycle20.m01-bios.img",
+    "sha256": "c7d593ec95d30e21c1f42e2567d84384c685c5aba45d94932ae717f6024389a6"
+  },
+  "outputs": {
+    "serial": {
+      "bytes": 841576,
+      "path": "rem02-clean-source-cycle20.serial.log",
+      "sha256": "2955f829807b8f49f077ce712e2169f954d2395ee4f56c5a0ffabdc5533de1d7"
+    },
+    "stderr": {
+      "bytes": 0,
+      "path": "rem02-clean-source-cycle20.qemu.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout": {
+      "bytes": 0,
+      "path": "rem02-clean-source-cycle20.qemu.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "steps": {
+      "bytes": 181550,
+      "path": "rem02-clean-source-cycle20.steps.jsonl",
+      "sha256": "6dc33d5b8f3f04e981c71d9ed338f20f006fcb485cce680388389196a49133cd"
+    },
+    "validation": {
+      "bytes": 1869,
+      "path": "rem02-clean-source-cycle20.validation.json",
+      "sha256": "82791559d2f1f1ce565accb94938990fc34588e73bcf62f660864f2ae7ef37f4"
+    }
+  },
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:49980,server=on,wait=off",
+    "-serial",
+    "file:C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\rem-02\\docs\\audit\\remediation\\rem-02-evidence\\desktop-accepted\\rem02-clean-source-cycle20.serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-drive",
+    "format=raw,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\rem-02\\docs\\audit\\remediation\\rem-02-evidence\\desktop-accepted\\rem02-clean-source-cycle20.m01-bios.img,if=ide",
+    "-fw_cfg",
+    "name=opt/org.protoos/application,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\rem-02\\docs\\audit\\remediation\\rem-02-evidence\\desktop-accepted\\fixtures\\rem02-clean-source-cycle20.fixture.le"
+  ],
+  "qemu_exit_code": 0,
+  "schema": "protoos-gui22-execution-provenance-v1",
+  "validator": {
+    "bytes": 39319,
+    "path": "rem02-clean-source-cycle20.validator.py",
+    "sha256": "d039239180584e425b9565ce5730a6160b1db9ebea1851a51d3ae4a3c7a8776a"
+  }
+}

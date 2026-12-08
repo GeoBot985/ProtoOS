@@ -83,6 +83,7 @@ struct State {
     owner_cr3: u64,
     calls: Budget,
     handles: HandleTable,
+    storage_observed: bool,
     terminated: bool,
     exit_code: u8,
     terminal_kind: TerminalKind,
@@ -97,6 +98,7 @@ impl State {
             owner_cr3: 0,
             calls: Budget::new(),
             handles: HandleTable::new(),
+            storage_observed: false,
             terminated: false,
             exit_code: 0,
             terminal_kind: TerminalKind::None,
@@ -108,29 +110,19 @@ static mut STATES: [State; 2] = [State::new(), State::new()];
 fn state_ptr() -> *mut State {
     unsafe { core::ptr::addr_of_mut!(STATES).cast::<State>().add(r11::active_context_id()) }
 }
+fn report_storage_parser_use() {
+    let state = unsafe { &mut *state_ptr() };
+    if !state.storage_observed {
+        state.storage_observed = true;
+        crate::serial::line("GUI21|FS|SHARED-S01-PARSER|PASS");
+    }
+}
 static mut READ_STAGING: [u8; MAX_READ] = [0; MAX_READ];
 static mut STRING_STAGING: [u8; MAX_STRING] = [0; MAX_STRING];
 static mut PATH_STAGING: [u8; 13] = [0; 13];
 
 pub fn start(plan: &Plan, scenario: u32, owner_cr3: u64) -> bool {
     if scenario > BUDGET_EXHAUSTION || plan.object_count != 2 || plan.entry_address != IMAGE_BASE {
-        return false;
-    }
-    let disk_len = s01_fs::gui21_ramdisk_len();
-    if disk_len == 0 || disk_len % 512 != 0 || disk_len > 64 * 1024 * 1024 {
-        crate::serial::line("GUI21|FS|RAMDISK|MISSING-OR-OUT-OF-BOUNDS");
-        return false;
-    }
-    let mut probe = [];
-    let (read, file_len) = match s01_fs::gui21_read_file_at("TEST.TXT", 0, &mut probe) {
-        Ok(result) => result,
-        Err(error) => {
-            crate::serial::line("GUI21|FS|MOUNT-OR-PROBE|FAIL");
-            crate::serial::line(error.code());
-            return false;
-        }
-    };
-    if read != 0 || file_len == 0 {
         return false;
     }
     unsafe {
@@ -141,9 +133,9 @@ pub fn start(plan: &Plan, scenario: u32, owner_cr3: u64) -> bool {
         state.data_size = plan.objects[1].size;
         state.owner_cr3 = owner_cr3;
     }
-    crate::serial::line("GUI21|FS|SHARED-S01-PARSER|PASS");
-    crate::serial::hex("GUI21|FS|RAMDISK-BYTES|", disk_len);
-    crate::serial::hex("GUI21|FS|PROBE-TEST-TXT-BYTES|", file_len);
+    if s01_fs::gui21_ramdisk_len() != 0 {
+        crate::serial::line("GUI21|FS|STORAGE-AVAILABLE");
+    }
     crate::serial::hex(
         "GUI21|RESOURCE|HANDLE-TABLE-BYTES|",
         core::mem::size_of::<HandleTable>() as u64,
@@ -374,7 +366,9 @@ fn service_open(frame: *mut u64) {
             return;
         }
     };
-    let (read, file_len) = match s01_fs::gui21_read_file_at(name.as_str(), 0, &mut []) {
+    let storage_result = s01_fs::gui21_read_file_at(name.as_str(), 0, &mut []);
+    report_storage_parser_use();
+    let (read, file_len) = match storage_result {
         Ok(value) => value,
         Err(error) => {
             complete_error(
@@ -462,11 +456,13 @@ fn service_read(frame: *mut u64) {
     let available = handle.file_len.saturating_sub(handle.position) as usize;
     let expected = requested.min(available);
     let staging = unsafe { &mut *core::ptr::addr_of_mut!(READ_STAGING) };
-    let (read, file_len) = match s01_fs::gui21_read_file_at(
+    let storage_result = s01_fs::gui21_read_file_at(
         handle.name.as_str(),
         handle.position as u64,
         &mut staging[..requested],
-    ) {
+    );
+    report_storage_parser_use();
+    let (read, file_len) = match storage_result {
         Ok((read, len)) => (read.min(requested), len),
         Err(error) => {
             complete_error(frame, DOS_ERR_ACCESS_DENIED);
@@ -694,6 +690,7 @@ pub fn validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
         crate::serial::line("GUI21|TERM|VALIDATION|FAIL");
         return false;
     }
+    #[cfg(feature = "gui21-test")]
     if state.scenario == POSITIVE {
         if state.data_size < 2048 {
             crate::serial::line("GUI21|XSTATE|SNAPSHOT-BOUNDS|FAIL");

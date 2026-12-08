@@ -39,6 +39,13 @@ def execution_manifest(build: dict, image: Path, fixture: Path, command: list,
             "validator": file_record(validator)}
 
 
+def has_gui22_test_feature(build: dict) -> bool:
+    """Whether attributable build metadata shows the explicit GUI-22 test opt-in."""
+    features = build.get("effective_build_features")
+    return isinstance(features, list) and bool(
+        {"kernel/gui22-test", "kernel/gui22-test-yield-100"}.intersection(features))
+
+
 def validate_execution_manifest(manifest: dict, expected_sha: str, expected_tree: str,
                                 expected_mode: str = "gui22-desktop", *, base: Path = Path(".")) -> None:
     if manifest.get("schema") != "protoos-gui22-execution-provenance-v1":
@@ -84,6 +91,8 @@ class Run:
         if (build.get("source_sha") != head or build.get("source_tree") != tree
                 or build.get("mode") != "gui22-desktop" or build.get("production_source_clean") is not True):
             raise RuntimeError("desktop image build provenance mismatch")
+        if not has_gui22_test_feature(build):
+            raise RuntimeError("desktop acceptance requires an explicit --gui22-test build")
         if not SOURCE_IMAGE.is_file():
             raise FileNotFoundError(f"exact-source desktop image is missing: {SOURCE_IMAGE}")
         if hashlib.sha256(SOURCE_IMAGE.read_bytes()).hexdigest() != build.get("artifact_sha256"):
@@ -396,7 +405,7 @@ def main() -> int:
         run.open_dos(11, "second_dos_launch")
         if args.phase == "fault-relaunch":
             run.wait("contained_context1_fault", lambda t: (
-                "GUI22|PREEMPT|FAULT-ARMED|CONTEXT-1" in t
+                "GUI22|PREEMPT|FAULT-OBSERVED|CONTEXT-1" in t
                 and "GUI22|CONTEXT|TERMINATED|0000000000000001" in t
                 and "GUI22|RESOURCE|CLEANUP|PASS" in t
             ), 30)

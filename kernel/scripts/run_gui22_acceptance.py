@@ -93,7 +93,8 @@ def main() -> int:
         (evidence / "fat-volume-manifest.json").write_text(json.dumps(volume_manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         shutil.copy2(volume, evidence / "fat-volume.img")
         env["S01_RAMDISK_PATH"] = str(volume)
-        build = run([sys.executable, str(ROOT / "scripts/build.py"), "--mode", "gui22"], env=env)
+        build = run([sys.executable, str(ROOT / "scripts/build.py"), "--mode", "gui22",
+                     "--gui22-test"], env=env)
         (evidence / "build.stdout.log").write_text(build.stdout, encoding="utf-8")
         (evidence / "build.stderr.log").write_text(build.stderr, encoding="utf-8")
         if build.returncode:
@@ -104,6 +105,8 @@ def main() -> int:
         shutil.copy2(build_result["artifact"], image)
         tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=REPO, text=True).strip()
         check_build(build_result, image, head, tree, "gui22")
+        if build_result.get("effective_build_features") != ["kernel/gui22", "kernel/gui22-test"]:
+            raise SystemExit("GUI-22 acceptance requires explicit, attributable gui22-test features")
         gui22_image_sha = sha(image)
         gui22_image_bytes = image.stat().st_size
         baseline_build = run([sys.executable, str(ROOT / "scripts/build.py"), "--mode", "baseline"], env=env)

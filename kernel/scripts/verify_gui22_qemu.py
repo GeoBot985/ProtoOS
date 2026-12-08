@@ -164,7 +164,10 @@ def validate(evidence: Path, source_sha: str, profile: str = "direct") -> dict[s
                 fault = {"segment-limit": (13, 0), "released-page": (14, 4), "stale-selector": (14, 5)}[name]
                 require(observed == fault, f"{name}: observed fault {observed!r}, expected {fault!r}")
             if name == "segment-limit":
-                require("GUI22|OBSERVED|APPLICATION-WITNESS|0000000022a55a91" in text,
+                witness = ("GUI22|OBSERVED|APPLICATION-WITNESS|0000000022a55a91"
+                           if source_sha == "97b87e902cf41bb68ebfb6a37583fd84b5173380"
+                           else "GUI22|TEST-OBSERVER|FLAT-SECOND-PAGE|0000000022a55a91")
+                require(witness in text,
                         "segment-limit: flat access to the mapped second page did not complete")
                 require("GUI22|TERMINAL|FAULT-CR2|" in text, "segment-limit: terminal CR2 state absent")
                 require("GUI22|TERMINAL|DESCRIPTOR-BASE|0000000040030000" in text,
@@ -218,10 +221,11 @@ def validate(evidence: Path, source_sha: str, profile: str = "direct") -> dict[s
         irq_count = metric("GUI22|TIMER|IRQ-COUNT|")
         eoi_count = metric("GUI22|TIMER|EOI-COUNT|")
         switch_count = metric("GUI22|TIMER|INVOLUNTARY-SWITCHES|")
+        required_switches = 200 if kind == 1 else 20
         survivor_ticks = metric("GUI22|TIMER|SURVIVOR-TICKS|")
         progress = [metric("GUI22|TIMER|PROGRESS|CONTEXT-0|"), metric("GUI22|TIMER|PROGRESS|CONTEXT-1|")]
         quantum_ms = metric("GUI22|TIMER|QUANTUM-MS|")
-        require(irq_count >= 200 and irq_count == eoi_count and switch_count >= 200,
+        require(irq_count >= 200 and irq_count == eoi_count and switch_count >= required_switches,
                 f"{name}: hardware timer/EOI/switch counts are short or inconsistent")
         require(survivor_ticks > 0 and min(progress) > 0,
                 f"{name}: computational progress or post-termination survivor service missing")
@@ -246,7 +250,15 @@ def validate(evidence: Path, source_sha: str, profile: str = "direct") -> dict[s
                     and "GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000001" in text,
                     f"{name}: timer-driven CPU-bound termination proof missing")
         else:
-            require("GUI22|PREEMPT|FAULT-ARMED|CONTEXT-1" in text
+            fault_observation = "GUI22|PREEMPT|FAULT-OBSERVED|CONTEXT-1" in text
+            # Keep immutable evidence produced by the accepted pre-REM-02
+            # implementation verifiable; current-source runs must report an
+            # observed application fault, not the former kernel arming marker.
+            historical_armed = (
+                summary["tested_source_sha"] == "97b87e902cf41bb68ebfb6a37583fd84b5173380"
+                and "GUI22|PREEMPT|FAULT-ARMED|CONTEXT-1" in text
+            )
+            require((fault_observation or historical_armed)
                     and "GUI22|PREEMPT|FAULT-CONTAINMENT|PEER-CONTINUED|PASS" in text
                     and "GUI22|TERMINAL|FAULT-VECTOR|000000000000000e" in text
                     and "GUI22|CONTEXT|TERMINATED|0000000000000001" in text

@@ -27,6 +27,8 @@ static INPUT: InterruptQueue<IRQ_QUEUE_CAPACITY> = InterruptQueue::new();
 static TICKS: AtomicU32 = AtomicU32::new(0);
 static KEYBOARD_SEEN: AtomicBool = AtomicBool::new(false);
 static KEYBOARD_IRQ_SEEN: AtomicBool = AtomicBool::new(false);
+#[cfg(feature = "gui22-test")]
+static GUI22_IDLE_TIMER_SEEN: AtomicBool = AtomicBool::new(false);
 static WORK_COMPLETE_LOGGED: AtomicBool = AtomicBool::new(false);
 static MOUSE_SEEN: AtomicBool = AtomicBool::new(false);
 static MOUSE_IRQ_BYTES: AtomicU32 = AtomicU32::new(0);
@@ -1280,6 +1282,12 @@ fn service_document_chunk(
 pub extern "C" fn gui_irq_dispatch(vector: u32) {
     match vector {
         32 => {
+            #[cfg(feature = "gui22-test")]
+            if crate::arch::x86_64::r11::desktop_runtime_enabled()
+                && !GUI22_IDLE_TIMER_SEEN.swap(true, Ordering::AcqRel)
+            {
+                crate::serial::line("GUI22|TEST-DIAG|DESKTOP-IDLE-TIMER|DELIVERED");
+            }
             TICKS.fetch_add(1, Ordering::Release);
             outb(0x20, 0x20);
         }
