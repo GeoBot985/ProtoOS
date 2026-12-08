@@ -6,7 +6,7 @@ use protoos_gui21_model::{
 };
 
 use super::r10::le32::{IMAGE_BASE, OBJECT_SLOT_BYTES, Plan};
-use super::{r10, r11, s01_fs};
+use super::{r10, r11, fat_ramdisk};
 
 pub const POSITIVE: u32 = 0;
 pub const RECOVERABLE_ERRORS: u32 = 1;
@@ -133,7 +133,7 @@ pub fn start(plan: &Plan, scenario: u32, owner_cr3: u64) -> bool {
         state.data_size = plan.objects[1].size;
         state.owner_cr3 = owner_cr3;
     }
-    if s01_fs::gui21_ramdisk_len() != 0 {
+    if fat_ramdisk::gui21_ramdisk_len() != 0 {
         crate::serial::line("GUI21|FS|STORAGE-AVAILABLE");
     }
     crate::serial::hex(
@@ -366,7 +366,7 @@ fn service_open(frame: *mut u64) {
             return;
         }
     };
-    let storage_result = s01_fs::gui21_read_file_at(name.as_str(), 0, &mut []);
+    let storage_result = fat_ramdisk::gui21_read_file_at(name.as_str(), 0, &mut []);
     report_storage_parser_use();
     let (read, file_len) = match storage_result {
         Ok(value) => value,
@@ -456,7 +456,7 @@ fn service_read(frame: *mut u64) {
     let available = handle.file_len.saturating_sub(handle.position) as usize;
     let expected = requested.min(available);
     let staging = unsafe { &mut *core::ptr::addr_of_mut!(READ_STAGING) };
-    let storage_result = s01_fs::gui21_read_file_at(
+    let storage_result = fat_ramdisk::gui21_read_file_at(
         handle.name.as_str(),
         handle.position as u64,
         &mut staging[..requested],

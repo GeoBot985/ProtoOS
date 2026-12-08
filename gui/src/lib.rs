@@ -11,6 +11,8 @@ pub mod desktop;
 pub mod dialog;
 #[cfg(feature = "dos-console")]
 pub mod dos_catalog;
+#[cfg(all(feature = "dos-hello", not(feature = "dos-console")))]
+mod dos_catalog;
 #[cfg(feature = "dos-hello")]
 pub mod dos_execution;
 pub mod event;

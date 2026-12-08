@@ -419,15 +419,6 @@ pub fn gui_read_file_chunk_before(
     Err(Error::OutOfRange)
 }
 
-#[cfg(feature = "gui")]
-pub fn gui_read_file(length: u64, path: &[u8], output: &mut [u8]) -> Result<usize, Error> {
-    let (read, file_len) = gui_read_file_chunk(length, path, 0, output)?;
-    if file_len > output.len() as u64 {
-        return Err(Error::FileTooLarge);
-    }
-    Ok(read)
-}
-
 #[cfg(any(feature = "gui", feature = "gui21"))]
 fn checked_gui_disk(length: u64) -> Result<RamDisk, Error> {
     if length == 0 || length % SECTOR as u64 != 0 || length > 64 * 1024 * 1024 {

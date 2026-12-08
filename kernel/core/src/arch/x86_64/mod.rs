@@ -40,7 +40,7 @@ pub mod r8;
     feature = "s01-mbr-negative",
     feature = "gui21"
 ))]
-pub mod s01_fs;
+pub mod fat_ramdisk;
 #[cfg(any(
     feature = "gui",
     feature = "s01-g0",

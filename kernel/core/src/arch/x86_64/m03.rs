@@ -257,7 +257,7 @@ fn run_inner(user_contexts: [contexts::Context; 2], kernel_root: u64, mode: Mode
         exceptions::install_m03_vectors();
     }
     initialize_pic();
-    let mut lifecycle = unsafe { &mut *core::ptr::addr_of_mut!(LIFECYCLE) };
+    let lifecycle = unsafe { &mut *core::ptr::addr_of_mut!(LIFECYCLE) };
     if lifecycle.initialize().is_err() {
         fail("lifecycle-initialize");
     }

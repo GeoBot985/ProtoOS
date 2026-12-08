@@ -16,3 +16,7 @@ path = "src/lib.rs"
 
 [dependencies]
 protoos-dos16 = { path = "../dos16", default-features = false, optional = true }
+
+[[example]]
+name = "gui11_compat"
+required-features = ["dos-console"]

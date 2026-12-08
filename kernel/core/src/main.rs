@@ -904,9 +904,9 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
     ))]
     {
         #[cfg(feature = "gui")]
-        arch::x86_64::s01_fs::run_gui(paging.ramdisk_len);
+        arch::x86_64::fat_ramdisk::run_gui(paging.ramdisk_len);
         #[cfg(not(feature = "gui"))]
-        arch::x86_64::s01_fs::run(paging.ramdisk_len);
+        arch::x86_64::fat_ramdisk::run(paging.ramdisk_len);
     }
 
     #[cfg(feature = "m03-standard")]
@@ -958,7 +958,7 @@ fn kernel_main(_boot_info: &'static mut BootInfo) -> ! {
 
     #[cfg(feature = "r10")]
     #[cfg(feature = "gui21")]
-    arch::x86_64::s01_fs::configure_gui21_ramdisk(paging.ramdisk_len);
+    arch::x86_64::fat_ramdisk::configure_gui21_ramdisk(paging.ramdisk_len);
 
     #[cfg(feature = "r10")]
     arch::x86_64::r10::run(kernel_root, paging.ramdisk_len);
