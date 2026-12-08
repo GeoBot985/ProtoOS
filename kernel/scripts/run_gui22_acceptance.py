@@ -175,7 +175,7 @@ def main() -> int:
                    "main_baseline": main_baseline, "runs": rows, "validation": None}
         (evidence / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         try:
-            result = validate(evidence, head)
+            result = validate(evidence, head, "preemption" if args.with_preemption else "direct")
         except (OSError, ValueError, KeyError, TypeError) as exc:
             summary["result"] = "SPECIMEN_VALIDATION_FAILED"
             summary["validation"] = str(exc)

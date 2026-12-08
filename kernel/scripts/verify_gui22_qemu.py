@@ -23,7 +23,10 @@ def require(ok: bool, message: str) -> None:
         raise ValueError(message)
 
 
-def validate(evidence: Path, source_sha: str) -> dict[str, object]:
+def validate(evidence: Path, source_sha: str, profile: str = "direct") -> dict[str, object]:
+    require(profile in ("direct", "preemption", "desktop"), "unknown acceptance profile")
+    if profile == "desktop":
+        return validate_desktop(evidence, source_sha)
     summary_path = evidence / "summary.json"
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     require(summary["tested_source_sha"] == source_sha, "summary source SHA mismatch")
@@ -154,6 +157,8 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
         checks.append({"run": name, "result": "PASS", "guest_exit": exit_code, "log_sha256": run["serial_sha256"]})
     for name, kind in (("preempt-kernel-termination", 1), ("preempt-fault-containment", 2)):
         if name not in summary["runs"]:
+            require(profile != "preemption", f"{name}: required scenario NOT RUN")
+            checks.append({"run": name, "result": "NOT RUN"})
             continue
         run = summary["runs"][name]
         require(run["qemu_exit"] == 33 and not run["timed_out"], f"{name}: QEMU did not return cleanly")
@@ -228,20 +233,42 @@ def validate(evidence: Path, source_sha: str) -> dict[str, object]:
                        "log_sha256": run["serial_sha256"]})
     return {
         "schema": "protoos-gui22-qemu-validator-v2", "tested_source_sha": source_sha,
-        "result": "SPECIMENS_PASS_MILESTONE_PARTIAL", "specimens": checks,
+        "result": "SPECIMENS_PASS_MILESTONE_PARTIAL", "profile": profile, "profile_result": "PASS", "specimens": checks,
         "milestone_acceptance": {"result": "PARTIAL", "unmet_gates": [
             "G08 desktop/DOS-window lifecycle integration",
         ]},
     }
 
 
+def validate_desktop(evidence: Path, source_sha: str) -> dict[str, object]:
+    report = json.loads((evidence / "gui22h-final-cycle20-r7.validation.json").read_text(encoding="utf-8"))
+    require(report.get("tested_source_sha") == source_sha, "desktop source SHA mismatch")
+    require(report.get("result") == "PASS" and report.get("concurrent_progress") is True, "desktop concurrency evidence missing")
+    require(report.get("context1_terminations") == 20 and report.get("context1_slot_reuse_launches") == 19, "desktop lifecycle evidence incomplete")
+    require(report.get("owner_frame_zero_observations", 0) >= 20 and report.get("runtime_quiescent") is True, "desktop cleanup evidence incomplete")
+    require(report.get("windows_opened") == report.get("windows_closed") and report.get("windows_opened", 0) > 0, "desktop windows incomplete")
+    require(report.get("keyboard", {}).get("keyboard_irq_delivered") and report.get("keyboard", {}).get("keyboard_event_decoded") and report.get("mouse", {}).get("input_marker"), "desktop input evidence incomplete")
+    serial = evidence / "gui22h-final-cycle20-r7.serial.log"
+    require(sha256(serial) == report.get("serial_sha256"), "desktop serial hash mismatch")
+    text = serial.read_text(encoding="ascii", errors="strict")
+    require(text.count("GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000001") == 20, "desktop termination markers incomplete")
+    require(text.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|REUSED-SLOT|PASS") == 19, "desktop reuse markers incomplete")
+    require("GUI22|DESKTOP|RUNTIME-QUIESCENT|PASS" in text, "desktop quiescence marker missing")
+    fixture = report["fixture"]
+    require(sha256(evidence / "fixtures" / fixture["path"]) == fixture["sha256"], "desktop fixture hash mismatch")
+    image = report["boot_image"]
+    require(sha256(evidence / image["path"]) == image["sha256"], "desktop image hash mismatch")
+    return {"profile": "desktop", "profile_result": "PASS", "evidence_limit": "retained runner observations; exact-source build provenance unverified"}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--source-sha", required=True)
+    parser.add_argument("--profile", choices=("direct", "preemption", "desktop"), required=True)
     args = parser.parse_args()
     try:
-        result = validate(args.evidence.resolve(), args.source_sha)
+        result = validate(args.evidence.resolve(), args.source_sha, args.profile)
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
         print(f"GUI22 VALIDATION FAIL: {exc}", file=sys.stderr)
         return 1
