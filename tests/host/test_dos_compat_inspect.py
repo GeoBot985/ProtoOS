@@ -6,8 +6,8 @@ import unittest
 from dos_compat_inspect import inspect_catalog
 
 
-REPO = Path(__file__).resolve().parents[1]
-CATALOG = Path(__file__).with_name("dos_compat_catalog.json")
+REPO = Path(__file__).resolve().parents[2]
+CATALOG = REPO / "tools/dos_compat_catalog.json"
 
 
 class CatalogInspectionTests(unittest.TestCase):

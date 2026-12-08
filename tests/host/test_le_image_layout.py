@@ -7,7 +7,7 @@ from pathlib import Path
 import le_image_layout as le
 from fixtures.generate_le_specimen import build_specimen
 
-FIXTURE = Path(__file__).with_name("fixtures") / "gui15_le_two_object.bin"
+FIXTURE = Path(__file__).resolve().parents[2] / "tools/fixtures" / "gui15_le_two_object.bin"
 H = 64
 LE = H
 OBJ = LE + 0xC4

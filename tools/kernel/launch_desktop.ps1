@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
 param(
-    [string]$RamdiskPath = (Join-Path $PSScriptRoot '..\..\docs\audit\remediation\rem-02-evidence\gui22-accepted\fat-volume.img'),
+    [string]$RamdiskPath = (Join-Path $PSScriptRoot '..\..\tests\fixtures\desktop\fat-volume.img'),
     [string]$CachePath = (Join-Path $env:LOCALAPPDATA 'ProtoOS\desktop'),
     [ValidateRange(1024, 65535)]
     [int]$QmpPort = 59666

@@ -45,3 +45,21 @@ This workflow grew from independent host and QEMU experiments into selected, sep
 - [Audit findings](docs/audit/AUDIT-01-FINAL-REPORT.md): consolidated independent findings.
 
 The documentation-integrity workflow checks documentation consistency. A passing documentation check does not establish that ProtoOS builds, boots, or works on hardware.
+## Building and running
+
+- `kernel/` contains the x86-64 kernel and boot image builder.
+- `gui/` contains the desktop toolkit and native desktop applications.
+- `fat/`, `dos16/`, `elf64/`, `pe32/` and `fwcfg/` contain filesystem,
+  compatibility, executable format and firmware components.
+- `tools/kernel/` holds the build and launch entry points.
+- `tests/` holds host tests, QEMU validators and the desktop FAT fixture.
+- `docs/` holds architecture, project status and milestone records.
+
+On Windows, with the pinned Rust toolchain, Python and QEMU available:
+
+    pwsh -File tools/kernel/launch_desktop.ps1
+
+To build the headless baseline from a clean committed checkout:
+
+    $env:PROTOOS_M01_SOURCE_SHA = (git rev-parse HEAD).Trim()
+    python tools/kernel/build.py --mode baseline
