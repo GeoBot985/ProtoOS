@@ -1913,6 +1913,8 @@ pub fn desktop_bind_window(context: usize, window: u16) -> bool {
         return false;
     }
     unsafe {
+        #[cfg(feature = "gui22-test")]
+        core::ptr::addr_of_mut!(GUI22_DESKTOP_TEST_QUANTUM_LOGGED).write_volatile(false);
         core::ptr::addr_of_mut!(GUI22_DESKTOP_CONTEXT_IRQS)
             .cast::<u32>()
             .add(context)
@@ -2238,6 +2240,12 @@ pub fn desktop_run_quantum() -> bool {
         #[cfg(feature = "gui22-test")]
         unsafe {
             if !core::ptr::addr_of!(GUI22_DESKTOP_TEST_QUANTUM_LOGGED).read_volatile() {
+                for id in 0..2 {
+                    crate::serial::hex("GUI22|TEST-DIAG|NO-RUNNABLE|CONTEXT|", id as u64);
+                    crate::serial::hex("GUI22|TEST-DIAG|NO-RUNNABLE|LIVE|", core::ptr::addr_of!(CONTEXT_LIVE).cast::<bool>().add(id).read_volatile() as u64);
+                    crate::serial::hex("GUI22|TEST-DIAG|NO-RUNNABLE|STARTED|", core::ptr::addr_of!(GUI22_DESKTOP_STARTED).cast::<bool>().add(id).read_volatile() as u64);
+                    crate::serial::hex("GUI22|TEST-DIAG|NO-RUNNABLE|SUSPENDED|", core::ptr::addr_of!(CONTEXT_SUSPENDED).cast::<bool>().add(id).read_volatile() as u64);
+                }
                 crate::serial::line("GUI22|TEST-DIAG|DESKTOP-QUANTUM|NO-RUNNABLE-CONTEXT");
                 core::ptr::addr_of_mut!(GUI22_DESKTOP_TEST_QUANTUM_LOGGED).write_volatile(true);
             }
