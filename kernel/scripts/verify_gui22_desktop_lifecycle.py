@@ -40,7 +40,7 @@ def execution_manifest(build: dict, image: Path, fixture: Path, command: list,
 
 
 def validate_execution_manifest(manifest: dict, expected_sha: str, expected_tree: str,
-                                expected_mode: str = "gui22-desktop") -> None:
+                                expected_mode: str = "gui22-desktop", *, base: Path = Path(".")) -> None:
     if manifest.get("schema") != "protoos-gui22-execution-provenance-v1":
         raise ValueError("invalid manifest schema")
     build = manifest["build"]
@@ -50,7 +50,7 @@ def validate_execution_manifest(manifest: dict, expected_sha: str, expected_tree
     records = [manifest["image"], manifest["fixture"], manifest["validator"]]
     records.extend(item for item in manifest["outputs"].values() if item.get("status") != "NOT RUN")
     for record in records:
-        actual = file_record(Path(record["path"]))
+        actual = file_record(base / record["path"])
         if actual.get("sha256") != record.get("sha256") or actual.get("bytes") != record.get("bytes") or not actual.get("sha256"):
             raise ValueError("artifact missing or modified")
     if manifest["image"]["sha256"] != build.get("artifact_sha256"):
@@ -66,7 +66,7 @@ class Run:
         # timing or input-loss behavior.
         EVIDENCE.mkdir(parents=True, exist_ok=True)
         if any((EVIDENCE / f"{label}{suffix}").exists() for suffix in
-               (".serial.log", ".steps.jsonl", ".qemu-command.json", ".validation.json", ".provenance.json",
+               (".serial.log", ".steps.jsonl", ".qemu-command.json", ".validation.json", ".provenance.json", ".validator.py",
                 ".qemu.stdout.log", ".qemu.stderr.log", "-concurrent.ppm", ".m01-bios.img")) \
                 or (EVIDENCE / "fixtures" / f"{label}.fixture.le").exists():
             raise FileExistsError(f"refusing to overwrite prior immutable evidence for {label}")
@@ -368,16 +368,26 @@ class Run:
                    "validation": EVIDENCE / f"{self.label}.validation.json"}
         manifest = execution_manifest(self.build_metadata, self.image, self.fixture,
                                       self.command, outputs, Path(__file__), self.proc.returncode)
+        for record in (manifest["image"], manifest["fixture"], *manifest["outputs"].values()):
+            record["path"] = Path(record["path"]).relative_to(EVIDENCE).as_posix()
+        validator = EVIDENCE / f"{self.label}.validator.py"
+        shutil.copy2(Path(__file__), validator)
+        manifest["validator"] = file_record(validator)
+        manifest["validator"]["path"] = validator.name
         (EVIDENCE / f"{self.label}.provenance.json").write_text(
             json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def main() -> int:
+    global EVIDENCE, SOURCE_IMAGE
     parser = argparse.ArgumentParser()
     parser.add_argument("--phase", choices=("lifecycle", "fault-relaunch"), default="lifecycle")
     parser.add_argument("--fixture", type=Path)
     parser.add_argument("--label", help="unique evidence label; existing run artifacts are never overwritten")
+    parser.add_argument("--evidence-dir", type=Path, default=EVIDENCE)
+    parser.add_argument("--build-image", type=Path, default=SOURCE_IMAGE)
     args = parser.parse_args()
+    EVIDENCE, SOURCE_IMAGE = args.evidence_dir.resolve(), args.build_image.resolve()
     label = args.label or f"gui22h-{args.phase}"
     run = Run(args.fixture, label)
     try:
@@ -581,8 +591,7 @@ def main() -> int:
         mouse_pointer_events = final_text.count("GUI|INPUT|POINTER_EVENT|HANDLED|PASS")
         if mouse_pointer_events < 20 or "GUI|INPUT|MOUSE|PASS" not in final_text:
             raise RuntimeError(f"mouse IRQ/decoder responsiveness evidence incomplete: events={mouse_pointer_events}")
-        report = {"result": "PASS", "tested_source_sha": subprocess.check_output(
-                      ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+        report = {"result": "PASS", "profile": "desktop", "tested_source_sha": run.build_metadata["source_sha"],
                   "concurrent_progress": result["context1_progress_max"] > 0,
                   "context1_terminations": final_text.count("GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000001"),
                   "context1_slot_reuse_launches": final_text.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|REUSED-SLOT|PASS"),

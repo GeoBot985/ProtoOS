@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -170,7 +172,42 @@ def validate_output(text: str, exit_code: int | None, timed_out: bool = False) -
     }
 
 
+def host_test_outcome(evidence: Path, source: str) -> dict:
+    capture = evidence / "m02-host-tests.json"
+    if not capture.is_file():
+        return {"result": "NOT RUN"}
+    row = json.loads(capture.read_text(encoding="utf-8"))
+    log = evidence / "m02-host-tests.log"
+    if (row.get("source_sha") != source or not row.get("command") or not log.is_file()
+            or sha256(log) != row.get("log_sha256")):
+        return {"result": "UNVERIFIED"}
+    outcome = "FAIL"
+    if row.get("exit_code") == 0 and re.search(r"test result: ok\. [1-9][0-9]* passed; 0 failed", log.read_text(encoding="utf-8")):
+        outcome = "PASS"
+    return {**row, "result": outcome}
+
+
+def capture_host_tests() -> None:
+    repo = ROOT.parent
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+    if head != SOURCE_SHA or subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], cwd=repo).returncode:
+        raise SystemExit("host tests require the clean tested source")
+    binary = CACHE / "m02-host-tests.exe"
+    compile_command = ["rustc", "--edition", "2024", "--test", str(ROOT / "tests/m02_frames_host.rs"), "-o", str(binary)]
+    subprocess.run(compile_command, cwd=repo, check=True)
+    command = [str(binary)]
+    run = subprocess.run(command, cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+    log = EVIDENCE / "m02-host-tests.log"
+    log.write_bytes(run.stdout)
+    row = {"source_sha": head, "compile_command": compile_command, "command": command,
+           "exit_code": run.returncode, "log_sha256": sha256(log)}
+    (EVIDENCE / "m02-host-tests.json").write_text(json.dumps(row, indent=2) + "\n", encoding="utf-8")
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--run-host-tests", action="store_true")
+    args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", SOURCE_SHA):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the tested 40-character source SHA")
     build_path = CACHE / "artifacts/build-result.json"
@@ -201,6 +238,9 @@ def main() -> int:
         if not outcome["pass"]:
             raise SystemExit(f"M-02 run {index} failed strict evidence validation: {json.dumps(record, sort_keys=True)}")
         records.append(record)
+    if args.run_host_tests:
+        capture_host_tests()
+    host = host_test_outcome(EVIDENCE, SOURCE_SHA)
     result = {
         "schema": "protoos-m02-evidence-v1", "source_sha": SOURCE_SHA,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -208,8 +248,8 @@ def main() -> int:
         "qemu_version": runs["qemu_version"], "guest": runs["guest"],
         "build_command": "python3 kernel/scripts/build.py (locked cargo -Z bindeps build)",
         "build_exit_code": build["exit_code"], "image_bytes": build["artifact_bytes"],
-        "image_sha256": build["artifact_sha256"], "host_test_command": "rustc --edition 2024 --test kernel/tests/m02_frames_host.rs; python3 -m unittest discover -s kernel/tests -v",
-        "host_test_result": "PASS", "runs": records, "result": "PASS",
+        "image_sha256": build["artifact_sha256"],
+        "host_test_result": host["result"], "host_test_evidence": host, "runs": records, "result": "PASS",
         "timing_note": "TSC cycles are QEMU TCG observations, not calibrated hardware latency, power or energy measurements.",
     }
     out = EVIDENCE / "m02-results.json"

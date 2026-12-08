@@ -15,7 +15,7 @@ def main():
     args = parser.parse_args()
     try:
         manifest = json.loads(args.manifest.read_text(encoding='utf-8'))
-        validate_execution_manifest(manifest, args.source_sha, args.source_tree, args.mode)
+        validate_execution_manifest(manifest, args.source_sha, args.source_tree, args.mode, base=args.manifest.resolve().parent)
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f'provenance validation failed: {error}\n')
     print('provenance validation passed')
