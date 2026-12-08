@@ -151,3 +151,39 @@ Largest remaining files:
 - `gui/src/applications.rs` (82,731 bytes)
 
 Runtime source remains in its component directories. `apps/` holds native application source. `fixtures/` and `specimens/` hold compatibility inputs, some embedded by the runtime. Active Python tooling is under `tools/`, and Python tests and validators are under `tests/`. Rust unit tests remain alongside their components. Runtime refactoring is deferred to CLEAN-02.
+
+The equivalent Git blob totals were 207,971,115 bytes before this pass
+and 27,557,741 bytes at the tested cleanup commit, a reduction of
+180,413,374 bytes. The supplemental ZIP occupies 17,211,102 bytes outside
+the checkout. Existing Git history remains available.
+
+    ProtoOS/
+      .github/
+      apps/
+      docs/
+      dos16/
+      elf64/
+      fat/
+      fixtures/
+      fwcfg/
+      gui/
+      kernel/
+      pe32/
+      specimens/
+      tests/{fixtures,host,kernel,retro}/
+      tools/
+
+### Final verification
+
+Tested cleanup commit: adec024c17e3c27e67ac3bbda49228c7e5e9fd3e.
+
+- Kernel Python suite: 172 passed with S01_FIXTURE_DIR set to tests/fixtures/s01.
+- Host Python suite: 78 passed. Retro suite: 32 passed, 1 skipped.
+- The standalone E13 validator passed its consistency checks and preserved
+  the original PARTIAL finding.
+- The Windows launcher built the normal GUI with the existing FAT image.
+  QEMU reached desktop ready. File Explorer opened through the Start menu
+  and listed all three root entries. QEMU remains running.
+- Git connectivity check passed. The tracked Python inventory is 36 tools
+  and 79 test or validator modules. OS components contain zero Python files.
+- AD-011 source attribution and retained evidence were preserved.
