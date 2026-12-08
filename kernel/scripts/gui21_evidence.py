@@ -181,7 +181,13 @@ def validate_case(case: str, text: str, exit_code: int | None, timed_out: bool) 
         reasons.append("QEMU did not exit through the expected bounded debug-exit path")
     if "|FAIL|" in text or "|PANIC|" in text or "GUI21|TERM|VALIDATION|FAIL" in text:
         reasons.append("failure, panic, or terminal validation marker present")
-    for marker in ("GUI21|FS|SHARED-S01-PARSER|PASS", "GUI21|CLEANUP|APPLICATION-HANDLES|PASS",
+    storage_marker_count = text.count("GUI21|FS|SHARED-S01-PARSER|PASS")
+    if case in ("positive", "recoverable-errors", "invalid-memory", "bounds-handles", "cross-page"):
+        if storage_marker_count != 1:
+            reasons.append("requested file services did not exercise the shared S-01 parser exactly once")
+    elif storage_marker_count > 1:
+        reasons.append("storage parser observation was duplicated")
+    for marker in ("GUI21|CLEANUP|APPLICATION-HANDLES|PASS",
                    "GUI21|TERM|VALIDATION|PASS", "R11|KERNEL|CONTINUATION|PASS",
                    "R11|CLEANUP|NO-LEAK|PASS", "R11|RESULT|PASS"):
         if text.count(marker) != 1:

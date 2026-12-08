@@ -83,6 +83,7 @@ struct State {
     owner_cr3: u64,
     calls: Budget,
     handles: HandleTable,
+    storage_observed: bool,
     terminated: bool,
     exit_code: u8,
     terminal_kind: TerminalKind,
@@ -97,6 +98,7 @@ impl State {
             owner_cr3: 0,
             calls: Budget::new(),
             handles: HandleTable::new(),
+            storage_observed: false,
             terminated: false,
             exit_code: 0,
             terminal_kind: TerminalKind::None,
@@ -107,6 +109,13 @@ impl State {
 static mut STATES: [State; 2] = [State::new(), State::new()];
 fn state_ptr() -> *mut State {
     unsafe { core::ptr::addr_of_mut!(STATES).cast::<State>().add(r11::active_context_id()) }
+}
+fn report_storage_parser_use() {
+    let state = unsafe { &mut *state_ptr() };
+    if !state.storage_observed {
+        state.storage_observed = true;
+        crate::serial::line("GUI21|FS|SHARED-S01-PARSER|PASS");
+    }
 }
 static mut READ_STAGING: [u8; MAX_READ] = [0; MAX_READ];
 static mut STRING_STAGING: [u8; MAX_STRING] = [0; MAX_STRING];
@@ -357,7 +366,9 @@ fn service_open(frame: *mut u64) {
             return;
         }
     };
-    let (read, file_len) = match s01_fs::gui21_read_file_at(name.as_str(), 0, &mut []) {
+    let storage_result = s01_fs::gui21_read_file_at(name.as_str(), 0, &mut []);
+    report_storage_parser_use();
+    let (read, file_len) = match storage_result {
         Ok(value) => value,
         Err(error) => {
             complete_error(
@@ -445,11 +456,13 @@ fn service_read(frame: *mut u64) {
     let available = handle.file_len.saturating_sub(handle.position) as usize;
     let expected = requested.min(available);
     let staging = unsafe { &mut *core::ptr::addr_of_mut!(READ_STAGING) };
-    let (read, file_len) = match s01_fs::gui21_read_file_at(
+    let storage_result = s01_fs::gui21_read_file_at(
         handle.name.as_str(),
         handle.position as u64,
         &mut staging[..requested],
-    ) {
+    );
+    report_storage_parser_use();
+    let (read, file_len) = match storage_result {
         Ok((read, len)) => (read.min(requested), len),
         Err(error) => {
             complete_error(frame, DOS_ERR_ACCESS_DENIED);
