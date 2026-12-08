@@ -1,9 +1,0 @@
-test_malformed_fixup_page_offsets_rejected (__main__.ProbeTests.test_malformed_fixup_page_offsets_rejected) ... ok
-test_out_of_bounds_page_data_rejected (__main__.ProbeTests.test_out_of_bounds_page_data_rejected) ... ok
-test_truncated_input_rejected (__main__.ProbeTests.test_truncated_input_rejected) ... ok
-test_valid_layout_reconstructs_zero_filled_object (__main__.ProbeTests.test_valid_layout_reconstructs_zero_filled_object) ... ok
-
-----------------------------------------------------------------------
-Ran 4 tests in 0.001s
-
-OK

@@ -13,17 +13,17 @@ R11 loads the tracked generated LE fixture through the R10 parser and enters its
 
 | Gate | Result | Evidence |
 |---|---|---|
-| G0 — inspect accepted implementation and contracts | **PASS** | [architecture-integration.md](evidence/r11-le-execution/architecture-integration.md) identifies the R2/R8 transition, private mappings, M-02 frame leases and cleanup reuse. No architecture contract changed. |
+| G0 — inspect accepted implementation and contracts | **PASS** | [architecture-integration.md](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/r11-le-execution/architecture-integration.md) identifies the R2/R8 transition, private mappings, M-02 frame leases and cleanup reuse. No architecture contract changed. |
 | G1 — isolate R11 and preserve R10 | **PASS** | `r11` and each R11 mode are separately feature-gated; R10 still has its load/inspect path. R10’s full unchanged QEMU suite passed. |
-| G2 — generated executable LE fixture | **PASS** | [fixture manifest](evidence/r11-le-execution/fixture-manifest.json), tracked NASM source, generated specimen and 3 fixture host tests. The OFFSET32 relocation supplies the runtime pointer used to read 17 and 25. |
+| G2 — generated executable LE fixture | **PASS** | [fixture manifest](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/r11-le-execution/fixture-manifest.json), tracked NASM source, generated specimen and 3 fixture host tests. The OFFSET32 relocation supplies the runtime pointer used to read 17 and 25. |
 | G3 — load through R10 mechanisms | **PASS** | R11 serial transcript records parser acceptance, image load, relocation, mappings, then handoff to the separate controller. R10’s unchanged 11-case suite passed. |
 | G4 — private CPL3 context | **PASS** | RX code, RW/NX data and stack PTEs; supervisor-only lower mapping; absent guard leaves; compatibility selector `0x3b`; data selector `0x1b`; private CR3. |
 | G5 — execute the loaded entry | **PASS** | Positive serial transcript shows EIP `0x40000000`, CPL3, CS `0x3b`, descriptor compatibility mode, stack top `0x40021000`, CR3 `0x001055000`, and CPL3 completion at EIP `0x40000016`. |
 | G6 — verify result and origin | **PASS** | Application completion trap vector `0x84`, CPL3, EAX/result `42`, data result `42`, app witness, intact supervisor sentinel. Wrong-result case reported `43` and was rejected. |
 | G7 — hardware isolation | **PASS** | Code write, supervisor read, supervisor write, and NX data execution each produced the expected CPL3 page fault. Invalid relocation, OFFSET16 and invalid entry were rejected before a runnable mapping. |
 | G8 — termination and cleanup | **PASS** | Normal completion, controlled faults and post-map failure injection returned to the kernel root, cleared mappings, released image/stack leases and restored allocator counts. |
-| G9 — native QEMU acceptance | **PASS** | [qemu/summary.json](evidence/r11-le-execution/qemu/summary.json): ten cases, ten passes, exit 33, no timeouts, raw per-case serial/stdout/stderr and artifact hashes. |
-| G10 — evidence provenance and validation | **PASS** | Tool paths/versions/hashes in [environment.json](evidence/r11-le-execution/environment.json); raw outputs and SHA-256 manifest included. Strict transcript validator negative controls passed. |
+| G9 — native QEMU acceptance | **PASS** | [qemu/summary.json](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/r11-le-execution/qemu/summary.json): ten cases, ten passes, exit 33, no timeouts, raw per-case serial/stdout/stderr and artifact hashes. |
+| G10 — evidence provenance and validation | **PASS** | Tool paths/versions/hashes in [environment.json](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/r11-le-execution/environment.json); raw outputs and SHA-256 manifest included. Strict transcript validator negative controls passed. |
 
 ## Acceptance matrix
 

@@ -1,1 +1,0 @@
-PASS: a copied evidence package with one tampered byte was rejected by verify-evidence.ps1.

@@ -1,7 +1,0 @@
-DOSBox-X E14 second run — staging-address watch attempt
-Configuration: same pinned DOSBox-X executable and 16 MiB/read-only setup, separate E14 run directory and loopback port 58993.
-Commands: BPLM 187CDB; BPLM 1FE010; BPLIST; RUN; RUN; BPDEL 0; BPLIST; RUN.
-Candidate source address 0x187CDB was derived from the first run's captured copy operation (DS base 0x186330 + source offset 0x1FAB). The watchpoint began at 00. During later DOSBox-X file-reading activity it reported:
-  512725 DEBUG FILES:Reading 8192 bytes from DOOM.EXE
-  DEBUG: Memory breakpoint : 0000:187CDB - 00 -> EC
-The destination watchpoint separately caught early unrelated 00->4D and 4D->00 writes. It was removed so execution could proceed while the staging candidate remained watched. The log then reached DOOM1.WAD reads with no additional breakpoint event at 0x187CDB. Thus the first-run source address was not independently confirmed as the buffer location across startup; the E0-producing staging write remains unobserved. This is a bounded unsuccessful trace attempt, not evidence against the captured final copy write.

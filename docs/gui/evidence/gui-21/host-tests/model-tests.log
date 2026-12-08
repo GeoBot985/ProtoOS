@@ -1,5 +1,0 @@
-Cargo command: cargo +nightly-2026-11-08 -Z bindeps test -p protoos-gui21-model --manifest-path kernel/Cargo.toml
-
-running 10 tests
-All 10 GUI-21 model tests passed; 0 failed.
-Doc-tests: 0 tests, 0 failed.

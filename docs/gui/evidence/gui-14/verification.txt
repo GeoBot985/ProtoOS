@@ -1,9 +1,0 @@
-GUI-14 evidence verification
-
-Source/spec pin: 7fc847abbd6c84a08431fbc34a34843f7e28943a (no implementation source changes).
-QEMU WHPX: A1 baseline reached Psycho Pinball title menu; A2 guest-local DOS4GW rename produced the stub's explicit missing-file error. Both were bounded by a 120-second host watchdog and manually stopped at first outcome.
-QEMU -d int,pcall: attempted; both retained trace files are empty. Runtime DOS/BIOS calls and protected-mode/LE handoff stages are unobserved.
-Static analysis: NASM NDISASM 3.02 targeted stub analysis and bounded byte-pattern scan; offsets and decoding/control-flow limits are in static-stub-findings.json.
-No source tests run: no ProtoOS implementation source changed. No kernel/boot path in scope. No commercial binary, extracted asset, disassembly dump, or full disk image committed.
-
-Evidence JSON parsing, manifest verification, and git diff --check were completed locally for the evidence commit; see report/commit history for exact evidence pin.

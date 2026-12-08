@@ -1,8 +1,0 @@
-{
-  "result": "PASS",
-  "fault_injection": "GUI22 kind-2 timer specimen",
-  "fault_cleanup": "kernel resource cleanup marker observed",
-  "post_fault_context1_relaunch": true,
-  "context1_progress_after_relaunch": 4137308,
-  "serial_sha256": "813214eee86fa72485751753aec1ffad9f99df6bc40124c4216972a71069cd9d"
-}

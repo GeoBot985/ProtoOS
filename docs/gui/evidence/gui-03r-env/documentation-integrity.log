@@ -1,9 +1,0 @@
-Command: local equivalent of .github/workflows/docs-integrity.yml
-PASS nonempty AGENTS.md
-PASS nonempty docs/FOUNDING_CHARTER.md
-PASS nonempty docs/ARCHITECTURE_DECISIONS.md
-PASS nonempty docs/OPEN_QUESTIONS.md
-PASS nonempty docs/DEVELOPMENT_PLAN.md
-PASS nonempty docs/INDEPENDENT_REVIEW.md
-PASS no conflict markers in AGENTS.md/docs Markdown
-EXIT_CODE=0

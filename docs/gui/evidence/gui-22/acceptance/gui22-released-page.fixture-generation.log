@@ -1,4 +1,0 @@
-COMMAND: C:\Users\Geo\AppData\Local\ProtoOS\tools\nasm-2.16.01\nasm.exe -f bin -Wall -Werror -DGUI22_NEGATIVE_MODE=2 C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\fixtures\retro-gui22-app.asm -o C:\Users\Geo\AppData\Local\Temp\protoos-gui22-c80n7_6f\gui22.bin
-code_bytes=1026
-fixture_bytes=8545
-fixture_sha256=8f3a1a92df47b7cc8a254221da2dae9c64960c1919c224b3a90834d8824f0f99

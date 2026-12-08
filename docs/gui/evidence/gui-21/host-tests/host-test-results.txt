@@ -1,7 +1,0 @@
-GUI-21R focused verification (tested source ff63e0b6767b5de70273810479e44dc006a2abfd):
-- GUI-21 native Windows/QEMU scenarios: 7/7 passed.
-- GUI-21 service model: 10 tests passed.
-- GUI-21 runtime evidence validator: 8 tests passed, including corrupted digest, handle, cleanup, duplicate-event and trap-provenance cases.
-- GUI-21 FAT16 fixture generator test: 1 passed.
-- GUI-20 positive native Windows/QEMU regression: 1/1 passed.
-- R11 positive native Windows/QEMU regression: 1/1 passed.

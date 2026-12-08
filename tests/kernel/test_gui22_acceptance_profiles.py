@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/kernel'))
 from verify_gui22_qemu import sha256, validate
 
-SOURCE = ROOT / 'docs/gui/evidence/gui-22/acceptance/gui22l-h-final'
+SOURCE = ROOT / 'tests/fixtures/gui22-profiles'
 SHA = '97b87e902cf41bb68ebfb6a37583fd84b5173380'
 
 class AcceptanceProfiles(unittest.TestCase):

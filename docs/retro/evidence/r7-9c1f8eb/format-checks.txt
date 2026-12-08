@@ -1,8 +1,0 @@
-COMMAND: cargo fmt --manifest-path dos16/Cargo.toml -- --check
-
-COMMAND: rustfmt --edition 2024 --check kernel/core/src/arch/x86_64/r7.rs kernel/core/src/arch/x86_64/r6.rs kernel/core/src/arch/x86_64/r5.rs kernel/core/src/arch/x86_64/mod.rs kernel/core/src/main.rs
-
-COMMAND: python -m py_compile kernel/scripts/build.py kernel/scripts/verify_r7_qemu.py
-
-COMMAND: git diff --check
-Focused formatting/syntax checks: PASS

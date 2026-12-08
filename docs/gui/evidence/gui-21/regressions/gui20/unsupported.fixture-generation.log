@@ -1,4 +1,0 @@
-COMMAND: C:\Users\Geo\AppData\Local\ProtoOS\tools\nasm-2.16.01\nasm.exe -f bin -Wall -Werror -DGUI20_MODE=5 C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-21-protected-dos-services\fixtures\retro-gui20-app.asm -o C:\Users\Geo\AppData\Local\Temp\protoos-gui20-genitswy\gui20.bin
-code_bytes=8
-fixture_sha256=d79bf4f39fe979a2e0d9a07f4a2772e0e953c78fb4eb3ce5fae99d9c4e2ac362
-mode=unsupported bytes=8545 sha256=d79bf4f39fe979a2e0d9a07f4a2772e0e953c78fb4eb3ce5fae99d9c4e2ac362

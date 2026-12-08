@@ -1,4 +1,0 @@
-> cargo check --manifest-path gui/Cargo.toml --locked --no-default-features
-    Checking protoos-gui v0.1.0 (C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-05-usability\gui)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.25s
-EXIT_CODE=0

@@ -1,2 +1,0 @@
-> python -m py_compile kernel/scripts/verify_gui_qemu.py kernel/scripts/test_verify_gui_qemu.py
-EXIT_CODE=0

@@ -1,3 +1,0 @@
-{"direction": "send", "execute": "qmp_capabilities", "id": 1}
-{"arguments": {"command-line": "sendkey shift-a"}, "direction": "send", "execute": "human-monitor-command", "id": 2}
-{"arguments": {"command-line": "screendump \"C:/Users/Geo/AppData/Local/ProtoOS/evidence/r7-r6-9c1f8eb/screenshots/positive-A.ppm\""}, "direction": "send", "execute": "human-monitor-command", "id": 3}

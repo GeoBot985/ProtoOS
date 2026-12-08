@@ -3,7 +3,7 @@
 **Status:** PARTIAL — recognizable native desktop rendered; native interaction is unavailable in the current event/input path
 **Implementation source:** `26dfee2b47ea999e633c77168d08762085c22436` (`codex/gui-foundation`)
 **GUI-01 report:** [`GUI-01-RENDERING-REPORT.md`](GUI-01-RENDERING-REPORT.md)
-**Native evidence:** [`evidence/native-qemu/gui-desktop.png`](evidence/native-qemu/gui-desktop.png), [`gui.serial.log`](evidence/native-qemu/gui.serial.log)
+**Native evidence:** [`evidence/native-qemu/gui-desktop.png`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/gui/evidence/native-qemu/gui-desktop.png), [`gui.serial.log`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/gui/evidence/native-qemu/gui.serial.log)
 
 ## Visible result
 

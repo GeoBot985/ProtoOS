@@ -19,7 +19,7 @@ from verify_gui21_qemu import resolve_nasm
 
 ROOT = (Path(__file__).resolve().parents[2] / "kernel")
 REPO = ROOT.parent
-EVIDENCE_DEFAULT = REPO / "docs/gui/evidence/gui-22/acceptance/gui22r"
+EVIDENCE_DEFAULT = REPO / "target/evidence/gui-22/acceptance/gui22r"
 VOLUME_GENERATOR = REPO / "tools/retro/generate_gui21_fat.py"
 FIXTURE_GENERATOR = REPO / "tools/retro/generate_gui22_fixture.py"
 FW_NAME = "opt/org.protoos/application"

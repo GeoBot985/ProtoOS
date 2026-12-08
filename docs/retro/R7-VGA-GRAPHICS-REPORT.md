@@ -33,9 +33,9 @@ The interactive run used QEMU 11.1.0 on native Windows and exited 33 without tim
 
 Both screenshots are 1280×720 native framebuffer captures. The moving square is scaled from the guest's indexed VGA buffer; the acceptance checker also validates guest frame coordinates and full-buffer hashes.
 
-![Mode 13h square at guest position 152,92](evidence/r7-9c1f8eb/r7/screenshots/frame-0.png)
+![Mode 13h square at guest position 152,92](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/r7-9c1f8eb/r7/screenshots/frame-0.png)
 
-![Mode 13h square after four right moves at guest position 156,92](evidence/r7-9c1f8eb/r7/screenshots/frame-4.png)
+![Mode 13h square after four right moves at guest position 156,92](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/r7-9c1f8eb/r7/screenshots/frame-4.png)
 
 ## Reproduction
 
@@ -57,7 +57,7 @@ The R7 verifier builds the kernel, assembles both `.COM` fixtures, confirms the 
 
 - Windows host: build `10.0.26300.9711`, x86-64 MSVC target.
 - Rust: `nightly-2026-11-08`; `rustc 1.102.0-nightly (f5cedb83a 2026-11-07)` and Cargo `1.102.0-nightly`.
-- NASM: 2.16.01; QEMU: 11.1.0 (`v11.1.0-12130-ge470268ff4`). Exact executable paths and SHA-256 hashes are in [`environment.json`](evidence/r7-9c1f8eb/r7/environment.json).
+- NASM: 2.16.01; QEMU: 11.1.0 (`v11.1.0-12130-ge470268ff4`). Exact executable paths and SHA-256 hashes are in [`environment.json`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/r7-9c1f8eb/r7/environment.json).
 - The interpreter retains its existing approximately 1 MiB modeled memory; the 64 KiB VGA window is within it, not an additional graphics allocation. The existing 2,764,800-byte framebuffer mapping is reused. The guest success and rejection paths both reported unchanged memory leases. No timing, power or performance claim is made.
 
 ## Architecture, limits and remaining work

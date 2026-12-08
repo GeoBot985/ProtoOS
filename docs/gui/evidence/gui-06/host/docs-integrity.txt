@@ -1,4 +1,0 @@
-Local documentation-integrity check (GUI-06 worktree)
-Command: required governance files checked nonempty; rg conflict-marker scan of AGENTS.md and docs/*.md; git diff --check.
-Results: all five governance documents are present; no conflict markers found; git diff --check exit 0.
-This is a local source hygiene check, not GitHub Actions or OS build evidence.

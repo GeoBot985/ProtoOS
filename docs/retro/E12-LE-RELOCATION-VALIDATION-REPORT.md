@@ -45,7 +45,7 @@ Seven fixups cross page boundaries. Each has the expected pair of records: a pos
 | Executable input changed / original arrays changed | No / No |
 | Specimen or reconstructed code executed | No |
 
-Unrelocated and relocated object hashes and representative records, including the only OFFSET16 and both sides of cross-page pairs, are in [`relocation-summary.json`](evidence/e12-le-relocation/relocation-summary.json). Reconstructed content itself is not committed. The unrelocated arrays total 830,874 bytes; the relocated private copies add another 830,874 bytes of byte payload (not a process RSS measurement).
+Unrelocated and relocated object hashes and representative records, including the only OFFSET16 and both sides of cross-page pairs, are in [`relocation-summary.json`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/e12-le-relocation/relocation-summary.json). Reconstructed content itself is not committed. The unrelocated arrays total 830,874 bytes; the relocated private copies add another 830,874 bytes of byte payload (not a process RSS measurement).
 
 ## G5 — Focused negative/boundary tests: PASS
 

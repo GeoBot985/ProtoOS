@@ -87,3 +87,67 @@ directory contains a local cache, wsl.localhost contains an Ubuntu-24.04
 directory, and ProtoOS_Project_Foundation resembles a separate project
 snapshot. Their ownership and recoverability need confirmation before removal.
 Runtime dead-code review remains open. No operating-system source was changed.
+
+
+## Final physical cleanup
+
+Archive anchor: `fb4eab39135f0ca12d7f5438ab0c784daeadad30`. The sibling archive contains
+`pre-physical-cleanup-fb4eab3.zip` (SHA-256
+`625E83EC546B1FD2DF2567A265CBBD4CBAD6F85AD4CE6DD381D50CE3978B179A`).
+Python's ZIP integrity check passed, and every relocated or removed tracked
+path was checked against its archive index. For material archived earlier,
+use `tracked-before.zip` or the earlier commit recorded above.
+
+The physical cleanup moved the test inputs under `tests/fixtures/` and
+archived historical captures, validator snapshots and the superseded Wine
+experiment. The Wine smoke specimen remains a CI input. Current QEMU outputs
+default to ignored `target/evidence/` paths. Existing FAT image bytes were
+reused. Historical records describe their original layouts. Read or rerun
+those records against the archived tree for their original context.
+
+The local archive directory `local-directories-fb4eab3/` contains the
+foundation snapshot (10 files, 51,827 bytes), the malformed C drive path
+(1 P-08 wait-worker artifact, 23,080 bytes), and the empty WSL-shaped path.
+File hashes matched across the moves.
+
+### Storage and final tree
+
+Baseline tracked blob bytes: 207,971,115. Final tracked checkout
+bytes at measurement: 27,658,474, excluding Git history and local
+caches. Checkout line endings account for some difference in the comparison.
+
+| Root entry | Checkout bytes |
+| --- | ---: |
+| `tests` | 24,131,318 |
+| `docs` | 1,427,693 |
+| `kernel` | 814,205 |
+| `gui` | 578,046 |
+| `tools` | 381,943 |
+| `fat` | 56,351 |
+| `.github` | 54,491 |
+| `pe32` | 51,630 |
+| `dos16` | 50,788 |
+| `specimens` | 37,454 |
+| `fixtures` | 29,984 |
+| `elf64` | 19,059 |
+| `AGENTS.md` | 7,517 |
+| `fwcfg` | 5,788 |
+| `README.md` | 5,325 |
+| `apps` | 3,516 |
+| `.gitattributes` | 2,664 |
+| `.gitignore` | 702 |
+
+Largest remaining files:
+
+- `tests/fixtures/gui22-profiles/gui22h-final-cycle20-r7.m01-bios.img` (8,881,152 bytes)
+- `tests/fixtures/gui22-profiles/official-gui22/m01-bios.img` (6,784,000 bytes)
+- `tests/fixtures/desktop/fat-volume.img` (4,194,304 bytes)
+- `tests/fixtures/gui22-profiles/official-gui22/main-baseline-bios.img` (2,589,696 bytes)
+- `tests/fixtures/gui22-profiles/gui22h-final-cycle20-r7.serial.log` (432,270 bytes)
+- `gui/src/desktop.rs` (149,029 bytes)
+- `kernel/core/src/arch/x86_64/r11.rs` (114,665 bytes)
+- `docs/ARCHITECTURE_DECISIONS.md` (91,309 bytes)
+- `tests/kernel/verify_gui_qemu.py` (89,784 bytes)
+- `gui/src/applications.rs` (82,731 bytes)
+
+Runtime source remains in its component directories. `apps/` holds native application source. `fixtures/` and `specimens/` hold compatibility inputs, some embedded by the runtime. Active Python tooling is under `tools/`, and Python tests and validators are under `tests/`. Rust unit tests remain alongside their components. Runtime refactoring is deferred to CLEAN-02.

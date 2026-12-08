@@ -4,7 +4,7 @@
 
 **Environment:** Windows 11 Pro x64, QEMU 11.1.0, BIOS boot image built by the pinned nightly toolchain.
 
-**Structured probe:** [`evidence/gui-06/resolution-probe/resolution-probe.json`](evidence/gui-06/resolution-probe/resolution-probe.json)
+**Structured probe:** [`evidence/gui-06/resolution-probe/resolution-probe.json`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/gui/evidence/gui-06/resolution-probe/resolution-probe.json)
 
 ## Display path inspected
 

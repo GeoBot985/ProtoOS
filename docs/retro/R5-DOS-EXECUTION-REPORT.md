@@ -20,11 +20,11 @@ This demonstrates only the selected specimen under the implemented subset. The g
 | Gate | Status | Evidence |
 |---|---|---|
 | G0 — Feasibility | **PASS** | [R5-DOS-FEASIBILITY.md](R5-DOS-FEASIBILITY.md) compares native real mode, a bounded interpreter and DOSBox components; selects the isolated interpreter without a permanent contract. |
-| G1 — Independent executable | **PASS** | NASM 2.16.01 reassembles the committed `ORG 0x100` specimen identically. `ndisasm -b 16 -o 0x100 specimens/retro-r5/hello.com` captured at [specimen-disassembly.txt](evidence/R5-9a71c07/specimen-disassembly.txt). |
+| G1 — Independent executable | **PASS** | NASM 2.16.01 reassembles the committed `ORG 0x100` specimen identically. `ndisasm -b 16 -o 0x100 specimens/retro-r5/hello.com` captured at [specimen-disassembly.txt](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/R5-9a71c07/specimen-disassembly.txt). |
 | G2 — Runtime | **PASS** | `protoos-dos16` implements the specimen's decoded instructions, segmented bounded memory, PSP, stack, DOS calls, output bound and instruction budget. Thirteen host tests passed. |
 | G3 — ProtoOS guest integration | **PASS** | Feature-gated `r5` entry loads actual bytes using existing QEMU `fw_cfg`. Three cold positive boots reached R5 result/return markers; no permanent ABI/interface was added. |
 | G4 — Acceptance | **PASS** | Three positive cold boots and nine separate negative guest cases passed strict output, exit status, marker, result and resource-counter checks. The full legacy regression matrix passed as listed below. |
-| G5 — Evidence | **PASS** | Source-attributed structured runs, embedded serial transcripts, separate QEMU stdout/stderr files, specimen disassembly, environment/toolchain provenance and SHA-256 manifest are in [evidence/R5-9a71c07](evidence/R5-9a71c07), checked by the [review evidence manifest](evidence/R5-9a71c07/review-evidence-manifest.json). |
+| G5 — Evidence | **PASS** | Source-attributed structured runs, embedded serial transcripts, separate QEMU stdout/stderr files, specimen disassembly, environment/toolchain provenance and SHA-256 manifest are in [evidence/R5-9a71c07](evidence/R5-9a71c07), checked by the [review evidence manifest](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/R5-9a71c07/review-evidence-manifest.json). |
 
 ## Toolchain and artifacts
 
@@ -37,7 +37,7 @@ This demonstrates only the selected specimen under the implemented subset. The g
 | Python | 3.13.17, `C:\Users\Geo\AppData\Local\Programs\Python\Python313\python.exe` | — |
 | Clang / LLD | 23.1.5, `%LOCALAPPDATA%\Programs\LLVM\bin\clang.exe` / `ld.lld.exe` | Clang `b25538bfa8868ca51d99b0a6b90e21c2052bd14f42cc374d47ad2c10038b83e8`; LLD `efa3313117ad50954f2545fa00883237b3aff7741a82dd4285f065f46c66d75f` |
 
-The exact environment record is in [environment.json](evidence/R5-9a71c07/environment.json). The build target was `x86_64-unknown-none` using the pinned nightly and the native Windows build adapter.
+The exact environment record is in [environment.json](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/R5-9a71c07/environment.json). The build target was `x86_64-unknown-none` using the pinned nightly and the native Windows build adapter.
 
 | Artifact | Size | SHA-256 |
 |---|---:|---|
@@ -65,7 +65,7 @@ python kernel/scripts/verify_r5_qemu.py --suite all --runs 3 --evidence-dir "$en
 - NASM source reproduction and byte comparison: **PASS**. NASM output exactly matched the committed 53-byte specimen.
 - Guest positive mode: **3/3 cold boots PASS**, each QEMU debug-exit 33 (guest writes `0x10` to the debug-exit device). The complete captured output block was exactly `Hello from ProtoOS DOS` with the specimen's CRLF followed by the serial framing newline. AX=`0x4c2a`, AL/exit=`0x2a`, nine guest instructions, one AH=09h and one AH=4Ch call, loaded-image byte match, returned-to-kernel marker, and equal resource counts were required.
 - Guest negative modes: **9/9 PASS**, each QEMU debug-exit 35 (guest writes `0x11`). Cases: empty input (`INPUT_REJECTED`), unsupported service, unsupported interrupt, unsupported opcode, out-of-range segmented read, unterminated DOS string, 10,000-instruction loop budget, truncated immediate instruction and oversized image. The strict validator requires the specific rejection, no success marker, one rejection marker, no greeting, one measured cleanup-success marker and no cleanup-failure marker.
-- QEMU duration was measured per run, approximately 1.91–2.02 seconds on this host. Per-run exact commands, exit values, timeouts, image/specimen hashes and serial transcripts are embedded in [suite-result.json](evidence/R5-9a71c07/suite-result.json); standard output and standard error were retained separately per run.
+- QEMU duration was measured per run, approximately 1.91–2.02 seconds on this host. Per-run exact commands, exit values, timeouts, image/specimen hashes and serial transcripts are embedded in [suite-result.json](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/R5-9a71c07/suite-result.json); standard output and standard error were retained separately per run.
 
 ## Existing regression matrix
 

@@ -1,8 +1,0 @@
-{
-  "archive_sha256": "fe6d039d5bef2dd43d87c89b5de656ab883ea089f2469b7508e5e6451097038c",
-  "github_actions": "not run",
-  "host": "Windows",
-  "python": "3.13.17",
-  "qemu": "not run; static analysis only",
-  "source_sha": "d33812b7c5ddc346c6ec9393360af072bad3a7f0"
-}

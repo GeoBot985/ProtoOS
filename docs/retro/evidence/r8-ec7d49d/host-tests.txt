@@ -1,9 +1,0 @@
-test_negative_requires_expected_code_page_fault (__main__.VerifyR8Tests.test_negative_requires_expected_code_page_fault) ... ok
-test_positive_rejects_failure_exit_and_timeout (__main__.VerifyR8Tests.test_positive_rejects_failure_exit_and_timeout) ... ok
-test_positive_rejects_missing_or_duplicate_assertion (__main__.VerifyR8Tests.test_positive_rejects_missing_or_duplicate_assertion) ... ok
-test_positive_requires_exact_order_and_success_exit (__main__.VerifyR8Tests.test_positive_requires_exact_order_and_success_exit) ... ok
-
-----------------------------------------------------------------------
-Ran 4 tests in 0.000s
-
-OK

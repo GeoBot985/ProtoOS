@@ -92,7 +92,7 @@ def validate(root: Path) -> dict:
 
 def main() -> int:
     root = (Path(__file__).resolve().parents[2] /
-            "docs/retro/evidence/e13-runtime-image")
+            "tests/fixtures/e13")
     try:
         summary = validate(root)
     except EvidenceError as exc:

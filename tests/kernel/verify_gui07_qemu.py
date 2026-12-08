@@ -19,7 +19,7 @@ ROOT = (Path(__file__).resolve().parents[2] / "kernel")
 REPO = ROOT.parent
 CACHE = Path(os.environ.get("M01_CACHE_DIR", Path.home() / ".cache/protoos-gui07"))
 FIXTURES = Path(os.environ.get("GUI07_FIXTURE_DIR", Path.home() / ".cache/protoos-gui07/fixtures"))
-EVIDENCE = Path(os.environ.get("GUI07_EVIDENCE_DIR", REPO / "docs/gui/evidence/gui-07/native-qemu"))
+EVIDENCE = Path(os.environ.get("GUI07_EVIDENCE_DIR", REPO / "target/evidence/gui-07/native-qemu"))
 TIMEOUT = 45
 
 

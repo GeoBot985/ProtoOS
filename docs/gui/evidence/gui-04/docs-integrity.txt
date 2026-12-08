@@ -1,2 +1,0 @@
-Exit code: 0
-PASS: required docs exist and no conflict markers found in AGENTS.md/docs/*.md

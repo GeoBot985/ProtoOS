@@ -19,8 +19,8 @@
 /test-results/
 /logs/
 *.log
-!docs/gui/evidence/gui-18/**/*.log
-!docs/gui/evidence/gui-20/**/*.log
+!tests/fixtures/**/*.log
+!tests/fixtures/**/*.img
 ProtoOS-source-snapshot.zip
 
 # Editor, OS and secrets
@@ -44,15 +44,6 @@ Thumbs.db
 *.secret
 secrets/
 .secrets/
-
-# Isolated DOS Host prototype environment and generated guest images
-prototypes/dos-host/.venv/
-prototypes/dos-host/.pytest_cache/
-prototypes/dos-host/**/__pycache__/
-prototypes/dos-host/src/*.egg-info/
-prototypes/dos-host/examples/*.com
-
-ProtoOS_Project_Foundation/
 
 # Cargo build products in nested kernel workspaces
 **/target/

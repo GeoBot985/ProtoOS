@@ -13,7 +13,7 @@ ROOT = (Path(__file__).resolve().parents[2] / "kernel")
 REPO = ROOT.parent
 EVIDENCE = Path(os.environ.get(
     "GUI_CONSOLIDATE_01R_EVIDENCE_DIR",
-    REPO / "docs/gui/evidence/gui-consolidate-01r",
+    REPO / "target/evidence/gui-consolidate-01r",
 ))
 os.environ["GUI07R_EVIDENCE_DIR"] = str(EVIDENCE)
 os.environ.setdefault(

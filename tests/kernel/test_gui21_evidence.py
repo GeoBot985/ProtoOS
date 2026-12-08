@@ -44,7 +44,7 @@ class Gui21CallEvidenceTests(unittest.TestCase):
 class Gui21RuntimeTranscriptMutationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        path = ROOT / "docs/gui/evidence/gui-21/runtime/positive.serial.log"
+        path = ROOT / "tests/fixtures/gui21/positive.serial.log"
         cls.positive = path.read_text(encoding="utf-8", errors="replace")
         ok, reasons = validate_case("positive", cls.positive, 33, False)
         if not ok:

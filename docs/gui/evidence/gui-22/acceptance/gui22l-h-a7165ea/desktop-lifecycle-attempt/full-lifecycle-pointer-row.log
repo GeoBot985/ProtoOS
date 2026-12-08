@@ -1,7 +1,0 @@
-Traceback (most recent call last):
-  File "C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\docs\gui\evidence\gui-22\acceptance\gui22l-h-uncommitted\verify-dynamic-launch-smoke.py", line 124, in <module>
-    open_item(11,'GUI22|DESKTOP|DYNAMIC-LAUNCH|THIRD-CONTEXT-REJECTED|PASS')
-    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\Geo\Documents\Codex\ProtoOS.worktrees\gui-22-dpmi-memory-descriptors\docs\gui\evidence\gui-22\acceptance\gui22l-h-uncommitted\verify-dynamic-launch-smoke.py", line 91, in open_item
-    raise RuntimeError(f'Start menu item {index} did not create its desktop window')
-RuntimeError: Start menu item 11 did not create its desktop window

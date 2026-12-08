@@ -1,8 +1,0 @@
-provenance validation passed
-{
-  "profile": "desktop",
-  "profile_result": "PASS",
-  "tested_source_sha": "57d57aa18307424e76bb38aaba06e60e8c1330ca",
-  "build_provenance": "PASS"
-}
-Modified serial artifact rejected with exit 1

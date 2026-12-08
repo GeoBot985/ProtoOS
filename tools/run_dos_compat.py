@@ -23,7 +23,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source-sha", required=True)
     parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG)
-    parser.add_argument("--evidence-dir", type=Path, default=repo / "docs/gui/evidence/gui-11")
+    parser.add_argument("--evidence-dir", type=Path, default=repo / "target/evidence/gui-11")
     args = parser.parse_args()
     inspection = inspect_catalog(repo, args.catalog)
     command = ["cargo", "run", "--manifest-path", "gui/Cargo.toml", "--features", "dos-console",

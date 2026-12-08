@@ -19,7 +19,7 @@
 | Declared aggregate expanded size | 11,937,247 bytes |
 | Provenance | **Unverified.** The archive itself contains no provenance proof sufficient to identify its source. The filename is not treated as proof of a release or lawful source. |
 
-The ZIP inventory rejected no entries: all member paths passed absolute/drive/traversal, Windows-special-name, duplicate-name, special-file, encryption, per-file size, aggregate size and compression-ratio checks. Limits were 256 MiB archive size, 20,000 members, 128 MiB per expanded member, 1 GiB total expansion, and 1000:1 maximum ratio. Only batch/config/help text and four executable candidates were extracted, into a temporary directory outside the repository. Executable candidates were hashed and inspected as bytes; they were never launched. No commercial bytes were added to Git. Full entry names and size/CRC metadata are in [`archive-inventory.json`](../gui/evidence/gui-12/archive-inventory.json).
+The ZIP inventory rejected no entries: all member paths passed absolute/drive/traversal, Windows-special-name, duplicate-name, special-file, encryption, per-file size, aggregate size and compression-ratio checks. Limits were 256 MiB archive size, 20,000 members, 128 MiB per expanded member, 1 GiB total expansion, and 1000:1 maximum ratio. Only batch/config/help text and four executable candidates were extracted, into a temporary directory outside the repository. Executable candidates were hashed and inspected as bytes; they were never launched. No commercial bytes were added to Git. Full entry names and size/CRC metadata are in [`archive-inventory.json`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/gui/evidence/gui-12/archive-inventory.json).
 
 ## Executable inventory
 
@@ -32,7 +32,7 @@ SHA-256 values below identify the files inside this exact local ZIP; they do not
 | `install.exe` | 77,546 | `e71d800c801bb1ff5e992fa917a9604e6007f0745d9b60e93ad95573b276b33b` | DOS MZ; no recognized chained header. | Configuration/install utility candidate, invoked by helper batch files. Not executed. |
 | `PSYCHOTR.EXE` | 2,192 | `4d48d2697e7988a4967ffc6f25c4b34d384ed74c41bed5e0e1c0b70be4f6397c` | DOS MZ with a 32-byte header; no recognized chained header. | Role unresolved; not referenced by inspected batch files. Not executed. |
 
-The inspector reads the bounded LE fixed header and object/page-map extents. It does not load or execute LE code and does not validate every LE table or infer the runtime DPMI provider. Full JSON results are in [`executable-inspections.json`](../gui/evidence/gui-12/executable-inspections.json).
+The inspector reads the bounded LE fixed header and object/page-map extents. It does not load or execute LE code and does not validate every LE table or infer the runtime DPMI provider. Full JSON results are in [`executable-inspections.json`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/gui/evidence/gui-12/executable-inspections.json).
 
 ## Launcher and dependency evidence
 
@@ -55,7 +55,7 @@ flowchart TD
 
 `help.bat` and `sound.bat` display `PSYCHO`, `HELP` and `SOUND` as commands. `psycho.bat` sets the BLASTER environment string and invokes `_P_.EXE`. `sound.bat` passes `cfg/f_sound.cfg` to `install.exe`. That configuration offers “No Sound,” internal-speaker effects, several Sound Blaster variants, and Gravis Ultrasound/Max; choices configure `CONTROL.BIN`. This confirms offered setup options, not that every device works or that sound is optional during game startup. `next.bat` contains the absolute `C:\install` invocation, indicating an install-layout assumption. Five language-prefixed configuration/help sets are present (`e`, `f`, `g`, `i`, `s`).
 
-The ZIP includes `graphics/*.gfx` and `.bin`, `titles/*.gfx` and `.bin`, `fmv/*.vhi`, `sound/*.mus` and `.sfx`, root `control.bin`, and `other/` blocks/table/state files. These are confirmed package contents; direct file-open references from the game executable are not established. The exact dependency graph and small derived batch-command/hash record are in [`launcher-dependency-analysis.json`](../gui/evidence/gui-12/launcher-dependency-analysis.json).
+The ZIP includes `graphics/*.gfx` and `.bin`, `titles/*.gfx` and `.bin`, `fmv/*.vhi`, `sound/*.mus` and `.sfx`, root `control.bin`, and `other/` blocks/table/state files. These are confirmed package contents; direct file-open references from the game executable are not established. The exact dependency graph and small derived batch-command/hash record are in [`launcher-dependency-analysis.json`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/gui/evidence/gui-12/launcher-dependency-analysis.json).
 
 ### Extender conclusion
 

@@ -1,7 +1,0 @@
-PASS rollback frame-acquisition: QEMU exit=33; kernel=1afae86d8785b776879300828438fc505b7face5b78485b19b3e017b4a7a55df
-PASS rollback image-copy: QEMU exit=33; kernel=778cba6c1e920e88118144b9ebe0c780d4fbceca80bdc3bf7a50e0ef2dd505df
-PASS rollback page-mapping: QEMU exit=33; kernel=0f517aa7eaf0b74c3e0260cd44d8641146472798699f016d08bcd0ee933c288b
-PASS rollback permission-check: QEMU exit=33; kernel=599535c87a4cd4eaadeac0f2fa1c759fa6889ebd6d9a68ce3e89308fc0e24406
-PASS rollback entry-frame: QEMU exit=33; kernel=f374af17d9506037bc5a5b40d5a4866a54fbd9ad8c9a7bc823683aca82e7f326
-PASS rollback task-registration: QEMU exit=33; kernel=8a9db692f37824041f85198e24f6ee11cdf9eae27668d455a416a5511d3b04eb
-M04 rollback injection PASS: 6/6 real QEMU failure-stage boots; evidence C:\Users\Geo\AppData\Local\Temp\ProtoOS-GUI03R-Final-Regressions\m04\evidence\rollback\rollback-results.json

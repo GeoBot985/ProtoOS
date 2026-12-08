@@ -4,7 +4,7 @@
 
 **Branch:** `codex/retro-e13-runtime-image-correlation`
 **Base / tested input revision:** accepted E12 `260eb57bc4bda9b4940765aa8046675e2ec17ce1`
-**Host:** Windows 11 Pro build 26300, Python 3.13.17, DOSBox-X 2026.10.01. Exact provenance and hashes are in [`environment.json`](evidence/e13-runtime-image/environment.json).
+**Host:** Windows 11 Pro build 26300, Python 3.13.17, DOSBox-X 2026.10.01. Exact provenance and hashes are in [`environment.json`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/e13-runtime-image/environment.json).
 
 ## Scope and governing decisions
 
@@ -16,11 +16,11 @@ Applicable decisions are AD-003 (process isolation remains a requirement), AD-00
 
 The external original Doom 1.9 shareware specimen was 709,905 bytes with SHA-256 `b8020523561a5ad9706e009a52d61c578f37faafd85ac471962308406292ce27`. The file remains outside Git.
 
-The accepted E12 command was rerun against that file. It exited 0, decoded and verified 12,104 fixup records (12,103 OFFSET32 and one OFFSET16), and reproduced all three unrelocated and relocated object hashes from the accepted E12 evidence. The hash values are in `environment.json`; command and result are in [`verification-results.txt`](evidence/e13-runtime-image/verification-results.txt). E12 source and its evidence were not edited.
+The accepted E12 command was rerun against that file. It exited 0, decoded and verified 12,104 fixup records (12,103 OFFSET32 and one OFFSET16), and reproduced all three unrelocated and relocated object hashes from the accepted E12 evidence. The hash values are in `environment.json`; command and result are in [`verification-results.txt`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/e13-runtime-image/verification-results.txt). E12 source and its evidence were not edited.
 
 ## G1–G2 — Runtime mapping and bounded captures: PASS with timing limitation
 
-Two DOSBox-X debugger sessions were used. The game directory was mounted read-only; sound and networking were disabled. Only short binary reads were taken. The full emulator/debugger logs and binary dumps remain outside the repository. The committed [`debugger-transcript.jsonl`](evidence/e13-runtime-image/debugger-transcript.jsonl) is a small, path-scrubbed selection of actual debugger request/response records.
+Two DOSBox-X debugger sessions were used. The game directory was mounted read-only; sound and networking were disabled. Only short binary reads were taken. The full emulator/debugger logs and binary dumps remain outside the repository. The committed [`debugger-transcript.jsonl`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/e13-runtime-image/debugger-transcript.jsonl) is a small, path-scrubbed selection of actual debugger request/response records.
 
 In run 1, DOSBox-X reported protected-mode state `CR0=0x11`, `CR3=0`, `CPL=0`, `CS=0x170`, `EIP=0x1d7a11`; paging was disabled. `SELINFO CS` reported base zero and limit `0xffffffff`, so the debugger's selector-relative address equalled its linear address in this state. Because paging was disabled, linear also equalled physical for this state only. The selector is a DOSBox-X flat code selector, not an LE object selector.
 
@@ -32,7 +32,7 @@ Runtime object bases were derived from actual bytes and relocation contents, not
 | 2 — code | `0x60000` | `0x1fe000` | Record 2285 contains runtime value `0x1fe019` for target offset `0x19`; subtracting yields the base. DOSBox-X LDT output independently shows selector `0x1cc`, base `0x1fe000`, limit `0x19`, DPL 0. |
 | 3 — data | `0x70000` | `0x1ff000` | Page-split record 738/1133 contains runtime value `0x22519e` for target offset `0x2619e`; subtracting yields the base. The initialized data sample at the resulting base matches E12. |
 
-An independent run reproduced the entry and object-2/object-3 anchor bytes at the same runtime addresses and captured three ordinary OFFSET32 destinations. This supports repeatability for this DOSBox-X configuration; it is not a broad loader guarantee. Exact mappings and samples are in [`runtime-object-mapping.json`](evidence/e13-runtime-image/runtime-object-mapping.json) and [`runtime-memory-samples.json`](evidence/e13-runtime-image/runtime-memory-samples.json).
+An independent run reproduced the entry and object-2/object-3 anchor bytes at the same runtime addresses and captured three ordinary OFFSET32 destinations. This supports repeatability for this DOSBox-X configuration; it is not a broad loader guarantee. Exact mappings and samples are in [`runtime-object-mapping.json`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/e13-runtime-image/runtime-object-mapping.json) and [`runtime-memory-samples.json`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/e13-runtime-image/runtime-memory-samples.json).
 
 The sample point was after Doom had reached its protected-mode run state, not before it could modify initialized data. Matching object-3 bytes show a match at the observed point, but do not establish that the bytes were untouched since load. A second-run 32-byte sample at current EIP did not match the unrelocated object verbatim; it was not normalized for embedded fixups and is deliberately not claimed as a mismatch in E12 reconstruction.
 
@@ -55,7 +55,7 @@ The final comparison contains 13 bounded samples: **10 matches and 3 mismatches*
 
 Runtime bytes `02 e0` equal the low 16 bits of object 2's runtime base plus target offset (`0x1fe000 + 2`). This is an observation, not proof that OFFSET16 should be changed to that rule. The object-2 LDT descriptor does not establish which selector or code path governs this fixup. Possible causes include selector interpretation, extender initialization, a different runtime fixup convention, observation timing, or a mistaken association. Root cause remains unknown. No accepted E12 semantics were silently overridden.
 
-The machine-readable result is [`correlation-results.json`](evidence/e13-runtime-image/correlation-results.json), generated from the committed mapping and sample inputs. Because it records real mismatches, the tool exits **2 / PARTIAL** by design, not as a failed environment run.
+The machine-readable result is [`correlation-results.json`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/e13-runtime-image/correlation-results.json), generated from the committed mapping and sample inputs. Because it records real mismatches, the tool exits **2 / PARTIAL** by design, not as a failed environment run.
 
 ## Required test results
 

@@ -18,7 +18,7 @@ from protoos_native_toolchain import WINDOWS_NATIVE, qemu_path, qemu_version, ve
 ROOT = (Path(__file__).resolve().parents[2] / "kernel")
 REPO = ROOT.parent
 CACHE = Path(os.environ.get("GUI11_CACHE_DIR", Path.home() / ".cache/protoos-gui11"))
-EVIDENCE = Path(os.environ.get("GUI11_EVIDENCE_DIR", REPO / "docs/gui/evidence/gui-11/native-qemu"))
+EVIDENCE = Path(os.environ.get("GUI11_EVIDENCE_DIR", REPO / "target/evidence/gui-11/native-qemu"))
 TIMEOUT = 90
 SCREEN = (1280, 720)
 LAB_MENU_ROW = 11

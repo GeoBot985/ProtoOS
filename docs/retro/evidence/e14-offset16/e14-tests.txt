@@ -1,8 +1,0 @@
-test_independent_hypotheses_distinguished_by_nonzero_low_bases (__main__.Offset16HypothesisTests.test_independent_hypotheses_distinguished_by_nonzero_low_bases) ... ok
-test_synthetic_internal_offset16_record_decodes (__main__.Offset16HypothesisTests.test_synthetic_internal_offset16_record_decodes) ... ok
-test_synthetic_record_truncation_rejected (__main__.Offset16HypothesisTests.test_synthetic_record_truncation_rejected) ... ok
-
-----------------------------------------------------------------------
-Ran 3 tests in 0.000s
-
-OK

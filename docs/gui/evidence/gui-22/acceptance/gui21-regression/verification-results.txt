@@ -1,7 +1,0 @@
-positive: PASS exit=33 fixture=fd289fdbf44ad692eb09877c68f4d12048d9ca5e5f2f815689eac9b0a133eaa7
-recoverable-errors: PASS exit=33 fixture=70d6e7d00071449f43bf36279e412821e6436c29b4b2a73cebdbb3bd671fb029
-invalid-memory: PASS exit=33 fixture=f9d0e87a2ea60d2b71c6ea75adc2005b7c20ba05004fa52c20a1ac19d83e78a6
-bounds-handles: PASS exit=33 fixture=fe8f3310a8041d3fb109bf35e9bbc4902ffbd00d3bba09ae3c6cfc562daf1521
-cross-page: PASS exit=33 fixture=92431bfb7b1caf9be8037d2eb2e98841a1935a991064810140bebf46d049040e
-unauthorized-int: PASS exit=33 fixture=5e27a81ec97f6b860ff5306f487d59368c1a865f537de86cd6a1f329acc48b11
-budget-exhaustion: PASS exit=33 fixture=823f26eeaf527fa769b697b75ee1d30387fee97caf412b0ca174aa89934991e6

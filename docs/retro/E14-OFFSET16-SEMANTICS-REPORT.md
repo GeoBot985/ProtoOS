@@ -84,7 +84,7 @@ The runtime `0xE002` equals the low 16 bits of `0x1FE000 + 2`, but the captured 
 - DOSBox-X final-byte memory write: **PASS as a bounded direct observation**; E14 semantics attribution: **NOT TESTED / unresolved**.
 - QEMU, ProtoOS kernel, Doom execution under ProtoOS, E14 emulator process exit, and GitHub Actions: **NOT TESTED / NOT APPLICABLE**.
 
-Exact reproducible commands, status codes, and captured stdout are in [`verification-results.txt`](evidence/e14-offset16/verification-results.txt). Host and emulator provenance are in [`environment.json`](evidence/e14-offset16/environment.json). SHA-256 values for the byte-preserved E14 evidence artifacts are in [`SHA256SUMS.txt`](evidence/e14-offset16/SHA256SUMS.txt).
+Exact reproducible commands, status codes, and captured stdout are in [`verification-results.txt`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/e14-offset16/verification-results.txt). Host and emulator provenance are in [`environment.json`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/e14-offset16/environment.json). SHA-256 values for the byte-preserved E14 evidence artifacts are in [`SHA256SUMS.txt`](https://github.com/GeoBot985/ProtoOS/blob/fb4eab39135f0ca12d7f5438ab0c784daeadad30/docs/retro/evidence/e14-offset16/SHA256SUMS.txt).
 
 ## Recommended next narrow experiment
 

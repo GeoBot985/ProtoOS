@@ -49,7 +49,7 @@ def fixture():
 class CorrelationTests(unittest.TestCase):
     def test_committed_evidence_json_and_sample_bounds(self):
         root = Path(__file__).resolve().parents[2]
-        evidence = root / "docs/retro/evidence/e13-runtime-image"
+        evidence = root / "tests/fixtures/e13"
         mapping = json.loads((evidence / "runtime-object-mapping.json").read_text(encoding="utf-8"))
         samples = json.loads((evidence / "runtime-memory-samples.json").read_text(encoding="utf-8"))
         result = json.loads((evidence / "correlation-results.json").read_text(encoding="utf-8"))

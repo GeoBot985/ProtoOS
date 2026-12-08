@@ -15,7 +15,7 @@ import time
 ROOT = (Path(__file__).resolve().parents[2] / "kernel")
 REPO = ROOT.parent
 FIXTURES = Path(os.environ.get("GUI07R_FIXTURE_DIR", Path.home() / ".cache/protoos-gui07r/fixtures"))
-EVIDENCE = Path(os.environ.get("GUI07R_EVIDENCE_DIR", REPO / "docs/gui/evidence/gui-07r"))
+EVIDENCE = Path(os.environ.get("GUI07R_EVIDENCE_DIR", REPO / "target/evidence/gui-07r"))
 CACHE = Path(os.environ.get("GUI07R_BUILD_CACHE", Path.home() / ".cache/protoos-gui07r/build"))
 os.environ["GUI07_FIXTURE_DIR"] = str(FIXTURES)
 os.environ["GUI07_EVIDENCE_DIR"] = str(EVIDENCE)

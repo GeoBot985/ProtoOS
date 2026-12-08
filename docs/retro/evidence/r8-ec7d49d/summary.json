@@ -1,9 +1,0 @@
-{
-  "cases": [
-    "r8-positive",
-    "r8-fault-code-write"
-  ],
-  "result": "PASS",
-  "schema": "protoos-r8-suite-v1",
-  "source_sha": "ec7d49d4513495eb8de50145bfdc78e4c35f3787"
-}

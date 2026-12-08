@@ -1,1 +1,0 @@
-Initial native verifier booted the separate 8 MiB FAT16 data fixture instead of the build-produced m01-bios.img. Firmware therefore correctly rejected it as nonbootable. The verifier now SHA-validates and boots the built BIOS image; this historical failure is preserved here.

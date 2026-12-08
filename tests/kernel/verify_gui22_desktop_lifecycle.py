@@ -20,7 +20,7 @@ from protoos_native_toolchain import qemu_path, qemu_path_arg
 from verify_gui_qemu import mouse_button, qmp_execute, qmp_read_line
 
 ROOT = Path(__file__).resolve().parents[2]
-EVIDENCE = ROOT / "docs/gui/evidence/gui-22/acceptance/gui22l-h-final"
+EVIDENCE = ROOT / "target/evidence/gui-22/acceptance/gui22l-h-final"
 SOURCE_IMAGE = ROOT / "target/gui22l-h-final-build/artifacts/m01-bios.img"
 
 
@@ -81,7 +81,7 @@ class Run:
         self.serial = EVIDENCE / f"{label}.serial.log"
         self.events = EVIDENCE / f"{label}.steps.jsonl"
         self.image = EVIDENCE / f"{label}.m01-bios.img"
-        source_fixture = fixture or ROOT / "docs/gui/evidence/gui-22/acceptance/gui22l-h-uncommitted/gui22-desktop.fixture.le"
+        source_fixture = fixture or ROOT / "tests/fixtures/gui22-profiles/fixtures/gui22h-final-cycle20-r7.fixture.le"
         self.fixture = EVIDENCE / "fixtures" / f"{label}.fixture.le"
         self.label = label
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()

@@ -1,2 +1,0 @@
-rustfmt --edition 2024 --check [changed Rust files] : PASS
-python -m py_compile [three changed verification/build scripts] : PASS
