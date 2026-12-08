@@ -46,7 +46,7 @@ class Rem02SpecimenTests(unittest.TestCase):
         self.assertNotIn("0x4755_4101", r10)
         self.assertNotIn("peer_witnesses", r10)
         self.assertNotIn("(DATA_BASE + 188) as *mut", r11)
-        self.assertIn('#[cfg(feature = "gui22-test")]\n    {\n        let progress', r11)
+        self.assertIn('#[cfg(feature = "gui22-test")]\n    let progress', r11)
         self.assertIn('#[cfg(any(feature = "gui21-test", feature = "gui22-test"))]', r11)
 
 
