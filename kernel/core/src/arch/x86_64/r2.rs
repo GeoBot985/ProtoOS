@@ -614,8 +614,6 @@ extern "C" fn r2_exception_dispatch(frame: *mut u64) -> u64 {
         #[cfg(feature = "gui22-test")]
         if super::r11::desktop_runtime_enabled() {
             crate::serial::hex("GUI22|TEST-DIAG|R2-ACTIVE|VECTOR|", unsafe { frame.add(15).read_volatile() });
-            crate::serial::hex("GUI22|TEST-DIAG|R2-ACTIVE|EIP|", unsafe { frame.add(17).read_volatile() });
-            crate::serial::hex("GUI22|TEST-DIAG|R2-ACTIVE|EAX|", unsafe { frame.add(14).read_volatile() });
             crate::serial::hex("GUI22|TEST-DIAG|R2-ACTIVE|TIMER-ENABLED|", super::r11::user_interrupts_enabled() as u64);
             crate::serial::hex("GUI22|TEST-DIAG|R2-DISPATCH|RESULT|", result);
         }
