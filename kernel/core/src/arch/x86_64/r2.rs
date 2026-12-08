@@ -591,9 +591,31 @@ fn fail(reason: &'static str) -> ! {
 
 #[unsafe(no_mangle)]
 extern "C" fn r2_exception_dispatch(frame: *mut u64) -> u64 {
+    #[cfg(feature = "gui22-test")]
+    if super::r11::desktop_runtime_enabled() {
+        static mut DESKTOP_DISPATCH_DIAG_COUNT: u32 = 0;
+        let count = unsafe {
+            let p = core::ptr::addr_of_mut!(DESKTOP_DISPATCH_DIAG_COUNT);
+            let count = p.read_volatile();
+            p.write_volatile(count.saturating_add(1));
+            count
+        };
+        if count < 12 {
+            crate::serial::hex("GUI22|TEST-DIAG|R2-DISPATCH|VECTOR|", unsafe { frame.add(15).read_volatile() });
+            crate::serial::hex("GUI22|TEST-DIAG|R2-DISPATCH|RIP|", unsafe { frame.add(17).read_volatile() });
+            crate::serial::hex("GUI22|TEST-DIAG|R2-DISPATCH|CS|", unsafe { frame.add(18).read_volatile() });
+            crate::serial::hex("GUI22|TEST-DIAG|R2-DISPATCH|FLAGS|", unsafe { frame.add(19).read_volatile() });
+            crate::serial::hex("GUI22|TEST-DIAG|R2-DISPATCH|ACTIVE|", super::r11::active() as u64);
+        }
+    }
     #[cfg(feature = "r11")]
     if super::r11::active() {
-        return super::r11::dispatch(frame) as u64;
+        let result = super::r11::dispatch(frame) as u64;
+        #[cfg(feature = "gui22-test")]
+        if super::r11::desktop_runtime_enabled() {
+            crate::serial::hex("GUI22|TEST-DIAG|R2-DISPATCH|RESULT|", result);
+        }
+        return result;
     }
     #[cfg(all(feature = "gui22", feature = "gui"))]
     if super::r11::desktop_runtime_enabled() {
