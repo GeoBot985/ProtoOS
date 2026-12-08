@@ -1135,17 +1135,6 @@ pub fn run_mapped(
         }
         Mode::Gui22 => {
             #[cfg(feature = "gui22-test")]
-            if vector == 14
-                && active_context_id() == 1
-                && unsafe { core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile() } == 2
-            {
-                crate::serial::line("GUI22|PREEMPT|FAULT-OBSERVED|CONTEXT-1");
-            }
-            #[cfg(feature = "gui22-test")]
-            if vector == 14 && unsafe { core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile() } == 2 {
-                crate::serial::hex("GUI22|TEST-DIAG|FAULT-CONTEXT|", active_context_id() as u64);
-            }
-            #[cfg(feature = "gui22-test")]
             {
                 // Test observer only: the segment-limit fixture writes this
                 // value after proving flat access to its second owned page.
@@ -2435,6 +2424,13 @@ fn terminate_gui22_kernel_requested() -> u64 {
 #[cfg(feature = "gui22")]
 fn terminate_gui22_context(vector: u64, error: u64, eax: u32, cr2: u64) -> u64 {
     let context = active_context_id();
+    #[cfg(feature = "gui22-test")]
+    if vector == 14
+        && context == 1
+        && unsafe { core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile() } == 2
+    {
+        crate::serial::line("GUI22|PREEMPT|FAULT-OBSERVED|CONTEXT-1");
+    }
     if (vector != 33 && vector != 13 && vector != 14)
         || (vector == 33 && error != 0)
         || !gui22_validate_terminal(vector, error, eax, cr2)

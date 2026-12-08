@@ -360,7 +360,7 @@ entry:
     cmp dword [DATA_BASE + 200], 1
     jne .timer_cpu_bound
     inc dword [DATA_BASE + 204]
-    cmp dword [DATA_BASE + 204], 100000
+    cmp dword [DATA_BASE + 204], 10000000
     jae .timer_fault
     jmp .timer_cpu_bound
 .timer_fault:
