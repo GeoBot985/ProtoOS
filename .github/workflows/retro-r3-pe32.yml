@@ -9,6 +9,8 @@ on:
     branches: [goal/retro-r2-compat32]
     paths:
       - "kernel/**"
+      - "tools/kernel/**"
+      - "tests/kernel/**"
       - "pe32/**"
       - "specimens/retro-r3/**"
       - "docs/retro/R3-*.md"

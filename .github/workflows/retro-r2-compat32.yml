@@ -5,6 +5,8 @@ on:
     branches: [goal/retro-r2-compat32]
     paths:
       - "kernel/**"
+      - "tools/kernel/**"
+      - "tests/kernel/**"
       - "docs/retro/R2-COMPAT32-*.md"
       - "tools/ci/install-pinned-ubuntu-packages.sh"
       - ".github/workflows/retro-r2-compat32.yml"

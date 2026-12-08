@@ -4,12 +4,16 @@ on:
   pull_request:
     paths:
       - "kernel/**"
+      - "tools/kernel/**"
+      - "tests/kernel/**"
       - ".github/workflows/m03-execution-lifecycle.yml"
       - "tools/ci/install-pinned-ubuntu-packages.sh"
   push:
     branches: [main]
     paths:
       - "kernel/**"
+      - "tools/kernel/**"
+      - "tests/kernel/**"
       - ".github/workflows/m03-execution-lifecycle.yml"
       - "tools/ci/install-pinned-ubuntu-packages.sh"
   workflow_dispatch:

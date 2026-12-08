@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "kernel/**"
+      - "tools/kernel/**"
+      - "tests/kernel/**"
       - "docs/milestones/M-02-MEMORY-LIFECYCLE.md"
       - ".github/workflows/m02-memory-lifecycle.yml"
       - "tools/ci/install-pinned-ubuntu-packages.sh"
@@ -11,6 +13,8 @@ on:
     branches: [main, milestone/m02-memory-lifecycle]
     paths:
       - "kernel/**"
+      - "tools/kernel/**"
+      - "tests/kernel/**"
       - "docs/milestones/M-02-MEMORY-LIFECYCLE.md"
       - ".github/workflows/m02-memory-lifecycle.yml"
       - "tools/ci/install-pinned-ubuntu-packages.sh"

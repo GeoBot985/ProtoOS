@@ -5,6 +5,8 @@ on:
     paths:
       - "fat/**"
       - "kernel/**"
+      - "tools/kernel/**"
+      - "tests/kernel/**"
       - "docs/experiments/S-01-FAT-READONLY.md"
       - "docs/milestones/S-01-FAT-READONLY-GOAL.md"
       - ".github/workflows/s01-shared-fat-readonly.yml"

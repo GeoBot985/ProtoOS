@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "kernel/**"
+      - "tools/kernel/**"
+      - "tests/kernel/**"
       - "docs/milestones/M-01-KERNEL-FOUNDATION.md"
       - ".github/workflows/m01-qemu-regression.yml"
       - "tools/ci/install-pinned-ubuntu-packages.sh"
@@ -11,6 +13,8 @@ on:
     branches: [main, milestone/m01-kernel-foundation]
     paths:
       - "kernel/**"
+      - "tools/kernel/**"
+      - "tests/kernel/**"
       - "docs/milestones/M-01-KERNEL-FOUNDATION.md"
       - ".github/workflows/m01-qemu-regression.yml"
       - "tools/ci/install-pinned-ubuntu-packages.sh"
