@@ -1757,8 +1757,11 @@ fn gui22_timer_interrupt(frame: *mut u64, error: u64, cs: u64, flags: u64, cr3: 
         p.write_volatile(p.read_volatile() + 1);
     }
     #[cfg(feature = "gui22-test")]
+    let progress = unsafe { core::ptr::read_volatile((DATA_BASE + 184) as *const u32) };
+    #[cfg(not(feature = "gui22-test"))]
+    let progress = 0;
+    #[cfg(feature = "gui22-test")]
     {
-        let progress = unsafe { core::ptr::read_volatile((DATA_BASE + 184) as *const u32) };
         let witness = unsafe { core::ptr::read_volatile((DATA_BASE + 192) as *const u32) };
         unsafe {
             let p = core::ptr::addr_of_mut!(GUI22_PROGRESS).cast::<u32>().add(context);
