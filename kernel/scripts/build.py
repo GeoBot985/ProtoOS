@@ -36,6 +36,13 @@ def main() -> None:
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", SOURCE_SHA):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the 40-character Git commit SHA being built")
+    repo = ROOT.parent
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+    if SOURCE_SHA != head:
+        raise SystemExit("source SHA does not match HEAD")
+    if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", ".", ":(exclude)docs"], cwd=repo).returncode:
+        raise SystemExit("tracked production source is modified")
+    source_tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=repo, text=True).strip()
     CACHE.mkdir(parents=True, exist_ok=True)
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     # Cargo's Windows artifact-dependency cache can reuse a kernel ELF built
@@ -83,6 +90,8 @@ def main() -> None:
         env.pop("PROTOOS_M04_FAIL_AT", None)
     print("COMMAND:", " ".join(cmd), flush=True)
     subprocess.run(cmd, cwd=ROOT, env=env, check=True)
+    if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", ".", ":(exclude)docs"], cwd=repo).returncode or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip() != head:
+        raise SystemExit("source changed during build")
     image = mode_artifacts / "m01-bios.img"
     if not image.is_file() or image.stat().st_size == 0:
         raise SystemExit(f"boot artifact missing or empty: {image}")
@@ -139,6 +148,9 @@ def main() -> None:
         "schema": schema,
         "mode": args.mode,
         "source_sha": SOURCE_SHA,
+        "source_tree": source_tree,
+        "production_source_clean": True,
+        "build_command": cmd,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "rustc": rustc,
         "cargo": subprocess.check_output(["cargo", "--version"], text=True, cwd=ROOT).strip(),

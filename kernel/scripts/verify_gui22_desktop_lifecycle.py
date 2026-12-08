@@ -23,6 +23,22 @@ EVIDENCE = ROOT / "docs/gui/evidence/gui-22/acceptance/gui22l-h-final"
 SOURCE_IMAGE = ROOT / "target/gui22l-h-final-build/artifacts/m01-bios.img"
 
 
+def file_record(path: Path) -> dict:
+    if not path.is_file():
+        return {"path": str(path), "status": "NOT RUN"}
+    data = path.read_bytes()
+    return {"path": str(path), "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def execution_manifest(build: dict, image: Path, fixture: Path, command: list,
+                       outputs: dict, validator: Path, exit_code: int | None) -> dict:
+    return {"schema": "protoos-gui22-execution-provenance-v1",
+            "build": build, "image": file_record(image), "fixture": file_record(fixture),
+            "qemu_command": command, "qemu_exit_code": exit_code,
+            "outputs": {name: file_record(path) for name, path in outputs.items()},
+            "validator": file_record(validator)}
+
+
 class Run:
     def __init__(self, fixture: Path | None = None, label: str = "lifecycle") -> None:
         # Every attempt is immutable evidence. Never unlink a prior run when
@@ -30,7 +46,7 @@ class Run:
         # timing or input-loss behavior.
         EVIDENCE.mkdir(parents=True, exist_ok=True)
         if any((EVIDENCE / f"{label}{suffix}").exists() for suffix in
-               (".serial.log", ".steps.jsonl", ".qemu-command.json", ".validation.json",
+               (".serial.log", ".steps.jsonl", ".qemu-command.json", ".validation.json", ".provenance.json",
                 ".qemu.stdout.log", ".qemu.stderr.log", "-concurrent.ppm", ".m01-bios.img")) \
                 or (EVIDENCE / "fixtures" / f"{label}.fixture.le").exists():
             raise FileExistsError(f"refusing to overwrite prior immutable evidence for {label}")
@@ -40,8 +56,18 @@ class Run:
         source_fixture = fixture or ROOT / "docs/gui/evidence/gui-22/acceptance/gui22l-h-uncommitted/gui22-desktop.fixture.le"
         self.fixture = EVIDENCE / "fixtures" / f"{label}.fixture.le"
         self.label = label
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT, text=True).strip()
+        if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", ".", ":(exclude)docs"], cwd=ROOT).returncode:
+            raise RuntimeError("tracked production source is modified")
+        build = json.loads((SOURCE_IMAGE.parent / "build-result.json").read_text(encoding="utf-8"))
+        if (build.get("source_sha") != head or build.get("source_tree") != tree
+                or build.get("mode") != "gui22-desktop" or build.get("production_source_clean") is not True):
+            raise RuntimeError("desktop image build provenance mismatch")
         if not SOURCE_IMAGE.is_file():
             raise FileNotFoundError(f"exact-source desktop image is missing: {SOURCE_IMAGE}")
+        if hashlib.sha256(SOURCE_IMAGE.read_bytes()).hexdigest() != build.get("artifact_sha256"):
+            raise RuntimeError("desktop image hash differs from build result")
         if not self.image.exists():
             shutil.copy2(SOURCE_IMAGE, self.image)
         elif hashlib.sha256(self.image.read_bytes()).digest() != hashlib.sha256(SOURCE_IMAGE.read_bytes()).digest():
@@ -60,6 +86,8 @@ class Run:
                    f"file:{qemu_path_arg(self.serial)}", "-nic", "none", "-no-reboot", "-snapshot",
                    "-drive", f"format=raw,file={qemu_path_arg(self.image)},if=ide", "-fw_cfg",
                    f"name=opt/org.protoos/application,file={qemu_path_arg(self.fixture)}"]
+        self.build_metadata = build
+        self.command = command
         (EVIDENCE / f"{label}.qemu-command.json").write_text(json.dumps(command, indent=2) + "\n")
         self.out = (EVIDENCE / f"{label}.qemu.stdout.log").open("wb")
         self.err = (EVIDENCE / f"{label}.qemu.stderr.log").open("wb")
@@ -314,6 +342,14 @@ class Run:
             self.proc.wait(timeout=5)
         self.out.close()
         self.err.close()
+        outputs = {"serial": self.serial, "steps": self.events,
+                   "stdout": EVIDENCE / f"{self.label}.qemu.stdout.log",
+                   "stderr": EVIDENCE / f"{self.label}.qemu.stderr.log",
+                   "validation": EVIDENCE / f"{self.label}.validation.json"}
+        manifest = execution_manifest(self.build_metadata, self.image, self.fixture,
+                                      self.command, outputs, Path(__file__), self.proc.returncode)
+        (EVIDENCE / f"{self.label}.provenance.json").write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def main() -> int:
