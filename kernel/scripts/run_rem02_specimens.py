@@ -88,7 +88,7 @@ def main() -> int:
     nasm = resolve_nasm(args.nasm)
     qemu = qemu_path()
     qemu_ver = verify_qemu_version(qemu_version(qemu))
-    build_cmd = [sys.executable, str(ROOT / "scripts/build.py"), "--mode", "gui22",
+    build_cmd = [sys.executable, str(ROOT / "scripts/build.py"), "--mode", "gui22", "--gui22-test",
                  "--gui22-test-yield-count", "100"]
     build = subprocess.run(build_cmd, cwd=REPO, env=env, capture_output=True, text=True, timeout=900)
     (evidence / "build.stdout.log").write_text(build.stdout, encoding="utf-8")
@@ -100,8 +100,10 @@ def main() -> int:
     shutil.copy2(build_result["artifact"], image)
     tree = subprocess.check_output(["git", "rev-parse", f"{head}^{{tree}}"], cwd=REPO, text=True).strip()
     if (build_result.get("source_sha"), build_result.get("source_tree"), build_result.get("mode"),
-            build_result.get("production_source_clean"), build_result.get("artifact_sha256")) != (
-            head, tree, "gui22", True, sha(image)):
+            build_result.get("production_source_clean"), build_result.get("effective_build_features"),
+            build_result.get("artifact_sha256")) != (
+            head, tree, "gui22", True,
+            ["kernel/gui22", "kernel/gui22-test-yield-100"], sha(image)):
         raise SystemExit("REM-02 specimen build provenance mismatch")
 
     runs: dict[str, dict[str, object]] = {}
