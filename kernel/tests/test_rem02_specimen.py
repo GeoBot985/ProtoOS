@@ -22,6 +22,7 @@ class Rem02SpecimenTests(unittest.TestCase):
         self.assertIn("mov eax, 0x0400", dpmi.lower())
         for source in (no_file, dpmi):
             self.assertIn("DATA_BASE + 160", source)
+            self.assertIn("CODE_BASE + expected", source)
             self.assertIn("expected_end - expected", source)
             self.assertIn("0x00004c00", source.lower())
 

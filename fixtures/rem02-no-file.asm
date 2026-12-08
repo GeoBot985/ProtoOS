@@ -5,6 +5,7 @@ org 0
 ; compares every byte in the range formerly overwritten by the kernel, then
 ; exits through the existing DOS AH=4Ch service without opening a file.
 %define DATA_BASE 0x40010000
+%define CODE_BASE 0x40000000
 
 entry:
     mov esi, 0                    ; relocation operand reserved by the LE fixture helper
@@ -15,7 +16,7 @@ entry:
     xor esi, esi
 .check:
     mov al, [DATA_BASE + 160 + esi]
-    cmp al, [expected + esi]
+    cmp al, [CODE_BASE + expected + esi]
     jne failed
     inc esi
     cmp esi, expected_end - expected
