@@ -23,6 +23,42 @@ EVIDENCE = ROOT / "docs/gui/evidence/gui-22/acceptance/gui22l-h-final"
 SOURCE_IMAGE = ROOT / "target/gui22l-h-final-build/artifacts/m01-bios.img"
 
 
+def file_record(path: Path) -> dict:
+    if not path.is_file():
+        return {"path": str(path), "status": "NOT RUN"}
+    data = path.read_bytes()
+    return {"path": str(path), "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def execution_manifest(build: dict, image: Path, fixture: Path, command: list,
+                       outputs: dict, validator: Path, exit_code: int | None) -> dict:
+    return {"schema": "protoos-gui22-execution-provenance-v1",
+            "build": build, "image": file_record(image), "fixture": file_record(fixture),
+            "qemu_command": command, "qemu_exit_code": exit_code,
+            "outputs": {name: file_record(path) for name, path in outputs.items()},
+            "validator": file_record(validator)}
+
+
+def validate_execution_manifest(manifest: dict, expected_sha: str, expected_tree: str,
+                                expected_mode: str = "gui22-desktop", *, base: Path = Path(".")) -> None:
+    if manifest.get("schema") != "protoos-gui22-execution-provenance-v1":
+        raise ValueError("invalid manifest schema")
+    build = manifest["build"]
+    if (build.get("source_sha") != expected_sha or build.get("source_tree") != expected_tree
+            or build.get("mode") != expected_mode or build.get("production_source_clean") is not True):
+        raise ValueError("source or build mode mismatch")
+    records = [manifest["image"], manifest["fixture"], manifest["validator"]]
+    records.extend(item for item in manifest["outputs"].values() if item.get("status") != "NOT RUN")
+    for record in records:
+        actual = file_record(base / record["path"])
+        if actual.get("sha256") != record.get("sha256") or actual.get("bytes") != record.get("bytes") or not actual.get("sha256"):
+            raise ValueError("artifact missing or modified")
+    if manifest["image"]["sha256"] != build.get("artifact_sha256"):
+        raise ValueError("stale image")
+    if not manifest.get("qemu_command") or manifest.get("qemu_exit_code") is None:
+        raise ValueError("execution not recorded")
+
+
 class Run:
     def __init__(self, fixture: Path | None = None, label: str = "lifecycle") -> None:
         # Every attempt is immutable evidence. Never unlink a prior run when
@@ -30,7 +66,7 @@ class Run:
         # timing or input-loss behavior.
         EVIDENCE.mkdir(parents=True, exist_ok=True)
         if any((EVIDENCE / f"{label}{suffix}").exists() for suffix in
-               (".serial.log", ".steps.jsonl", ".qemu-command.json", ".validation.json",
+               (".serial.log", ".steps.jsonl", ".qemu-command.json", ".validation.json", ".provenance.json", ".validator.py",
                 ".qemu.stdout.log", ".qemu.stderr.log", "-concurrent.ppm", ".m01-bios.img")) \
                 or (EVIDENCE / "fixtures" / f"{label}.fixture.le").exists():
             raise FileExistsError(f"refusing to overwrite prior immutable evidence for {label}")
@@ -40,8 +76,18 @@ class Run:
         source_fixture = fixture or ROOT / "docs/gui/evidence/gui-22/acceptance/gui22l-h-uncommitted/gui22-desktop.fixture.le"
         self.fixture = EVIDENCE / "fixtures" / f"{label}.fixture.le"
         self.label = label
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT, text=True).strip()
+        if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "."], cwd=ROOT).returncode:
+            raise RuntimeError("tracked production source is modified")
+        build = json.loads((SOURCE_IMAGE.parent / "build-result.json").read_text(encoding="utf-8"))
+        if (build.get("source_sha") != head or build.get("source_tree") != tree
+                or build.get("mode") != "gui22-desktop" or build.get("production_source_clean") is not True):
+            raise RuntimeError("desktop image build provenance mismatch")
         if not SOURCE_IMAGE.is_file():
             raise FileNotFoundError(f"exact-source desktop image is missing: {SOURCE_IMAGE}")
+        if hashlib.sha256(SOURCE_IMAGE.read_bytes()).hexdigest() != build.get("artifact_sha256"):
+            raise RuntimeError("desktop image hash differs from build result")
         if not self.image.exists():
             shutil.copy2(SOURCE_IMAGE, self.image)
         elif hashlib.sha256(self.image.read_bytes()).digest() != hashlib.sha256(SOURCE_IMAGE.read_bytes()).digest():
@@ -60,6 +106,8 @@ class Run:
                    f"file:{qemu_path_arg(self.serial)}", "-nic", "none", "-no-reboot", "-snapshot",
                    "-drive", f"format=raw,file={qemu_path_arg(self.image)},if=ide", "-fw_cfg",
                    f"name=opt/org.protoos/application,file={qemu_path_arg(self.fixture)}"]
+        self.build_metadata = build
+        self.command = command
         (EVIDENCE / f"{label}.qemu-command.json").write_text(json.dumps(command, indent=2) + "\n")
         self.out = (EVIDENCE / f"{label}.qemu.stdout.log").open("wb")
         self.err = (EVIDENCE / f"{label}.qemu.stderr.log").open("wb")
@@ -314,14 +362,32 @@ class Run:
             self.proc.wait(timeout=5)
         self.out.close()
         self.err.close()
+        outputs = {"serial": self.serial, "steps": self.events,
+                   "stdout": EVIDENCE / f"{self.label}.qemu.stdout.log",
+                   "stderr": EVIDENCE / f"{self.label}.qemu.stderr.log",
+                   "validation": EVIDENCE / f"{self.label}.validation.json"}
+        manifest = execution_manifest(self.build_metadata, self.image, self.fixture,
+                                      self.command, outputs, Path(__file__), self.proc.returncode)
+        for record in (manifest["image"], manifest["fixture"], *manifest["outputs"].values()):
+            record["path"] = Path(record["path"]).relative_to(EVIDENCE).as_posix()
+        validator = EVIDENCE / f"{self.label}.validator.py"
+        shutil.copy2(Path(__file__), validator)
+        manifest["validator"] = file_record(validator)
+        manifest["validator"]["path"] = validator.name
+        (EVIDENCE / f"{self.label}.provenance.json").write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def main() -> int:
+    global EVIDENCE, SOURCE_IMAGE
     parser = argparse.ArgumentParser()
     parser.add_argument("--phase", choices=("lifecycle", "fault-relaunch"), default="lifecycle")
     parser.add_argument("--fixture", type=Path)
     parser.add_argument("--label", help="unique evidence label; existing run artifacts are never overwritten")
+    parser.add_argument("--evidence-dir", type=Path, default=EVIDENCE)
+    parser.add_argument("--build-image", type=Path, default=SOURCE_IMAGE)
     args = parser.parse_args()
+    EVIDENCE, SOURCE_IMAGE = args.evidence_dir.resolve(), args.build_image.resolve()
     label = args.label or f"gui22h-{args.phase}"
     run = Run(args.fixture, label)
     try:
@@ -525,8 +591,7 @@ def main() -> int:
         mouse_pointer_events = final_text.count("GUI|INPUT|POINTER_EVENT|HANDLED|PASS")
         if mouse_pointer_events < 20 or "GUI|INPUT|MOUSE|PASS" not in final_text:
             raise RuntimeError(f"mouse IRQ/decoder responsiveness evidence incomplete: events={mouse_pointer_events}")
-        report = {"result": "PASS", "tested_source_sha": subprocess.check_output(
-                      ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+        report = {"result": "PASS", "profile": "desktop", "tested_source_sha": run.build_metadata["source_sha"],
                   "concurrent_progress": result["context1_progress_max"] > 0,
                   "context1_terminations": final_text.count("GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000001"),
                   "context1_slot_reuse_launches": final_text.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|REUSED-SLOT|PASS"),

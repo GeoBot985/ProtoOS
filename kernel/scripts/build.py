@@ -36,6 +36,13 @@ def main() -> None:
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", SOURCE_SHA):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the 40-character Git commit SHA being built")
+    repo = ROOT.parent
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+    if SOURCE_SHA != head:
+        raise SystemExit("source SHA does not match HEAD")
+    if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "."], cwd=repo).returncode:
+        raise SystemExit("tracked production source is modified")
+    source_tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=repo, text=True).strip()
     CACHE.mkdir(parents=True, exist_ok=True)
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     # Cargo's Windows artifact-dependency cache can reuse a kernel ELF built
@@ -59,6 +66,8 @@ def main() -> None:
     if not args.mode.startswith("s01") and args.mode not in ("gui", "gui21", "gui22", "gui22-desktop"):
         # Do not inherit a previous S-01 fixture's image into an unrelated boot.
         env.pop("S01_RAMDISK_PATH", None)
+    ramdisk = Path(env["S01_RAMDISK_PATH"]).resolve() if env.get("S01_RAMDISK_PATH") else None
+    ramdisk_hash = sha256(ramdisk) if ramdisk else None
     rustc = subprocess.check_output(["rustc", "--version", "--verbose"], text=True, cwd=ROOT).strip()
     if not rustc.startswith("rustc 1.102.0-nightly ") or "commit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c" not in rustc:
         raise SystemExit(f"unexpected Rust compiler; expected pinned nightly-2026-11-08: {rustc.splitlines()[0]}")
@@ -83,6 +92,10 @@ def main() -> None:
         env.pop("PROTOOS_M04_FAIL_AT", None)
     print("COMMAND:", " ".join(cmd), flush=True)
     subprocess.run(cmd, cwd=ROOT, env=env, check=True)
+    if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "."], cwd=repo).returncode or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip() != head:
+        raise SystemExit("source changed during build")
+    if ramdisk and sha256(ramdisk) != ramdisk_hash:
+        raise SystemExit("FAT build input changed during build")
     image = mode_artifacts / "m01-bios.img"
     if not image.is_file() or image.stat().st_size == 0:
         raise SystemExit(f"boot artifact missing or empty: {image}")
@@ -139,6 +152,10 @@ def main() -> None:
         "schema": schema,
         "mode": args.mode,
         "source_sha": SOURCE_SHA,
+        "source_tree": source_tree,
+        "production_source_clean": True,
+        "build_command": cmd,
+        "ramdisk_sha256": ramdisk_hash,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "rustc": rustc,
         "cargo": subprocess.check_output(["cargo", "--version"], text=True, cwd=ROOT).strip(),
