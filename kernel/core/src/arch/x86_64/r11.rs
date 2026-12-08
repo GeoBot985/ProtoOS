@@ -2603,7 +2603,10 @@ fn cleanup_r11_or_fail(
     }
 }
 
-fn fail(_: &'static str) -> ! {
+fn fail(reason: &'static str) -> ! {
+    crate::serial::text("R11|FAIL|DETAIL|");
+    crate::serial::text(reason);
+    crate::serial::line("");
     crate::serial::line("R11|FAIL|VALIDATION");
     crate::exit_qemu(0x11)
 }
