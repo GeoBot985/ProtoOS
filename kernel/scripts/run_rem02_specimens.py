@@ -47,7 +47,7 @@ def validate_run(name: str, run: dict[str, object], evidence: Path, *, expect_st
     checks = {
         "guest_exit": run["qemu_exit"] == 33,
         "pair_result": "R11|RESULT|PASS" in text,
-        "alternating_yields": "GUI22|SCHED|YIELD-TRANSITIONS|c8" in text,
+        "alternating_yields": "GUI22|SCHED|YIELD-TRANSITIONS|00000000000000c8" in text,
         "both_contexts_terminated_normally": statuses == [f"{expect_status:016x}"] * 2,
         "two_context_cleanup": text.count("GUI22|RESOURCE|CLEANUP|PASS") == 2,
         "kernel_resources_reclaimed": "R11|CLEANUP|NO-LEAK|PASS" in text,
@@ -132,7 +132,9 @@ def main() -> int:
                 raise SystemExit(f"{name}: QEMU returned {result.returncode}; see {serial}")
             runs[name] = {"fixture": fixture.relative_to(evidence).as_posix(), "fixture_sha256": sha(fixture),
                           "serial_log": serial.name, "serial_sha256": sha(serial), "qemu_exit": result.returncode,
-                          "qemu_command": qcmd, "fixture_expected_data_hex": expected.hex()}
+                          "qemu_command": qcmd, "fixture_expected_data_hex": expected.hex(),
+                          "qemu_stdout_sha256": sha(evidence / f"{name}.qemu.stdout.log"),
+                          "qemu_stderr_sha256": sha(evidence / f"{name}.qemu.stderr.log")}
 
         negative = evidence / "fixtures/no-file-data-corrupted.fixture.le"
         data = bytearray((evidence / "fixtures/no-file.fixture.le").read_bytes())
@@ -159,6 +161,7 @@ def main() -> int:
                    for name, run in runs.items()]
     summary = {"schema": "protoos-rem02-qemu-v1", "result": "PASS", "tested_source_sha": head,
                "source_tree": tree, "build_mode": "gui22-test-yield-100", "build_result": build_result,
+               "runner_sha256": sha(Path(__file__)), "generator_sha256": sha(GENERATOR),
                "qemu_version": qemu_ver, "nasm": nasm, "ramdisk": "NOT PROVIDED",
                "runs": runs, "validations": validations, "negative_control": negative_result}
     (evidence / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
