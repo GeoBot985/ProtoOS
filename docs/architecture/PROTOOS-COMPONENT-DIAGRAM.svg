@@ -96,7 +96,7 @@
     <rect class="card" x="88" y="770" width="664" height="390"/>
     <text class="card-title" x="116" y="812">Read-only FAT parser and adapter</text>
     <text class="path" x="116" y="848">fat/</text>
-    <text class="body" x="116" y="891">Bounded FAT12/16/32 metadata and file reads.</text>
+    <text class="body" x="116" y="891">Bounded FAT16/FAT32 metadata and file reads.</text>
     <text class="path" x="116" y="936">kernel/core/src/arch/x86_64/fat_ramdisk.rs</text>
     <text class="path" x="116" y="965">kernel/core/src/arch/x86_64/gui/storage.rs</text>
     <text class="body" x="116" y="1008">Kernel RAM-disk adapter serves GUI file and</text>

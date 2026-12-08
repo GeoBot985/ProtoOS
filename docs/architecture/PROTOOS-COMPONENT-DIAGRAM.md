@@ -79,7 +79,7 @@ Build tools, tests, fixtures and documentation support development and verificat
 
 - **Name:** Read-only FAT and desktop storage adapter
 - **Path:** `fat/`; kernel adapters in `kernel/core/src/arch/x86_64/fat_ramdisk.rs` and `kernel/core/src/arch/x86_64/gui/storage.rs`
-- **Purpose:** Parse FAT metadata, read bounded files from a RAM disk, and answer GUI file/document requests.
+- **Purpose:** Parse FAT16/FAT32 metadata, read bounded files from a RAM disk, and answer GUI file/document requests.
 - **Main dependencies:** The FAT crate is standalone; the kernel adapter uses `fat/` and `gui/` request structures.
 - **Main consumers:** Selected kernel loading paths and File Explorer/document views.
 - **Current role:** Read-only FAT-backed files in the tested desktop configuration.
