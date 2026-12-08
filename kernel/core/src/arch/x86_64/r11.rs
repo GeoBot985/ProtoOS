@@ -2295,6 +2295,8 @@ pub fn desktop_run_quantum() -> bool {
         core::ptr::addr_of_mut!(ACTIVE).write_volatile(1);
     }
     start_preemption_timer(true);
+    #[cfg(feature = "gui22-test")]
+    crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|ENTER|CONTEXT|", context as u64);
     let frame = unsafe {
         core::ptr::addr_of!(SUSPENDED_FRAMES)
             .cast::<u64>()
@@ -2318,6 +2320,11 @@ pub fn desktop_run_quantum() -> bool {
     }
     unsafe {
         r2::resume_r11(frame, state, segments);
+    }
+    #[cfg(feature = "gui22-test")]
+    {
+        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|CONTEXT|", context as u64);
+        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|IRQS|", unsafe { core::ptr::addr_of!(GUI22_TIMER_IRQS).read_volatile() });
     }
     super::m03::gui22_desktop_timer_stop();
     unsafe {
