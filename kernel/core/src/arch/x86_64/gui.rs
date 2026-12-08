@@ -1,8 +1,9 @@
+//! Feature-gated native GUI framebuffer and legacy PS/2 input experiment.
+//! IRQ, PIC and controller setup here are GUI-mode-only, not system contracts.
+
 mod storage;
 use storage::{service_document_chunk, service_file_explorer};
 
-//! Feature-gated native GUI framebuffer and legacy PS/2 input experiment.
-//! IRQ, PIC and controller setup here are GUI-mode-only, not system contracts.
 use bootloader_api::info::{FrameBufferInfo, PixelFormat as BootPixelFormat};
 use core::{
     arch::{asm, global_asm},
