@@ -917,6 +917,20 @@ pub fn run_mapped(
         let preempt_kind = unsafe { core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile() };
         let expected_total = budget * 2;
         let final_counts = memory::counts();
+        #[cfg(feature = "gui22-test")]
+        if preempt_kind > 0 {
+            crate::serial::hex("GUI22|TEST-DIAG|PREEMPTIONS|", lifecycle.preemptions);
+            crate::serial::hex("GUI22|TEST-DIAG|IRQ|", unsafe { core::ptr::addr_of!(GUI22_TIMER_IRQS).read_volatile() });
+            crate::serial::hex("GUI22|TEST-DIAG|EOI|", unsafe { core::ptr::addr_of!(GUI22_TIMER_EOIS).read_volatile() });
+            crate::serial::hex("GUI22|TEST-DIAG|SWITCHES|", unsafe { core::ptr::addr_of!(GUI22_TIMER_SWITCHES).read_volatile() });
+            crate::serial::hex("GUI22|TEST-DIAG|SURVIVOR-TICKS|", unsafe { core::ptr::addr_of!(GUI22_SURVIVOR_TICKS).read_volatile() });
+            crate::serial::hex("GUI22|TEST-DIAG|PROGRESS-0|", unsafe { core::ptr::addr_of!(GUI22_PROGRESS).cast::<u32>().read_volatile() as u64 });
+            crate::serial::hex("GUI22|TEST-DIAG|PROGRESS-1|", unsafe { core::ptr::addr_of!(GUI22_PROGRESS).cast::<u32>().add(1).read_volatile() as u64 });
+            crate::serial::hex("GUI22|TEST-DIAG|STATE-0|", unsafe { core::ptr::addr_of!(GUI22_STATE_WITNESSED).cast::<bool>().read_volatile() as u64 });
+            crate::serial::hex("GUI22|TEST-DIAG|STATE-1|", unsafe { core::ptr::addr_of!(GUI22_STATE_WITNESSED).cast::<bool>().add(1).read_volatile() as u64 });
+            crate::serial::hex("GUI22|TEST-DIAG|VECTOR-0|", unsafe { core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().read_volatile() });
+            crate::serial::hex("GUI22|TEST-DIAG|VECTOR-1|", unsafe { core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().add(1).read_volatile() });
+        }
         if lifecycle.state(0) != Ok(State::Terminated)
             || lifecycle.state(1) != Ok(State::Terminated)
             || (preempt_kind == 0
@@ -1126,6 +1140,10 @@ pub fn run_mapped(
                 && unsafe { core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile() } == 2
             {
                 crate::serial::line("GUI22|PREEMPT|FAULT-OBSERVED|CONTEXT-1");
+            }
+            #[cfg(feature = "gui22-test")]
+            if vector == 14 && unsafe { core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile() } == 2 {
+                crate::serial::hex("GUI22|TEST-DIAG|FAULT-CONTEXT|", active_context_id() as u64);
             }
             #[cfg(feature = "gui22-test")]
             {
