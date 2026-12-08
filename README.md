@@ -1,50 +1,75 @@
 # ProtoOS
 
-ProtoOS is an original operating-system project exploring how to build a portable, resource-conscious system from first principles. It is Rust-first, while using C, C++ and assembly where existing components or hardware require them.
+**A real operating system, small enough to understand.**
 
-The project aims toward QEMU and real hardware, including Raspberry Pi 5, with native applications, a modular desktop, and carefully selected Windows compatibility. Linux application compatibility and a general Linux userspace are outside the project’s goals. Wine is a reference and possible source for selected Windows compatibility components; it is not a requirement to port Wine wholesale.
+ProtoOS is an original, Rust-first operating system and an educational systems-engineering project. Its purpose is to understand how operating systems work and to explore how a single human developer can manage a complex software project with AI assistance.
 
-## What is here today
+The central idea is to build an OS substantial enough to be functional, yet simple enough that a learner can still see its moving parts: booting, memory management, application execution, input, graphics, windows and filesystem access. The goal is not merely to make these features work, but to understand how they work together.
 
-ProtoOS has working, bounded x86-64 QEMU implementation work on main, including the accepted GUI-22 desktop and protected DOS/DPMI execution milestone. That milestone demonstrates dynamic application launch, concurrent execution, independent termination, slot reuse, responsive keyboard and mouse input, and a 20-cycle desktop lifecycle within its tested QEMU configuration.
+ProtoOS boots its own kernel and runs a graphical desktop in x86-64 QEMU. It is not a Linux distribution or a Windows skin. Existing components, such as the bootloader, are reused selectively where appropriate.
 
-This is meaningful implementation evidence, but it is not a finished general-purpose operating system. The accepted scope is bounded to x86-64 QEMU. Raspberry Pi 5 and other physical hardware, a settled general application ABI, broader device and storage support, and a production-ready portable architecture remain future work or open decisions.
+## Try the desktop
 
-The project is currently in an independent architectural audit. Audit stages A through G have produced a findings register and remediation roadmap. AUDIT-01H, workspace cleanup, is only partially documented; cleanup has not completed. Remediation has not started, and feature development is suspended until the audit process and owner-approved gates allow it to resume. See [the audit handover](docs/audit/AUDIT-01-HANDOVER.md) and [the remediation roadmap](docs/audit/AUDIT-01-REMEDIATION-ROADMAP.md) for the detailed state and outstanding findings.
+On a Windows development host with Git, PowerShell 7, Python, the pinned Rust toolchain and QEMU installed:
 
-## How the project is developed
+```powershell
+git clone https://github.com/GeoBot985/ProtoOS.git
+cd ProtoOS
+pwsh -File tools/kernel/launch_desktop.ps1
+```
 
-The project uses an evidence-led cycle:
+The launcher builds the normal GUI profile, verifies the bundled FAT16 image and opens QEMU with 256 MiB of configured guest RAM. Build artifacts and logs are stored outside the checkout by default. Close QEMU to exit. Minimum RAM requirements have not been measured.
 
-1. Explore a narrow technical question with an isolated prototype or bounded implementation task.
-2. Decide which findings justify an architectural choice; record approved choices and keep unresolved questions explicit.
-3. Design a small, reviewable scope with acceptance criteria.
-4. Implement only within the owner-authorized scope.
-5. Validate against the exact source revision, using focused tests and QEMU evidence where appropriate.
-6. Reassess before expanding the architecture or starting another milestone.
+## What is implemented today
 
-This workflow grew from independent host and QEMU experiments into selected, separately authorized implementation milestones. Each milestone has source-attributed reports and evidence where available. The current audit independently examines kernel and memory isolation, scheduling and lifecycle, compatibility boundaries, portability, verification integrity, and technical debt before further feature work proceeds.
+| Component | Capability |
+| --- | --- |
+| Kernel | Boot, physical frame allocation, paging, exception handling, bounded native application loading and execution |
+| Desktop | Software rendering, Start menu, taskbar, window controls, focus, themes and keyboard/mouse input |
+| Built-in apps | Calculator, Text Editor, Counter, Notes Viewer, About, File Explorer and Document Viewer |
+| Storage | Read-only FAT16/FAT32 parsing and file reads through a RAM disk; desktop FAT16 access demonstrated |
+| DOS | Bounded instruction emulation, text console, windowed VGA demonstrations and selected DOS services |
+| Executable formats | ELF64, PE32 and LE parsing/loading work in bounded profiles |
+| Protected DOS/DPMI | Experimental two-context execution, separate address spaces, selected memory/descriptor services, timer scheduling and desktop lifecycle |
 
-## Project principles
+The normal desktop has been tested interactively after the latest source reorganisation. The protected desktop profiles were build-checked at that revision; their latest runtime acceptance predates the cleanup. These are bounded demonstrations, not claims of full DOS or Windows compatibility.
 
-- Portable contracts are the long-term foundation; current implementations do not yet prove all desired hardware targets.
-- Protect system integrity and isolate applications, even though one human developer owns the machine.
-- Load components when needed and measure memory, power and performance instead of assuming efficiency.
-- Keep the graphical desktop optional and modular; headless operation matters too.
-- Use selected compatibility work rather than recreating another operating system’s entire application environment.
-- Owner approval governs architectural decisions and expansion of implementation scope.
+## How we developed it
 
-## Start here
+The project is human-directed and AI-assisted. The owner defines the objectives, makes architectural decisions and sets acceptance criteria. ChatGPT assists with research, specifications and independent source/evidence review; Codex implements and tests. AI is an engineering aid, not the architectural authority.
 
-- [Founding charter](docs/FOUNDING_CHARTER.md): purpose, principles and scope boundaries.
-- [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md): decisions that have been approved and their limits.
-- [Open questions](docs/OPEN_QUESTIONS.md): architectural choices that remain undecided.
-- [Development plan](docs/DEVELOPMENT_PLAN.md): prototype-first workflow and implementation gates.
-- [Project status](docs/PROJECT_STATUS.md): milestone index; treat it as navigation, not proof that a build or test passed.
-- [Independent review guide](docs/INDEPENDENT_REVIEW.md): how to inspect source revisions and evidence.
-- [Audit findings](docs/audit/AUDIT-01-FINAL-REPORT.md): consolidated independent findings.
+We began with independent feasibility experiments, then established a minimal bootable kernel, integrated memory and execution foundations, storage and a desktop, and explored selected legacy application support. An independent audit prompted verification improvements and separation of runtime behaviour from test specimens. Repository consolidation and source simplification made the code easier to navigate.
 
-The documentation-integrity workflow checks documentation consistency. A passing documentation check does not establish that ProtoOS builds, boots, or works on hardware.
+Our working cycle is **Explore → Decide → Design → Implement → Validate → Reassess**. Development now takes place directly on `main` using small tested commits, exact-source evidence and independent review where warranted. Historical experiments and bulky captures are archived rather than cluttering the active checkout.
+
+See [the development journey](docs/DEVELOPMENT_JOURNEY.md).
+
+## A manageable codebase
+
+At the December 8, 2026 cleanup baseline, the project contains approximately 35,000 physical lines of production-classified Rust (including experimental profiles and build-time Rust), of which about 11,400 belong to the GUI. The clean checkout measured 26.4 MiB excluding Git metadata, with 461 tracked files. These are source inventory and owner-reported checkout measurements, not runtime memory requirements.
+
+CLEAN-02 recorded 343 passing GUI test executions across three feature configurations and four successful build configurations. CLEAN-01 recorded 282 passing Python tests and one skip. These are scoped test outcomes, not a complete release certification.
+
+## Direction and limitations
+
+The long-term aim is a portable, resource-conscious OS with an optional, familiar desktop, defined by stable contracts. Raspberry Pi 5 and physical x86 hardware remain future targets. Selected Wine components and Linux driver source may inform future compatibility work; a Linux userspace or wholesale Wine port is not a goal.
+
+ProtoOS is experimental. Writable persistent storage, a general application ABI, distinct-image concurrent loading, broad hardware support and mature DOS/Windows compatibility are not established. Application lifecycle, CPU-state correctness and input queue remediation remain outstanding. GUI-23 remains suspended. No minimum-hardware, physical-platform or power-efficiency claim is made.
+
+## Documentation
+
+- [Current project status](docs/PROJECT_STATUS.md)
+- [Development journey and educational purpose](docs/DEVELOPMENT_JOURNEY.md)
+- [Founding charter](docs/FOUNDING_CHARTER.md)
+- [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md)
+- [Open questions](docs/OPEN_QUESTIONS.md)
+- [Development plan](docs/DEVELOPMENT_PLAN.md)
+- [Independent review guide](docs/INDEPENDENT_REVIEW.md)
+- [Repository cleanup](docs/CLEAN-01.md) and [source simplification](docs/CLEAN-02.md)
+- [Verification remediation](docs/audit/remediation/REM-01-RESULTS.md) and [fixture separation](docs/audit/remediation/REM-02-RESULTS.md)
+
+Historical reports retain their original revisions and paths. Archived artifacts can be recovered using the CLEAN-01 instructions. A passing documentation check does not establish that the OS builds or boots.
+
 ## Building and running
 
 - `kernel/` contains the x86-64 kernel and boot image builder.
