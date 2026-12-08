@@ -116,23 +116,6 @@ pub fn start(plan: &Plan, scenario: u32, owner_cr3: u64) -> bool {
     if scenario > BUDGET_EXHAUSTION || plan.object_count != 2 || plan.entry_address != IMAGE_BASE {
         return false;
     }
-    let disk_len = s01_fs::gui21_ramdisk_len();
-    if disk_len == 0 || disk_len % 512 != 0 || disk_len > 64 * 1024 * 1024 {
-        crate::serial::line("GUI21|FS|RAMDISK|MISSING-OR-OUT-OF-BOUNDS");
-        return false;
-    }
-    let mut probe = [];
-    let (read, file_len) = match s01_fs::gui21_read_file_at("TEST.TXT", 0, &mut probe) {
-        Ok(result) => result,
-        Err(error) => {
-            crate::serial::line("GUI21|FS|MOUNT-OR-PROBE|FAIL");
-            crate::serial::line(error.code());
-            return false;
-        }
-    };
-    if read != 0 || file_len == 0 {
-        return false;
-    }
     unsafe {
         state_ptr().write(State::new());
         let state = &mut *state_ptr();
@@ -141,9 +124,9 @@ pub fn start(plan: &Plan, scenario: u32, owner_cr3: u64) -> bool {
         state.data_size = plan.objects[1].size;
         state.owner_cr3 = owner_cr3;
     }
-    crate::serial::line("GUI21|FS|SHARED-S01-PARSER|PASS");
-    crate::serial::hex("GUI21|FS|RAMDISK-BYTES|", disk_len);
-    crate::serial::hex("GUI21|FS|PROBE-TEST-TXT-BYTES|", file_len);
+    if s01_fs::gui21_ramdisk_len() != 0 {
+        crate::serial::line("GUI21|FS|STORAGE-AVAILABLE");
+    }
     crate::serial::hex(
         "GUI21|RESOURCE|HANDLE-TABLE-BYTES|",
         core::mem::size_of::<HandleTable>() as u64,
@@ -694,6 +677,7 @@ pub fn validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
         crate::serial::line("GUI21|TERM|VALIDATION|FAIL");
         return false;
     }
+    #[cfg(feature = "gui21-test")]
     if state.scenario == POSITIVE {
         if state.data_size < 2048 {
             crate::serial::line("GUI21|XSTATE|SNAPSHOT-BOUNDS|FAIL");

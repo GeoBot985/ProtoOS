@@ -63,7 +63,6 @@ static mut GUI22_PROGRESS: [u32; 2] = [0; 2];
 static mut GUI22_STATE_WITNESSED: [bool; 2] = [false; 2];
 static mut GUI22_RESOURCE_CRITICAL_DEPTH: u32 = 0;
 static mut GUI22_SERVICE_CRITICAL_WITNESSED: bool = false;
-static mut GUI22_PREEMPT_FAULT_INJECTED: bool = false;
 static mut GUI22_LIFECYCLE: Lifecycle = Lifecycle::new();
 // GUI-22 desktop mode returns to the native desktop after each hardware
 // quantum. The protected frames and their owned resources remain live until
@@ -408,7 +407,14 @@ pub fn run_mapped(
     if gui20 || gui21 {
         let code_pte = r10::r11_leaf_pte(IMAGE_BASE);
         let data_pte = r10::r11_leaf_pte(DATA_BASE);
+        #[cfg(any(feature = "gui21-test", feature = "gui22-test"))]
         let scenario = unsafe { core::ptr::read_volatile((DATA_BASE + 32) as *const u32) };
+        #[cfg(not(any(feature = "gui21-test", feature = "gui22-test")))]
+        let scenario = if gui20 {
+            unsafe { core::ptr::read_volatile((DATA_BASE + 32) as *const u32) }
+        } else {
+            0
+        };
         if code_pte & (1 | 4 | (1 << 63)) != (1 | 4)
             || data_pte & (1 | 4 | 2 | (1 << 63)) != (1 | 4 | 2 | (1 << 63))
             || (gui20 && (scenario > super::gui20::BUDGET || !super::gui20::start(&plan, scenario)))
@@ -645,7 +651,10 @@ pub fn run_mapped(
                 .write(core::mem::MaybeUninit::new(peer_leases));
         }
         paging::activate(peer_root);
+        #[cfg(feature = "gui22-test")]
         let peer_scenario = unsafe { core::ptr::read_volatile((DATA_BASE + 32) as *const u32) };
+        #[cfg(not(feature = "gui22-test"))]
+        let peer_scenario = 0;
         if !super::gui21::start(&plan, peer_scenario, peer_root)
             || !super::gui22::start(&plan, peer_scenario, peer_root)
         {
@@ -681,6 +690,8 @@ pub fn run_mapped(
                 .cast::<u64>()
                 .add(22);
             core::ptr::write_bytes(frame, 0, 22);
+            #[cfg(feature = "gui22-test")]
+            frame.add(14).write_volatile(1);
             frame.add(17).write_volatile(plan.entry_address as u64);
             frame.add(18).write_volatile(COMPAT_CODE_SELECTOR as u64);
             // Keep hardware interrupts disabled while this controlled
@@ -741,7 +752,6 @@ pub fn run_mapped(
                 .write_volatile(false);
             core::ptr::addr_of_mut!(GUI22_RESOURCE_CRITICAL_DEPTH).write_volatile(0);
             core::ptr::addr_of_mut!(GUI22_SERVICE_CRITICAL_WITNESSED).write_volatile(false);
-            core::ptr::addr_of_mut!(GUI22_PREEMPT_FAULT_INJECTED).write_volatile(false);
             core::ptr::addr_of_mut!(CONTEXT_TERMINATED)
                 .cast::<bool>()
                 .write_volatile(false);
@@ -833,6 +843,8 @@ pub fn run_mapped(
         unsafe {
             let frame = core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>();
             core::ptr::write_bytes(frame, 0, 22);
+            #[cfg(feature = "gui22-test")]
+            frame.add(14).write_volatile(0);
             frame.add(17).write_volatile(plan.entry_address as u64);
             frame.add(18).write_volatile(COMPAT_CODE_SELECTOR as u64);
             frame.add(19).write_volatile(0x202);
@@ -939,28 +951,7 @@ pub fn run_mapped(
                         != unsafe { core::ptr::addr_of!(GUI22_TIMER_IRQS).read_volatile() }
                     || unsafe { core::ptr::addr_of!(GUI22_TIMER_SWITCHES).read_volatile() } < 200
                     || unsafe { core::ptr::addr_of!(GUI22_SURVIVOR_TICKS).read_volatile() } == 0
-                    || unsafe {
-                        core::ptr::addr_of!(GUI22_PROGRESS)
-                            .cast::<u32>()
-                            .read_volatile()
-                    } == 0
-                    || unsafe {
-                        core::ptr::addr_of!(GUI22_PROGRESS)
-                            .cast::<u32>()
-                            .add(1)
-                            .read_volatile()
-                    } == 0
-                    || !unsafe {
-                        core::ptr::addr_of!(GUI22_STATE_WITNESSED)
-                            .cast::<bool>()
-                            .read_volatile()
-                    }
-                    || !unsafe {
-                        core::ptr::addr_of!(GUI22_STATE_WITNESSED)
-                            .cast::<bool>()
-                            .add(1)
-                            .read_volatile()
-                    }
+                    || !gui22_test_progress_observed()
                     || unsafe {
                         core::ptr::addr_of!(CONTEXT_LAST_VECTOR)
                             .cast::<u64>()
@@ -1129,6 +1120,13 @@ pub fn run_mapped(
             }
         }
         Mode::Gui22 => {
+            #[cfg(feature = "gui22-test")]
+            if vector == 14
+                && active_context_id() == 1
+                && unsafe { core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile() } == 2
+            {
+                crate::serial::line("GUI22|PREEMPT|FAULT-OBSERVED|CONTEXT-1");
+            }
             if !gui22_validate_terminal(vector, error, eax, cr2) {
                 cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
                 fail("GUI-22 terminal service or protection outcome mismatch");
@@ -1144,8 +1142,6 @@ pub fn run_mapped(
                 crate::serial::hex("GUI22|YIELD|WITNESS|CONTEXT|", active_context_id() as u64);
                 crate::serial::line("GUI22|YIELD|WITNESS|GP-X87-SSE|PASS");
             }
-            let observed = unsafe { core::ptr::read_volatile((DATA_BASE + 112) as *const u32) };
-            crate::serial::hex("GUI22|OBSERVED|APPLICATION-WITNESS|", observed as u64);
         }
         Mode::Gui18SelectorPrivilege => {
             if vector != 13 || error != 0x10 {
@@ -1403,6 +1399,17 @@ fn gui22_start(plan: &Plan, scenario: u32, cr3: u64) -> bool {
 fn gui22_start(_: &Plan, _: u32, _: u64) -> bool {
     false
 }
+#[cfg(feature = "gui22-test")]
+fn gui22_test_progress_observed() -> bool {
+    unsafe {
+        core::ptr::addr_of!(GUI22_PROGRESS).cast::<u32>().read_volatile() != 0
+            && core::ptr::addr_of!(GUI22_PROGRESS).cast::<u32>().add(1).read_volatile() != 0
+            && core::ptr::addr_of!(GUI22_STATE_WITNESSED).cast::<bool>().read_volatile()
+            && core::ptr::addr_of!(GUI22_STATE_WITNESSED).cast::<bool>().add(1).read_volatile()
+    }
+}
+#[cfg(not(feature = "gui22-test"))]
+fn gui22_test_progress_observed() -> bool { true }
 #[cfg(feature = "gui22")]
 fn gui22_dispatch(frame: *mut u64) -> bool {
     super::gui22::dispatch(frame)
@@ -1730,18 +1737,19 @@ fn gui22_timer_interrupt(frame: *mut u64, error: u64, cs: u64, flags: u64, cr3: 
         let p = core::ptr::addr_of_mut!(GUI22_TIMER_EOIS);
         p.write_volatile(p.read_volatile() + 1);
     }
-    let progress = unsafe { core::ptr::read_volatile((DATA_BASE + 184) as *const u32) };
-    let witness = unsafe { core::ptr::read_volatile((DATA_BASE + 192) as *const u32) };
-    unsafe {
-        let p = core::ptr::addr_of_mut!(GUI22_PROGRESS)
-            .cast::<u32>()
-            .add(context);
-        p.write_volatile(progress);
-        if witness == 0x4755_5354 && progress > 0 {
-            core::ptr::addr_of_mut!(GUI22_STATE_WITNESSED)
-                .cast::<bool>()
-                .add(context)
-                .write_volatile(true);
+    #[cfg(feature = "gui22-test")]
+    {
+        let progress = unsafe { core::ptr::read_volatile((DATA_BASE + 184) as *const u32) };
+        let witness = unsafe { core::ptr::read_volatile((DATA_BASE + 192) as *const u32) };
+        unsafe {
+            let p = core::ptr::addr_of_mut!(GUI22_PROGRESS).cast::<u32>().add(context);
+            p.write_volatile(progress);
+            if witness == 0x4755_5354 && progress > 0 {
+                core::ptr::addr_of_mut!(GUI22_STATE_WITNESSED)
+                    .cast::<bool>()
+                    .add(context)
+                    .write_volatile(true);
+            }
         }
     }
     if unsafe {
@@ -1763,22 +1771,6 @@ fn gui22_timer_interrupt(frame: *mut u64, error: u64, cs: u64, flags: u64, cr3: 
         fail("GUI22 asynchronous preemption observed the wrong LDTR");
     }
     let kind = unsafe { core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile() };
-    // The existing kind-2 acceptance fixture injects one contained CPL3 page
-    // fault after context 1 has entered its CPU-bound loop. Keep that same
-    // bounded fault path available when the fixture is hosted by the desktop;
-    // the desktop timer branch below otherwise returns before the legacy
-    // preemption-test injection point is reached.
-    if kind == 2
-        && context == 1
-        && irq >= 220
-        && !unsafe { core::ptr::addr_of!(GUI22_PREEMPT_FAULT_INJECTED).read_volatile() }
-    {
-        unsafe {
-            core::ptr::write_volatile((DATA_BASE + 188) as *mut u32, 0x4755_4641);
-            core::ptr::addr_of_mut!(GUI22_PREEMPT_FAULT_INJECTED).write_volatile(true);
-        }
-        crate::serial::line("GUI22|PREEMPT|FAULT-ARMED|CONTEXT-1");
-    }
     #[cfg(feature = "gui")]
     if unsafe { core::ptr::addr_of!(GUI22_DESKTOP_HANDOFF).read_volatile() }
         && (irq >= 2 || unsafe { core::ptr::addr_of!(GUI22_DESKTOP_STEP_ACTIVE).read_volatile() })
@@ -2007,11 +1999,14 @@ fn launch_gui22_desktop_context(context: usize, window: u16) -> bool {
         lease_ptr.cast::<[Option<Lease>; MAX_PAGES]>().write(leases);
     }
     paging::activate(root);
+    #[cfg(feature = "gui22-test")]
     let scenario = unsafe {
         core::ptr::read_volatile(
             (r10::le32::IMAGE_BASE + r10::le32::OBJECT_SLOT_BYTES + 32) as *const u32,
         )
     };
+    #[cfg(not(feature = "gui22-test"))]
+    let scenario = 0;
     crate::serial::hex("GUI22|DESKTOP|DYNAMIC-LAUNCH|REBUILD-SCENARIO|", scenario as u64);
     let dos_started = super::gui21::start(&plan, scenario, root);
     crate::serial::line(if dos_started { "GUI22|DESKTOP|REBUILD-DOS|PASS" } else { "GUI22|DESKTOP|REBUILD-DOS|FAIL" });
@@ -2042,6 +2037,8 @@ fn launch_gui22_desktop_context(context: usize, window: u16) -> bool {
             22,
         );
         let frame = core::ptr::addr_of_mut!(SUSPENDED_FRAMES).cast::<u64>().add(context * 22);
+        #[cfg(feature = "gui22-test")]
+        frame.add(14).write_volatile(context as u64);
         frame.add(17).write_volatile(plan.entry_address as u64);
         frame.add(18).write_volatile(COMPAT_CODE_SELECTOR as u64);
         frame.add(19).write_volatile(0x202);

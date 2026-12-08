@@ -246,7 +246,15 @@ def validate(evidence: Path, source_sha: str, profile: str = "direct") -> dict[s
                     and "GUI22|CONTEXT|KERNEL-TERMINATED|0000000000000001" in text,
                     f"{name}: timer-driven CPU-bound termination proof missing")
         else:
-            require("GUI22|PREEMPT|FAULT-ARMED|CONTEXT-1" in text
+            fault_observation = "GUI22|PREEMPT|FAULT-OBSERVED|CONTEXT-1" in text
+            # Keep immutable evidence produced by the accepted pre-REM-02
+            # implementation verifiable; current-source runs must report an
+            # observed application fault, not the former kernel arming marker.
+            historical_armed = (
+                summary["tested_source_sha"] == "97b87e902cf41bb68ebfb6a37583fd84b5173380"
+                and "GUI22|PREEMPT|FAULT-ARMED|CONTEXT-1" in text
+            )
+            require((fault_observation or historical_armed)
                     and "GUI22|PREEMPT|FAULT-CONTAINMENT|PEER-CONTINUED|PASS" in text
                     and "GUI22|TERMINAL|FAULT-VECTOR|000000000000000e" in text
                     and "GUI22|CONTEXT|TERMINATED|0000000000000001" in text

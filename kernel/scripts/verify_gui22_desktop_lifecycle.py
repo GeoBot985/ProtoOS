@@ -396,7 +396,7 @@ def main() -> int:
         run.open_dos(11, "second_dos_launch")
         if args.phase == "fault-relaunch":
             run.wait("contained_context1_fault", lambda t: (
-                "GUI22|PREEMPT|FAULT-ARMED|CONTEXT-1" in t
+                "GUI22|PREEMPT|FAULT-OBSERVED|CONTEXT-1" in t
                 and "GUI22|CONTEXT|TERMINATED|0000000000000001" in t
                 and "GUI22|RESOURCE|CLEANUP|PASS" in t
             ), 30)

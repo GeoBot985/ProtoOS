@@ -33,6 +33,8 @@ def sha256(path: Path) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("baseline", "gui", "gui22-desktop", "m03-standard", "m03-idle", "m03-fault", "m04", "m04-fail-acquisition", "m04-fail-copy", "m04-fail-mapping", "m04-fail-permission", "m04-fail-entry-frame", "m04-fail-registration", "s01-g0", "s01", "s01-mbr", "s01-negative", "s01-mbr-negative", "r2-positive", "r2-fault-read", "r2-fault-write", "r2-invalid-selector", "r2-invalid-entry", "r2-wrong-result", "r3-positive", "r3-fault-read", "r3-fault-write", "r3-wrong-result", "r3-unsupported-import", "r3-fail-acquisition", "r3-fail-copy", "r3-fail-mapping", "r4-positive", "r4-order", "r4-iat-location", "r4-wrong-result", "r4-invalid-origin", "r4-fault-read", "r4-unsupported-import", "r4-fail-acquisition", "r4-fail-copy", "r4-fail-binding", "r4-fail-mapping", "r4-fail-permissions", "r5", "r6", "r6-g0", "r7", "r8-positive", "r8-fault-code-write", "r10", "r10-fail-after-acquire", "r11-positive", "r11-wrong-result", "r11-code-page-write", "r11-kernel-read", "r11-kernel-write", "r11-data-exec", "r11-invalid-relocation", "r11-offset16", "r11-invalid-entry", "r11-fail-after-map", "gui18-positive", "gui18-code-page-write", "gui18-kernel-read", "gui18-kernel-write", "gui18-data-exec", "gui18-selector-privilege", "gui18-invalid-pair", "gui18-invalid-selector", "gui18-invalid-entry", "gui18-fail-after-map", "gui18-wrong-result", "gui20", "gui21", "gui22", "gui22-desktop"), default="baseline")
+    parser.add_argument("--gui22-test-yield-count", type=int, choices=(0, 100), default=None,
+                        help="select a compiled scheduler-test yield budget independent of application data")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", SOURCE_SHA):
         raise SystemExit("set PROTOOS_M01_SOURCE_SHA to the 40-character Git commit SHA being built")
@@ -77,7 +79,18 @@ def main() -> None:
     cmd = ["cargo", "-Z", "bindeps", "build", "--manifest-path", str(ROOT / "Cargo.toml"), "--locked", "--release", "-p", "m01-image"]
     if args.mode != "baseline":
         feature = "gui22-desktop" if args.mode == "gui22-desktop" else (args.mode if args.mode.startswith(("r8-", "r10-")) else ("r8" if args.mode == "r8" else ("m04" if args.mode.startswith("m04") else args.mode)))
-        cmd += ["--features", f"kernel/{feature}"]
+        features = [f"kernel/{feature}"]
+        if args.mode in ("gui22", "gui22-desktop"):
+            features.append("kernel/gui22-test")
+            if args.gui22_test_yield_count == 100:
+                features[-1] = "kernel/gui22-test-yield-100"
+            elif args.gui22_test_yield_count not in (None, 0):
+                raise SystemExit("GUI-22 test yields are supported only by the explicit 100-yield profile")
+        elif args.gui22_test_yield_count is not None:
+            raise SystemExit("--gui22-test-yield-count requires a GUI-22 test build")
+        elif args.mode == "gui21":
+            features.append("kernel/gui21-test")
+        cmd += ["--features", ",".join(features)]
     fail_at = {
         "m04-fail-acquisition": "frame-acquisition",
         "m04-fail-copy": "image-copy",

@@ -23,12 +23,9 @@ entry:
     nop
     nop
     cld
-    cmp dword [DATA_BASE + 160], 0x47554100
-    je .context_a
-    cmp dword [DATA_BASE + 160], 0x47554101
-    jne failed
-    jmp .context_ready_b
-.context_a:
+    mov [DATA_BASE + 200], eax    ; test-only entry register distinguishes paired runs
+    cmp eax, 1
+    je .context_ready_b
     jmp .context_ready
 .context_ready_b:
 .context_ready:
@@ -128,7 +125,7 @@ entry:
     cmp dword [ebp], 0x51a22a5a
     jne failed
 %if GUI22_YIELD_COUNT > 0
-    cmp dword [DATA_BASE + 160], 0x47554101
+    cmp dword [DATA_BASE + 200], 1
     jne .foreign_handle_done
     ; A's first live allocation has task-local handle 9. B probes that
     ; foreign identity while A is suspended, then confirms its own page is
@@ -194,7 +191,7 @@ entry:
     mov eax, 0x0000
     mov ecx, 1
 %if GUI22_YIELD_COUNT > 0
-    cmp dword [DATA_BASE + 160], 0x47554101
+    cmp dword [DATA_BASE + 200], 1
     jne .descriptor_count_ready
     mov ecx, 2
 .descriptor_count_ready:
@@ -203,7 +200,7 @@ entry:
     jc failed
     mov [DATA_BASE + 88], ax        ; real selector returned by CPL0 service
 %if GUI22_YIELD_COUNT > 0
-    cmp dword [DATA_BASE + 160], 0x47554101
+    cmp dword [DATA_BASE + 200], 1
     jne .descriptor_foreign_done
     ; Keep B's descriptor at LDT index 2, leaving A's live index-1 selector
     ; absent from B's independently backed LDT and metadata table.
@@ -334,7 +331,6 @@ entry:
     int DPMI
     jc failed
     mov dword [DATA_BASE + 184], 0
-    mov dword [DATA_BASE + 188], 0
     mov ax, [DATA_BASE + 88]
     mov fs, ax
     mov edi, 0x51a2c0de
@@ -359,8 +355,13 @@ entry:
     cmp esp, 0x40020ff0
     jne failed
     mov dword [DATA_BASE + 192], 0x47555354
-    cmp dword [DATA_BASE + 188], 0x47554641
-    je .timer_fault
+    cmp dword [DATA_BASE + 180], 2
+    jne .timer_cpu_bound
+    cmp dword [DATA_BASE + 200], 1
+    jne .timer_cpu_bound
+    inc dword [DATA_BASE + 204]
+    cmp dword [DATA_BASE + 204], 100000
+    jae .timer_fault
     jmp .timer_cpu_bound
 .timer_fault:
     mov eax, [0x60000000]         ; controlled CPL3 #PF with DPMI/LDT state live
