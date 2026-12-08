@@ -27,6 +27,7 @@ SOURCE_SUFFIXES = {
 }
 COMPONENTS = {"dos16", "elf64", "fat", "fwcfg", "gui", "kernel", "pe32"}
 EXCLUDED_DIRS = {"test", "tests", "fixture", "fixtures", "specimen", "specimens", "example", "examples"}
+TEST_SOURCE_DIRS = {"test", "tests", "fixture", "fixtures", "specimen", "specimens"}
 RUST_TEST_CFG = re.compile(r"^\s*#\s*\[\s*cfg\s*\(\s*test\s*\)\s*\]\s*$")
 RUST_TEST_ATTR = re.compile(r"^\s*#\s*\[\s*test\s*\]\s*$")
 
@@ -325,9 +326,15 @@ def _excluded_test_line_count(tracked: list[str], root: Path) -> int:
     for path in tracked:
         suffix = Path(path).suffix.lower()
         parts = path.replace("\\", "/").lower().split("/")
+        stem = Path(path).stem.lower()
         if suffix not in code_suffixes:
             continue
-        standalone_test = _is_test_path(path) or any(part in EXCLUDED_DIRS for part in parts[:-1])
+        standalone_test = any(part in TEST_SOURCE_DIRS for part in parts[:-1]) or (
+            stem in {"test", "tests"}
+            or stem.startswith("test_")
+            or stem.endswith("_test")
+            or stem.endswith("_tests")
+        )
         if not standalone_test:
             continue
         with (root / Path(path)).open("r", encoding="utf-8", errors="replace", newline="") as source:
