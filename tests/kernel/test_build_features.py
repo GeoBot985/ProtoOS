@@ -4,7 +4,7 @@ import sys
 import unittest
 
 
-BUILD = Path(__file__).parents[1] / "scripts/build.py"
+BUILD = Path(__file__).parents[2] / "kernel/scripts/build.py"
 sys.path.insert(0, str(BUILD.parent))
 SPEC = importlib.util.spec_from_file_location("protoos_build", BUILD)
 build = importlib.util.module_from_spec(SPEC)

@@ -100,7 +100,7 @@ jobs:
           python3 kernel/scripts/verify_m02.py 2>&1 | tee "$M01_CACHE_DIR/evidence/m02-validation.log"
           rustc --edition 2024 --test kernel/tests/m02_frames_host.rs -o "$RUNNER_TEMP/m02-frame-host-tests"
           "$RUNNER_TEMP/m02-frame-host-tests" 2>&1 | tee "$M01_CACHE_DIR/evidence/m02-host-tests.log"
-          python3 -m unittest discover -s kernel/tests -v 2>&1 | tee "$M01_CACHE_DIR/evidence/validator-tests.log"
+          python3 -m unittest discover -s tests/kernel -v 2>&1 | tee "$M01_CACHE_DIR/evidence/validator-tests.log"
 
       - name: Run unchanged M-03 regression modes
         shell: bash

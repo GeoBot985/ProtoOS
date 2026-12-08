@@ -3,7 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 
-SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+SCRIPT_DIR = Path(__file__).resolve().parents[2] / "kernel/scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
 import verify_m02  # noqa: E402
 

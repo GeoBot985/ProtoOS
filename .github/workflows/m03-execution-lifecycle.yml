@@ -87,7 +87,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$M03_EVIDENCE_DIR"
-          python3 -m unittest discover -s kernel/tests -v 2>&1 | \
+          python3 -m unittest discover -s tests/kernel -v 2>&1 | \
             tee "$M03_EVIDENCE_DIR/host-validator-tests.log"
 
       - name: Build all modes and validate nine QEMU boots

@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 import unittest
 
-SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+SCRIPT_DIR = Path(__file__).resolve().parents[2] / "kernel/scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
 import run_qemu  # noqa: E402
 
@@ -11,7 +11,7 @@ import run_qemu  # noqa: E402
 class EvidenceValidatorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.serial = (Path(__file__).resolve().parents[1] / "tests/fixtures/m01-g4-run.txt").read_text()
+        cls.serial = (Path(__file__).resolve().parent / "fixtures/m01-g4-run.txt").read_text()
 
     def rejects(self, serial: str, exit_code: int = 33, timed_out: bool = False) -> None:
         self.assertFalse(run_qemu.validate_output(serial, exit_code, timed_out)["pass"])

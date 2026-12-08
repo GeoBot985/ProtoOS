@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           export M01_CACHE_DIR="$RUNNER_TEMP/protoos-m01"
-          python3 -m unittest discover -s kernel/tests -v 2>&1 | \
+          python3 -m unittest discover -s tests/kernel -v 2>&1 | \
             tee "$M01_CACHE_DIR/evidence/ci-validator-tests.log"
 
       - name: Run three independent QEMU boots

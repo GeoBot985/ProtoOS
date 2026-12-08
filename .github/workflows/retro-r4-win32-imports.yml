@@ -165,7 +165,7 @@ jobs:
           python3 kernel/scripts/verify_m04.py --runs 3 --timeout 20 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/m04-native.log"
           python3 kernel/scripts/verify_m04_rollback.py 2>&1 | tee "$R4_CACHE_DIR/evidence/m04-rollback.log"
-          python3 -m unittest discover -s kernel/tests -v 2>&1 | \
+          python3 -m unittest discover -s tests/kernel -v 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/python-validator-tests.log"
 
       - name: Run unchanged S-01 G0 and FAT16/FAT32/MBR/corruption regressions

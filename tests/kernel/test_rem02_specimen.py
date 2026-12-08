@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("generate_rem02_specimen", Path(__file__).parents[1] / "scripts/generate_rem02_specimen.py")
+SPEC = importlib.util.spec_from_file_location("generate_rem02_specimen", Path(__file__).parents[2] / "kernel/scripts/generate_rem02_specimen.py")
 GENERATOR = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader
 SPEC.loader.exec_module(GENERATOR)
