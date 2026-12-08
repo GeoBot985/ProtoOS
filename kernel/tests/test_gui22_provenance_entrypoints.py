@@ -11,10 +11,16 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / 'kernel' / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
-from verify_gui22_desktop_lifecycle import execution_manifest
+from verify_gui22_desktop_lifecycle import execution_manifest, has_gui22_test_feature
 
 
 class EntryPointTests(unittest.TestCase):
+    def test_desktop_acceptance_requires_explicit_test_build_feature(self):
+        self.assertTrue(has_gui22_test_feature({'effective_build_features': ['kernel/gui22-test']}))
+        self.assertTrue(has_gui22_test_feature({'effective_build_features': ['kernel/gui22-test-yield-100']}))
+        self.assertFalse(has_gui22_test_feature({'effective_build_features': ['kernel/gui22-desktop']}))
+        self.assertFalse(has_gui22_test_feature({'mode': 'gui22-desktop'}))
+
     def test_cli_accepts_and_rejects_corrupted_artifacts(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
