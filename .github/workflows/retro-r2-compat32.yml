@@ -6,7 +6,7 @@ on:
     paths:
       - "kernel/**"
       - "docs/retro/R2-COMPAT32-*.md"
-      - "ci/install-pinned-ubuntu-packages.sh"
+      - "tools/ci/install-pinned-ubuntu-packages.sh"
       - ".github/workflows/retro-r2-compat32.yml"
   workflow_dispatch:
 
@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18 nasm
+          bash tools/ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18 nasm
           qemu-system-x86_64 --version
           nasm -v
           dpkg-query --show --showformat='${Package} ${Version}\n' qemu-system-x86 nasm

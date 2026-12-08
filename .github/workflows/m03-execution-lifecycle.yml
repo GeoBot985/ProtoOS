@@ -5,13 +5,13 @@ on:
     paths:
       - "kernel/**"
       - ".github/workflows/m03-execution-lifecycle.yml"
-      - "ci/install-pinned-ubuntu-packages.sh"
+      - "tools/ci/install-pinned-ubuntu-packages.sh"
   push:
     branches: [main]
     paths:
       - "kernel/**"
       - ".github/workflows/m03-execution-lifecycle.yml"
-      - "ci/install-pinned-ubuntu-packages.sh"
+      - "tools/ci/install-pinned-ubuntu-packages.sh"
   workflow_dispatch:
 
 permissions: {}
@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18
+          bash tools/ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18
           qemu-system-x86_64 --version
           dpkg-query --show --showformat='${Package} ${Version}\n' qemu-system-x86
 

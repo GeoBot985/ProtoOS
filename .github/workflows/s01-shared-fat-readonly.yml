@@ -8,7 +8,7 @@ on:
       - "docs/experiments/S-01-FAT-READONLY.md"
       - "docs/milestones/S-01-FAT-READONLY-GOAL.md"
       - ".github/workflows/s01-shared-fat-readonly.yml"
-      - "ci/install-pinned-ubuntu-packages.sh"
+      - "tools/ci/install-pinned-ubuntu-packages.sh"
   workflow_dispatch:
 
 permissions: {}
@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18 clang-18 dosfstools mtools
+          bash tools/ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18 clang-18 dosfstools mtools
           echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
           qemu-system-x86_64 --version
           clang --version
@@ -69,7 +69,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 fat/scripts/generate_fixtures.py 2>&1 | tee "$S01_CACHE_DIR/fixture-generation.log"
+          python3 tools/fat/generate_fixtures.py 2>&1 | tee "$S01_CACHE_DIR/fixture-generation.log"
           find kernel/core/src/arch/x86_64 fat/src fat/tests -type f -name '*.rs' -print0 | \
             xargs -0 rustfmt --edition 2024 --check
           cargo test --manifest-path fat/Cargo.toml --locked 2>&1 | tee "$M01_EVIDENCE_DIR/fat-host-tests.log"
@@ -121,7 +121,7 @@ jobs:
           cargo test --manifest-path fwcfg/Cargo.toml --locked 2>&1 | tee "$S01_CACHE_DIR/evidence/fwcfg-host-tests.log"
           python3 tests/kernel/test_verify_m04.py 2>&1 | tee "$S01_CACHE_DIR/evidence/m04-validator-controls.log"
           export M04_ARTIFACT_DIR="$M04_CACHE_DIR/artifacts/apps"
-          bash scripts/m04/build_apps.sh 2>&1 | tee "$S01_CACHE_DIR/evidence/m04-application-build.log"
+          bash tools/m04/build_apps.sh 2>&1 | tee "$S01_CACHE_DIR/evidence/m04-application-build.log"
           python3 tools/kernel/build.py --mode m04 2>&1 | tee "$S01_CACHE_DIR/evidence/m04-build.log"
           python3 tests/kernel/verify_m04.py --runs 3 --timeout 20 2>&1 | tee "$S01_CACHE_DIR/evidence/m04-native.log"
           python3 tools/kernel/measure_m04_resources.py 2>&1 | tee "$S01_CACHE_DIR/evidence/m04-resource-measurements.log"

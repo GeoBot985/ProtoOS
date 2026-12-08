@@ -43,7 +43,7 @@ def main() -> int:
         raise SystemExit(f"source revision mismatch: HEAD={head}, requested={SOURCE_SHA}")
     app = APPS / "a1.elf"
     if not app.is_file():
-        raise SystemExit(f"missing external application {app}; run scripts/m04/build_apps.sh")
+        raise SystemExit(f"missing external application {app}; run tools/m04/build_apps.sh")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     verify_qemu_version()
     records = []

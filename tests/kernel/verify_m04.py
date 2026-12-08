@@ -173,7 +173,7 @@ def main() -> None:
     if args.runs != 3 or not 0 < args.timeout <= 60: raise SystemExit("M-04 performs exactly three cold boots per mode, timeout must be <=60s")
     if not IMAGE.is_file(): raise SystemExit(f"missing BIOS image: {IMAGE}; build once with scripts/build.py --mode m04")
     for path in (APPS/"a1.elf", APPS/"a2.elf", APPS/"fault.elf"):
-        if not path.is_file(): raise SystemExit(f"missing external application: {path}; run scripts/m04/build_apps.sh")
+        if not path.is_file(): raise SystemExit(f"missing external application: {path}; run tools/m04/build_apps.sh")
     EVIDENCE.mkdir(parents=True,exist_ok=True)
     invalid=APPS/"invalid.elf"
     data=bytearray((APPS/"a1.elf").read_bytes()); data[18:20]=(3).to_bytes(2,"little"); invalid.write_bytes(data)

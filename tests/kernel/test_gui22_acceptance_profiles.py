@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'kernel/scripts'))
+sys.path.insert(0, str(ROOT / 'tools/kernel'))
 from verify_gui22_qemu import sha256, validate
 
 SOURCE = ROOT / 'docs/gui/evidence/gui-22/acceptance/gui22l-h-final'

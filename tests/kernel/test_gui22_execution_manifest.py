@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'kernel/scripts'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/kernel'))
 from verify_gui22_desktop_lifecycle import execution_manifest, validate_execution_manifest
 
 

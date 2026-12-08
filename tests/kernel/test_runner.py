@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 import unittest
 
-SCRIPT_DIR = Path(__file__).resolve().parents[2] / "kernel/scripts"
+SCRIPT_DIR = Path(__file__).resolve().parents[2] / "tools/kernel"
 sys.path.insert(0, str(SCRIPT_DIR))
 import run_qemu  # noqa: E402
 

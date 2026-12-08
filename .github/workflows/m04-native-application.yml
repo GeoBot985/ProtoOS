@@ -10,7 +10,7 @@ on:
       - "scripts/m04/**"
       - "docs/milestones/M-04-NATIVE-APPLICATION.md"
       - ".github/workflows/m04-native-application.yml"
-      - "ci/install-pinned-ubuntu-packages.sh"
+      - "tools/ci/install-pinned-ubuntu-packages.sh"
   push:
     branches: [main]
     paths:
@@ -21,7 +21,7 @@ on:
       - "scripts/m04/**"
       - "docs/milestones/M-04-NATIVE-APPLICATION.md"
       - ".github/workflows/m04-native-application.yml"
-      - "ci/install-pinned-ubuntu-packages.sh"
+      - "tools/ci/install-pinned-ubuntu-packages.sh"
   workflow_dispatch:
 
 permissions: {}
@@ -52,7 +52,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18 clang-18
+          bash tools/ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18 clang-18
           echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
           qemu-system-x86_64 --version
           clang --version
@@ -90,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           export M04_ARTIFACT_DIR="$M04_CACHE_DIR/artifacts/apps"
-          bash scripts/m04/build_apps.sh 2>&1 | tee "$M04_CACHE_DIR/evidence/application-build.log"
+          bash tools/m04/build_apps.sh 2>&1 | tee "$M04_CACHE_DIR/evidence/application-build.log"
 
       - name: Build M-04 kernel and run twelve cold boots
         shell: bash
