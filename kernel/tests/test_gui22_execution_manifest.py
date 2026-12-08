@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from verify_gui22_desktop_lifecycle import execution_manifest
+from verify_gui22_desktop_lifecycle import execution_manifest, validate_execution_manifest
 
 
 class ExecutionManifestTests(unittest.TestCase):
@@ -26,6 +26,29 @@ class ExecutionManifestTests(unittest.TestCase):
             self.assertEqual(result['qemu_command'][0], 'qemu')
             self.assertEqual(result['qemu_exit_code'], 0)
             self.assertEqual(result['validator']['sha256'], hashlib.sha256(b'validator').hexdigest())
+
+    def test_offline_rejects_wrong_source_mode_and_modified_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            image, fixture, validator = [root / n for n in ('image', 'fixture', 'validator')]
+            for item in (image, fixture, validator):
+                item.write_bytes(item.name.encode())
+            build = {'source_sha': 'a' * 40, 'source_tree': 'b' * 40,
+                     'mode': 'gui22-desktop', 'production_source_clean': True,
+                     'artifact_sha256': hashlib.sha256(b'image').hexdigest()}
+            m = execution_manifest(build, image, fixture, ['qemu'], {}, validator, 0)
+            validate_execution_manifest(m, 'a' * 40, 'b' * 40)
+            with self.assertRaises(ValueError):
+                validate_execution_manifest(m, 'c' * 40, 'b' * 40)
+            with self.assertRaises(ValueError):
+                validate_execution_manifest(m, 'a' * 40, 'b' * 40, 'gui22')
+            fixture.write_bytes(b'changed')
+            with self.assertRaises(ValueError):
+                validate_execution_manifest(m, 'a' * 40, 'b' * 40)
+            fixture.write_bytes(b'fixture')
+            m['build']['artifact_sha256'] = '0' * 64
+            with self.assertRaises(ValueError):
+                validate_execution_manifest(m, 'a' * 40, 'b' * 40)
 
     def test_mutation_changes_recorded_hash(self):
         with tempfile.TemporaryDirectory() as directory:

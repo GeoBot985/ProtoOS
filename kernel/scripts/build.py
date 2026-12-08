@@ -40,7 +40,7 @@ def main() -> None:
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
     if SOURCE_SHA != head:
         raise SystemExit("source SHA does not match HEAD")
-    if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", ".", ":(exclude)docs"], cwd=repo).returncode:
+    if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "."], cwd=repo).returncode:
         raise SystemExit("tracked production source is modified")
     source_tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=repo, text=True).strip()
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -90,7 +90,7 @@ def main() -> None:
         env.pop("PROTOOS_M04_FAIL_AT", None)
     print("COMMAND:", " ".join(cmd), flush=True)
     subprocess.run(cmd, cwd=ROOT, env=env, check=True)
-    if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", ".", ":(exclude)docs"], cwd=repo).returncode or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip() != head:
+    if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "."], cwd=repo).returncode or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip() != head:
         raise SystemExit("source changed during build")
     image = mode_artifacts / "m01-bios.img"
     if not image.is_file() or image.stat().st_size == 0:

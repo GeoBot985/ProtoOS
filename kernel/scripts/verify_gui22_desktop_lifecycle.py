@@ -39,6 +39,26 @@ def execution_manifest(build: dict, image: Path, fixture: Path, command: list,
             "validator": file_record(validator)}
 
 
+def validate_execution_manifest(manifest: dict, expected_sha: str, expected_tree: str,
+                                expected_mode: str = "gui22-desktop") -> None:
+    if manifest.get("schema") != "protoos-gui22-execution-provenance-v1":
+        raise ValueError("invalid manifest schema")
+    build = manifest["build"]
+    if (build.get("source_sha") != expected_sha or build.get("source_tree") != expected_tree
+            or build.get("mode") != expected_mode or build.get("production_source_clean") is not True):
+        raise ValueError("source or build mode mismatch")
+    records = [manifest["image"], manifest["fixture"], manifest["validator"]]
+    records.extend(item for item in manifest["outputs"].values() if item.get("status") != "NOT RUN")
+    for record in records:
+        actual = file_record(Path(record["path"]))
+        if actual.get("sha256") != record.get("sha256") or actual.get("bytes") != record.get("bytes") or not actual.get("sha256"):
+            raise ValueError("artifact missing or modified")
+    if manifest["image"]["sha256"] != build.get("artifact_sha256"):
+        raise ValueError("stale image")
+    if not manifest.get("qemu_command") or manifest.get("qemu_exit_code") is None:
+        raise ValueError("execution not recorded")
+
+
 class Run:
     def __init__(self, fixture: Path | None = None, label: str = "lifecycle") -> None:
         # Every attempt is immutable evidence. Never unlink a prior run when
@@ -58,7 +78,7 @@ class Run:
         self.label = label
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT, text=True).strip()
-        if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", ".", ":(exclude)docs"], cwd=ROOT).returncode:
+        if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "."], cwd=ROOT).returncode:
             raise RuntimeError("tracked production source is modified")
         build = json.loads((SOURCE_IMAGE.parent / "build-result.json").read_text(encoding="utf-8"))
         if (build.get("source_sha") != head or build.get("source_tree") != tree
