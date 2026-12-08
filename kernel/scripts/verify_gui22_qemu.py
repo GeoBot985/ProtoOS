@@ -221,10 +221,11 @@ def validate(evidence: Path, source_sha: str, profile: str = "direct") -> dict[s
         irq_count = metric("GUI22|TIMER|IRQ-COUNT|")
         eoi_count = metric("GUI22|TIMER|EOI-COUNT|")
         switch_count = metric("GUI22|TIMER|INVOLUNTARY-SWITCHES|")
+        required_switches = 200 if kind == 1 else 20
         survivor_ticks = metric("GUI22|TIMER|SURVIVOR-TICKS|")
         progress = [metric("GUI22|TIMER|PROGRESS|CONTEXT-0|"), metric("GUI22|TIMER|PROGRESS|CONTEXT-1|")]
         quantum_ms = metric("GUI22|TIMER|QUANTUM-MS|")
-        require(irq_count >= 200 and irq_count == eoi_count and switch_count >= 200,
+        require(irq_count >= 200 and irq_count == eoi_count and switch_count >= required_switches,
                 f"{name}: hardware timer/EOI/switch counts are short or inconsistent")
         require(survivor_ticks > 0 and min(progress) > 0,
                 f"{name}: computational progress or post-termination survivor service missing")

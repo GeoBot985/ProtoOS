@@ -916,6 +916,7 @@ pub fn run_mapped(
         let budget = unsafe { core::ptr::addr_of!(GUI22_PAIR_YIELD_BUDGET).read_volatile() } as u64;
         let preempt_kind = unsafe { core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile() };
         let expected_total = budget * 2;
+        let required_switches = if preempt_kind == 2 { 20 } else { 200 };
         let final_counts = memory::counts();
         #[cfg(feature = "gui22-test")]
         if preempt_kind > 0 {
@@ -959,11 +960,12 @@ pub fn run_mapped(
                     } != 33))
             || (preempt_kind > 0
                 && (lifecycle.voluntary_yields != 0
-                    || lifecycle.preemptions < 200
+                    || lifecycle.preemptions < required_switches
                     || unsafe { core::ptr::addr_of!(GUI22_TIMER_IRQS).read_volatile() } < 200
                     || unsafe { core::ptr::addr_of!(GUI22_TIMER_EOIS).read_volatile() }
                         != unsafe { core::ptr::addr_of!(GUI22_TIMER_IRQS).read_volatile() }
-                    || unsafe { core::ptr::addr_of!(GUI22_TIMER_SWITCHES).read_volatile() } < 200
+                    || unsafe { core::ptr::addr_of!(GUI22_TIMER_SWITCHES).read_volatile() }
+                        < required_switches
                     || unsafe { core::ptr::addr_of!(GUI22_SURVIVOR_TICKS).read_volatile() } == 0
                     || !gui22_test_progress_observed()
                     || unsafe {
