@@ -62,7 +62,7 @@ jobs:
           set -euo pipefail
           export M01_CACHE_DIR="$RUNNER_TEMP/protoos-m01"
           mkdir -p "$M01_CACHE_DIR/evidence"
-          python3 kernel/scripts/build.py 2>&1 | tee "$M01_CACHE_DIR/evidence/ci-build.log"
+          python3 tools/kernel/build.py 2>&1 | tee "$M01_CACHE_DIR/evidence/ci-build.log"
 
       - name: Run validator positive and negative controls
         shell: bash
@@ -77,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           export M01_CACHE_DIR="$RUNNER_TEMP/protoos-m01"
-          python3 kernel/scripts/run_qemu.py --runs 3 --timeout 20 2>&1 | \
+          python3 tools/kernel/run_qemu.py --runs 3 --timeout 20 2>&1 | \
             tee "$M01_CACHE_DIR/evidence/ci-qemu-runs.log"
 
       - name: Upload image, build metadata and raw boot evidence

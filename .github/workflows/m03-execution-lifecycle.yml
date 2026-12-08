@@ -95,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$M03_EVIDENCE_DIR"
-          python3 kernel/scripts/verify_m03.py --runs-per-mode 3 --timeout 20 2>&1 | \
+          python3 tests/kernel/verify_m03.py --runs-per-mode 3 --timeout 20 2>&1 | \
             tee "$M03_EVIDENCE_DIR/ci-m03-verification.log"
 
       - name: Upload build, raw serial logs and structured evidence

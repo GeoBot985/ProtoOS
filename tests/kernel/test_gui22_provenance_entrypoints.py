@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPTS = ROOT / 'kernel' / 'scripts'
+SCRIPTS = ROOT / 'tests/kernel'
 sys.path.insert(0, str(SCRIPTS))
 from verify_gui22_desktop_lifecycle import execution_manifest, has_gui22_test_feature
 
@@ -43,7 +43,8 @@ class EntryPointTests(unittest.TestCase):
     def test_real_entrypoints_reject_dirty_tracked_inputs(self):
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
-            shutil.copytree(SCRIPTS, repo / 'kernel' / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
+            shutil.copytree(SCRIPTS, repo / 'tests/kernel', ignore=shutil.ignore_patterns('__pycache__'))
+            shutil.copytree(ROOT / 'tools/kernel', repo / 'tools/kernel', ignore=shutil.ignore_patterns('__pycache__'))
             fixture = repo / 'docs' / 'fixture.le'
             fixture.parent.mkdir(parents=True)
             fixture.write_bytes(b'fixture')
@@ -56,13 +57,13 @@ class EntryPointTests(unittest.TestCase):
             git('commit', '-qm', 'fixture')
             env = os.environ.copy()
             env['PROTOOS_M01_SOURCE_SHA'] = git('rev-parse', 'HEAD')
-            for input_file in (repo / 'kernel' / 'scripts' / 'build.py', fixture):
+            for input_file in (repo / 'tools/kernel/build.py', fixture):
                 original = input_file.read_bytes()
                 try:
                     input_file.write_bytes(original + b'\n')
                     for script, arguments in [('build.py', ['--mode', 'gui22-desktop']),
                                               ('verify_gui22_desktop_lifecycle.py', ['--fixture', str(fixture)])]:
-                        run = subprocess.run([sys.executable, str(repo / 'kernel/scripts' / script), *arguments],
+                        run = subprocess.run([sys.executable, str(repo / ('tools/kernel' if script == 'build.py' else 'tests/kernel') / script), *arguments],
                                              cwd=repo, env=env, capture_output=True, text=True, timeout=15)
                         self.assertNotEqual(run.returncode, 0, script)
                         self.assertIn('tracked production source is modified', run.stdout + run.stderr)

@@ -115,47 +115,47 @@ git status --porcelain | Set-Content -Encoding ascii (Join-Path $Evidence 'initi
 
 $RustFiles = @(Get-ChildItem kernel/core/src, pe32/src -Recurse -Filter '*.rs' | ForEach-Object { $_.FullName })
 Invoke-Logged 'Rust formatting' $Rustfmt (@('--edition', '2024', '--check') + $RustFiles) (Join-Path $Evidence 'rustfmt.log')
-Invoke-Logged 'Python syntax checks' $Python @('-m', 'py_compile', 'kernel/scripts/build.py', 'kernel/scripts/build_r3_fixture.py', 'kernel/scripts/build_r3_entry_boundary.py', 'kernel/scripts/build_r4_specimen.py', 'kernel/scripts/protoos_native_toolchain.py', 'kernel/scripts/build_m04_apps_windows.py', 'kernel/scripts/verify_r2_qemu.py', 'kernel/scripts/verify_r3_qemu.py', 'kernel/scripts/verify_r3_entry_boundary.py', 'kernel/scripts/verify_r4_qemu.py', 'kernel/scripts/verify_s01_g0.py', 'kernel/scripts/verify_s01_qemu.py', 'kernel/scripts/verify_m03.py', 'kernel/scripts/verify_m04.py', 'kernel/scripts/verify_m04_rollback.py', 'fat/scripts/generate_fixtures.py') (Join-Path $Evidence 'python-syntax.log')
+Invoke-Logged 'Python syntax checks' $Python @('-m', 'py_compile', 'tools/kernel/build.py', 'tools/kernel/build_r3_fixture.py', 'tools/kernel/build_r3_entry_boundary.py', 'tools/kernel/build_r4_specimen.py', 'tools/kernel/protoos_native_toolchain.py', 'tools/kernel/build_m04_apps_windows.py', 'tests/kernel/verify_r2_qemu.py', 'tests/kernel/verify_r3_qemu.py', 'tests/kernel/verify_r3_entry_boundary.py', 'tests/kernel/verify_r4_qemu.py', 'tests/kernel/verify_s01_g0.py', 'tests/kernel/verify_s01_qemu.py', 'tests/kernel/verify_m03.py', 'tests/kernel/verify_m04.py', 'tests/kernel/verify_m04_rollback.py', 'fat/scripts/generate_fixtures.py') (Join-Path $Evidence 'python-syntax.log')
 
 Invoke-Logged 'PE32 host tests' $Cargo @('test', '--manifest-path', 'pe32/Cargo.toml') (Join-Path $Evidence 'pe32-host-tests.log')
 Invoke-Logged 'PE32 no-std target' $Cargo @('check', '--manifest-path', 'pe32/Cargo.toml', '--target', 'x86_64-unknown-none', '--no-default-features') (Join-Path $Evidence 'pe32-no-std-check.log')
-Invoke-Logged 'R4 validator controls' $Python @('kernel/scripts/test_verify_r4_qemu.py') (Join-Path $Evidence 'r4-validator-controls.log')
+Invoke-Logged 'R4 validator controls' $Python @('tests/kernel/test_verify_r4_qemu.py') (Join-Path $Evidence 'r4-validator-controls.log')
 foreach ($Layout in @('positive', 'order', 'iat-location')) {
     $env:R4_OUTPUT_DIR = Join-Path $CacheRoot "specimens\$Layout"
-    Invoke-Logged "R4 fixture $Layout" $Python @('kernel/scripts/build_r4_specimen.py', '--mode', $Layout) (Join-Path $Evidence "r4-fixture-$Layout.log")
+    Invoke-Logged "R4 fixture $Layout" $Python @('tools/kernel/build_r4_specimen.py', '--mode', $Layout) (Join-Path $Evidence "r4-fixture-$Layout.log")
 }
-Invoke-Logged 'R4 QEMU suite' $Python @('kernel/scripts/verify_r4_qemu.py', '--suite', 'all', '--runs-per-mode', '3', '--timeout', '30', '--evidence-dir', (Join-Path $Evidence 'r4-qemu')) (Join-Path $Evidence 'r4-qemu-suite.log')
+Invoke-Logged 'R4 QEMU suite' $Python @('tests/kernel/verify_r4_qemu.py', '--suite', 'all', '--runs-per-mode', '3', '--timeout', '30', '--evidence-dir', (Join-Path $Evidence 'r4-qemu')) (Join-Path $Evidence 'r4-qemu-suite.log')
 
 foreach ($Mode in @('r2-positive', 'r2-fault-read', 'r2-fault-write', 'r2-invalid-selector', 'r2-invalid-entry', 'r2-wrong-result')) {
-    Invoke-Logged "R2 build $Mode" $Python @('kernel/scripts/build.py', '--mode', $Mode) (Join-Path $Evidence "r2-$Mode-build.log")
-    Invoke-Logged "R2 QEMU $Mode" $Python @('kernel/scripts/verify_r2_qemu.py', '--mode', $Mode, '--runs', '3') (Join-Path $Evidence "r2-$Mode-qemu.log")
+    Invoke-Logged "R2 build $Mode" $Python @('tools/kernel/build.py', '--mode', $Mode) (Join-Path $Evidence "r2-$Mode-build.log")
+    Invoke-Logged "R2 QEMU $Mode" $Python @('tests/kernel/verify_r2_qemu.py', '--mode', $Mode, '--runs', '3') (Join-Path $Evidence "r2-$Mode-qemu.log")
 }
-Invoke-Logged 'R3 validator controls' $Python @('kernel/scripts/test_verify_r3_qemu.py') (Join-Path $Evidence 'r3-validator-controls.log')
-Invoke-Logged 'R3 specimen build' $Python @('kernel/scripts/build_r3_fixture.py') (Join-Path $Evidence 'r3-specimen-build.log')
-Invoke-Logged 'R3 QEMU suite' $Python @('kernel/scripts/verify_r3_qemu.py', '--suite', 'all', '--runs-per-mode', '3', '--timeout', '30', '--evidence-dir', (Join-Path $Evidence 'r3-qemu')) (Join-Path $Evidence 'r3-qemu-suite.log')
-Invoke-Logged 'R3 boundary fixture controls' $Python @('kernel/scripts/test_build_r3_entry_boundary.py') (Join-Path $Evidence 'r3-boundary-fixture-controls.log')
-Invoke-Logged 'R3 boundary validator controls' $Python @('kernel/scripts/test_verify_r3_entry_boundary.py') (Join-Path $Evidence 'r3-boundary-validator-controls.log')
-Invoke-Logged 'R3 boundary suite' $Python @('kernel/scripts/verify_r3_entry_boundary.py', '--runs', '3', '--timeout', '30', '--evidence-dir', (Join-Path $Evidence 'r3-entry-boundary')) (Join-Path $Evidence 'r3-entry-boundary-suite.log')
+Invoke-Logged 'R3 validator controls' $Python @('tests/kernel/test_verify_r3_qemu.py') (Join-Path $Evidence 'r3-validator-controls.log')
+Invoke-Logged 'R3 specimen build' $Python @('tools/kernel/build_r3_fixture.py') (Join-Path $Evidence 'r3-specimen-build.log')
+Invoke-Logged 'R3 QEMU suite' $Python @('tests/kernel/verify_r3_qemu.py', '--suite', 'all', '--runs-per-mode', '3', '--timeout', '30', '--evidence-dir', (Join-Path $Evidence 'r3-qemu')) (Join-Path $Evidence 'r3-qemu-suite.log')
+Invoke-Logged 'R3 boundary fixture controls' $Python @('tests/kernel/test_build_r3_entry_boundary.py') (Join-Path $Evidence 'r3-boundary-fixture-controls.log')
+Invoke-Logged 'R3 boundary validator controls' $Python @('tests/kernel/test_verify_r3_entry_boundary.py') (Join-Path $Evidence 'r3-boundary-validator-controls.log')
+Invoke-Logged 'R3 boundary suite' $Python @('tests/kernel/verify_r3_entry_boundary.py', '--runs', '3', '--timeout', '30', '--evidence-dir', (Join-Path $Evidence 'r3-entry-boundary')) (Join-Path $Evidence 'r3-entry-boundary-suite.log')
 
-Invoke-Logged 'M01 baseline build' $Python @('kernel/scripts/build.py', '--mode', 'baseline') (Join-Path $Evidence 'm01-build.log')
-Invoke-Logged 'M01 QEMU' $Python @('kernel/scripts/run_qemu.py', '--runs', '3', '--timeout', '20') (Join-Path $Evidence 'm01-qemu.log')
-Invoke-Logged 'M02 verification' $Python @('kernel/scripts/verify_m02.py') (Join-Path $Evidence 'm02-validation.log')
+Invoke-Logged 'M01 baseline build' $Python @('tools/kernel/build.py', '--mode', 'baseline') (Join-Path $Evidence 'm01-build.log')
+Invoke-Logged 'M01 QEMU' $Python @('tools/kernel/run_qemu.py', '--runs', '3', '--timeout', '20') (Join-Path $Evidence 'm01-qemu.log')
+Invoke-Logged 'M02 verification' $Python @('tests/kernel/verify_m02.py') (Join-Path $Evidence 'm02-validation.log')
 Invoke-Logged 'M02 host test compile' $Rustc @('--edition', '2024', '--test', 'kernel/tests/m02_frames_host.rs', '-o', (Join-Path $CacheRoot 'm02-frame-host-tests.exe')) (Join-Path $Evidence 'm02-host-test-compile.log')
 Invoke-Logged 'M02 host tests' (Join-Path $CacheRoot 'm02-frame-host-tests.exe') @() (Join-Path $Evidence 'm02-host-tests.log')
-Invoke-Logged 'M03 QEMU' $Python @('kernel/scripts/verify_m03.py', '--runs-per-mode', '3', '--timeout', '20') (Join-Path $Evidence 'm03-validation.log')
-Invoke-Logged 'M04 app builds' $Python @('kernel/scripts/build_m04_apps_windows.py') (Join-Path $Evidence 'm04-application-build.log')
-Invoke-Logged 'M04 validator controls' $Python @('kernel/scripts/test_verify_m04.py') (Join-Path $Evidence 'm04-validator-controls.log')
+Invoke-Logged 'M03 QEMU' $Python @('tests/kernel/verify_m03.py', '--runs-per-mode', '3', '--timeout', '20') (Join-Path $Evidence 'm03-validation.log')
+Invoke-Logged 'M04 app builds' $Python @('tools/kernel/build_m04_apps_windows.py') (Join-Path $Evidence 'm04-application-build.log')
+Invoke-Logged 'M04 validator controls' $Python @('tests/kernel/test_verify_m04.py') (Join-Path $Evidence 'm04-validator-controls.log')
 $env:M01_CACHE_DIR = Join-Path $env:M04_CACHE_DIR 'kernel-build'
-Invoke-Logged 'M04 build' $Python @('kernel/scripts/build.py', '--mode', 'm04') (Join-Path $Evidence 'm04-build.log')
-Invoke-Logged 'M04 QEMU' $Python @('kernel/scripts/verify_m04.py', '--runs', '3', '--timeout', '20') (Join-Path $Evidence 'm04-native.log')
-Invoke-Logged 'M04 rollback' $Python @('kernel/scripts/verify_m04_rollback.py') (Join-Path $Evidence 'm04-rollback.log')
+Invoke-Logged 'M04 build' $Python @('tools/kernel/build.py', '--mode', 'm04') (Join-Path $Evidence 'm04-build.log')
+Invoke-Logged 'M04 QEMU' $Python @('tests/kernel/verify_m04.py', '--runs', '3', '--timeout', '20') (Join-Path $Evidence 'm04-native.log')
+Invoke-Logged 'M04 rollback' $Python @('tests/kernel/verify_m04_rollback.py') (Join-Path $Evidence 'm04-rollback.log')
 $env:M01_CACHE_DIR = Join-Path $CacheRoot 'kernel'
 Invoke-Logged 'Python validator tests' $Python @('-m', 'unittest', 'discover', '-s', 'kernel/tests', '-v') (Join-Path $Evidence 'python-validator-tests.log')
 
 Invoke-Logged 'S01 fixture generation' $Python @('fat/scripts/generate_fixtures.py') (Join-Path $Evidence 's01-fixture-generation.log')
-Invoke-Logged 'S01 G0 QEMU' $Python @('kernel/scripts/verify_s01_g0.py') (Join-Path $Evidence 's01-g0.log')
-Invoke-Logged 'S01 validator controls' $Python @('kernel/scripts/test_verify_s01_qemu.py') (Join-Path $Evidence 's01-validator-controls.log')
-Invoke-Logged 'S01 FAT QEMU' $Python @('kernel/scripts/verify_s01_qemu.py') (Join-Path $Evidence 's01-qemu.log')
+Invoke-Logged 'S01 G0 QEMU' $Python @('tests/kernel/verify_s01_g0.py') (Join-Path $Evidence 's01-g0.log')
+Invoke-Logged 'S01 validator controls' $Python @('tests/kernel/test_verify_s01_qemu.py') (Join-Path $Evidence 's01-validator-controls.log')
+Invoke-Logged 'S01 FAT QEMU' $Python @('tests/kernel/verify_s01_qemu.py') (Join-Path $Evidence 's01-qemu.log')
 Invoke-Logged 'S01 host tests' $Cargo @('test', '--manifest-path', 'fat/Cargo.toml', '--locked') (Join-Path $Evidence 's01-host-tests.log')
 Invoke-Logged 'S01 no-std check' $Cargo @('check', '--manifest-path', 'fat/Cargo.toml', '--locked', '--target', 'x86_64-unknown-none') (Join-Path $Evidence 's01-no-std-check.log')
 

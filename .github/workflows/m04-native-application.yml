@@ -83,7 +83,7 @@ jobs:
           mkdir -p "$M04_CACHE_DIR/evidence"
           cargo test --manifest-path elf64/Cargo.toml 2>&1 | tee "$M04_CACHE_DIR/evidence/elf64-host-tests.log"
           cargo test --manifest-path fwcfg/Cargo.toml 2>&1 | tee "$M04_CACHE_DIR/evidence/fwcfg-host-tests.log"
-          python3 kernel/scripts/test_verify_m04.py 2>&1 | tee "$M04_CACHE_DIR/evidence/strict-validator-controls.log"
+          python3 tests/kernel/test_verify_m04.py 2>&1 | tee "$M04_CACHE_DIR/evidence/strict-validator-controls.log"
 
       - name: Build independent native applications
         shell: bash
@@ -97,16 +97,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$M04_CACHE_DIR/evidence"
-          python3 kernel/scripts/build.py --mode m04 2>&1 | tee "$M04_CACHE_DIR/evidence/m04-build.log"
-          python3 kernel/scripts/verify_m04.py --runs 3 --timeout 20 2>&1 | tee "$M04_CACHE_DIR/evidence/m04-native.log"
-          python3 kernel/scripts/measure_m04_resources.py 2>&1 | tee "$M04_CACHE_DIR/evidence/m04-resource-measurements.log"
+          python3 tools/kernel/build.py --mode m04 2>&1 | tee "$M04_CACHE_DIR/evidence/m04-build.log"
+          python3 tests/kernel/verify_m04.py --runs 3 --timeout 20 2>&1 | tee "$M04_CACHE_DIR/evidence/m04-native.log"
+          python3 tools/kernel/measure_m04_resources.py 2>&1 | tee "$M04_CACHE_DIR/evidence/m04-resource-measurements.log"
 
       - name: Inject and verify six real QEMU rollback failures
         shell: bash
         run: |
           set -euo pipefail
           export M01_CACHE_DIR="$M04_CACHE_DIR/rollback-build"
-          python3 kernel/scripts/verify_m04_rollback.py 2>&1 | tee "$M04_CACHE_DIR/evidence/m04-rollback.log"
+          python3 tests/kernel/verify_m04_rollback.py 2>&1 | tee "$M04_CACHE_DIR/evidence/m04-rollback.log"
 
       - name: Run M-01 and M-02 regressions
         shell: bash
@@ -114,9 +114,9 @@ jobs:
           set -euo pipefail
           export M01_CACHE_DIR="$M04_CACHE_DIR/regressions"
           mkdir -p "$M01_CACHE_DIR/evidence"
-          python3 kernel/scripts/build.py --mode baseline 2>&1 | tee "$M01_CACHE_DIR/evidence/m01-build.log"
-          python3 kernel/scripts/run_qemu.py --runs 3 --timeout 20 2>&1 | tee "$M01_CACHE_DIR/evidence/m01-qemu.log"
-          python3 kernel/scripts/verify_m02.py 2>&1 | tee "$M01_CACHE_DIR/evidence/m02-validation.log"
+          python3 tools/kernel/build.py --mode baseline 2>&1 | tee "$M01_CACHE_DIR/evidence/m01-build.log"
+          python3 tools/kernel/run_qemu.py --runs 3 --timeout 20 2>&1 | tee "$M01_CACHE_DIR/evidence/m01-qemu.log"
+          python3 tests/kernel/verify_m02.py 2>&1 | tee "$M01_CACHE_DIR/evidence/m02-validation.log"
           rustc --edition 2024 --test kernel/tests/m02_frames_host.rs -o "$RUNNER_TEMP/m02-frame-host-tests"
           "$RUNNER_TEMP/m02-frame-host-tests" 2>&1 | tee "$M01_CACHE_DIR/evidence/m02-host-tests.log"
           python3 -m unittest discover -s tests/kernel -v 2>&1 | tee "$M01_CACHE_DIR/evidence/validator-tests.log"
@@ -126,7 +126,7 @@ jobs:
         run: |
           set -euo pipefail
           export M01_CACHE_DIR="$M04_CACHE_DIR/regressions"
-          python3 kernel/scripts/verify_m03.py --runs-per-mode 3 --timeout 20 2>&1 | \
+          python3 tests/kernel/verify_m03.py --runs-per-mode 3 --timeout 20 2>&1 | \
             tee "$M01_CACHE_DIR/evidence/m03-validation.log"
 
       - name: Upload source-attributed builds, raw QEMU logs and structured evidence

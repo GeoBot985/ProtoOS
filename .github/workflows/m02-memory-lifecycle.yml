@@ -79,7 +79,7 @@ jobs:
           set -euo pipefail
           export M01_CACHE_DIR="$RUNNER_TEMP/protoos-m02"
           mkdir -p "$M01_CACHE_DIR/evidence"
-          python3 kernel/scripts/build.py 2>&1 | tee "$M01_CACHE_DIR/evidence/m02-build.log"
+          python3 tools/kernel/build.py 2>&1 | tee "$M01_CACHE_DIR/evidence/m02-build.log"
 
       - name: Run three independent M-01 and M-02 QEMU boots
         shell: bash
@@ -87,7 +87,7 @@ jobs:
           set -euo pipefail
           export M01_CACHE_DIR="$RUNNER_TEMP/protoos-m02"
           mkdir -p "$M01_CACHE_DIR/evidence"
-          python3 kernel/scripts/run_qemu.py --runs 3 --timeout 20 2>&1 | \
+          python3 tools/kernel/run_qemu.py --runs 3 --timeout 20 2>&1 | \
             tee "$M01_CACHE_DIR/evidence/m02-qemu-runs.log"
 
       - name: Validate M-02 lifecycle evidence and measurements
@@ -96,7 +96,7 @@ jobs:
           set -euo pipefail
           export M01_CACHE_DIR="$RUNNER_TEMP/protoos-m02"
           mkdir -p "$M01_CACHE_DIR/evidence"
-          python3 kernel/scripts/verify_m02.py 2>&1 | \
+          python3 tests/kernel/verify_m02.py 2>&1 | \
             tee "$M01_CACHE_DIR/evidence/m02-evidence-validation.log"
 
       - name: Upload source-attributed build and boot evidence

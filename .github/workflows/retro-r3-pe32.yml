@@ -111,14 +111,14 @@ jobs:
           set -euo pipefail
           mkdir -p "$R3_EVIDENCE_DIR/specimen"
           export R3_OUTPUT_DIR="$R3_EVIDENCE_DIR/specimen"
-          python3 kernel/scripts/build_r3_fixture.py 2>&1 | tee "$R3_EVIDENCE_DIR/specimen-build.log"
+          python3 tools/kernel/build_r3_fixture.py 2>&1 | tee "$R3_EVIDENCE_DIR/specimen-build.log"
 
       - name: Require R3 implementation sources for full verification
         if: env.R3_RUN_FULL_SUITE == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          for path in pe32/Cargo.toml kernel/scripts/verify_r3_qemu.py kernel/scripts/test_verify_r3_qemu.py; do
+          for path in pe32/Cargo.toml tests/kernel/verify_r3_qemu.py tests/kernel/test_verify_r3_qemu.py; do
             test -s "$path" || { echo "Required R3 test source is absent: $path" >&2; exit 1; }
           done
           mkdir -p "$R3_EVIDENCE_DIR"
@@ -128,8 +128,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 kernel/scripts/test_verify_r3_qemu.py 2>&1 | tee "$R3_EVIDENCE_DIR/validator-controls.log"
-          python3 kernel/scripts/build_r3_fixture.py 2>&1 | tee "$R3_EVIDENCE_DIR/specimen-build.log"
+          python3 tests/kernel/test_verify_r3_qemu.py 2>&1 | tee "$R3_EVIDENCE_DIR/validator-controls.log"
+          python3 tools/kernel/build_r3_fixture.py 2>&1 | tee "$R3_EVIDENCE_DIR/specimen-build.log"
 
       - name: Run unchanged six-mode R2 regression matrix
         if: env.R3_RUN_FULL_SUITE == 'true'
@@ -138,8 +138,8 @@ jobs:
           set -euo pipefail
           mkdir -p "$R2_EVIDENCE_DIR"
           for mode in r2-positive r2-fault-read r2-fault-write r2-invalid-selector r2-invalid-entry r2-wrong-result; do
-            python3 kernel/scripts/build.py --mode "$mode" 2>&1 | tee "$R2_EVIDENCE_DIR/$mode-build.log"
-            python3 kernel/scripts/verify_r2_qemu.py --mode "$mode" 2>&1 | tee "$R2_EVIDENCE_DIR/$mode-validation.log"
+            python3 tools/kernel/build.py --mode "$mode" 2>&1 | tee "$R2_EVIDENCE_DIR/$mode-build.log"
+            python3 tests/kernel/verify_r2_qemu.py --mode "$mode" 2>&1 | tee "$R2_EVIDENCE_DIR/$mode-validation.log"
           done
 
       - name: Run R3 guest modes (three cold boots each)
@@ -147,7 +147,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 kernel/scripts/verify_r3_qemu.py --suite all --runs-per-mode 3 \
+          python3 tests/kernel/verify_r3_qemu.py --suite all --runs-per-mode 3 \
             --timeout 30 --evidence-dir "$R3_EVIDENCE_DIR" 2>&1 | tee "$R3_EVIDENCE_DIR/suite.log"
 
       - name: Run entry-at-unmapped-page-boundary regression (three cold boots)
@@ -155,11 +155,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 kernel/scripts/test_build_r3_entry_boundary.py 2>&1 | \
+          python3 tests/kernel/test_build_r3_entry_boundary.py 2>&1 | \
             tee "$R3_EVIDENCE_DIR/entry-boundary-fixture-controls.log"
-          python3 kernel/scripts/test_verify_r3_entry_boundary.py 2>&1 | \
+          python3 tests/kernel/test_verify_r3_entry_boundary.py 2>&1 | \
             tee "$R3_EVIDENCE_DIR/entry-boundary-validator-controls.log"
-          python3 kernel/scripts/verify_r3_entry_boundary.py --runs 3 --timeout 30 \
+          python3 tests/kernel/verify_r3_entry_boundary.py --runs 3 --timeout 30 \
             --evidence-dir "$R3_EVIDENCE_DIR/entry-boundary" 2>&1 | \
             tee "$R3_EVIDENCE_DIR/entry-boundary-suite.log"
 

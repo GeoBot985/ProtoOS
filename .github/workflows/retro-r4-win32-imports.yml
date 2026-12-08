@@ -100,9 +100,9 @@ jobs:
             tee "$R4_CACHE_DIR/evidence/pe32-host-tests.log"
           cargo check --manifest-path pe32/Cargo.toml --target x86_64-unknown-none \
             --no-default-features 2>&1 | tee "$R4_CACHE_DIR/evidence/pe32-no-std-check.log"
-          python3 -m py_compile kernel/scripts/build.py kernel/scripts/build_r4_specimen.py \
-            kernel/scripts/verify_r4_qemu.py kernel/scripts/test_verify_r4_qemu.py
-          python3 kernel/scripts/test_verify_r4_qemu.py 2>&1 | \
+          python3 -m py_compile tools/kernel/build.py tools/kernel/build_r4_specimen.py \
+            tests/kernel/verify_r4_qemu.py tests/kernel/test_verify_r4_qemu.py
+          python3 tests/kernel/test_verify_r4_qemu.py 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/r4-validator-controls.log"
 
       - name: Compile, inspect, and parse three real imported PE32 layouts
@@ -112,7 +112,7 @@ jobs:
           for layout in positive order iat-location; do
             export R4_OUTPUT_DIR="$R4_CACHE_DIR/specimens/$layout"
             mkdir -p "$R4_OUTPUT_DIR"
-            python3 kernel/scripts/build_r4_specimen.py --mode "$layout" 2>&1 | \
+            python3 tools/kernel/build_r4_specimen.py --mode "$layout" 2>&1 | \
               tee "$R4_OUTPUT_DIR/specimen-build.log"
           done
 
@@ -120,7 +120,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 kernel/scripts/verify_r4_qemu.py --suite all --runs-per-mode 3 --timeout 30 \
+          python3 tests/kernel/verify_r4_qemu.py --suite all --runs-per-mode 3 --timeout 30 \
             --evidence-dir "$R4_CACHE_DIR/evidence/r4-qemu" 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/r4-qemu-suite.log"
 
@@ -130,19 +130,19 @@ jobs:
           set -euo pipefail
           mkdir -p "$R4_CACHE_DIR/evidence/r2" "$R4_CACHE_DIR/evidence/r3"
           for mode in r2-positive r2-fault-read r2-fault-write r2-invalid-selector r2-invalid-entry r2-wrong-result; do
-            python3 kernel/scripts/build.py --mode "$mode" 2>&1 | tee "$R4_CACHE_DIR/evidence/r2/$mode-build.log"
-            python3 kernel/scripts/verify_r2_qemu.py --mode "$mode" --runs 3 2>&1 | \
+            python3 tools/kernel/build.py --mode "$mode" 2>&1 | tee "$R4_CACHE_DIR/evidence/r2/$mode-build.log"
+            python3 tests/kernel/verify_r2_qemu.py --mode "$mode" --runs 3 2>&1 | \
               tee "$R4_CACHE_DIR/evidence/r2/$mode-validation.log"
           done
-          python3 kernel/scripts/test_verify_r3_qemu.py 2>&1 | tee "$R4_CACHE_DIR/evidence/r3/validator-controls.log"
-          python3 kernel/scripts/build_r3_fixture.py 2>&1 | tee "$R4_CACHE_DIR/evidence/r3/specimen-build.log"
-          python3 kernel/scripts/verify_r3_qemu.py --suite all --runs-per-mode 3 --timeout 30 \
+          python3 tests/kernel/test_verify_r3_qemu.py 2>&1 | tee "$R4_CACHE_DIR/evidence/r3/validator-controls.log"
+          python3 tools/kernel/build_r3_fixture.py 2>&1 | tee "$R4_CACHE_DIR/evidence/r3/specimen-build.log"
+          python3 tests/kernel/verify_r3_qemu.py --suite all --runs-per-mode 3 --timeout 30 \
             --evidence-dir "$R4_CACHE_DIR/evidence/r3/qemu" 2>&1 | tee "$R4_CACHE_DIR/evidence/r3/suite.log"
-          python3 kernel/scripts/test_build_r3_entry_boundary.py 2>&1 | \
+          python3 tests/kernel/test_build_r3_entry_boundary.py 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/r3/entry-boundary-fixture-controls.log"
-          python3 kernel/scripts/test_verify_r3_entry_boundary.py 2>&1 | \
+          python3 tests/kernel/test_verify_r3_entry_boundary.py 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/r3/entry-boundary-validator-controls.log"
-          python3 kernel/scripts/verify_r3_entry_boundary.py --runs 3 --timeout 30 \
+          python3 tests/kernel/verify_r3_entry_boundary.py --runs 3 --timeout 30 \
             --evidence-dir "$R4_CACHE_DIR/evidence/r3/entry-boundary" 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/r3/entry-boundary-suite.log"
 
@@ -150,21 +150,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 kernel/scripts/run_qemu.py --runs 3 --timeout 20 2>&1 | \
+          python3 tools/kernel/run_qemu.py --runs 3 --timeout 20 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/m01-qemu.log"
-          python3 kernel/scripts/verify_m02.py 2>&1 | tee "$R4_CACHE_DIR/evidence/m02-validation.log"
+          python3 tests/kernel/verify_m02.py 2>&1 | tee "$R4_CACHE_DIR/evidence/m02-validation.log"
           rustc --edition 2024 --test kernel/tests/m02_frames_host.rs \
             -o "$RUNNER_TEMP/m02-frame-host-tests"
           "$RUNNER_TEMP/m02-frame-host-tests" 2>&1 | tee "$R4_CACHE_DIR/evidence/m02-host-tests.log"
-          python3 kernel/scripts/verify_m03.py --runs-per-mode 3 --timeout 20 2>&1 | \
+          python3 tests/kernel/verify_m03.py --runs-per-mode 3 --timeout 20 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/m03-validation.log"
           export M04_ARTIFACT_DIR="$R4_CACHE_DIR/apps"
           bash scripts/m04/build_apps.sh 2>&1 | tee "$R4_CACHE_DIR/evidence/m04-application-build.log"
-          python3 kernel/scripts/test_verify_m04.py 2>&1 | tee "$R4_CACHE_DIR/evidence/m04-validator-controls.log"
-          python3 kernel/scripts/build.py --mode m04 2>&1 | tee "$R4_CACHE_DIR/evidence/m04-build.log"
-          python3 kernel/scripts/verify_m04.py --runs 3 --timeout 20 2>&1 | \
+          python3 tests/kernel/test_verify_m04.py 2>&1 | tee "$R4_CACHE_DIR/evidence/m04-validator-controls.log"
+          python3 tools/kernel/build.py --mode m04 2>&1 | tee "$R4_CACHE_DIR/evidence/m04-build.log"
+          python3 tests/kernel/verify_m04.py --runs 3 --timeout 20 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/m04-native.log"
-          python3 kernel/scripts/verify_m04_rollback.py 2>&1 | tee "$R4_CACHE_DIR/evidence/m04-rollback.log"
+          python3 tests/kernel/verify_m04_rollback.py 2>&1 | tee "$R4_CACHE_DIR/evidence/m04-rollback.log"
           python3 -m unittest discover -s tests/kernel -v 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/python-validator-tests.log"
 
@@ -174,11 +174,11 @@ jobs:
           set -euo pipefail
           python3 fat/scripts/generate_fixtures.py 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/s01-fixture-generation.log"
-          python3 kernel/scripts/verify_s01_g0.py 2>&1 | \
+          python3 tests/kernel/verify_s01_g0.py 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/s01-g0.log"
-          python3 kernel/scripts/test_verify_s01_qemu.py 2>&1 | \
+          python3 tests/kernel/test_verify_s01_qemu.py 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/s01-validator-controls.log"
-          python3 kernel/scripts/verify_s01_qemu.py 2>&1 | \
+          python3 tests/kernel/verify_s01_qemu.py 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/s01-qemu.log"
           cargo test --manifest-path fat/Cargo.toml --locked 2>&1 | \
             tee "$R4_CACHE_DIR/evidence/fat-host-tests.log"
