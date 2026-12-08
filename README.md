@@ -60,6 +60,7 @@ ProtoOS is experimental. Writable persistent storage, a general application ABI,
 
 - [Current project status](docs/PROJECT_STATUS.md)
 - [Development journey and educational purpose](docs/DEVELOPMENT_JOURNEY.md)
+- [Component architecture diagram and reference](docs/architecture/PROTOOS-COMPONENT-DIAGRAM.md)
 - [Founding charter](docs/FOUNDING_CHARTER.md)
 - [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md)
 - [Open questions](docs/OPEN_QUESTIONS.md)
