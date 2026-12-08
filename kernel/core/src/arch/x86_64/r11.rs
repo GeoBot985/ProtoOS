@@ -91,6 +91,8 @@ static mut GUI22_DESKTOP_OUTPUT_LEN: [usize; 2] = [0; 2];
 static mut GUI22_DESKTOP_KERNEL_ROOT: u64 = 0;
 #[cfg(feature = "gui")]
 static mut GUI22_DESKTOP_NEXT_LIFETIME: u64 = 1;
+#[cfg(feature = "gui22-test")]
+static mut GUI22_DESKTOP_TEST_QUANTUM_LOGGED: bool = false;
 #[cfg(feature = "gui")]
 static mut GUI22_DESKTOP_QUIESCENT_REPORTED: bool = false;
 
@@ -2233,8 +2235,22 @@ pub fn desktop_run_quantum() -> bool {
         }
     }
     let Some(context) = selected else {
+        #[cfg(feature = "gui22-test")]
+        unsafe {
+            if !core::ptr::addr_of!(GUI22_DESKTOP_TEST_QUANTUM_LOGGED).read_volatile() {
+                crate::serial::line("GUI22|TEST-DIAG|DESKTOP-QUANTUM|NO-RUNNABLE-CONTEXT");
+                core::ptr::addr_of_mut!(GUI22_DESKTOP_TEST_QUANTUM_LOGGED).write_volatile(true);
+            }
+        }
         return false;
     };
+    #[cfg(feature = "gui22-test")]
+    unsafe {
+        if !core::ptr::addr_of!(GUI22_DESKTOP_TEST_QUANTUM_LOGGED).read_volatile() {
+            crate::serial::hex("GUI22|TEST-DIAG|DESKTOP-QUANTUM|CONTEXT|", context as u64);
+            core::ptr::addr_of_mut!(GUI22_DESKTOP_TEST_QUANTUM_LOGGED).write_volatile(true);
+        }
+    }
     let kernel_flags: u64;
     unsafe {
         core::arch::asm!("pushfq", "pop {}", "cli", out(reg) kernel_flags, options(nomem));
