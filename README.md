@@ -1,55 +1,47 @@
-# ProtoOS — Project Foundation and Development Plan
+# ProtoOS
 
-ProtoOS is an original, portable, Rust-first (not Rust-only) operating-system project. It uses an **evidence-led Prototype Portfolio**: separate, disposable experiments inform architecture before the owner authorises kernel construction. This repository does not contain an OS implementation. Wine is a Windows-compatibility reference and potential source-code donor, not a requirement to implement a Linux/POSIX clone.
+ProtoOS is an original operating-system project exploring how to build a portable, resource-conscious system from first principles. It is Rust-first, while using C, C++ and assembly where existing components or hardware require them.
 
-## Project files
+The project aims toward QEMU and real hardware, including Raspberry Pi 5, with native applications, a modular desktop, and carefully selected Windows compatibility. Linux application compatibility and a general Linux userspace are outside the project’s goals. Wine is a reference and possible source for selected Windows compatibility components; it is not a requirement to port Wine wholesale.
 
-```text
-ProtoOS/
-├── AGENTS.md
-├── README.md
-├── .gitignore
-├── .github/workflows/docs-integrity.yml
-└── docs/
-    ├── FOUNDING_CHARTER.md
-    ├── ARCHITECTURE_DECISIONS.md
-    ├── OPEN_QUESTIONS.md
-    ├── DEVELOPMENT_PLAN.md
-    ├── INDEPENDENT_REVIEW.md
-    ├── DEVELOPMENT_ENVIRONMENT.md
-    └── PROJECT_STATUS.md
-```
+## What is here today
 
-## Governance
+ProtoOS has working, bounded x86-64 QEMU implementation work on main, including the accepted GUI-22 desktop and protected DOS/DPMI execution milestone. That milestone demonstrates dynamic application launch, concurrent execution, independent termination, slot reuse, responsive keyboard and mouse input, and a 20-cycle desktop lifecycle within its tested QEMU configuration.
 
-- `AGENTS.md` gives Codex the standing project instructions and required reading order.
-- `docs/FOUNDING_CHARTER.md`, `docs/ARCHITECTURE_DECISIONS.md`, and `docs/OPEN_QUESTIONS.md` define the project vision, approved decisions, and unresolved questions.
-- `docs/DEVELOPMENT_PLAN.md` describes portfolio-first evidence gathering and the later, separately approved integration gates.
-- `docs/PROTOTYPE_PORTFOLIO.md` lists independent proposed experiment tracks, evidence standards, and stop criteria; individual prototypes still require authorisation.
-- `docs/INDEPENDENT_REVIEW.md` explains how to inspect committed source, Git history, CI and test artifacts independently.
-- `docs/PROJECT_STATUS.md` is a navigation aid, not evidence that code or tests work.
-- `.github/workflows/docs-integrity.yml` checks documentation integrity only. A green result is not evidence that the OS builds or boots.
+This is meaningful implementation evidence, but it is not a finished general-purpose operating system. The accepted scope is bounded to x86-64 QEMU. Raspberry Pi 5 and other physical hardware, a settled general application ABI, broader device and storage support, and a production-ready portable architecture remain future work or open decisions.
 
-## Setting up a local Codex project
+The project is currently in an independent architectural audit. Audit stages A through G have produced a findings register and remediation roadmap. AUDIT-01H, workspace cleanup, is only partially documented; cleanup has not completed. Remediation has not started, and feature development is suspended until the audit process and owner-approved gates allow it to resume. See [the audit handover](docs/audit/AUDIT-01-HANDOVER.md) and [the remediation roadmap](docs/audit/AUDIT-01-REMEDIATION-ROADMAP.md) for the detailed state and outstanding findings.
 
-When using a fresh clone, open the repository root as the Codex project. Codex reads `AGENTS.md` as project instructions; it is directed to read the other required documents because they are not automatically loaded as instructions. Restart or open a new Codex session after changing project instructions.
+## How the project is developed
 
-The original foundation documents were intended to be copied into the root of the local ProtoOS project alongside `docs/`. If adapting them to another project folder, preserve the directory structure and review differences before replacing any existing files.
+The project uses an evidence-led cycle:
 
-## Safeguards
+1. Explore a narrow technical question with an isolated prototype or bounded implementation task.
+2. Decide which findings justify an architectural choice; record approved choices and keep unresolved questions explicit.
+3. Design a small, reviewable scope with acceptance criteria.
+4. Implement only within the owner-authorized scope.
+5. Validate against the exact source revision, using focused tests and QEMU evidence where appropriate.
+6. Reassess before expanding the architecture or starting another milestone.
 
-The repository instructions require explicit owner approval for architecture changes, but agent instructions are not an immutable technical lock. Review diffs to foundational documents before merging, and use automated change-control checks where appropriate. Preserve existing architecture decisions and keep open questions unresolved until the owner decides them.
+This workflow grew from independent host and QEMU experiments into selected, separately authorized implementation milestones. Each milestone has source-attributed reports and evidence where available. The current audit independently examines kernel and memory isolation, scheduling and lifecycle, compatibility boundaries, portability, verification integrity, and technical debt before further feature work proceeds.
 
-## First non-coding check
+## Project principles
 
-1. Confirm the repository is private and that the connected GitHub account can read it.
-2. Ask ChatGPT to independently read `AGENTS.md`, `docs/ARCHITECTURE_DECISIONS.md`, and `docs/DEVELOPMENT_PLAN.md` from the connected repository and report the exact commit SHA.
-3. Ask Codex to read the founding and development documents without editing them. Confirm its summary respects the exclusion of general Linux application compatibility.
+- Portable contracts are the long-term foundation; current implementations do not yet prove all desired hardware targets.
+- Protect system integrity and isolate applications, even though one human developer owns the machine.
+- Load components when needed and measure memory, power and performance instead of assuming efficiency.
+- Keep the graphical desktop optional and modular; headless operation matters too.
+- Use selected compatibility work rather than recreating another operating system’s entire application environment.
+- Owner approval governs architectural decisions and expansion of implementation scope.
 
-## Quick verification prompt
+## Start here
 
-Ask Codex:
+- [Founding charter](docs/FOUNDING_CHARTER.md): purpose, principles and scope boundaries.
+- [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md): decisions that have been approved and their limits.
+- [Open questions](docs/OPEN_QUESTIONS.md): architectural choices that remain undecided.
+- [Development plan](docs/DEVELOPMENT_PLAN.md): prototype-first workflow and implementation gates.
+- [Project status](docs/PROJECT_STATUS.md): milestone index; treat it as navigation, not proof that a build or test passed.
+- [Independent review guide](docs/INDEPENDENT_REVIEW.md): how to inspect source revisions and evidence.
+- [Audit findings](docs/audit/AUDIT-01-FINAL-REPORT.md): consolidated independent findings.
 
-> Read `AGENTS.md`, `docs/FOUNDING_CHARTER.md`, `docs/ARCHITECTURE_DECISIONS.md`, and `docs/OPEN_QUESTIONS.md`. Do not edit files. Summarize approved decisions, explicit exclusions, and five major unresolved architectural questions, citing the filenames. Confirm that general Linux userspace compatibility is out of scope.
-
-If it cannot cite the files, check the project working directory and instruction discovery before issuing implementation tasks.
+The documentation-integrity workflow checks documentation consistency. A passing documentation check does not establish that ProtoOS builds, boots, or works on hardware.
