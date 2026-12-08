@@ -1505,13 +1505,36 @@ impl CalculatorInstance {
                 }
             }
             Event::Key {
+                key: Key::Character(character),
+                pressed: true,
+            } => {
+                match character {
+                    '0'..='9' => self.model.digit(character as u8 - b'0'),
+                    '+' => self.model.add(),
+                    '=' => self.model.equals(),
+                    'c' | 'C' => self.model.clear(),
+                    _ => return ApplicationOutcome::no_action(),
+                }
+                ApplicationOutcome {
+                    state_changed: true,
+                    view_invalidated: true,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
                 key: Key::Enter,
                 pressed: true,
-            } => self
-                .focused
-                .map_or_else(ApplicationOutcome::no_action, |index| {
-                    self.activate(index, theme)
-                }),
+            } => match self.focused {
+                Some(index) => self.activate(index, theme),
+                None => {
+                    self.model.equals();
+                    ApplicationOutcome {
+                        state_changed: true,
+                        view_invalidated: true,
+                        ..ApplicationOutcome::no_action()
+                    }
+                }
+            },
             Event::Key {
                 key: Key::Escape,
                 pressed: true,
@@ -2106,6 +2129,28 @@ mod tests {
         assert!(outcome.view_invalidated);
         assert_eq!(first.model.value(), 3);
         assert_eq!(second.model.value(), 1);
+    }
+
+    #[test]
+    fn calculator_accepts_keyboard_digits_operators_and_clear() {
+        let mut calculator = CalculatorInstance::new();
+        let theme = Theme::BLUE;
+        let press = |calculator: &mut CalculatorInstance, key| {
+            calculator.handle_event(Event::Key { key, pressed: true }, theme)
+        };
+
+        for key in [
+            Key::Character('1'),
+            Key::Character('+'),
+            Key::Character('6'),
+            Key::Enter,
+        ] {
+            assert!(press(&mut calculator, key).view_invalidated);
+        }
+        assert_eq!(calculator.value(), 7);
+
+        press(&mut calculator, Key::Character('C'));
+        assert_eq!(calculator.value(), 0);
     }
 
     #[test]

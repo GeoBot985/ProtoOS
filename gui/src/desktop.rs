@@ -2246,17 +2246,23 @@ fn draw_managed_window(
             );
         }
         ABOUT => {
-            surface.text(content.x + 14, content.y + 18, "PROTOOS GUI-03", theme.text);
+            surface.text(content.x + 14, content.y + 18, "PROTOOS DESKTOP", theme.text);
             surface.text(
                 content.x + 14,
                 content.y + 40,
-                "Interactive native desktop experiment",
+                "Portable operating system project",
                 theme.text,
             );
             surface.text(
                 content.x + 14,
                 content.y + 64,
-                "No permanent ABI or process model",
+                "Early x86-64 QEMU desktop",
+                theme.text,
+            );
+            surface.text(
+                content.x + 14,
+                content.y + 88,
+                "Storage and apps are experimental",
                 theme.text,
             );
         }

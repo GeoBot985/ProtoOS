@@ -414,6 +414,7 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
             {
                 mask_timer_irq();
             }
+            #[cfg(feature = "gui22")]
             if protected_runtime_active() {
                 unmask_timer_irq();
                 if crate::arch::x86_64::r11::desktop_run_quantum() {
