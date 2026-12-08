@@ -1,0 +1,109 @@
+{
+  "build": {
+    "artifact": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\m01-bios.img",
+    "artifact_bytes": 8881152,
+    "artifact_sha256": "c7d593ec95d30e21c1f42e2567d84384c685c5aba45d94932ae717f6024389a6",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\rem-02\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui22-desktop,kernel/gui22-test"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "74918abd2b76cb22975a462193572c41d082611543f3e539f5e158c41798ed51",
+    "mode": "gui22-desktop",
+    "production_source_clean": true,
+    "ramdisk_sha256": "ea8fd0d53635bd4efb13dba168ec768a8d671be1978aeccde29c926b3931cfc6",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui22-desktop-build-v1",
+    "source_sha": "594a70014a6b74609c7f7d1323959faa37e802de",
+    "source_tree": "5137916c19bca582ed457c8f5d7ca9f6e6cfc97c",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-08T09:10:05.916658+00:00"
+  },
+  "fixture": {
+    "bytes": 8545,
+    "path": "fixtures/rem02-clean-source-fault-relaunch.fixture.le",
+    "sha256": "19e1a82648711b372cb9cf945455a70e9e3fe8a55049a24117bf1cdadc05bc89"
+  },
+  "image": {
+    "bytes": 8881152,
+    "path": "rem02-clean-source-fault-relaunch.m01-bios.img",
+    "sha256": "c7d593ec95d30e21c1f42e2567d84384c685c5aba45d94932ae717f6024389a6"
+  },
+  "outputs": {
+    "serial": {
+      "bytes": 73352,
+      "path": "rem02-clean-source-fault-relaunch.serial.log",
+      "sha256": "ccc17b02000658cfa8ca239492b14a7538a79e21b673247790e903331e36405f"
+    },
+    "stderr": {
+      "bytes": 0,
+      "path": "rem02-clean-source-fault-relaunch.qemu.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout": {
+      "bytes": 0,
+      "path": "rem02-clean-source-fault-relaunch.qemu.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "steps": {
+      "bytes": 9315,
+      "path": "rem02-clean-source-fault-relaunch.steps.jsonl",
+      "sha256": "d59f4c9e4211858f850dfbede59376c922ae917a6ae337a05e670ecd30dfbcf7"
+    },
+    "validation": {
+      "bytes": 319,
+      "path": "rem02-clean-source-fault-relaunch.validation.json",
+      "sha256": "f1576e9adaf1b5c14ffac64c8b9fff9d56eac2cbd480104e57cd54dfeb1ecc44"
+    }
+  },
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:51750,server=on,wait=off",
+    "-serial",
+    "file:C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\rem-02\\docs\\audit\\remediation\\rem-02-evidence\\desktop-accepted\\rem02-clean-source-fault-relaunch.serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-drive",
+    "format=raw,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\rem-02\\docs\\audit\\remediation\\rem-02-evidence\\desktop-accepted\\rem02-clean-source-fault-relaunch.m01-bios.img,if=ide",
+    "-fw_cfg",
+    "name=opt/org.protoos/application,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS.worktrees\\rem-02\\docs\\audit\\remediation\\rem-02-evidence\\desktop-accepted\\fixtures\\rem02-clean-source-fault-relaunch.fixture.le"
+  ],
+  "qemu_exit_code": 0,
+  "schema": "protoos-gui22-execution-provenance-v1",
+  "validator": {
+    "bytes": 39319,
+    "path": "rem02-clean-source-fault-relaunch.validator.py",
+    "sha256": "d039239180584e425b9565ce5730a6160b1db9ebea1851a51d3ae4a3c7a8776a"
+  }
+}
