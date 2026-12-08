@@ -1127,6 +1127,16 @@ pub fn run_mapped(
             {
                 crate::serial::line("GUI22|PREEMPT|FAULT-OBSERVED|CONTEXT-1");
             }
+            #[cfg(feature = "gui22-test")]
+            {
+                // Test observer only: the segment-limit fixture writes this
+                // value after proving flat access to its second owned page.
+                // Normal application execution never inspects application data.
+                let observed = unsafe { core::ptr::read_volatile((DATA_BASE + 112) as *const u32) };
+                if observed == 0x22a5_5a91 {
+                    crate::serial::hex("GUI22|TEST-OBSERVER|FLAT-SECOND-PAGE|", observed as u64);
+                }
+            }
             if !gui22_validate_terminal(vector, error, eax, cr2) {
                 cleanup_r11_or_fail(&plan, leases, stack, kernel_root, root_phys);
                 fail("GUI-22 terminal service or protection outcome mismatch");

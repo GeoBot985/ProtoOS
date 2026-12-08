@@ -164,7 +164,10 @@ def validate(evidence: Path, source_sha: str, profile: str = "direct") -> dict[s
                 fault = {"segment-limit": (13, 0), "released-page": (14, 4), "stale-selector": (14, 5)}[name]
                 require(observed == fault, f"{name}: observed fault {observed!r}, expected {fault!r}")
             if name == "segment-limit":
-                require("GUI22|OBSERVED|APPLICATION-WITNESS|0000000022a55a91" in text,
+                witness = ("GUI22|OBSERVED|APPLICATION-WITNESS|0000000022a55a91"
+                           if source_sha == "97b87e902cf41bb68ebfb6a37583fd84b5173380"
+                           else "GUI22|TEST-OBSERVER|FLAT-SECOND-PAGE|0000000022a55a91")
+                require(witness in text,
                         "segment-limit: flat access to the mapped second page did not complete")
                 require("GUI22|TERMINAL|FAULT-CR2|" in text, "segment-limit: terminal CR2 state absent")
                 require("GUI22|TERMINAL|DESCRIPTOR-BASE|0000000040030000" in text,
