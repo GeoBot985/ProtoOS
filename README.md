@@ -63,3 +63,18 @@ To build the headless baseline from a clean committed checkout:
 
     $env:PROTOOS_M01_SOURCE_SHA = (git rev-parse HEAD).Trim()
     python tools/kernel/build.py --mode baseline
+
+## Source guide
+
+Start in kernel/core/src/main.rs for boot and mode selection. The x86-64
+directory contains paging, interrupt handling and the QEMU runtime.
+kernel/image packages the BIOS image. The GUI library owns window state,
+input routing, widgets and applications. Within gui/src, desktop.rs owns
+desktop interaction, desktop/view.rs paints the scene, and applications/
+contains DOS views and application tests. The kernel GUI storage adapter
+connects File Explorer to the read-only RAM disk.
+
+The individual component crates contain the FAT reader (fat), ELF64 and
+PE32 parsers (elf64 and pe32), DOS emulation (dos16), and QEMU firmware
+configuration (fwcfg). See [CLEAN-02](docs/CLEAN-02.md) for the feature map
+and source inventory.
