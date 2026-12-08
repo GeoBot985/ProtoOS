@@ -66,6 +66,32 @@ The desktop evidence includes the generated FAT image and its independent volume
 
 The work addresses AUDIT-01D finding D-02. It follows the approved incremental verification workflow (AD-005 and AD-009) and does not expand the core service boundary (AD-008). No architectural decision or owner approval was needed. This acceptance is limited to the existing two-context x86-64 QEMU implementation; it is not evidence for Raspberry Pi 5, physical x86, other application formats, or broader DOS compatibility.
 
-Generated acceptance artifacts total 43,072,064 bytes (approximately 41.1 MiB) across the four accepted directories. Reusable compiler, NASM and QEMU installations were retained. Failed diagnostic evidence remains available in the worktree; it is not included in the accepted artifact directories. No historical evidence, unrelated workspace, branch, or GUI-08 checkout was deleted or modified.
+Generated acceptance artifacts total 43,072,064 bytes (approximately 41.1 MiB) across the four original accepted directories. Reusable compiler, NASM and QEMU installations were retained. Failed diagnostic evidence was kept in untracked worktree folders at initial REM-02 completion; the superseded copies were removed during REM-02R after confirming they were separate from accepted evidence. No historical accepted evidence, unrelated workspace, branch, or GUI-08 checkout was deleted or modified.
 
 **GUI-23 remains suspended. REM-03 has not started.**
+
+## REM-02R — Independent review follow-up
+
+The implementation and affected QEMU paths were retested from clean source commit `dbe56af4fab77c62d57eb1d87b699149219e6c5c` (tree `7023d4dafa2c885f588e9ed7151db1275de38fdc`). This follow-up preserves the original accepted evidence above and records new evidence separately under `docs/audit/remediation/rem-02-evidence/r2-accepted/dbe56af4fab77c62d57eb1d87b699149219e6c5c/`.
+
+### R1 — Explicit test configuration: PASS
+
+`build.py` no longer enables `gui22-test` implicitly for either `gui22` or `gui22-desktop`. The new `--gui22-test` option is required to select the diagnostic and controlled-test feature. A test yield override is rejected unless the caller also opts into `--gui22-test`. Build-result metadata now records `effective_build_features`, alongside the exact Cargo command, source SHA/tree, clean-source status, and artifact hashes. The direct acceptance runner, REM-02 specimen runner, and desktop lifecycle runner now explicitly select or require the test feature.
+
+The normal `gui22` build recorded only `kernel/gui22` (image SHA-256 `8b1e0222cf442818e33ebd4d64b11c9eb48c8ee219470edb6936079e59c0c8ab`). The normal `gui22-desktop` build recorded only `kernel/gui22-desktop` (image SHA-256 `e83d9881f7d3fc46f80080c8f0b83174408232121aad27c6b5676b5cf28279b7`). Both were built from the exact source commit above.
+
+A freshly generated no-file specimen ran on the normal, non-test `gui22` image. Both bounded contexts exited with status zero and cleanup markers; the run did not emit application-witness markers or request a file service. This demonstrates application-owned data handling and normal termination without the old specimen-witness dependency or a `TEST.TXT` startup requirement. The explicit test-profile acceptance run then passed the direct and preemption profiles, including controlled `fault-with-open-file` and `preempt-fault-containment`; the latter recorded 240 timer IRQs and 49 involuntary switches before the controlled fault path completed. Its result remains **PARTIAL** at milestone level because the independent GUI-22 desktop/DOS-window gate is outside that runner.
+
+### R2 — Distinct concurrent specimen images: NOT TESTED
+
+The current bounded loader accepts one application image through the `opt/org.protoos/application` firmware configuration entry. In the paired startup path, it stores that single `Plan` for context 0, passes the same plan to `prepare_gui22_peer`, and stores a copy of the same plan for context 1 (`kernel/core/src/arch/x86_64/r11.rs:607-649`). Later desktop slot launches take a window ID and select the corresponding stored plan; they do not accept a new image or fixture (`kernel/core/src/arch/x86_64/r11.rs:1957-2015`). The existing implementation therefore supports concurrent execution of two separate contexts using the same loaded specimen, but does not provide a path to load two different application images into those contexts.
+
+Launching distinct REM-02 specimens concurrently would require a new per-launch image selection/loading interface. That is outside this bounded correction and no loader or process-management redesign was authorized. Accordingly, the distinct-image concurrency portion of T04 is explicitly **NOT TESTED**. The prior independent no-file and DPMI specimens were run separately and their accepted results remain valid; they do not establish concurrent execution of different images.
+
+### REM-02R evidence and cleanup
+
+Focused host coverage passed: 12 tests across `test_build_features`, GUI-22 provenance/manifest, and REM-02 specimen tests. Python compilation and `git diff --check` passed. The normal-profile no-file run passed its recorded artifact, metadata, exit-status, no-witness, and no-file-service assertions. The explicit test-profile preemption/fault suite passed the offline GUI-22 validator. The main baseline QEMU case also passed during the affected GUI-22 acceptance run. No kernel runtime source was changed in REM-02R; no new RAM, power, or performance measurement was made.
+
+Fresh source-attributed build metadata, images, fixture, serial output, QEMU outputs and summaries are retained in the new `r2-accepted/<tested-source-sha>/` directory. Prior accepted evidence directories were not overwritten. The scoped `git clean` removed 114,764,878 bytes of superseded untracked diagnostic captures. `cargo clean` removed approximately 1.70 GiB from the two REM-02R-only Cargo target trees. It retained 15,849,620 bytes of generated build-result, ELF and image files in those task-specific cache directories: Cargo refused to clean the cache roots because they lack its required `CACHEDIR.TAG`, and the environment rejected direct file-removal commands. No further deletion was attempted. The original accepted evidence remains intact, and this cleanup changed no source or accepted artifacts.
+
+The follow-up respects D-02 and the incremental verification approach in AD-005/AD-009. No architectural decision was made. The exact limitation on distinct-image concurrency remains documented rather than being filled by an unauthorized architectural expansion. REM-03 has not started; GUI-23 remains suspended.
