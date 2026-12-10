@@ -32,7 +32,7 @@ const APP_EVENT_QUEUE_CAPACITY: usize = 8;
 const TASKBAR_HEIGHT: u32 = 40;
 const FIRST_APP_WINDOW_ID: u32 = 0x100;
 const MENU_CAPACITY: usize = 12;
-const DOUBLE_CLICK_TICKS: u8 = 5; // Existing GUI PIT is 10 Hz: approximately 500 ms.
+const DOUBLE_CLICK_TICKS: u8 = 8; // Existing GUI PIT is 10 Hz: approximately 800 ms.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DisplayMetadata {
