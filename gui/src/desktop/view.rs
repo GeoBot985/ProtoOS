@@ -138,9 +138,12 @@ pub(super) fn draw_interactive_scene(
     }
     if let Some(kind) = menu_kind {
         let bounds = menu_bounds_for(screen, kind, menu_origin, menu_items.len());
-        draw_menu(surface, bounds, menu_items, menu_selected, theme);
+        match kind {
+            MenuKind::Start => draw_start_menu(surface, screen, menu_items, menu_selected, theme),
+            MenuKind::Context => draw_menu(surface, bounds, menu_items, menu_selected, theme),
+        }
     } else if start {
-        draw_start_menu(surface, screen, theme);
+        draw_start_menu(surface, screen, menu_items, menu_selected, theme);
     }
     if let Some(dialog) = dialog {
         draw_dialog(surface, screen, dialog, display, theme);
@@ -707,13 +710,94 @@ pub(super) fn start_menu_item(screen: Rect, p: Point) -> Option<usize> {
         .contains(&row)
         .then_some(row as usize)
 }
-fn draw_start_menu(surface: &mut Surface<'_>, screen: Rect, theme: Theme) {
-    let menu = start_menu_bounds(screen);
+fn draw_start_menu(
+    surface: &mut Surface<'_>,
+    screen: Rect,
+    items: &[MenuItem],
+    selected: Option<usize>,
+    theme: Theme,
+) {
+    let menu = menu_bounds_for(
+        screen,
+        MenuKind::Start,
+        Point {
+            x: screen.x,
+            y: screen.y,
+        },
+        items.len(),
+    );
     surface.fill_rect(menu, theme.window);
     surface.stroke_rect(menu, 2, theme.frame);
-    for (i, app) in crate::applications::BUILTIN_APPLICATIONS.iter().enumerate() {
-        let b = Rect::new(menu.x + 6, menu.y + 6 + i as i32 * 30, menu.width - 12, 28);
-        draw_button(surface, b, app.menu_label, theme, VisualState::Normal);
+    for (index, item) in items.iter().enumerate() {
+        let row = Rect::new(
+            menu.x + 6,
+            menu.y + 6 + index as i32 * 30,
+            menu.width - 12,
+            28,
+        );
+        draw_button(
+            surface,
+            row,
+            " ",
+            theme,
+            if !item.enabled {
+                VisualState::Disabled
+            } else if selected == Some(index) {
+                VisualState::Hovered
+            } else {
+                VisualState::Normal
+            },
+        );
+        let app_id = crate::applications::BUILTIN_APPLICATIONS
+            .get(index)
+            .map_or(0, |app| app.id);
+        draw_menu_icon(
+            surface,
+            Rect::new(row.x + 7, row.y + 5, 18, 18),
+            app_id,
+            theme,
+        );
+        surface.text(row.x + 34, row.y + 10, item.label, theme.text);
+    }
+}
+
+fn draw_menu_icon(surface: &mut Surface<'_>, bounds: Rect, app_id: u16, theme: Theme) {
+    let color = match app_id {
+        1 | 2 | 3 => theme.title_active,
+        4 | 7 => theme.frame,
+        5 | 6 | 8 => theme.focus,
+        _ => theme.title_inactive,
+    };
+    surface.fill_rect(bounds, color);
+    match app_id {
+        3 => {
+            for row in 0..2 {
+                for column in 0..2 {
+                    surface.fill_rect(
+                        Rect::new(bounds.x + 4 + column * 6, bounds.y + 4 + row * 6, 3, 3),
+                        theme.window,
+                    );
+                }
+            }
+        }
+        4 | 7 => {
+            for row in [4, 8, 12] {
+                surface.hline(bounds.x + 4, bounds.y + row, 10, theme.window);
+            }
+        }
+        5 => surface.text(bounds.x + 6, bounds.y + 5, "i", theme.window),
+        6 => {
+            surface.hline(bounds.x + 4, bounds.y + 8, 10, theme.window);
+            surface.vline(bounds.x + 9, bounds.y + 3, 10, theme.window);
+        }
+        8 => {
+            surface.fill_rect(Rect::new(bounds.x + 3, bounds.y + 5, 12, 9), theme.window);
+            surface.fill_rect(Rect::new(bounds.x + 4, bounds.y + 7, 10, 5), color);
+        }
+        id if (10..=13).contains(&id) => {
+            surface.text(bounds.x + 5, bounds.y + 5, "D", theme.window)
+        }
+        _ => surface.text(bounds.x + 5, bounds.y + 5, "P", theme.window),
     }
 }
 pub(super) fn taskbar_window(
@@ -828,13 +912,15 @@ pub(super) fn clamp_point(p: Point, screen: Rect) -> Point {
     }
 }
 fn draw_cursor(surface: &mut Surface<'_>, p: Point) {
-    for (i, width) in [1u32, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2]
-        .iter()
-        .enumerate()
-    {
-        surface.vline(p.x + i as i32, p.y, *width, Color::BLACK);
-        if *width > 2 {
-            surface.vline(p.x + i as i32 + 1, p.y + 1, *width - 2, Color::WHITE);
+    for row in 0..10i32 {
+        let width = row + 1;
+        surface.hline(p.x, p.y + row, width as u32, Color::BLACK);
+        if width > 2 {
+            surface.hline(p.x + 1, p.y + row, (width - 2) as u32, Color::WHITE);
         }
+    }
+    for row in 10..16i32 {
+        surface.hline(p.x + 7, p.y + row, 4, Color::BLACK);
+        surface.hline(p.x + 8, p.y + row, 2, Color::WHITE);
     }
 }
