@@ -522,6 +522,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 14)
         buffer = qmp_events(sock, buffer, [mouse_button(False)], 15)
         text = wait_serial(serial, "GUI|START_MENU|OPEN|PASS", proc, timeout)
+        start_menu_ppm = evidence / "gui-02-start-menu.ppm"
+        buffer = qmp_screendump(sock, buffer, start_menu_ppm, 151)
+        additional_ppms.append(start_menu_ppm)
         counter_y = start_menu_item_center(height, 5)
         for event_group in mouse_move_chunks(54 - sx, counter_y - sy):
             buffer = qmp_events(sock, buffer, event_group, 16)
