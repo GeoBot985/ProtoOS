@@ -140,6 +140,7 @@ pub struct InteractiveDesktop {
     capture: Capture,
     left_down: bool,
     focus_slot: u8,
+    taskbar_offset: usize,
     runtime:
         ApplicationRuntime<NativeApplication, 16, APP_INSTANCE_CAPACITY, APP_EVENT_QUEUE_CAPACITY>,
     next_app_window_id: u32,
@@ -225,6 +226,7 @@ impl InteractiveDesktop {
             core::ptr::addr_of_mut!((*destination).capture).write(Capture::None);
             core::ptr::addr_of_mut!((*destination).left_down).write(false);
             core::ptr::addr_of_mut!((*destination).focus_slot).write(0);
+            core::ptr::addr_of_mut!((*destination).taskbar_offset).write(0);
             let runtime_storage = core::ptr::addr_of_mut!((*destination).runtime)
                 .cast::<core::mem::MaybeUninit<
                 ApplicationRuntime<
@@ -426,9 +428,16 @@ impl InteractiveDesktop {
 
     #[cfg(feature = "dos-console")]
     pub fn append_protected_dos_output(&mut self, window: WindowId, bytes: &[u8]) -> bool {
-        let Some(instance) = self.runtime.instance_for_window(window) else { return false; };
-        let Ok(NativeApplication::DosLab(application)) = self.runtime.application_mut(instance) else { return false; };
-        if application.append_protected_output(bytes) == 0 { return false; }
+        let Some(instance) = self.runtime.instance_for_window(window) else {
+            return false;
+        };
+        let Ok(NativeApplication::DosLab(application)) = self.runtime.application_mut(instance)
+        else {
+            return false;
+        };
+        if application.append_protected_output(bytes) == 0 {
+            return false;
+        }
         if let Some(state) = self.windows.get(window) {
             self.invalidate(content_bounds(state.bounds, Theme::get(self.theme)));
         }
@@ -903,7 +912,27 @@ impl InteractiveDesktop {
                 DesktopNotice::StartMenuClosed
             });
         }
-        if let Some(id) = taskbar_window(self.screen, p, self.windows.windows()) {
+        let taskbar_count = self.windows.windows().count();
+        let taskbar_page = taskbar_capacity(self.screen);
+        let taskbar_max_offset = taskbar_count.saturating_sub(taskbar_page);
+        self.taskbar_offset = self.taskbar_offset.min(taskbar_max_offset);
+        if taskbar_previous_button(self.screen).contains(p) {
+            if self.taskbar_offset > 0 {
+                self.taskbar_offset = self.taskbar_offset.saturating_sub(taskbar_page);
+                self.invalidate(taskbar_bounds(self.screen));
+            }
+            return None;
+        }
+        if taskbar_next_button(self.screen).contains(p) {
+            if self.taskbar_offset < taskbar_max_offset {
+                self.taskbar_offset = (self.taskbar_offset + taskbar_page).min(taskbar_max_offset);
+                self.invalidate(taskbar_bounds(self.screen));
+            }
+            return None;
+        }
+        if let Some(id) =
+            taskbar_window(self.screen, p, self.windows.windows(), self.taskbar_offset)
+        {
             if let Some(w) = self.windows.get(id) {
                 let result = if w.state == WindowState::Minimized {
                     self.windows.restore(id)
@@ -1722,6 +1751,7 @@ impl InteractiveDesktop {
         let pointer = self.pointer;
         let capture = self.capture;
         let focus_slot = self.focus_slot;
+        let taskbar_offset = self.taskbar_offset;
         let progress = self.task_progress;
         let active = self.task_active;
         let runtime = &self.runtime;
@@ -1748,6 +1778,7 @@ impl InteractiveDesktop {
                 focused,
                 &visible[..len],
                 &taskbar,
+                taskbar_offset,
                 progress,
                 active,
                 runtime,

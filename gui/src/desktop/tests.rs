@@ -163,6 +163,52 @@ fn taskbar_distinguishes_focused_inactive_and_minimized_windows() {
 }
 
 #[test]
+fn taskbar_navigation_keeps_all_open_windows_reachable() {
+    let screen = Rect::new(0, 0, 1280, 720);
+    let mut desktop = InteractiveDesktop::new(screen);
+    for _ in 0..12 {
+        assert!(matches!(
+            desktop.launch_application(EDITOR_APP_ID),
+            DesktopNotice::AppOpened(_)
+        ));
+    }
+    let capacity = taskbar_capacity(screen);
+    assert!(desktop.windows.windows().count() > capacity);
+
+    let next = taskbar_next_button(screen);
+    click(
+        &mut desktop,
+        Point {
+            x: next.x + 8,
+            y: next.y + 12,
+        },
+    );
+    assert!(desktop.taskbar_offset > 0);
+    let first_visible = desktop
+        .windows
+        .windows()
+        .nth(desktop.taskbar_offset)
+        .unwrap()
+        .id;
+    let task = Point {
+        x: screen.x + 112 + 8,
+        y: screen.y + screen.height as i32 - 20,
+    };
+    click(&mut desktop, task);
+    assert_eq!(desktop.focused(), Some(first_visible));
+
+    let previous = taskbar_previous_button(screen);
+    click(
+        &mut desktop,
+        Point {
+            x: previous.x + 8,
+            y: previous.y + 12,
+        },
+    );
+    assert_eq!(desktop.taskbar_offset, 0);
+}
+
+#[test]
 fn new_windows_choose_the_least_overlapping_deterministic_position() {
     let screen = Rect::new(0, 0, 1280, 720);
     let mut windows = WindowManager::<4>::new(screen);

@@ -20,6 +20,7 @@ pub(super) fn draw_interactive_scene(
     focused: Option<WindowId>,
     windows: &[Window],
     taskbar: &[Option<Window>; WINDOW_CAPACITY],
+    taskbar_offset: usize,
     progress: u8,
     active: bool,
     runtime: &ApplicationRuntime<
@@ -79,14 +80,45 @@ pub(super) fn draw_interactive_scene(
             VisualState::Normal
         },
     );
+    let task_count = taskbar.iter().flatten().count();
+    let task_capacity = taskbar_capacity(screen);
+    let last_offset = task_count.saturating_sub(task_capacity);
+    let taskbar_offset = taskbar_offset.min(last_offset);
     let mut task_x = screen.x + 112;
-    for window in taskbar.iter().flatten() {
+    for window in taskbar
+        .iter()
+        .flatten()
+        .skip(taskbar_offset)
+        .take(task_capacity)
+    {
         let bounds = Rect::new(task_x, task_y + 5, 112, 30);
         let state = taskbar_visual_state(*window, focused);
         draw_button(surface, bounds, task_title(*window), theme, state);
         task_x = task_x.saturating_add(116);
-        if task_x > screen.x.saturating_add(screen.width as i32 - 116) {
-            break;
+    }
+    let can_previous = taskbar_offset > 0;
+    let can_next = taskbar_offset < last_offset;
+    for (bounds, enabled, left) in [
+        (taskbar_previous_button(screen), can_previous, true),
+        (taskbar_next_button(screen), can_next, false),
+    ] {
+        draw_button(
+            surface,
+            bounds,
+            " ",
+            theme,
+            if enabled {
+                VisualState::Normal
+            } else {
+                VisualState::Disabled
+            },
+        );
+        let color = if enabled { theme.text } else { theme.frame };
+        for row in -4i32..=4 {
+            let width = (5 - row.abs()) as u32;
+            let center = bounds.x + bounds.width as i32 / 2;
+            let x = if left { center - width as i32 } else { center };
+            surface.hline(x, bounds.y + 15 + row, width, color);
         }
     }
     for window in windows {
@@ -712,10 +744,11 @@ pub(super) fn taskbar_window(
     screen: Rect,
     p: Point,
     windows: impl Iterator<Item = Window>,
+    offset: usize,
 ) -> Option<WindowId> {
     let task_y = screen.y + screen.height.saturating_sub(TASKBAR_HEIGHT) as i32 + 5;
     let mut x = screen.x + 112;
-    for w in windows {
+    for w in windows.skip(offset).take(taskbar_capacity(screen)) {
         let rect = Rect::new(x, task_y, 112, 30);
         if rect.contains(p) {
             return Some(w.id);
@@ -723,6 +756,27 @@ pub(super) fn taskbar_window(
         x += 116;
     }
     None
+}
+
+pub(super) fn taskbar_capacity(screen: Rect) -> usize {
+    let usable_end = screen.width.saturating_sub(58);
+    let start = 112u32;
+    let available = usable_end.saturating_sub(start);
+    if available < 112 {
+        0
+    } else {
+        1 + ((available - 112) / 116) as usize
+    }
+}
+
+pub(super) fn taskbar_previous_button(screen: Rect) -> Rect {
+    let y = screen.y + screen.height.saturating_sub(TASKBAR_HEIGHT) as i32 + 5;
+    Rect::new(screen.x + screen.width as i32 - 54, y, 22, 30)
+}
+
+pub(super) fn taskbar_next_button(screen: Rect) -> Rect {
+    let y = screen.y + screen.height.saturating_sub(TASKBAR_HEIGHT) as i32 + 5;
+    Rect::new(screen.x + screen.width as i32 - 28, y, 22, 30)
 }
 fn task_title(window: Window) -> &'static str {
     window.title
