@@ -1265,7 +1265,6 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_click_at(sock, buffer, (1000, 600), icon, 814)
         wait_serial_after(serial, "GUI|DESKTOP|ICON|SELECTED|0000000000000000",
                           second_icon_select_offset, proc, timeout)
-        time.sleep(0.12)
         icon_launch_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, icon, icon, 816)
         text = wait_serial_after(serial, "GUI|APP|OPENED|000000000000010a",
