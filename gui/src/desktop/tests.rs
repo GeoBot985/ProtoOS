@@ -22,11 +22,7 @@ fn file_explorer_registry_bridge_keeps_instances_independent_and_opens_owned_doc
         DesktopNotice::AppOpened(window) => window,
         other => panic!("second File Explorer launch failed: {other:?}"),
     };
-    assert!(desktop.apply_file_explorer_page(
-        second,
-        b"OTHER",
-        crate::file_explorer::Page::EMPTY
-    ));
+    assert!(desktop.apply_file_explorer_page(second, b"OTHER", crate::file_explorer::Page::EMPTY));
     let first_app = desktop
         .runtime
         .application(desktop.runtime.instance_for_window(first).unwrap())
@@ -95,11 +91,7 @@ fn gui07_document_open_rejects_full_runtime_without_losing_explorers() {
         };
         *slot = window;
         let path: &[u8] = if index % 2 == 0 { b"LEFT" } else { b"RIGHT" };
-        assert!(desktop.apply_file_explorer_page(
-            window,
-            path,
-            crate::file_explorer::Page::EMPTY
-        ));
+        assert!(desktop.apply_file_explorer_page(window, path, crate::file_explorer::Page::EMPTY));
     }
 
     assert_eq!(desktop.runtime.active_instances(), APP_INSTANCE_CAPACITY);
@@ -1126,6 +1118,60 @@ fn click(desktop: &mut InteractiveDesktop, position: Point) -> Option<DesktopNot
         pressed: false,
     });
     pressed.or(released)
+}
+
+#[test]
+fn editor_text_focus_survives_switching_between_two_windows() {
+    let mut desktop = InteractiveDesktop::new(Rect::new(0, 0, 1280, 720));
+    let first = match desktop.launch_application(EDITOR_APP_ID) {
+        DesktopNotice::AppOpened(window) => window,
+        other => panic!("first editor launch failed: {other:?}"),
+    };
+    let second = match desktop.launch_application(EDITOR_APP_ID) {
+        DesktopNotice::AppOpened(window) => window,
+        other => panic!("second editor launch failed: {other:?}"),
+    };
+    fn field_point(desktop: &InteractiveDesktop, window: WindowId) -> Point {
+        let bounds = desktop.windows.get(window).unwrap().bounds;
+        let content = content_bounds(bounds, Theme::get(desktop.theme));
+        Point {
+            x: content.x + 20,
+            y: content.y + 42,
+        }
+    }
+    fn type_char(desktop: &mut InteractiveDesktop, character: char) {
+        desktop.handle(Event::Key {
+            key: Key::Character(character),
+            pressed: true,
+        });
+    }
+
+    let first_field = field_point(&desktop, first);
+    click(&mut desktop, first_field);
+    type_char(&mut desktop, 'a');
+    let second_field = field_point(&desktop, second);
+    click(&mut desktop, second_field);
+    type_char(&mut desktop, 'b');
+    let first_title = {
+        let bounds = desktop.windows.get(first).unwrap().bounds;
+        Point {
+            x: bounds.x + 100,
+            y: bounds.y + 13,
+        }
+    };
+    click(&mut desktop, first_title);
+    click(&mut desktop, first_field);
+    type_char(&mut desktop, 'c');
+
+    fn text(desktop: &InteractiveDesktop, window: WindowId) -> String {
+        let instance = desktop.runtime.instance_for_window(window).unwrap();
+        match desktop.runtime.application(instance).unwrap() {
+            NativeApplication::Editor(editor) => editor.text().to_owned(),
+            _ => panic!("window does not own an editor"),
+        }
+    }
+    assert_eq!(text(&desktop, first), "ac");
+    assert_eq!(text(&desktop, second), "b");
 }
 
 #[test]
