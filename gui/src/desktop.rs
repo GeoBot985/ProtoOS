@@ -916,19 +916,22 @@ impl InteractiveDesktop {
         let taskbar_page = taskbar_capacity(self.screen);
         let taskbar_max_offset = taskbar_count.saturating_sub(taskbar_page);
         self.taskbar_offset = self.taskbar_offset.min(taskbar_max_offset);
-        if taskbar_previous_button(self.screen).contains(p) {
-            if self.taskbar_offset > 0 {
-                self.taskbar_offset = self.taskbar_offset.saturating_sub(taskbar_page);
-                self.invalidate(taskbar_bounds(self.screen));
+        if taskbar_count > taskbar_page && taskbar_page > 0 {
+            if taskbar_previous_button(self.screen).contains(p) {
+                if self.taskbar_offset > 0 {
+                    self.taskbar_offset = self.taskbar_offset.saturating_sub(taskbar_page);
+                    self.invalidate(taskbar_bounds(self.screen));
+                }
+                return None;
             }
-            return None;
-        }
-        if taskbar_next_button(self.screen).contains(p) {
-            if self.taskbar_offset < taskbar_max_offset {
-                self.taskbar_offset = (self.taskbar_offset + taskbar_page).min(taskbar_max_offset);
-                self.invalidate(taskbar_bounds(self.screen));
+            if taskbar_next_button(self.screen).contains(p) {
+                if self.taskbar_offset < taskbar_max_offset {
+                    self.taskbar_offset =
+                        (self.taskbar_offset + taskbar_page).min(taskbar_max_offset);
+                    self.invalidate(taskbar_bounds(self.screen));
+                }
+                return None;
             }
-            return None;
         }
         if let Some(id) =
             taskbar_window(self.screen, p, self.windows.windows(), self.taskbar_offset)

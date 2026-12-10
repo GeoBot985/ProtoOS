@@ -96,29 +96,31 @@ pub(super) fn draw_interactive_scene(
         draw_button(surface, bounds, task_title(*window), theme, state);
         task_x = task_x.saturating_add(116);
     }
-    let can_previous = taskbar_offset > 0;
-    let can_next = taskbar_offset < last_offset;
-    for (bounds, enabled, left) in [
-        (taskbar_previous_button(screen), can_previous, true),
-        (taskbar_next_button(screen), can_next, false),
-    ] {
-        draw_button(
-            surface,
-            bounds,
-            " ",
-            theme,
-            if enabled {
-                VisualState::Normal
-            } else {
-                VisualState::Disabled
-            },
-        );
-        let color = if enabled { theme.text } else { theme.frame };
-        for row in -4i32..=4 {
-            let width = (5 - row.abs()) as u32;
-            let center = bounds.x + bounds.width as i32 / 2;
-            let x = if left { center - width as i32 } else { center };
-            surface.hline(x, bounds.y + 15 + row, width, color);
+    if task_count > task_capacity && task_capacity > 0 {
+        let can_previous = taskbar_offset > 0;
+        let can_next = taskbar_offset < last_offset;
+        for (bounds, enabled, left) in [
+            (taskbar_previous_button(screen), can_previous, true),
+            (taskbar_next_button(screen), can_next, false),
+        ] {
+            draw_button(
+                surface,
+                bounds,
+                " ",
+                theme,
+                if enabled {
+                    VisualState::Normal
+                } else {
+                    VisualState::Disabled
+                },
+            );
+            let color = if enabled { theme.text } else { theme.frame };
+            for row in -4i32..=4 {
+                let width = (5 - row.abs()) as u32;
+                let center = bounds.x + bounds.width as i32 / 2;
+                let x = if left { center - width as i32 } else { center };
+                surface.hline(x, bounds.y + 15 + row, width, color);
+            }
         }
     }
     for window in windows {
