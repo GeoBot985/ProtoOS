@@ -1232,7 +1232,10 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
 
         # A pair of same-icon clicks inside the documented five 10 Hz PIT tick
         # interval must launch Counter from the desktop, not from Start.
+        second_icon_select_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (1000, 600), icon, 814)
+        wait_serial_after(serial, "GUI|DESKTOP|ICON|SELECTED|0000000000000000",
+                          second_icon_select_offset, proc, timeout)
         time.sleep(0.12)
         icon_launch_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, icon, icon, 816)
