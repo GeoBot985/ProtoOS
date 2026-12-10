@@ -465,6 +465,32 @@ pub fn draw_window_frame(
     active: bool,
 ) {
     surface.fill_rect(bounds, theme.frame);
+    let right = bounds.x + bounds.width as i32;
+    let bottom = bounds.y + bounds.height as i32;
+    surface.vline(
+        right - 1,
+        bounds.y + 4,
+        bounds.height.saturating_sub(8),
+        theme.shadow,
+    );
+    surface.vline(
+        right - 2,
+        bounds.y + 6,
+        bounds.height.saturating_sub(12),
+        theme.shadow,
+    );
+    surface.hline(
+        bounds.x + 4,
+        bottom - 1,
+        bounds.width.saturating_sub(8),
+        theme.shadow,
+    );
+    surface.hline(
+        bounds.x + 6,
+        bottom - 2,
+        bounds.width.saturating_sub(12),
+        theme.shadow,
+    );
     let inset = theme.border_width as i32;
     let inner = Rect::new(
         bounds.x + inset,
