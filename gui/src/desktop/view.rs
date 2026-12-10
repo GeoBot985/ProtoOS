@@ -175,7 +175,11 @@ fn draw_desktop_icon(
         bounds.x + 1,
         bounds.y + 36,
         icon.label(),
-        if selected { theme.text } else { theme.desktop_text },
+        if selected {
+            theme.text
+        } else {
+            theme.desktop_text
+        },
     );
 }
 
@@ -436,16 +440,10 @@ fn draw_managed_window(
 ) {
     draw_window_frame(surface, w.bounds, w.title, theme, is_focused);
     for (kind, bounds) in title_controls(w.bounds).into_iter().flatten() {
-        let label = match kind {
-            ControlKind::Minimize => "_",
-            ControlKind::Maximize => "[]",
-            ControlKind::Close => "X",
-            _ => continue,
-        };
-        draw_button(
+        draw_title_control(
             surface,
             bounds,
-            label,
+            kind,
             theme,
             control_state(capture, w.id, kind, false),
         );
@@ -503,7 +501,12 @@ fn draw_managed_window(
             );
         }
         ABOUT => {
-            surface.text(content.x + 14, content.y + 18, "PROTOOS DESKTOP", theme.text);
+            surface.text(
+                content.x + 14,
+                content.y + 18,
+                "PROTOOS DESKTOP",
+                theme.text,
+            );
             surface.text(
                 content.x + 14,
                 content.y + 40,
@@ -547,6 +550,30 @@ fn draw_managed_window(
             theme.focus,
         );
         surface.text(bar.x, bar.y + 22, "COOPERATIVE DEMO TASK", theme.text);
+    }
+}
+
+fn draw_title_control(
+    surface: &mut Surface<'_>,
+    bounds: Rect,
+    kind: ControlKind,
+    theme: Theme,
+    state: VisualState,
+) {
+    draw_button(surface, bounds, " ", theme, state);
+    let mark = theme.text;
+    match kind {
+        ControlKind::Minimize => surface.hline(bounds.x + 5, bounds.y + 12, 8, mark),
+        ControlKind::Maximize => {
+            surface.stroke_rect(Rect::new(bounds.x + 5, bounds.y + 4, 8, 8), 1, mark)
+        }
+        ControlKind::Close => {
+            for offset in 0..8 {
+                surface.set_pixel(bounds.x + 5 + offset, bounds.y + 5 + offset, mark);
+                surface.set_pixel(bounds.x + 12 - offset, bounds.y + 5 + offset, mark);
+            }
+        }
+        _ => {}
     }
 }
 
