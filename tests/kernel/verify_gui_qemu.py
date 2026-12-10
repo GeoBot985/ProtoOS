@@ -839,6 +839,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         editor2_title = (editor2_bounds[0] + 100, editor2_bounds[1] + 13)
         editor_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (54, editor_menu_y), editor2_field, 380)
+        wait_serial_after(serial, "GUI|INPUT|POINTER_EVENT|HANDLED|PASS",
+                          editor_offset, proc, timeout)
         buffer = qmp_events(sock, buffer, [key_event("x", True)], 390)
         buffer = qmp_events(sock, buffer, [key_event("x", False)], 391)
         text = wait_app_signal_count(serial, 16, proc, timeout)
