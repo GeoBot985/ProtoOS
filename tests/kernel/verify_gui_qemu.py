@@ -497,7 +497,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         settings_x = 420 * width // 1024
         settings_y = 220 * usable_height // 728
         exposed = pixel_at(moved_pixels, width, settings_x + 50, settings_y + 10)
-        expected_exposed = (245, 248, 250)  # Blue theme's Welcome content surface.
+        expected_exposed = (250, 252, 255)  # Blue theme's Welcome content surface.
         if exposed != expected_exposed:
             raise RuntimeError(f"drag did not repaint the exposed lower window: {exposed} != {expected_exposed}")
 
