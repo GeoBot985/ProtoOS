@@ -171,7 +171,12 @@ fn draw_desktop_icon(
             surface.text(symbol.x + 10, symbol.y + 5, "i", theme.window);
         }
     }
-    surface.text(bounds.x + 1, bounds.y + 36, icon.label(), theme.text);
+    surface.text(
+        bounds.x + 1,
+        bounds.y + 36,
+        icon.label(),
+        if selected { theme.text } else { theme.desktop_text },
+    );
 }
 
 fn menu_bounds_for(screen: Rect, kind: MenuKind, origin: Point, count: usize) -> Rect {
