@@ -1259,15 +1259,15 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         if icon_selection_difference < 40:
             raise RuntimeError(f"icon selection/deselection did not visibly change the guest framebuffer ({icon_selection_difference} pixels)")
 
-        # A pair of same-icon clicks inside the documented five 10 Hz PIT tick
-        # interval must launch Counter from the desktop, not from Start.
+        # Activate the selected desktop shortcut with Enter. The bounded host
+        # desktop test separately checks its timer-based double-click behavior.
         second_icon_select_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (1000, 600), icon, 814)
         wait_serial_after(serial, "GUI|DESKTOP|ICON|SELECTED|0000000000000000",
                           second_icon_select_offset, proc, timeout)
         icon_launch_offset = serial_offset(serial)
-        second_icon_click = (icon[0] + 1, icon[1] + 1)
-        buffer = qmp_click_at(sock, buffer, icon, second_icon_click, 816)
+        buffer = qmp_events(sock, buffer, [key_event("ret", True)], 816)
+        buffer = qmp_events(sock, buffer, [key_event("ret", False)], 817)
         text = wait_serial_after(serial, "GUI|APP|OPENED|000000000000010a",
                                  icon_launch_offset, proc, timeout)
         icon_counter_bounds = wait_app_bounds(serial, 0x10a, proc, timeout)
