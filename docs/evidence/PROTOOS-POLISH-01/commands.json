@@ -48,7 +48,7 @@
     "-monitor",
     "none",
     "-qmp",
-    "tcp:127.0.0.1:55403,server=on,wait=off",
+    "tcp:127.0.0.1:65035,server=on,wait=off",
     "-serial",
     "file:C:/Users/Geo/Documents/Codex/ProtoOS/kernel/target/evidence/gui-03/gui.serial.log",
     "-nic",
@@ -70,10 +70,10 @@
     "Click Start, select Calculator, and require GUI|APP|OPENED|3.",
     "Minimize Calculator, restore it from its taskbar button, then close it; require matching guest markers.",
     "Open Calculator, Text Editor and Notes Viewer together; capture Blue and Classic scenes with Notes focused.",
-    "Select and clear a desktop icon, then double-click Counter and require its application-open marker.",
+    "Select a desktop icon, press Enter, and require the Counter application-open marker.",
     "Right-click empty desktop space, navigate the context menu by keyboard, and verify confirmation-modal input blocking and focus restoration.",
     "Open About and Display Information dialogs, capture actual guest screenshots, and require resolution metadata rendering.",
     "Validate final damage/input/memory counters; quit QEMU through QMP."
   ],
-  "source_sha": "53cbda3c1b63e12a6cdd9d2d89706fabc5236146"
+  "source_sha": "569e606c2d62db3a43e4f7ac1614fb3a87436171"
 }

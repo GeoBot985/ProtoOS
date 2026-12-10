@@ -25,10 +25,10 @@
     "ramdisk_sha256": null,
     "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
     "schema": "protoos-m01-build-v1",
-    "source_sha": "53cbda3c1b63e12a6cdd9d2d89706fabc5236146",
-    "source_tree": "be02f643b2046ddd9e20535ed0d4d25ffbd8ff67",
+    "source_sha": "569e606c2d62db3a43e4f7ac1614fb3a87436171",
+    "source_tree": "60a933a1dd3092d30a977e0d40537fab24f1d3c5",
     "target": "x86_64-unknown-none",
-    "timestamp_utc": "2026-12-10T20:00:16.622760+00:00"
+    "timestamp_utc": "2026-12-10T20:12:41.270343+00:00"
   },
   "baseline_qemu": {
     "command": [
@@ -59,7 +59,7 @@
     ],
     "exit_code": 33,
     "serial_bytes": 10521,
-    "serial_sha256": "1842ff667dc0227eb358442438cf5bd308e58a3344d6b120f703db8b3fa8bf9e",
+    "serial_sha256": "d57df4749d628ee78a8b9f9cbcc209eb358a7f25e12929fdf485133fd117fc6d",
     "timed_out": false,
     "validation": {
       "all_cases_once_in_order": true,
@@ -229,10 +229,10 @@
     "ramdisk_sha256": null,
     "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
     "schema": "protoos-gui-build-v1",
-    "source_sha": "53cbda3c1b63e12a6cdd9d2d89706fabc5236146",
-    "source_tree": "be02f643b2046ddd9e20535ed0d4d25ffbd8ff67",
+    "source_sha": "569e606c2d62db3a43e4f7ac1614fb3a87436171",
+    "source_tree": "60a933a1dd3092d30a977e0d40537fab24f1d3c5",
     "target": "x86_64-unknown-none",
-    "timestamp_utc": "2026-12-10T20:00:18.381917+00:00"
+    "timestamp_utc": "2026-12-10T20:12:43.072877+00:00"
   },
   "gui_qemu": {
     "command": [
@@ -254,7 +254,7 @@
       "-monitor",
       "none",
       "-qmp",
-      "tcp:127.0.0.1:55403,server=on,wait=off",
+      "tcp:127.0.0.1:65035,server=on,wait=off",
       "-serial",
       "file:C:/Users/Geo/Documents/Codex/ProtoOS/kernel/target/evidence/gui-03/gui.serial.log",
       "-nic",
@@ -487,9 +487,9 @@
         "desktop_icon_selection_and_deselection": true,
         "display_information_dialog_screenshot": "gui-06-display-dialog.png",
         "display_information_visible_pixels": 180686,
-        "double_click_launch_application": "Counter 0x10a",
         "icon_selection_framebuffer_difference_pixels": 6744,
         "independent_click_after_menu_dismissal_activated_counter": true,
+        "keyboard_launch_from_selected_shortcut": "Counter 0x10a",
         "modal_owner_pointer_input_blocked": true,
         "outside_menu_click_dismissed_without_activating_counter": true,
         "owner_application_resumed_after_dismissal": true,
@@ -531,7 +531,7 @@
         "gui-02-window-moved.png": "baf07b5f2309f45187464439d0c964f9f3214466626314e1d2240566feeb01cf",
         "gui-03-theme-changed.png": "63fa90a1f2da32307686b4bd9682d94472fc36c97b8930de12a5a0e18882fc9b",
         "gui-05-calculator-result.png": "4f2825a0d6894fd120f31f4254653cd43db10293891babe14bfbd8ec5dba58c6",
-        "gui-05-desktop-blue.png": "4c34c0e8abc3fd80a769676ec1306c55bd22629452dfaa98133ff53a550796e9",
+        "gui-05-desktop-blue.png": "a361a98bc4c426ddb9d0babb18557ffa3442a90caf90fc867bd7c52d6e22169b",
         "gui-05-desktop-classic.png": "27bb11214f09a4acfecf45342d46c162ec1d76c9bb09b3341952b2a7b1ffbe4d",
         "gui-06-about-dialog.png": "7da0f8ae3f27bcbf31bb82599a82dae2f806ce74cce4fe1fe82452195f92af4f",
         "gui-06-confirmation.png": "1b030cb982be4d9102e590f4949ee866d05f9bdf9bc6f57a7cfd0a2940bc0f59",
@@ -568,7 +568,7 @@
     },
     "qmp_quit_exit_code": 0,
     "serial_bytes": 43955,
-    "serial_sha256": "fb53d754d1c0be2bb6e184fdd0b51b4e10249495655726fb9c9ceb051d45c3b4",
+    "serial_sha256": "bf78ff15cee23e125ffe4ff76c2ae21472b50a63932fdc5fc30f8ad7bc944b16",
     "timed_out": false
   },
   "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
@@ -578,6 +578,6 @@
     "path": "gui-09-final-desktop.png",
     "sha256": "58a090d0f1b20713cdade4a45b16ad5f231130fc7903e858d5d490e9dc4dbb5a"
   },
-  "source_sha": "53cbda3c1b63e12a6cdd9d2d89706fabc5236146",
+  "source_sha": "569e606c2d62db3a43e4f7ac1614fb3a87436171",
   "verdict": "PASS"
 }
