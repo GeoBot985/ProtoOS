@@ -209,6 +209,40 @@ fn taskbar_navigation_keeps_all_open_windows_reachable() {
 }
 
 #[test]
+fn selecting_a_window_or_taskbar_item_clears_desktop_shortcut_selection() {
+    let screen = Rect::new(0, 0, 1280, 720);
+    let mut desktop = InteractiveDesktop::new(screen);
+    let app = match desktop.launch_application(COUNTER_APP_ID) {
+        DesktopNotice::AppOpened(window) => window,
+        other => panic!("Counter launch failed: {other:?}"),
+    };
+    let icon = DesktopIcon::Counter.bounds(screen);
+    let icon_point = Point {
+        x: icon.x + 10,
+        y: icon.y + 10,
+    };
+    let _ = click(&mut desktop, icon_point);
+    assert_eq!(desktop.selected_icon(), Some(DesktopIcon::Counter));
+
+    let app_bounds = desktop.windows.get(app).unwrap().bounds;
+    let app_point = Point {
+        x: app_bounds.x + 30,
+        y: app_bounds.y + 40,
+    };
+    let _ = click(&mut desktop, app_point);
+    assert_eq!(desktop.selected_icon(), None);
+
+    let _ = click(&mut desktop, icon_point);
+    assert_eq!(desktop.selected_icon(), Some(DesktopIcon::Counter));
+    let taskbar_point = Point {
+        x: screen.x + 112 + 10,
+        y: screen.y + screen.height as i32 - 20,
+    };
+    let _ = click(&mut desktop, taskbar_point);
+    assert_eq!(desktop.selected_icon(), None);
+}
+
+#[test]
 fn new_windows_choose_the_least_overlapping_deterministic_position() {
     let screen = Rect::new(0, 0, 1280, 720);
     let mut windows = WindowManager::<4>::new(screen);

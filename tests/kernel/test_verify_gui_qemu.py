@@ -6,12 +6,20 @@ from verify_gui_qemu import (
     start_menu_item_center,
     exact_marker_counts,
     mouse_button,
+    pixel_region_difference,
     serial_marker_count_ready,
     serial_marker_line_ready,
 )
 
 
 class SerialMarkerReadinessTests(unittest.TestCase):
+    def test_region_pixel_difference_ignores_pixels_outside_requested_icon(self):
+        left = bytearray(4 * 3 * 3)
+        right = bytearray(left)
+        right[0:3] = bytes((255, 255, 255))
+        right[(1 * 4 + 2) * 3:(1 * 4 + 2) * 3 + 3] = bytes((1, 2, 3))
+        self.assertEqual(pixel_region_difference(left, right, 4, (2, 1, 1, 1)), 1)
+
     def test_boot_success_markers_require_exactly_one_occurrence(self):
         markers = ["M01|BOOT|PASS", "M01|BOOT|SERIAL_OK"]
         self.assertEqual(exact_marker_counts("M01|BOOT|PASS\nM01|BOOT|SERIAL_OK\n", markers),

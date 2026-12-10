@@ -898,6 +898,7 @@ impl InteractiveDesktop {
             });
         }
         if start_button(self.screen).contains(p) {
+            self.clear_icon_selection();
             if self.start_menu {
                 self.dismiss_menu();
             } else {
@@ -936,6 +937,7 @@ impl InteractiveDesktop {
         if let Some(id) =
             taskbar_window(self.screen, p, self.windows.windows(), self.taskbar_offset)
         {
+            self.clear_icon_selection();
             if let Some(w) = self.windows.get(id) {
                 let result = if w.state == WindowState::Minimized {
                     self.windows.restore(id)
@@ -956,8 +958,8 @@ impl InteractiveDesktop {
             }
         }
         if let Some(id) = self.windows.hit_test(p) {
+            self.clear_icon_selection();
             self.desktop_focus = false;
-            self.pending_icon = None;
             let _ = self.windows.focus(id);
             let Some(window) = self.windows.get(id) else {
                 return None;
@@ -1063,6 +1065,13 @@ impl InteractiveDesktop {
                 self.windows.focused(),
             ));
             DesktopNotice::IconActivated(icon)
+        }
+    }
+
+    fn clear_icon_selection(&mut self) {
+        self.pending_icon = None;
+        if let Some(icon) = self.selected_icon.take() {
+            self.invalidate(icon.bounds(self.screen));
         }
     }
 

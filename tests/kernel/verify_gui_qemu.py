@@ -221,6 +221,17 @@ def pixel_difference(left: bytes, right: bytes) -> int:
     return sum(a != b for a, b in zip(left, right)) // 3
 
 
+def pixel_region_difference(left: bytes, right: bytes, width: int,
+                            region: tuple[int, int, int, int]) -> int:
+    x, y, region_width, region_height = region
+    changed = 0
+    for row in range(y, y + region_height):
+        start = (row * width + x) * 3
+        end = (row * width + x + region_width) * 3
+        changed += sum(a != b for a, b in zip(left[start:end], right[start:end]))
+    return changed // 3
+
+
 def pixel_at(pixels: bytes, width: int, x: int, y: int) -> tuple[int, int, int]:
     offset = (y * width + x) * 3
     return tuple(pixels[offset:offset + 3])
@@ -1217,16 +1228,21 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         text = wait_serial_after(serial, "GUI|DESKTOP|ICON|SELECTED|0000000000000000",
                                  icon_select_offset, proc, timeout)
         icons_selected_ppm = evidence / "gui-06-icons-selected.ppm"
-        buffer = qmp_screendump(sock, buffer, icons_selected_ppm, 811)
+        buffer = qmp_move_pointer(sock, buffer, icon, (1000, 600), 811)
+        buffer = qmp_screendump(sock, buffer, icons_selected_ppm, 8111)
         additional_ppms.append(icons_selected_ppm)
 
-        buffer = qmp_click_at(sock, buffer, icon, (1000, 600), 812)
+        icon_clear_offset = serial_offset(serial)
+        buffer = qmp_click_at(sock, buffer, (1000, 600), (1000, 600), 812)
+        wait_serial_after(serial, "GUI|WINDOW|FOCUSED|0000000000000103",
+                          icon_clear_offset, proc, timeout)
         icons_cleared_ppm = evidence / "gui-06-icons-cleared.ppm"
         buffer = qmp_screendump(sock, buffer, icons_cleared_ppm, 813)
         additional_ppms.append(icons_cleared_ppm)
         _, _, selected_pixels = parse_ppm(icons_selected_ppm)
         _, _, cleared_pixels = parse_ppm(icons_cleared_ppm)
-        icon_selection_difference = pixel_difference(selected_pixels, cleared_pixels)
+        icon_selection_difference = pixel_region_difference(
+            selected_pixels, cleared_pixels, width, (width - 110, 12, 106, 70))
         if icon_selection_difference < 40:
             raise RuntimeError(f"icon selection/deselection did not visibly change the guest framebuffer ({icon_selection_difference} pixels)")
 
