@@ -438,6 +438,32 @@ fn draw_managed_window(
         APP_EVENT_QUEUE_CAPACITY,
     >,
 ) {
+    let shadow_x = w.bounds.x.saturating_add(w.bounds.width as i32);
+    let shadow_y = w.bounds.y.saturating_add(w.bounds.height as i32);
+    surface.vline(
+        shadow_x,
+        w.bounds.y + 4,
+        w.bounds.height.saturating_sub(1),
+        theme.shadow,
+    );
+    surface.vline(
+        shadow_x + 1,
+        w.bounds.y + 6,
+        w.bounds.height.saturating_sub(3),
+        theme.shadow,
+    );
+    surface.hline(
+        w.bounds.x + 4,
+        shadow_y,
+        w.bounds.width.saturating_sub(1),
+        theme.shadow,
+    );
+    surface.hline(
+        w.bounds.x + 6,
+        shadow_y + 1,
+        w.bounds.width.saturating_sub(3),
+        theme.shadow,
+    );
     draw_window_frame(surface, w.bounds, w.title, theme, is_focused);
     for (kind, bounds) in title_controls(w.bounds).into_iter().flatten() {
         draw_title_control(
