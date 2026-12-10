@@ -59,7 +59,7 @@ class DosExecutionEvidenceTests(unittest.TestCase):
         for character in range(len(text)):
             for row in range(3):
                 offset = ((y0 + row) * width + x0 + character * 6) * 3
-                pixels[offset:offset + 3] = bytes((20, 43, 57))
+                pixels[offset:offset + 3] = bytes((24, 48, 68))
         self.assertEqual(require_visible_dos_text(pixels, width, bounds, text, 40), 9)
         with self.assertRaisesRegex(RuntimeError, "not visibly rendered"):
             require_visible_dos_text(bytearray(len(pixels)), width, bounds, text, 40)

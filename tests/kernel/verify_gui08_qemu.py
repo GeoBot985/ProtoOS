@@ -92,7 +92,7 @@ def require_visible_dos_text(
     """Require captured fixed-font foreground pixels at the DOS text position."""
     x0 = bounds[0] + 2 + 12
     y0 = bounds[1] + 34 + 2 + line_offset
-    foreground = bytes((20, 43, 57))  # Initial ProtoOS Blue theme text color.
+    foreground = bytes((24, 48, 68))  # Current ProtoOS Blue theme text color.
     matches = 0
     for y in range(y0, y0 + 7):
         for x in range(x0, x0 + len(text) * 6):
