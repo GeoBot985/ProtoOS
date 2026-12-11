@@ -35,11 +35,11 @@ jobs:
       - name: Check out the exact source revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Install pinned QEMU
+      - name: Install QEMU 8.2.2
         shell: bash
         run: |
           set -euo pipefail
-          bash tools/ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18
+          bash tools/ci/install-pinned-ubuntu-packages.sh qemu-system-x86
           qemu-system-x86_64 --version
           dpkg-query --show --showformat='${Package} ${Version}\n' qemu-system-x86
 

@@ -41,11 +41,11 @@ jobs:
           echo "M01_CACHE_DIR=$RUNNER_TEMP/protoos-m03" >> "$GITHUB_ENV"
           echo "M03_EVIDENCE_DIR=$RUNNER_TEMP/protoos-m03/evidence" >> "$GITHUB_ENV"
 
-      - name: Install pinned QEMU 8.2.2
+      - name: Install QEMU 8.2.2
         shell: bash
         run: |
           set -euo pipefail
-          bash tools/ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18
+          bash tools/ci/install-pinned-ubuntu-packages.sh qemu-system-x86
           qemu-system-x86_64 --version
           dpkg-query --show --showformat='${Package} ${Version}\n' qemu-system-x86
 

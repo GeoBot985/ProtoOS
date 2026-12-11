@@ -52,11 +52,11 @@ jobs:
           echo "M01_CACHE_DIR=$RUNNER_TEMP/protoos-m04/kernel-build" >> "$GITHUB_ENV"
           echo "CARGO_TARGET_DIR=$RUNNER_TEMP/protoos-m04/host-target" >> "$GITHUB_ENV"
 
-      - name: Install pinned QEMU and Clang toolchains
+      - name: Install QEMU 8.2.2 and Clang toolchain
         shell: bash
         run: |
           set -euo pipefail
-          bash tools/ci/install-pinned-ubuntu-packages.sh qemu-system-x86=1:8.2.2+ds-0ubuntu1.18 clang-18
+          bash tools/ci/install-pinned-ubuntu-packages.sh qemu-system-x86 clang-18
           echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
           qemu-system-x86_64 --version
           clang --version
