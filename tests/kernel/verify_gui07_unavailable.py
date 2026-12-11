@@ -79,7 +79,7 @@ def run_case(name: str, expected_marker: str, expected_error: str | None, ramdis
         _, buffer = gui.qmp_execute(qmp, buffer, "qmp_capabilities", request_id=1)
         buffer = gui.qmp_click_at(qmp, buffer, (640, 360), (54, 700), 10)
         gui.wait_serial(serial, "GUI|START_MENU|OPEN|PASS", process, TIMEOUT)
-        menu_y = 720 - 40 - (14 + 8 * 30)
+        menu_y = 720 - 40 - (14 + 12 * 30)
         explorer_y = menu_y + 6 + 7 * 30 + 14
         opened_at = gui.serial_offset(serial)
         buffer = gui.qmp_click_at(qmp, buffer, (54, 700), (54, explorer_y), 20)

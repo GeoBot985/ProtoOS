@@ -167,7 +167,7 @@ class Session:
     def open_explorer(self) -> str:
         self.click((54, 700))
         wait_serial(self.serial, "GUI|START_MENU|OPEN|PASS", self.process)
-        menu_y = 720 - 40 - (14 + 8 * 30)
+        menu_y = 720 - 40 - (14 + 12 * 30)
         explorer_y = menu_y + 6 + 7 * 30 + 14
         self.click((54, explorer_y))
         wait_serial(self.serial, "GUI|FILESYSTEM|RENDERED|0000000000000100", self.process)
@@ -373,7 +373,7 @@ def scenario_b(image: Path, content: bytes) -> dict:
         # offset state while the large viewer remains live on its later chunk.
         session.click((54, 700))
         wait_serial(session.serial, "GUI|START_MENU|OPEN|PASS", session.process)
-        menu_y = 720 - 40 - (14 + 8 * 30)
+        menu_y = 720 - 40 - (14 + 12 * 30)
         explorer_y = menu_y + 6 + 7 * 30 + 14
         second_explorer_offset = len(session.serial.read_text(encoding="utf-8", errors="replace"))
         session.click((54, explorer_y))

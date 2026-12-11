@@ -84,7 +84,7 @@ class Gui07rVerifierTests(unittest.TestCase):
                 "GUI|APP|OPENED|0000000000000100",
                 session.process,
             ))
-            click.assert_has_calls([call((54, 700)), call((54, 656))])
+            click.assert_has_calls([call((54, 700)), call((54, 536))])
 
     def test_session_press_sends_qmp_key_down_and_release(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

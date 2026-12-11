@@ -153,7 +153,7 @@ def main() -> None:
         height = screenshots["desktop"]["height"]
         buffer = gui.qmp_click_at(qmp, buffer, (640, 360), (54, height - 20), 10)
         text = wait_path(serial, "GUI|START_MENU|OPEN|PASS", process)
-        menu_y = height - 40 - (14 + 8 * 30)
+        menu_y = height - 40 - (14 + 12 * 30)
         explorer_y = menu_y + 6 + 7 * 30 + 14
         buffer = gui.qmp_click_at(qmp, buffer, (54, height - 20), (54, explorer_y), 20)
         text = wait_path(serial, "GUI|APP|OPENED|0000000000000100", process)
@@ -458,7 +458,7 @@ def main() -> None:
         calculator_start = mark()
         click((54, height - 20))
         wait_after("GUI|START_MENU|OPEN|PASS", calculator_start)
-        menu_y = height - 40 - (14 + 8 * 30)
+        menu_y = height - 40 - (14 + 12 * 30)
         click((54, menu_y + 6 + 1 * 30 + 14))
         calculator_text = wait_after("GUI|APP|OPENED|0000000000000105", calculator_start)
         calculator_bounds = gui.app_bounds_from_serial(calculator_text, 0x105)

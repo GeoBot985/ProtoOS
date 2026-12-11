@@ -87,7 +87,7 @@ def main() -> None:
             nonlocal buffer, request_id
             buffer = acceptance.key(qmp, buffer, qcode, request_id)
             request_id += 4
-        menu_y = height - 40 - (14 + 8 * 30)
+        menu_y = height - 40 - (14 + 12 * 30)
         explorer_y = menu_y + 6 + 7 * 30 + 14
         click((54, height - 20))
         gui.wait_serial(serial, "GUI|START_MENU|OPEN|PASS", process, TIMEOUT)
