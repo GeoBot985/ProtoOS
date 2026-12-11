@@ -2352,6 +2352,25 @@ pub fn desktop_run_quantum() -> bool {
         return false;
     }
     paging::activate(resources.root);
+    #[cfg(feature = "gui22")]
+    if unsafe {
+        core::ptr::addr_of!(CONTEXT_LAST_VECTOR)
+            .cast::<u64>()
+            .add(context)
+            .read_volatile()
+            == u64::MAX
+    } {
+        // A desktop-created context has not yet taken an exception or timer
+        // path. Re-establish the sanitized first-entry image immediately
+        // before its first protected resume.
+        unsafe {
+            super::gui20::initialize_sanitized_extended_state(
+                core::ptr::addr_of_mut!(SUSPENDED_XSTATE)
+                    .cast::<u8>()
+                    .add(context * 512),
+            );
+        }
+    }
     #[cfg(feature = "gui22-test")]
     unsafe {
         let logged = core::ptr::addr_of_mut!(GUI22_TEST_STATE_MARKER_LOGGED)
