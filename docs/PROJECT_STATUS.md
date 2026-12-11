@@ -1,6 +1,6 @@
 # ProtoOS — Current Project Status
 
-Updated: 2026-12-11. Latest publication evidence baseline: `6fac18c0ec7215a40dadc89a358ee57772fde434` (acceptance results and preliminary license audit). Latest accepted normal GUI implementation revision: `bcbc94098be661132fce90bc5ae657e15727cf10`. This is a navigation and status record; detailed commands and artifact hashes are in the linked acceptance reports.
+Updated: 2026-12-11. **Portfolio checkpoint published:** [v0.1.0 Educational Preview](https://github.com/GeoBot985/ProtoOS/releases/tag/v0.1.0), tag source `1647673864e417178c396d4d47be8feed914db96`. Accepted normal GUI runtime implementation: `cfd564deea57a5550470d54d85225a5599e9be75`. This is a navigation and status record; detailed commands and artifact hashes are in the linked acceptance reports.
 
 ## Current implementation
 
@@ -18,15 +18,17 @@ Latest exact-source desktop integration revision: `61b9760ae5e14d0ae716ad0475d31
 
 ## v0.1.0 portfolio publication checkpoint
 
-**State: PREPARATION IN PROGRESS — PUBLIC BINARY RELEASE BLOCKED BY OWNER LICENSE APPROVAL AND REDISTRIBUTION REVIEW.** Publication work is limited to packaging, documentation, presentation and claim-specific verification. No new kernel or compatibility features are authorized.
+**State: COMPLETE — Educational Preview published; active development suspended at this checkpoint.** No further feature or architecture development is authorized by this release.
 
-- Latest normal GUI implementation acceptance: `bcbc94098be661132fce90bc5ae657e15727cf10`; the production-feature BIOS image was 13,075,456 bytes with SHA-256 `3cba162b9e936219a40285c9c218b65e3edf72d16e84dce37a617c73623945fc`.
-- Native Windows/QEMU checks passed GUI-07, GUI-10, GUI-11, GUI-20 (7/7), GUI-21 (7/7), and R-11 (10 cases); host validators passed 176/176, and pinned formatting passed across 36 Rust files.
-- Hosted M-01 through M-04 passed on that revision, including the full M-04 rerun with 18 cold boots and six rollback injections. Documentation-integrity CI passed on `6fac18c0ec7215a40dadc89a358ee57772fde434`; it is not OS build or boot evidence.
-- The primary package has not been built, the `v0.1.0` tag and GitHub release do not exist, and active development has not been suspended. GUI22 remains documented experimental research without a downloadable image.
-- Repository description and topics are set. The social preview asset is prepared, but its upload is pending a browser file-access permission needed by the upload tool.
+- Public release: [ProtoOS v0.1.0 — Educational Preview](https://github.com/GeoBot985/ProtoOS/releases/tag/v0.1.0). The annotated tag resolves to `1647673864e417178c396d4d47be8feed914db96`; accepted normal desktop runtime implementation is `cfd564deea57a5550470d54d85225a5599e9be75`.
+- [Download ZIP](https://github.com/GeoBot985/ProtoOS/releases/download/v0.1.0/ProtoOS-v0.1.0-QEMU-Demo.zip) · [SHA-256 sidecar](https://github.com/GeoBot985/ProtoOS/releases/download/v0.1.0/ProtoOS-v0.1.0-QEMU-Demo.zip.sha256). ZIP SHA-256: `efe4459d4e84bad63b27b8e38e1b5cf433024a4d07985d7e8eaf40028afaafe2`; guest image SHA-256: `3cba162b9e936219a40285c9c218b65e3edf72d16e84dce37a617c73623945fc`.
+- The downloaded ZIP/sidecar matched, extracted image checksum matched, all 69 indexed third-party license texts were present, and the downloaded package launcher reached the desktop in QEMU. It uses the tested 256 MiB configuration, snapshot disk and disabled networking; 256 MiB is not a measured minimum.
+- Native QEMU and hosted M-01–M-04 acceptance and exact run IDs are in the [publication results ledger](release/PUBLISH-01-RESULTS.md). The documentation-integrity job is explicitly not OS build/boot evidence. The [license audit](release/DEPENDENCY-LICENSE-AUDIT.md) records owner-approved MIT for ProtoOS-authored code and preservation of third-party terms and notices.
+- GUI22 remains documented experimental research with no downloadable package. The release makes no claims of physical hardware, ARM64, higher native resolutions, writable storage, networking, general application isolation, full CPU-state verification, or general DOS/Windows compatibility.
+- The public README contains seven genuine QEMU screenshots. The repository description and topics are set. The 1280×640 social-preview asset is ready at `assets/protoos-social-preview.png`; GitHub’s upload control did not expose local-file selection, so its manual setup path is recorded in the [publication results ledger](release/PUBLISH-01-RESULTS.md).
+- [LinkedIn-ready material](release/LINKEDIN-DRAFT.md) is prepared with the release link and screenshot captions; no post was published.
 
-See the [publication results ledger](release/PUBLISH-01-RESULTS.md), [dependency license audit](release/DEPENDENCY-LICENSE-AUDIT.md) and [release notes draft](release/RELEASE-NOTES-v0.1.0.md). After a compliant package passes acceptance and is published, active development will be suspended at that checkpoint.
+This publication closes the authorized checkpoint. The development plan records possible future work without creating an outstanding commitment.
 
 ## Remediation and outstanding work
 
