@@ -56,7 +56,7 @@
 
 - Obtain owner approval for the project license and final redistribution scope. The preliminary graph/content inventory is prepared in `DEPENDENCY-LICENSE-AUDIT.md`.
 - After the license gate clears, package the release, test the extracted archive and launcher outside the checkout, and calculate the final release asset hashes.
-- The social-preview image file is prepared at `docs/assets/protoos-social-preview.png`; its upload through repository settings remains unconfirmed.
+- The social-preview image file is prepared at `docs/assets/protoos-social-preview.png`; the GitHub upload tool is blocked because Chrome's ChatGPT extension lacks “Allow access to file URLs.” The browser was handed back to the owner without changing that extension permission.
 - Create the v0.1.0 Educational Preview tag and GitHub release only after the redistribution gate passes; repository description/topics are set.
 - Update this ledger and `PROJECT_STATUS.md` with exact final implementation/tag SHA, test outputs, release asset hashes and URLs.
 

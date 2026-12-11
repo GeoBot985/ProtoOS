@@ -1,6 +1,6 @@
 # ProtoOS — Current Project Status
 
-Updated: 2026-12-11. Latest implementation baseline: `1485b262fbc343450eece64bc8b4138b21ae5b26` (normal desktop display polish and exact-source native QEMU acceptance). This is a navigation and status record; detailed commands and artifact hashes are in the linked acceptance reports.
+Updated: 2026-12-11. Latest publication evidence baseline: `6fac18c0ec7215a40dadc89a358ee57772fde434` (acceptance results and preliminary license audit). Latest accepted normal GUI implementation revision: `bcbc94098be661132fce90bc5ae657e15727cf10`. This is a navigation and status record; detailed commands and artifact hashes are in the linked acceptance reports.
 
 ## Current implementation
 
@@ -18,7 +18,15 @@ Latest exact-source desktop integration revision: `61b9760ae5e14d0ae716ad0475d31
 
 ## v0.1.0 portfolio publication checkpoint
 
-**State: PREPARATION IN PROGRESS — PUBLIC BINARY RELEASE BLOCKED BY LICENSE APPROVAL AND REDISTRIBUTION REVIEW.** Publication work is limited to packaging, documentation, presentation and claim-specific verification. No new kernel or compatibility features are authorized. See the [publication results ledger](release/PUBLISH-01-RESULTS.md) and [release notes draft](release/RELEASE-NOTES-v0.1.0.md). Once a compliant package passes acceptance and is published, active development will be suspended at that checkpoint.
+**State: PREPARATION IN PROGRESS — PUBLIC BINARY RELEASE BLOCKED BY OWNER LICENSE APPROVAL AND REDISTRIBUTION REVIEW.** Publication work is limited to packaging, documentation, presentation and claim-specific verification. No new kernel or compatibility features are authorized.
+
+- Latest normal GUI implementation acceptance: `bcbc94098be661132fce90bc5ae657e15727cf10`; the production-feature BIOS image was 13,075,456 bytes with SHA-256 `3cba162b9e936219a40285c9c218b65e3edf72d16e84dce37a617c73623945fc`.
+- Native Windows/QEMU checks passed GUI-07, GUI-10, GUI-11, GUI-20 (7/7), GUI-21 (7/7), and R-11 (10 cases); host validators passed 176/176, and pinned formatting passed across 36 Rust files.
+- Hosted M-01 through M-04 passed on that revision, including the full M-04 rerun with 18 cold boots and six rollback injections. Documentation-integrity CI passed on `6fac18c0ec7215a40dadc89a358ee57772fde434`; it is not OS build or boot evidence.
+- The primary package has not been built, the `v0.1.0` tag and GitHub release do not exist, and active development has not been suspended. GUI22 remains documented experimental research without a downloadable image.
+- Repository description and topics are set. The social preview asset is prepared, but its upload is pending a browser file-access permission needed by the upload tool.
+
+See the [publication results ledger](release/PUBLISH-01-RESULTS.md), [dependency license audit](release/DEPENDENCY-LICENSE-AUDIT.md) and [release notes draft](release/RELEASE-NOTES-v0.1.0.md). After a compliant package passes acceptance and is published, active development will be suspended at that checkpoint.
 
 ## Remediation and outstanding work
 
