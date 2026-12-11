@@ -2325,6 +2325,20 @@ pub fn desktop_run_quantum() -> bool {
     {
         crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|CONTEXT|", context as u64);
         crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|IRQS|", unsafe { core::ptr::addr_of!(GUI22_TIMER_IRQS).read_volatile() });
+        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|LAST-VECTOR|", unsafe {
+            core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().add(context).read_volatile()
+        });
+        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|SUSPENDED|", unsafe {
+            core::ptr::addr_of!(CONTEXT_SUSPENDED).cast::<bool>().add(context).read_volatile() as u64
+        });
+        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|LIVE|", unsafe {
+            core::ptr::addr_of!(CONTEXT_LIVE).cast::<bool>().add(context).read_volatile() as u64
+        });
+        let saved_frame = unsafe {
+            core::ptr::addr_of!(SUSPENDED_FRAMES).cast::<u64>().add(context * 22)
+        };
+        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|RIP|", unsafe { saved_frame.add(17).read_volatile() });
+        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|RFLAGS|", unsafe { saved_frame.add(19).read_volatile() });
     }
     super::m03::gui22_desktop_timer_stop();
     unsafe {
