@@ -47,7 +47,13 @@ impl<const N: usize> InterruptQueue<N> {
         }
     }
     /// Bounded, allocation-free producer operation for an interrupt handler.
-    pub fn push_from_irq(&self, value: RawInput) -> bool {
+    ///
+    /// # Safety
+    /// The caller must serialize all producers and ensure this operation cannot
+    /// be re-entered while another producer is updating the queue. On the
+    /// current single-vCPU kernel, IRQ gates clear IF and only IRQ1/IRQ12 call
+    /// this method, so their producers cannot nest.
+    pub unsafe fn push_from_irq(&self, value: RawInput) -> bool {
         if N < 2 {
             self.note_overflow();
             return false;
@@ -639,16 +645,50 @@ mod tests {
             device: InputDevice::Keyboard,
             byte: 1,
         };
-        assert!(q.push_from_irq(a));
-        assert!(q.push_from_irq(a));
-        assert!(!q.push_from_irq(a));
+        assert!(unsafe { q.push_from_irq(a) });
+        assert!(unsafe { q.push_from_irq(a) });
+        assert!(!unsafe { q.push_from_irq(a) });
         assert!(q.take_overflow());
         assert_eq!(q.dropped(), 1);
         assert_eq!(q.high_water(), 2);
         q.discard_pending();
         assert!(q.is_empty());
-        assert!(q.push_from_irq(a));
+        assert!(unsafe { q.push_from_irq(a) });
         assert_eq!(q.pop(), Some(a));
+    }
+
+    #[test]
+    fn queue_survives_sustained_wraparound_and_accounts_each_overflow() {
+        let q = InterruptQueue::<8>::new();
+        for round in 0..4096u16 {
+            for byte in 0..7u8 {
+                assert!(unsafe {
+                    q.push_from_irq(RawInput {
+                        device: InputDevice::Keyboard,
+                        byte: byte.wrapping_add(round as u8),
+                    })
+                });
+            }
+            assert!(!unsafe {
+                q.push_from_irq(RawInput {
+                    device: InputDevice::Mouse,
+                    byte: round as u8,
+                })
+            });
+            assert!(q.take_overflow());
+            for byte in 0..7u8 {
+                assert_eq!(
+                    q.pop(),
+                    Some(RawInput {
+                        device: InputDevice::Keyboard,
+                        byte: byte.wrapping_add(round as u8),
+                    })
+                );
+            }
+            assert!(q.is_empty());
+        }
+        assert_eq!(q.dropped(), 4096);
+        assert_eq!(q.high_water(), 7);
     }
 
     #[test]

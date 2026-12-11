@@ -1151,7 +1151,7 @@ pub extern "C" fn gui_irq_dispatch(vector: u32) {
                 } else {
                     InputDevice::Keyboard
                 };
-                INPUT.push_from_irq(RawInput { device, byte });
+                let _ = unsafe { INPUT.push_from_irq(RawInput { device, byte }) };
                 if vector == 44 {
                     MOUSE_IRQ_BYTES.fetch_add(1, Ordering::Release);
                 }
