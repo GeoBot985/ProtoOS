@@ -63,6 +63,8 @@ static mut GUI22_TEST_KERNEL_STATE_LAST_CW: [u16; 2] = [0; 2];
 static mut GUI22_TEST_KERNEL_STATE_LAST_MXCSR: [u32; 2] = [0; 2];
 #[cfg(feature = "gui22-test")]
 static mut GUI22_TEST_STATE_MARKER_LOGGED: [bool; 2] = [false; 2];
+#[cfg(feature = "gui22-test")]
+static mut GUI22_TEST_SWITCH_XSTATE_LOGGED: [bool; 2] = [false; 2];
 static mut SUSPENDED_SEGMENTS: [[u16; 4]; 2] = [[0; 4]; 2];
 static mut CONTEXT_SUSPENDED: [bool; 2] = [false; 2];
 static mut CONTEXT_YIELDS: [u64; 2] = [0; 2];
@@ -766,6 +768,7 @@ pub fn run_mapped(
                 core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_LAST_CW).write_volatile([0; 2]);
                 core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_LAST_MXCSR).write_volatile([0; 2]);
                 core::ptr::addr_of_mut!(GUI22_TEST_STATE_MARKER_LOGGED).write_volatile([false; 2]);
+                core::ptr::addr_of_mut!(GUI22_TEST_SWITCH_XSTATE_LOGGED).write_volatile([false; 2]);
             }
             core::ptr::addr_of_mut!(GUI22_PROGRESS)
                 .cast::<u32>()
@@ -1719,6 +1722,21 @@ fn switch_gui22_context(next: usize) {
         fail("GUI22 scheduler selected a context without owned resources");
     }
     paging::activate(resource.root);
+    #[cfg(feature = "gui22-test")]
+    unsafe {
+        let logged = core::ptr::addr_of_mut!(GUI22_TEST_SWITCH_XSTATE_LOGGED)
+            .cast::<bool>()
+            .add(next);
+        if !logged.read_volatile() {
+            let xstate = core::ptr::addr_of!(SUSPENDED_XSTATE)
+                .cast::<u8>()
+                .add(next * 512);
+            crate::serial::hex("GUI22|STATE-TEST|SWITCH-IMAGE|CONTEXT|", next as u64);
+            crate::serial::hex("GUI22|STATE-TEST|SWITCH-IMAGE|CW|", core::ptr::read_unaligned(xstate.cast::<u16>()) as u64);
+            crate::serial::hex("GUI22|STATE-TEST|SWITCH-IMAGE|MXCSR|", core::ptr::read_unaligned(xstate.add(24).cast::<u32>()) as u64);
+            logged.write_volatile(true);
+        }
+    }
     if unsafe { exceptions::gui22_activate_ldt(next) }.is_err()
         || unsafe { exceptions::gui22_set_kernel_stack(next) }.is_err()
     {
