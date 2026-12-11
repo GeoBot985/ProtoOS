@@ -22,6 +22,9 @@ org 0
 %ifndef GUI22_BUDGET_EXHAUSTION
 %define GUI22_BUDGET_EXHAUSTION 0
 %endif
+%ifndef GUI22_CPU_STATE_TEST
+%define GUI22_CPU_STATE_TEST 0
+%endif
 
 entry:
     mov esi, 0                    ; R10 synthetic LE relocation witness (fixup at +1)
@@ -30,6 +33,10 @@ entry:
     nop
     cld
     mov [DATA_BASE + 200], eax    ; test-only entry register distinguishes paired runs
+%if GUI22_CPU_STATE_TEST
+    fxsave [DATA_BASE + 1024]     ; capture the actual initial protected x87/SSE state
+    mov dword [DATA_BASE + 1536], 0x53544154
+%endif
     cmp eax, 1
     je .context_ready_b
     jmp .context_ready

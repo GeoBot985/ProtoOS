@@ -27,10 +27,12 @@ def main() -> int:
                         help="test-only GUI-22 kind-2 fault: 1=out-of-image RIP, 2=invalid user RSP")
     parser.add_argument("--budget-exhaustion",action="store_true",
                         help="issue recoverable DPMI requests until the bounded terminal request")
+    parser.add_argument("--cpu-state-test",action="store_true",
+                        help="capture the actual initial x87/SSE state and kernel return state")
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="protoos-gui22-") as temp:
         code_path=Path(temp)/"gui22.bin"
-        command=[args.nasm,"-f","bin","-Wall","-Werror",f"-DGUI22_NEGATIVE_MODE={args.negative_mode}",f"-DGUI22_YIELD_COUNT={args.yield_count}",f"-DGUI22_TIMER_PREEMPT={int(args.preemption_kind != 0)}",f"-DGUI22_USER_FAULT_KIND={args.user_fault_kind}",f"-DGUI22_BUDGET_EXHAUSTION={int(args.budget_exhaustion)}",str(SOURCE),"-o",str(code_path)]
+        command=[args.nasm,"-f","bin","-Wall","-Werror",f"-DGUI22_NEGATIVE_MODE={args.negative_mode}",f"-DGUI22_YIELD_COUNT={args.yield_count}",f"-DGUI22_TIMER_PREEMPT={int(args.preemption_kind != 0)}",f"-DGUI22_USER_FAULT_KIND={args.user_fault_kind}",f"-DGUI22_BUDGET_EXHAUSTION={int(args.budget_exhaustion)}",f"-DGUI22_CPU_STATE_TEST={int(args.cpu_state_test)}",str(SOURCE),"-o",str(code_path)]
         built=subprocess.run(command,check=True,capture_output=True,text=True)
         code=code_path.read_bytes()
     image=bytearray(make_image(code))
@@ -41,6 +43,8 @@ def main() -> int:
     struct.pack_into("<I",data,32,scenario)
     struct.pack_into("<I",data,176,args.yield_count)
     struct.pack_into("<I",data,180,args.preemption_kind)
+    if args.cpu_state_test:
+        struct.pack_into("<I",data,224,0x53544154)
     data[128:137]=b"TEST.TXT\0"
     message=b"GUI22 DPMI protected test pass$"
     data[640:640+len(message)]=message

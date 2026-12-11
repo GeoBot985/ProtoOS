@@ -391,7 +391,7 @@ class Run:
 def main() -> int:
     global EVIDENCE, SOURCE_IMAGE
     parser = argparse.ArgumentParser()
-    parser.add_argument("--phase", choices=("lifecycle", "fault-relaunch", "budget-relaunch"), default="lifecycle")
+    parser.add_argument("--phase", choices=("lifecycle", "fault-relaunch", "budget-relaunch", "state-test"), default="lifecycle")
     parser.add_argument("--fixture", type=Path)
     parser.add_argument("--label", help="unique evidence label; existing run artifacts are never overwritten")
     parser.add_argument("--evidence-dir", type=Path, default=EVIDENCE)
@@ -657,6 +657,10 @@ def main() -> int:
                       label: int(value, 16) for label, value in re.findall(
                           r"GUI(?:22)?\|(?:MEMORY|DOS)\|([A-Z0-9_]+)\|([0-9a-f]+)", final_text)},
                   "serial_sha256": hashlib.sha256(run.serial.read_bytes()).hexdigest()}
+        if args.phase == "state-test":
+            from gui22_state_observations import validate_state_test_observations
+            state_report = validate_state_test_observations(final_text)
+            report["cpu_state_observations"] = state_report
         (EVIDENCE / f"{label}.validation.json").write_text(json.dumps(report, indent=2) + "\n")
         run.log("twenty_cycle_desktop_acceptance", "PASS", report)
         return 0

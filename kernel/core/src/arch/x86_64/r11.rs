@@ -43,6 +43,24 @@ static mut SUSPENDED_FRAMES: [[u64; 22]; 2] = [[0; 22]; 2];
 #[repr(C, align(16))]
 struct SuspendedXstate([[u8; 512]; 2]);
 static mut SUSPENDED_XSTATE: SuspendedXstate = SuspendedXstate([[0; 512]; 2]);
+#[repr(C, align(16))]
+struct Gui22StateTestXstate([u8; 512]);
+#[cfg(feature = "gui22-test")]
+static mut GUI22_TEST_KERNEL_XSTATE: Gui22StateTestXstate = Gui22StateTestXstate([0; 512]);
+#[cfg(feature = "gui22-test")]
+static mut GUI22_TEST_KERNEL_OBSERVED: Gui22StateTestXstate = Gui22StateTestXstate([0; 512]);
+#[cfg(feature = "gui22-test")]
+static mut GUI22_TEST_KERNEL_STATE_ENABLED: bool = false;
+#[cfg(feature = "gui22-test")]
+static mut GUI22_TEST_KERNEL_STATE_SUMMARY_LOGGED: bool = false;
+#[cfg(feature = "gui22-test")]
+static mut GUI22_TEST_KERNEL_STATE_CHECKS: [u64; 2] = [0; 2];
+#[cfg(feature = "gui22-test")]
+static mut GUI22_TEST_KERNEL_STATE_FAILURES: [u64; 2] = [0; 2];
+#[cfg(feature = "gui22-test")]
+static mut GUI22_TEST_KERNEL_STATE_LAST_CW: [u16; 2] = [0; 2];
+#[cfg(feature = "gui22-test")]
+static mut GUI22_TEST_KERNEL_STATE_LAST_MXCSR: [u32; 2] = [0; 2];
 static mut SUSPENDED_SEGMENTS: [[u16; 4]; 2] = [[0; 4]; 2];
 static mut CONTEXT_SUSPENDED: [bool; 2] = [false; 2];
 static mut CONTEXT_YIELDS: [u64; 2] = [0; 2];
@@ -92,7 +110,6 @@ static mut GUI22_DESKTOP_KERNEL_ROOT: u64 = 0;
 #[cfg(feature = "gui")]
 static mut GUI22_DESKTOP_NEXT_LIFETIME: u64 = 1;
 #[cfg(feature = "gui22-test")]
-static mut GUI22_DESKTOP_TEST_QUANTUM_LOGGED: bool = false;
 #[cfg(feature = "gui")]
 static mut GUI22_DESKTOP_QUIESCENT_REPORTED: bool = false;
 
@@ -738,6 +755,15 @@ pub fn run_mapped(
             core::ptr::addr_of_mut!(GUI22_TIMER_LAST_TSC).write_volatile(0);
             core::ptr::addr_of_mut!(GUI22_TIMER_MIN_TSC_DELTA).write_volatile(u64::MAX);
             core::ptr::addr_of_mut!(GUI22_TIMER_MAX_TSC_DELTA).write_volatile(0);
+            #[cfg(feature = "gui22-test")]
+            {
+                core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_ENABLED).write_volatile(false);
+                core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_SUMMARY_LOGGED).write_volatile(false);
+                core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_CHECKS).write_volatile([0; 2]);
+                core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_FAILURES).write_volatile([0; 2]);
+                core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_LAST_CW).write_volatile([0; 2]);
+                core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_LAST_MXCSR).write_volatile([0; 2]);
+            }
             core::ptr::addr_of_mut!(GUI22_PROGRESS)
                 .cast::<u32>()
                 .write_volatile(0);
@@ -922,20 +948,6 @@ pub fn run_mapped(
         let expected_total = budget * 2;
         let required_switches = if preempt_kind == 2 { 20 } else { 200 };
         let final_counts = memory::counts();
-        #[cfg(feature = "gui22-test")]
-        if preempt_kind > 0 {
-            crate::serial::hex("GUI22|TEST-DIAG|PREEMPTIONS|", lifecycle.preemptions);
-            crate::serial::hex("GUI22|TEST-DIAG|IRQ|", unsafe { core::ptr::addr_of!(GUI22_TIMER_IRQS).read_volatile() });
-            crate::serial::hex("GUI22|TEST-DIAG|EOI|", unsafe { core::ptr::addr_of!(GUI22_TIMER_EOIS).read_volatile() });
-            crate::serial::hex("GUI22|TEST-DIAG|SWITCHES|", unsafe { core::ptr::addr_of!(GUI22_TIMER_SWITCHES).read_volatile() });
-            crate::serial::hex("GUI22|TEST-DIAG|SURVIVOR-TICKS|", unsafe { core::ptr::addr_of!(GUI22_SURVIVOR_TICKS).read_volatile() });
-            crate::serial::hex("GUI22|TEST-DIAG|PROGRESS-0|", unsafe { core::ptr::addr_of!(GUI22_PROGRESS).cast::<u32>().read_volatile() as u64 });
-            crate::serial::hex("GUI22|TEST-DIAG|PROGRESS-1|", unsafe { core::ptr::addr_of!(GUI22_PROGRESS).cast::<u32>().add(1).read_volatile() as u64 });
-            crate::serial::hex("GUI22|TEST-DIAG|STATE-0|", unsafe { core::ptr::addr_of!(GUI22_STATE_WITNESSED).cast::<bool>().read_volatile() as u64 });
-            crate::serial::hex("GUI22|TEST-DIAG|STATE-1|", unsafe { core::ptr::addr_of!(GUI22_STATE_WITNESSED).cast::<bool>().add(1).read_volatile() as u64 });
-            crate::serial::hex("GUI22|TEST-DIAG|VECTOR-0|", unsafe { core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().read_volatile() });
-            crate::serial::hex("GUI22|TEST-DIAG|VECTOR-1|", unsafe { core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().add(1).read_volatile() });
-        }
         if lifecycle.state(0) != Ok(State::Terminated)
             || lifecycle.state(1) != Ok(State::Terminated)
             || (preempt_kind == 0
@@ -1458,33 +1470,7 @@ pub fn dispatch(frame: *mut u64) -> u64 {
     let flags = unsafe { frame.add(19).read_volatile() };
     let rsp = unsafe { frame.add(20).read_volatile() };
     let ss = unsafe { frame.add(21).read_volatile() };
-    #[cfg(feature = "gui22-test")]
-    if vector == 132 {
-        crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|APP-PC|", rip);
-        crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|EAX|", unsafe { frame.add(14).read_volatile() });
-        crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|EBX|", unsafe { frame.add(13).read_volatile() });
-        crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|ECX|", unsafe { frame.add(12).read_volatile() });
-        crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|EDX|", unsafe { frame.add(11).read_volatile() });
-        let mut failed_check = 0usize;
-        while failed_check < 64
-            && unsafe { core::ptr::read_volatile((DATA_BASE + 212 + failed_check as u32) as *const u8) } == 0
-        {
-            failed_check += 1;
-        }
-        if failed_check < 64 {
-            crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|FAILED-CHECK|", failed_check as u64 + 1);
-        }
-        crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|SERVICE-STEP|", unsafe {
-            core::ptr::read_volatile((DATA_BASE + 208) as *const u32) as u64
-        });
-    }
     let mode = mode();
-    #[cfg(feature = "gui22-test")]
-    if mode == Mode::Gui22 {
-        crate::serial::hex("GUI22|TEST-DIAG|DISPATCH|VECTOR|", vector);
-        crate::serial::hex("GUI22|TEST-DIAG|DISPATCH|RIP|", rip);
-        crate::serial::hex("GUI22|TEST-DIAG|DISPATCH|EAX|", unsafe { frame.add(14).read_volatile() });
-    }
     let rip_allowed = if matches!(mode, Mode::DataExec | Mode::Gui18DataExec) {
         rip == DATA_BASE as u64
     } else {
@@ -1978,7 +1964,6 @@ pub fn desktop_bind_window(context: usize, window: u16) -> bool {
     }
     unsafe {
         #[cfg(feature = "gui22-test")]
-        core::ptr::addr_of_mut!(GUI22_DESKTOP_TEST_QUANTUM_LOGGED).write_volatile(false);
         core::ptr::addr_of_mut!(GUI22_DESKTOP_CONTEXT_IRQS)
             .cast::<u32>()
             .add(context)
@@ -2303,26 +2288,21 @@ pub fn desktop_run_quantum() -> bool {
     let Some(context) = selected else {
         #[cfg(feature = "gui22-test")]
         unsafe {
-            if !core::ptr::addr_of!(GUI22_DESKTOP_TEST_QUANTUM_LOGGED).read_volatile() {
+            if core::ptr::addr_of!(GUI22_TEST_KERNEL_STATE_ENABLED).read_volatile()
+                && !core::ptr::addr_of!(GUI22_TEST_KERNEL_STATE_SUMMARY_LOGGED).read_volatile()
+            {
                 for id in 0..2 {
-                    crate::serial::hex("GUI22|TEST-DIAG|NO-RUNNABLE|CONTEXT|", id as u64);
-                    crate::serial::hex("GUI22|TEST-DIAG|NO-RUNNABLE|LIVE|", core::ptr::addr_of!(CONTEXT_LIVE).cast::<bool>().add(id).read_volatile() as u64);
-                    crate::serial::hex("GUI22|TEST-DIAG|NO-RUNNABLE|STARTED|", core::ptr::addr_of!(GUI22_DESKTOP_STARTED).cast::<bool>().add(id).read_volatile() as u64);
-                    crate::serial::hex("GUI22|TEST-DIAG|NO-RUNNABLE|SUSPENDED|", core::ptr::addr_of!(CONTEXT_SUSPENDED).cast::<bool>().add(id).read_volatile() as u64);
+                    crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|CONTEXT|", id as u64);
+                    crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|CHECKS|", core::ptr::addr_of!(GUI22_TEST_KERNEL_STATE_CHECKS).cast::<u64>().add(id).read_volatile());
+                    crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|FAILURES|", core::ptr::addr_of!(GUI22_TEST_KERNEL_STATE_FAILURES).cast::<u64>().add(id).read_volatile());
+                    crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|CW|", core::ptr::addr_of!(GUI22_TEST_KERNEL_STATE_LAST_CW).cast::<u16>().add(id).read_volatile() as u64);
+                    crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|MXCSR|", core::ptr::addr_of!(GUI22_TEST_KERNEL_STATE_LAST_MXCSR).cast::<u32>().add(id).read_volatile() as u64);
                 }
-                crate::serial::line("GUI22|TEST-DIAG|DESKTOP-QUANTUM|NO-RUNNABLE-CONTEXT");
-                core::ptr::addr_of_mut!(GUI22_DESKTOP_TEST_QUANTUM_LOGGED).write_volatile(true);
+                core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_SUMMARY_LOGGED).write_volatile(true);
             }
         }
         return false;
     };
-    #[cfg(feature = "gui22-test")]
-    unsafe {
-        if !core::ptr::addr_of!(GUI22_DESKTOP_TEST_QUANTUM_LOGGED).read_volatile() {
-            crate::serial::hex("GUI22|TEST-DIAG|DESKTOP-QUANTUM|CONTEXT|", context as u64);
-            core::ptr::addr_of_mut!(GUI22_DESKTOP_TEST_QUANTUM_LOGGED).write_volatile(true);
-        }
-    }
     let kernel_flags: u64;
     unsafe {
         core::arch::asm!("pushfq", "pop {}", "cli", out(reg) kernel_flags, options(nomem));
@@ -2341,13 +2321,6 @@ pub fn desktop_run_quantum() -> bool {
         return false;
     }
     paging::activate(resources.root);
-    #[cfg(feature = "gui22-test")]
-    unsafe {
-        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|DATA-YIELD-COUNT|", core::ptr::read_volatile((DATA_BASE + 176) as *const u32) as u64);
-        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|DATA-PREEMPTION-KIND|", core::ptr::read_volatile((DATA_BASE + 180) as *const u32) as u64);
-        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|DATA-PROGRESS|", core::ptr::read_volatile((DATA_BASE + 184) as *const u32) as u64);
-        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|DATA-ENTRY-CONTEXT|", core::ptr::read_volatile((DATA_BASE + 200) as *const u32) as u64);
-    }
     if unsafe { exceptions::gui22_activate_ldt(context) }.is_err()
         || unsafe { exceptions::gui22_set_kernel_stack(context) }.is_err()
     {
@@ -2367,7 +2340,29 @@ pub fn desktop_run_quantum() -> bool {
     }
     start_preemption_timer(true);
     #[cfg(feature = "gui22-test")]
-    crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|ENTER|CONTEXT|", context as u64);
+    let cpu_state_test = unsafe {
+        core::ptr::read_volatile((DATA_BASE + 224) as *const u32) == 0x5354_4154
+    };
+    #[cfg(feature = "gui22-test")]
+    if cpu_state_test {
+        let cw = 0x077fu16;
+        let mxcsr = 0x3f80u32;
+        unsafe {
+            core::arch::asm!(
+                "fxsave64 [{saved}]",
+                saved = in(reg) core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_XSTATE),
+                options(nostack, preserves_flags)
+            );
+            core::arch::asm!(
+                "fldcw [{cw}]",
+                "ldmxcsr [{mxcsr}]",
+                cw = in(reg) &cw,
+                mxcsr = in(reg) &mxcsr,
+                options(nostack, preserves_flags)
+            );
+            core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_ENABLED).write_volatile(true);
+        }
+    }
     let frame = unsafe {
         core::ptr::addr_of!(SUSPENDED_FRAMES)
             .cast::<u64>()
@@ -2393,26 +2388,40 @@ pub fn desktop_run_quantum() -> bool {
         r2::resume_r11(frame, state, segments);
     }
     #[cfg(feature = "gui22-test")]
-    {
-        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|CONTEXT|", context as u64);
-        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|IRQS|", unsafe { core::ptr::addr_of!(GUI22_TIMER_IRQS).read_volatile() });
-        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|LAST-VECTOR|", unsafe {
-            core::ptr::addr_of!(CONTEXT_LAST_VECTOR).cast::<u64>().add(context).read_volatile()
-        });
-        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|SUSPENDED|", unsafe {
-            core::ptr::addr_of!(CONTEXT_SUSPENDED).cast::<bool>().add(context).read_volatile() as u64
-        });
-        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|LIVE|", unsafe {
-            core::ptr::addr_of!(CONTEXT_LIVE).cast::<bool>().add(context).read_volatile() as u64
-        });
-        let saved_frame = unsafe {
-            core::ptr::addr_of!(SUSPENDED_FRAMES).cast::<u64>().add(context * 22)
-        };
-        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|RIP|", unsafe { saved_frame.add(17).read_volatile() });
-        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|RFLAGS|", unsafe { saved_frame.add(19).read_volatile() });
-        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|EAX|", unsafe {
-            core::ptr::addr_of!(LAST_EAX).read_volatile() as u64
-        });
+    if cpu_state_test {
+        unsafe {
+            core::arch::asm!(
+                "fxsave64 [{observed}]",
+                observed = in(reg) core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_OBSERVED),
+                options(nostack, preserves_flags)
+            );
+            let observed = core::ptr::addr_of!(GUI22_TEST_KERNEL_OBSERVED).cast::<u8>();
+            let cw = core::ptr::read_unaligned(observed.cast::<u16>());
+            let mxcsr = core::ptr::read_unaligned(observed.add(24).cast::<u32>());
+            let checks = core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_CHECKS)
+                .cast::<u64>()
+                .add(context);
+            let failures = core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_FAILURES)
+                .cast::<u64>()
+                .add(context);
+            checks.write_volatile(checks.read_volatile().saturating_add(1));
+            if cw != 0x077f || mxcsr != 0x3f80 {
+                failures.write_volatile(failures.read_volatile().saturating_add(1));
+            }
+            core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_LAST_CW)
+                .cast::<u16>()
+                .add(context)
+                .write_volatile(cw);
+            core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_LAST_MXCSR)
+                .cast::<u32>()
+                .add(context)
+                .write_volatile(mxcsr);
+            core::arch::asm!(
+                "fxrstor64 [{saved}]",
+                saved = in(reg) core::ptr::addr_of!(GUI22_TEST_KERNEL_XSTATE),
+                options(nostack, preserves_flags)
+            );
+        }
     }
     super::m03::gui22_desktop_timer_stop();
     unsafe {
@@ -2555,6 +2564,8 @@ fn terminate_gui22_context(
 ) -> u64 {
     let context = active_context_id();
     #[cfg(feature = "gui22-test")]
+    gui22_test_emit_initial_xstate(context);
+    #[cfg(feature = "gui22-test")]
     if vector == 14
         && context == 1
         && unsafe { core::ptr::addr_of!(GUI22_PREEMPT_KIND).read_volatile() } == 2
@@ -2656,6 +2667,36 @@ fn terminate_gui22_context(
         }
         paging::activate(resource.kernel_root);
         0
+    }
+}
+
+#[cfg(feature = "gui22-test")]
+fn gui22_test_emit_initial_xstate(context: usize) {
+    let marker = unsafe { core::ptr::read_volatile((DATA_BASE + 1536) as *const u32) };
+    if marker != 0x5354_4154 {
+        return;
+    }
+    let state = (DATA_BASE + 1024) as *const u8;
+    crate::serial::hex("GUI22|STATE-TEST|INITIAL|CONTEXT|", context as u64);
+    crate::serial::hex("GUI22|STATE-TEST|INITIAL|CW|", unsafe {
+        core::ptr::read_unaligned(state.cast::<u16>()) as u64
+    });
+    crate::serial::hex("GUI22|STATE-TEST|INITIAL|FSW|", unsafe {
+        core::ptr::read_unaligned(state.add(2).cast::<u16>()) as u64
+    });
+    crate::serial::hex("GUI22|STATE-TEST|INITIAL|FTW|", unsafe {
+        core::ptr::read_volatile(state.add(4)) as u64
+    });
+    crate::serial::hex("GUI22|STATE-TEST|INITIAL|MXCSR|", unsafe {
+        core::ptr::read_unaligned(state.add(24).cast::<u32>()) as u64
+    });
+    for index in 0..2 {
+        crate::serial::hex("GUI22|STATE-TEST|INITIAL|XMM0-QWORD|", unsafe {
+            core::ptr::read_unaligned(state.add(160 + index * 8).cast::<u64>())
+        });
+        crate::serial::hex("GUI22|STATE-TEST|INITIAL|XMM1-QWORD|", unsafe {
+            core::ptr::read_unaligned(state.add(176 + index * 8).cast::<u64>())
+        });
     }
 }
 
