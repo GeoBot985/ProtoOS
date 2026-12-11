@@ -26,4 +26,6 @@ The release implementation and tag will be listed with exact commit IDs on the G
 
 ## Redistribution and licensing
 
-This file is a release draft. It must not ship until the root project license has been approved and the package contains all applicable third-party license texts and notices.
+## License and acknowledgements
+
+ProtoOS-authored code is licensed under the MIT License in `LICENSE`, approved by the project owner. Third-party components retain their original licenses. The distribution includes the applicable full license texts and attribution in `THIRD_PARTY_LICENSES/` and `THIRD_PARTY_NOTICES.md`. QEMU is a separate host prerequisite and is not included.

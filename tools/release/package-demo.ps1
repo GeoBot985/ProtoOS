@@ -1,19 +1,19 @@
 param(
     [Parameter(Mandatory = $true)]
-    [string]$OutputDirectory,
+    [string]$OutputPath,
     [string]$QemuExe = 'C:\Program Files\qemu\qemu-system-x86_64.exe',
     [string]$FixturePath = (Join-Path $PSScriptRoot '..\..\docs\evidence\PROTOOS-POLISH-04\final\gui07-fixture\gui07-fat16.img')
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$output = [IO.Path]::GetFullPath($OutputDirectory)
+$output = [IO.Path]::GetFullPath($OutputPath)
 $license = Join-Path $repo 'LICENSE'
 $notices = Join-Path $repo 'kernel\THIRD_PARTY_NOTICES.md'
 $fixture = (Resolve-Path $FixturePath).Path
 
 if (-not (Test-Path -LiteralPath $license -PathType Leaf)) {
-    throw 'Release blocked: root LICENSE is absent. Obtain the owner license decision before packaging.'
+    throw 'Release blocked: root LICENSE is absent.'
 }
 if (-not (Test-Path -LiteralPath $notices -PathType Leaf)) {
     throw 'Release blocked: third-party notices are absent.'
@@ -24,14 +24,31 @@ if (-not (Test-Path -LiteralPath $licenseBundle -PathType Container)) {
 }
 $licenseTexts = @(Get-ChildItem -LiteralPath $licenseBundle -File -Recurse |
     Where-Object { $_.Name -ne 'README.md' -and $_.Extension -in '.txt', '.md', '.html' })
-if ($licenseTexts.Count -eq 0) {
-    throw 'Release blocked: the third-party license-text bundle contains no license texts.'
+if ($licenseTexts.Count -ne 69) {
+    throw "Release blocked: expected 69 indexed third-party license texts, found $($licenseTexts.Count)."
+}
+$index = Get-Content -LiteralPath (Join-Path $licenseBundle 'INDEX.md') -Raw
+foreach ($licenseText in $licenseTexts) {
+    if (-not $index.Contains($licenseText.Name)) {
+        throw "Release blocked: license text is not indexed: $($licenseText.Name)"
+    }
 }
 if (-not (Test-Path -LiteralPath $QemuExe -PathType Leaf)) {
     throw "The tested QEMU executable was not found: $QemuExe"
 }
 if (Test-Path -LiteralPath $output) {
-    throw "Output already exists; choose an empty new directory: $output"
+    throw "Output already exists; choose a new archive path: $output"
+}
+if ([IO.Path]::GetExtension($output) -ne '.zip') {
+    throw 'OutputPath must end in .zip.'
+}
+$checksumPath = "$output.sha256"
+if (Test-Path -LiteralPath $checksumPath) {
+    throw "Checksum sidecar already exists: $checksumPath"
+}
+$outputParent = Split-Path -Parent $output
+if (-not (Test-Path -LiteralPath $outputParent -PathType Container)) {
+    New-Item -ItemType Directory -Path $outputParent | Out-Null
 }
 
 $manifest = Join-Path (Split-Path $fixture -Parent) 'manifest.json'
@@ -85,6 +102,8 @@ try {
     $releaseImageHash = (Get-FileHash -LiteralPath (Join-Path $staging 'ProtoOS.img') -Algorithm SHA256).Hash.ToLowerInvariant()
     @("$releaseImageHash  ProtoOS.img") | Set-Content -LiteralPath (Join-Path $staging 'SHA256SUMS.txt') -Encoding ascii
     Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $output -CompressionLevel Optimal
+    $archiveHash = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
+    @("$archiveHash  $(Split-Path -Leaf $output)") | Set-Content -LiteralPath $checksumPath -Encoding ascii
 } finally {
     Remove-Item -LiteralPath $staging -Recurse -Force
 }
@@ -92,3 +111,5 @@ try {
 Write-Host "Source revision: $sourceSha"
 Write-Host "Fixture SHA-256: $fixtureHash"
 Write-Host "Package archive: $output"
+Write-Host "Package SHA-256: $archiveHash"
+Write-Host "Checksum sidecar: $checksumPath"

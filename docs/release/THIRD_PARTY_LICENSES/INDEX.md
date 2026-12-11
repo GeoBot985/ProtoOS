@@ -1,6 +1,6 @@
 # Locked dependency license text index
 
-These are the full license texts shipped for the locked registry dependency graph of the normal `kernel/gui` build. The inventory includes the boot-image build-tool graph as a conservative disclosure set; a final package review must still distinguish host-only tools from code embedded in `ProtoOS.img`. Cargo expressions and upstream URLs are read from the locked metadata and crate manifests.
+These are the full license texts carried with the normal `kernel/gui` demonstration. The set covers 34 registry packages in the locked `x86_64-unknown-none` workspace metadata plus four additional native Windows build-host packages. Host-only tools are not included in `ProtoOS.img`; they are listed here to make build provenance auditable. Cargo expressions and upstream URLs come from the locked metadata and crate manifests. ProtoOS-authored code is licensed separately under the root MIT license.
 
 | Crate | Version | Cargo expression | Included text files | Upstream |
 |---|---:|---|---|---|
@@ -12,9 +12,11 @@ These are the full license texts shipped for the locked registry dependency grap
 | `bootloader-boot-config` | 0.11.17 | `MIT OR Apache-2.0` | bootloader-boot-config-0.11.17-Apache-2.0.txt, bootloader-boot-config-0.11.17-MIT.txt | https://github.com/rust-osdev/bootloader |
 | `bootloader_api` | 0.11.17 | `MIT OR Apache-2.0` | bootloader_api-0.11.17-Apache-2.0.txt, bootloader_api-0.11.17-MIT.txt | https://github.com/rust-osdev/bootloader |
 | `byteorder` | 1.5.0 | `Unlicense OR MIT` | byteorder-1.5.0-Unlicense.txt, byteorder-1.5.0-MIT.txt | https://github.com/BurntSushi/byteorder |
+| `cfg-if` | 1.0.5 | `MIT OR Apache-2.0` | cfg-if-1.0.5-MIT.txt, cfg-if-1.0.5-Apache-2.0.txt | https://github.com/rust-lang/cfg-if |
 | `fastrand` | 2.5.0 | `Apache-2.0 OR MIT` | fastrand-2.5.0-Apache-2.0.txt, fastrand-2.5.0-MIT.txt | https://github.com/smol-rs/fastrand |
 | `fatfs` | 0.3.6 | `MIT` | fatfs-0.3.6-MIT.txt | https://github.com/rafalh/rust-fatfs |
 | `funty` | 2.0.0 | `MIT` | funty-2.0.0-MIT.txt | https://github.com/myrrlyn/funty |
+| `getrandom` | 0.4.3 | `MIT OR Apache-2.0` | getrandom-0.4.3-MIT.txt, getrandom-0.4.3-Apache-2.0.txt | https://github.com/rust-random/getrandom |
 | `itoa` | 1.0.19 | `MIT OR Apache-2.0` | itoa-1.0.19-Apache-2.0.txt, itoa-1.0.19-MIT.txt | https://github.com/dtolnay/itoa |
 | `llvm-tools` | 0.1.1 | `MIT/Apache-2.0` | llvm-tools-0.1.1-Apache-2.0.txt, llvm-tools-0.1.1-MIT.txt | https://github.com/phil-opp/llvm-tools |
 | `log` | 0.4.35 | `MIT OR Apache-2.0` | log-0.4.35-Apache-2.0.txt, log-0.4.35-MIT.txt | https://github.com/rust-lang/log |
@@ -37,4 +39,6 @@ These are the full license texts shipped for the locked registry dependency grap
 | `thiserror-impl` | 1.0.69 | `MIT OR Apache-2.0` | thiserror-impl-1.0.69-Apache-2.0.txt, thiserror-impl-1.0.69-MIT.txt | https://github.com/dtolnay/thiserror |
 | `unicode-ident` | 1.0.27 | `(MIT OR Apache-2.0) AND Unicode-3.0` | unicode-ident-1.0.27-Apache-2.0.txt, unicode-ident-1.0.27-Unicode-3.0.txt, unicode-ident-1.0.27-MIT.txt | https://github.com/dtolnay/unicode-ident |
 | `wyz` | 0.5.1 | `MIT` | wyz-0.5.1-MIT.txt | https://github.com/myrrlyn/wyz |
+| `windows-link` | 0.2.1 | `MIT OR Apache-2.0` | windows-link-0.2.1-MIT.txt, windows-link-0.2.1-Apache-2.0.txt | https://github.com/microsoft/windows-rs |
+| `windows-sys` | 0.61.2 | `MIT OR Apache-2.0` | windows-sys-0.61.2-MIT.txt, windows-sys-0.61.2-Apache-2.0.txt | https://github.com/microsoft/windows-rs |
 | `zmij` | 1.0.23 | `MIT` | zmij-1.0.23-MIT.txt | https://github.com/dtolnay/zmij |

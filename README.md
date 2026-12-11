@@ -10,12 +10,12 @@
   <img alt="Primary language Rust" src="https://img.shields.io/github/languages/top/GeoBot985/ProtoOS">
   <a href="https://github.com/GeoBot985/ProtoOS/actions/workflows/docs-integrity.yml"><img alt="Documentation integrity" src="https://github.com/GeoBot985/ProtoOS/actions/workflows/docs-integrity.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/GeoBot985/ProtoOS/actions/workflows/m01-qemu-regression.yml"><img alt="M-01 QEMU regression workflow" src="https://github.com/GeoBot985/ProtoOS/actions/workflows/m01-qemu-regression.yml/badge.svg?branch=main"></a>
-  <img alt="License review pending" src="https://img.shields.io/badge/license-review%20pending-d97706">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
 ProtoOS is an original, Rust-first operating system and graphical desktop, developed as an educational project. It is a real x86-64 kernel booted in QEMU, not a Linux distribution or a Windows skin. The current implementation is a bounded educational preview, not a general-purpose daily-use OS.
 
-> **Release preparation:** the v0.1.0 preview is being prepared. A project-wide license and binary redistribution review must be completed before a downloadable release can be published. No root-level license grant is currently present.
+> **Educational Preview:** v0.1.0 is a QEMU demonstration release. ProtoOS-authored code is licensed under MIT; third-party components retain their original licenses and notices.
 
 ![ProtoOS v0.1.0 educational preview social image](docs/assets/protoos-social-preview.png)
 
@@ -49,7 +49,7 @@ The native DOS Hello, Console, VGA and Compatibility Lab demonstrations are cove
 
 ## Try the preview
 
-The no-compilation QEMU package will be linked here after the license and redistribution gate is resolved and the release package is verified. It will contain the prebuilt BIOS image and demo data. The intended launcher requires an installed compatible QEMU; QEMU itself will not be bundled.
+Download the [ProtoOS v0.1.0 QEMU demonstration](https://github.com/GeoBot985/ProtoOS/releases/download/v0.1.0/ProtoOS-v0.1.0-QEMU-Demo.zip) and [verify its SHA-256](https://github.com/GeoBot985/ProtoOS/releases/download/v0.1.0/ProtoOS-v0.1.0-QEMU-Demo.zip.sha256). Extract the archive, install a compatible QEMU build with GTK display support, and run `Launch-ProtoOS.cmd`. No Rust compiler or build tools are needed. QEMU is not bundled.
 
 For now, you can build from source on Windows with the pinned Rust toolchain, Python and QEMU installed:
 
@@ -108,7 +108,7 @@ For the interactive development flow, use `pwsh -File tools/kernel/launch_deskto
 
 ## Licensing and third-party material
 
-The repository does not currently contain an approved root-level project license. Several Cargo package manifests declare package-level license expressions; these are not a substitute for an owner-approved repository-wide license decision. Binary redistribution is on hold until the bootloader/dependency texts, demo fixtures and other packaged contents have been reviewed. See [`kernel/THIRD_PARTY_NOTICES.md`](kernel/THIRD_PARTY_NOTICES.md); do not assume every file in the test tree is suitable for redistribution.
+ProtoOS-authored code is licensed under the MIT License in [`LICENSE`](LICENSE), approved by the project owner for this release. Third-party components retain their original terms. The distribution includes applicable full license texts and attribution in [`THIRD_PARTY_NOTICES.md`](kernel/THIRD_PARTY_NOTICES.md) and [`docs/release/THIRD_PARTY_LICENSES`](docs/release/THIRD_PARTY_LICENSES/INDEX.md). QEMU is an external prerequisite and is not included.
 
 ## Project status
 

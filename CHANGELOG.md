@@ -1,8 +1,8 @@
 # Changelog
 
-## v0.1.0 — Educational Preview (release candidate)
+## v0.1.0 — Educational Preview
 
-Prepared from the completed desktop polish checkpoint. The release is not published until the owner approves a project-wide license and all binary redistribution obligations are verified.
+Prepared from the completed desktop polish checkpoint. ProtoOS-authored code is MIT licensed with owner approval; third-party components retain their original licenses and notices.
 
 ### Included
 
