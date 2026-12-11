@@ -1463,6 +1463,15 @@ pub fn dispatch(frame: *mut u64) -> u64 {
         crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|EBX|", unsafe { frame.add(13).read_volatile() });
         crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|ECX|", unsafe { frame.add(12).read_volatile() });
         crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|EDX|", unsafe { frame.add(11).read_volatile() });
+        let mut failed_check = 0usize;
+        while failed_check < 64
+            && unsafe { core::ptr::read_volatile((DATA_BASE + 212 + failed_check as u32) as *const u8) } == 0
+        {
+            failed_check += 1;
+        }
+        if failed_check < 64 {
+            crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|FAILED-CHECK|", failed_check as u64 + 1);
+        }
         crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|SERVICE-STEP|", unsafe {
             core::ptr::read_volatile((DATA_BASE + 208) as *const u32) as u64
         });
