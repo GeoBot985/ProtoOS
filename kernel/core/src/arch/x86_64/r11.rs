@@ -61,6 +61,8 @@ static mut GUI22_TEST_KERNEL_STATE_FAILURES: [u64; 2] = [0; 2];
 static mut GUI22_TEST_KERNEL_STATE_LAST_CW: [u16; 2] = [0; 2];
 #[cfg(feature = "gui22-test")]
 static mut GUI22_TEST_KERNEL_STATE_LAST_MXCSR: [u32; 2] = [0; 2];
+#[cfg(feature = "gui22-test")]
+static mut GUI22_TEST_STATE_MARKER_LOGGED: [bool; 2] = [false; 2];
 static mut SUSPENDED_SEGMENTS: [[u16; 4]; 2] = [[0; 4]; 2];
 static mut CONTEXT_SUSPENDED: [bool; 2] = [false; 2];
 static mut CONTEXT_YIELDS: [u64; 2] = [0; 2];
@@ -763,6 +765,7 @@ pub fn run_mapped(
                 core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_FAILURES).write_volatile([0; 2]);
                 core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_LAST_CW).write_volatile([0; 2]);
                 core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_LAST_MXCSR).write_volatile([0; 2]);
+                core::ptr::addr_of_mut!(GUI22_TEST_STATE_MARKER_LOGGED).write_volatile([false; 2]);
             }
             core::ptr::addr_of_mut!(GUI22_PROGRESS)
                 .cast::<u32>()
@@ -2303,6 +2306,17 @@ pub fn desktop_run_quantum() -> bool {
         }
         return false;
     };
+    #[cfg(feature = "gui22-test")]
+    unsafe {
+        let logged = core::ptr::addr_of_mut!(GUI22_TEST_STATE_MARKER_LOGGED)
+            .cast::<bool>()
+            .add(context);
+        if !logged.read_volatile() {
+            crate::serial::hex("GUI22|STATE-TEST|MARKER|CONTEXT|", context as u64);
+            crate::serial::hex("GUI22|STATE-TEST|MARKER|VALUE|", core::ptr::read_volatile((DATA_BASE + 224) as *const u32) as u64);
+            logged.write_volatile(true);
+        }
+    }
     let kernel_flags: u64;
     unsafe {
         core::arch::asm!("pushfq", "pop {}", "cli", out(reg) kernel_flags, options(nomem));
