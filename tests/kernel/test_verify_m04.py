@@ -30,12 +30,20 @@ class StrictEvidenceTests(unittest.TestCase):
         return validate("a1", text, code, timeout, DIGEST)["pass"]
 
     def test_valid_application(self): self.assertTrue(self.check_app())
-    def test_preemption_before_start_needs_later_application_preemption(self):
-        early = "M04|SCHEDULE|PREEMPT|A_TO_B\n"
-        start = "M04|TASK|A|START|CPL3\n"
-        interleaved = APP.replace(start + early, early + start + early)
-        self.assertTrue(self.check_app(interleaved))
-        self.assertFalse(self.check_app(interleaved.replace(start + early, start)))
+    def test_preemption_before_start_trap_can_resume_and_complete(self):
+        before = (
+            "M04|TASK|A|FRAME_VALIDATED|PASS\n"
+            "M04|TASK|A|START|CPL3\n"
+            "M04|SCHEDULE|PREEMPT|A_TO_B\n"
+            "M04|PEER|B|CONTINUED|PASS\n"
+        )
+        after = (
+            "M04|TASK|A|FRAME_VALIDATED|PASS\n"
+            "M04|SCHEDULE|PREEMPT|A_TO_B\n"
+            "M04|PEER|B|CONTINUED|PASS\n"
+            "M04|TASK|A|START|CPL3\n"
+        )
+        self.assertTrue(self.check_app(APP.replace(before, after)))
     def test_fault_allows_preemption_before_start_handshake(self):
         serial = "\n".join([
             "M04|SCHEDULE|PREEMPT|A_TO_B", "M04|PEER|B|CONTINUED|PASS",

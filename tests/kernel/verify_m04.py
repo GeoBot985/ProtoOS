@@ -43,12 +43,15 @@ def application_lifecycle_order(scenario: str, text: str) -> bool:
     if start < 0 or peer < 0:
         return False
     if scenario in EXPECTED:
-        if not any(start < position < peer for position in preempts):
+        # A timer interrupt can switch to B before A's first user trap writes
+        # the START marker. Require A-to-B preemption before B continues, then
+        # require both tasks' progress before A returns its accepted result.
+        if not any(position < peer for position in preempts):
             return False
         result = text.find(f"M04|APP|RESULT|{EXPECTED[scenario]}")
         exit_status = text.find("M04|APP|EXIT_STATUS|0000000000000000")
         cleanup = text.find("M04|CLEANUP|A|REVOKE_RELEASE|PASS")
-        return peer < result < exit_status < cleanup
+        return max(start, peer) < result < exit_status < cleanup
     if scenario == "fault":
         fault = text.find("M04|FAULT|A|VECTOR14|CPL3|SUPERVISOR_READ|PASS")
         terminated = text.find("M04|TASK|A|TERMINATED|FAULT")
@@ -123,7 +126,7 @@ def validate(scenario: str, text: str, exit_code: int | None, timed_out: bool, p
     outcome["marker_order"] = True
     if scenario != "invalid":
         unordered_events = ["|SCHEDULE|PREEMPT|"]
-        if scenario == "fault":
+        if scenario in EXPECTED or scenario == "fault":
             unordered_events.extend(("M04|TASK|A|START|CPL3", "M04|PEER|B|CONTINUED|PASS"))
         ordered_markers = [
             marker for marker in outcome["required_markers"]
