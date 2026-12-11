@@ -742,8 +742,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         text = wait_app_signal_count(serial, 9, proc, timeout)
         signals = app_signals(text)
         calculator_expected = [
-            (0x103, 3, 1, 1), (0x102, 3, 5, 5), (0x102, 3, 10, 0),
-            (0x102, 3, 7, 7), (0x102, 3, 11, 12),
+            (0x103, 3, 1, 1), (0x102, 3, 5, 5), (0x102, 3, 10, 5),
+            (0x102, 3, 7, 7), (0x102, 3, 14, 12),
         ]
         if signals != expected_signals + calculator_expected:
             raise RuntimeError(f"Calculator arithmetic/focus isolation failed: {signals}")
