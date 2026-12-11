@@ -1021,9 +1021,11 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         notes_resize_offset = serial_offset(serial)
         buffer = qmp_move_pointer(sock, buffer, notes_list_first, notes_resize_corner, 620)
         buffer = qmp_events(sock, buffer, [mouse_button(True)], 630)
-        for event_group in mouse_move_chunks(0, -184):
-            buffer = qmp_events(sock, buffer, event_group, 631)
-        buffer = qmp_events(sock, buffer, [mouse_button(False)], 632)
+        # Keep enough height for the Notes heading band and text viewport.
+        for request in (910, 911, 912):
+            for event_group in mouse_move_chunks(0, -40):
+                buffer = qmp_events(sock, buffer, event_group, request)
+        buffer = qmp_events(sock, buffer, [mouse_button(False)], 913)
         resize_marker = "GUI|WINDOW|RESIZED|0000000000000106"
         text = wait_marker_count_after(serial, resize_marker, notes_resize_offset, 3, proc, timeout)
         notes_resize_marker_count = serial_marker_count_ready(text, resize_marker, notes_resize_offset)
@@ -1044,7 +1046,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # Focus the content pane with a native click after resize; the list
         # remains the default keyboard target until this click.
         notes_text_pane = (notes_first_bounds[0] + 260, notes_first_bounds[1] + 104)
-        notes_after_resize_pointer = (notes_resize_corner[0], notes_resize_corner[1] - 184)
+        notes_after_resize_pointer = (notes_resize_corner[0], notes_resize_corner[1] - 120)
         buffer = qmp_click_at(sock, buffer, notes_after_resize_pointer, notes_text_pane, 640)
         buffer = qmp_events(sock, buffer, [key_event("down", True)], 650)
         buffer = qmp_events(sock, buffer, [key_event("down", False)], 651)
