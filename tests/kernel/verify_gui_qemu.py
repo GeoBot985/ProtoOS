@@ -1264,31 +1264,21 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # GUI-06: exercise desktop shortcuts, the PS/2 secondary-button
         # context menu, and bounded modal dialogs in the actual guest.
         icon = (width - 57, 47)  # Center of the right-edge Counter shortcut.
-        icon_select_offset = serial_offset(serial)
+        icon_activation_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, demo_clear_pointer, icon, 810)
-        text = wait_serial_after(serial, "GUI|DESKTOP|ICON|SELECTED|0000000000000000",
-                                 icon_select_offset, proc, timeout)
-        icons_selected_ppm = evidence / "gui-06-icons-selected.ppm"
-        buffer = qmp_move_pointer(sock, buffer, icon, (1000, 600), 811)
-        buffer = qmp_screendump(sock, buffer, icons_selected_ppm, 8111)
-        additional_ppms.append(icons_selected_ppm)
-
-        # Activate the selected desktop shortcut with Enter. Selection-clear
-        # transitions are covered by the desktop unit test; keep the live
-        # guest flow direct to avoid racing the native double-click timer.
-        _, _, selected_desktop_pixels = parse_ppm(icons_selected_ppm)
-        icon_launch_offset = serial_offset(serial)
-        buffer = qmp_events(sock, buffer, [key_event("ret", True)], 816)
-        buffer = qmp_events(sock, buffer, [key_event("ret", False)], 817)
+        buffer = qmp_click_at(sock, buffer, icon, icon, 811)
         text = wait_serial_after(serial, "GUI|APP|OPENED|000000000000010a",
-                                 icon_launch_offset, proc, timeout)
+                                 icon_activation_offset, proc, timeout)
+        if "GUI|DESKTOP|ICON|SELECTED|0000000000000000" not in text:
+            raise RuntimeError("native icon double-click did not include the initial selection event")
+        selected_desktop_pixels = pixels
         icon_counter_bounds = wait_app_bounds(serial, 0x10a, proc, timeout)
 
         # Right-click an empty desktop region; keyboard navigation opens a
         # confirmation dialog. Input aimed at the focused Counter while modal
         # must be discarded, then that same window must still accept it after
         # the dialog closes.
-        context_origin = (1000, 600)
+        context_origin = icon
         # The earlier GUI-05 sample scene intentionally leaves three windows
         # open across the lower half of the desktop. Use an actually uncovered
         # point above them, rather than a coordinate that may target an app.
@@ -1401,8 +1391,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         wait_serial_after(serial, "GUI|DIALOG|CLOSED|0000000000000001",
                           display_info_offset, proc, timeout)
         gui06_acceptance = {
-            "desktop_icon_selection": True,
-            "keyboard_launch_from_selected_shortcut": "Counter 0x10a",
+            "native_double_click_activation": "Counter 0x10a",
             "secondary_button_context_menu": True,
             "outside_menu_click_dismissed_without_activating_counter": True,
             "independent_click_after_menu_dismissal_activated_counter": True,
@@ -1512,7 +1501,7 @@ def main() -> None:
                     "Click Start, select Calculator, and require GUI|APP|OPENED|3.",
                     "Minimize Calculator, restore it from its taskbar button, then close it; require matching guest markers.",
                     "Open Calculator, Text Editor and Notes Viewer together; capture Blue and Classic scenes with Notes focused.",
-                    "Select a desktop icon, press Enter, and require the Counter application-open marker.",
+                    "Double-click the Counter desktop icon and require the Counter application-open marker.",
                     "Right-click empty desktop space, navigate the context menu by keyboard, and verify confirmation-modal input blocking and focus restoration.",
                     "Open About and Display Information dialogs, capture actual guest screenshots, and require resolution metadata rendering.",
                     "Validate final damage/input/memory counters; quit QEMU through QMP.",
