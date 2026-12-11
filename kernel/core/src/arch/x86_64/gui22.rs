@@ -87,7 +87,7 @@ pub fn dispatch(frame:*mut u64)->bool {
     }
     if slot(frame,15)!=49 || slot(frame,16)!=0 { crate::serial::line("GUI22|TRAP|INVALID-PROVENANCE"); return false; }
     let ax=slot(frame,14) as u16; let bx=slot(frame,13) as u16; let cx=slot(frame,12) as u16; let dx=slot(frame,11) as u16; let si=slot(frame,9) as u16; let di=slot(frame,8) as u16;
-    s.calls=s.calls.saturating_add(1);if s.calls>128{crate::serial::line("GUI22|BUDGET|EXHAUSTED|CONTAINED");return false;}
+    s.calls=s.calls.saturating_add(1);if s.calls>128{crate::serial::hex("GUI22|BUDGET|CALLS|",s.calls as u64);crate::serial::line("GUI22|BUDGET|EXHAUSTED|CONTAINED");return false;}
     // Keep a short register-level trace for acceptance provenance. Emitting
     // fifteen serial records for every call (up to the 128-call task budget)
     // lets diagnostics dominate the desktop event loop during the repeated

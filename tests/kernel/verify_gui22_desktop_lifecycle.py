@@ -391,7 +391,7 @@ class Run:
 def main() -> int:
     global EVIDENCE, SOURCE_IMAGE
     parser = argparse.ArgumentParser()
-    parser.add_argument("--phase", choices=("lifecycle", "fault-relaunch"), default="lifecycle")
+    parser.add_argument("--phase", choices=("lifecycle", "fault-relaunch", "budget-relaunch"), default="lifecycle")
     parser.add_argument("--fixture", type=Path)
     parser.add_argument("--label", help="unique evidence label; existing run artifacts are never overwritten")
     parser.add_argument("--evidence-dir", type=Path, default=EVIDENCE)
@@ -404,12 +404,20 @@ def main() -> int:
         run.connect()
         run.open_dos(11, "first_dos_launch")
         run.open_dos(11, "second_dos_launch")
-        if args.phase == "fault-relaunch":
-            run.wait("contained_context1_fault", lambda t: (
-                "GUI22|PREEMPT|FAULT-OBSERVED|CONTEXT-1" in t
+        if args.phase in ("fault-relaunch", "budget-relaunch"):
+            fault_marker = ("GUI22|PREEMPT|FAULT-OBSERVED|CONTEXT-1"
+                            if args.phase == "fault-relaunch"
+                            else "GUI22|BUDGET|EXHAUSTED|CONTAINED")
+            cleanup_marker = ("GUI22|RESOURCE|CLEANUP|PASS"
+                              if args.phase == "fault-relaunch"
+                              else "GUI22|CONTEXT|UNEXPECTED-TERMINAL-CLEANUP|PASS")
+            run.wait("contained_context1_terminal", lambda t: (
+                fault_marker in t
                 and "GUI22|CONTEXT|TERMINATED|0000000000000001" in t
-                and "GUI22|RESOURCE|CLEANUP|PASS" in t
+                and cleanup_marker in t
             ), 30)
+            if args.phase == "budget-relaunch" and "GUI22|BUDGET|CALLS|0000000000000081" not in run.text():
+                raise RuntimeError("DPMI service budget did not terminate on request 129")
             fault_window = run.context_windows().get(1)
             if fault_window is None or fault_window not in run.window_bounds():
                 raise RuntimeError("the faulted protected task lost its desktop owner window")
@@ -425,16 +433,37 @@ def main() -> int:
                 t.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|CONTEXT|0000000000000001") > old_launches
                 and t.count("GUI|APP|OPENED|") > opened
             ), 10)
-            progress_count = run.text().count("GUI22|DESKTOP|PROGRESS|CONTEXT-1|")
-            text = run.wait("post_fault_context_progress", lambda t: (
-                len(re.findall(r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|[0-9a-f]+", t)) > progress_count
-                and int(re.findall(r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|([0-9a-f]+)", t)[-1], 16) > 0
-            ), 20)
-            result = {"result": "PASS", "fault_injection": "GUI22 kind-2 timer specimen",
-                      "fault_cleanup": "kernel resource cleanup marker observed",
+            if args.phase == "budget-relaunch":
+                prior_budget = run.text().count("GUI22|BUDGET|EXHAUSTED|CONTAINED")
+                prior_terminated = run.text().count("GUI22|CONTEXT|TERMINATED|0000000000000001")
+                run.wait("budget_context_terminated_after_relaunch", lambda t: (
+                    t.count("GUI22|BUDGET|EXHAUSTED|CONTAINED") > prior_budget
+                    and t.count("GUI22|CONTEXT|TERMINATED|0000000000000001") > prior_terminated
+                    and "GUI22|CONTEXT|UNEXPECTED-TERMINAL-CLEANUP|PASS" in t
+                ), 20)
+                progress0 = [int(value, 16) for value in re.findall(
+                    r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-0\|([0-9a-f]+)", run.text())]
+                before_peer = max(progress0, default=0)
+                text = run.wait("surviving_peer_progress_after_budget", lambda t: max((
+                    int(value, 16) for value in re.findall(
+                        r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-0\|([0-9a-f]+)", t)),
+                    default=0) > before_peer, 20)
+                progress1_value = max((int(value, 16) for value in re.findall(
+                    r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-0\|([0-9a-f]+)", text)), default=0)
+            else:
+                progress_count = run.text().count("GUI22|DESKTOP|PROGRESS|CONTEXT-1|")
+                text = run.wait("post_fault_context_progress", lambda t: (
+                    len(re.findall(r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|[0-9a-f]+", t)) > progress_count
+                    and int(re.findall(r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|([0-9a-f]+)", t)[-1], 16) > 0
+                ), 20)
+                progress1_value = int(re.findall(
+                    r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|([0-9a-f]+)", text)[-1], 16)
+            result = {"result": "PASS",
+                      "terminal_injection": ("GUI22 kind-2 timer specimen" if args.phase == "fault-relaunch"
+                                             else "129th DPMI request"),
+                      "terminal_cleanup": "kernel resource cleanup marker observed",
                       "post_fault_context1_relaunch": True,
-                      "context1_progress_after_relaunch": int(re.findall(
-                          r"GUI22\|DESKTOP\|PROGRESS\|CONTEXT-1\|([0-9a-f]+)", text)[-1], 16),
+                      "progress_after_relaunch": progress1_value,
                       "serial_sha256": hashlib.sha256(run.serial.read_bytes()).hexdigest()}
             (EVIDENCE / f"{label}.validation.json").write_text(json.dumps(result, indent=2) + "\n")
             run.log("post_fault_relaunch_acceptance", "PASS", result)

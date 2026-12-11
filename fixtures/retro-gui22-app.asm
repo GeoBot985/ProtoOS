@@ -19,6 +19,9 @@ org 0
 %ifndef GUI22_USER_FAULT_KIND
 %define GUI22_USER_FAULT_KIND 0
 %endif
+%ifndef GUI22_BUDGET_EXHAUSTION
+%define GUI22_BUDGET_EXHAUSTION 0
+%endif
 
 entry:
     mov esi, 0                    ; R10 synthetic LE relocation witness (fixup at +1)
@@ -307,6 +310,17 @@ entry:
     xor ax, ax
     mov fs, ax
 
+%if GUI22_BUDGET_EXHAUSTION
+    cmp dword [DATA_BASE + 200], 1
+    jne .budget_exhaustion_done
+    mov ecx, 160
+.budget_exhaustion_loop:
+    mov eax, 0x7777                 ; recoverable until the bounded 129th request
+    int DPMI
+    loop .budget_exhaustion_loop
+.budget_exhaustion_done:
+%endif
+
 %if GUI22_TIMER_PREEMPT
     ; Exercise DOS and DPMI while the hardware timer scheduler is armed.
     ; The interrupt gates keep these kernel resource operations non-reentrant.
@@ -461,7 +475,6 @@ entry:
     mov ecx, 1
     int DPMI
     jc failed
-
     mov eax, 0x4c00 | 46             ; GUI-21 terminal scenario 4
     int DOS
 failed:
