@@ -2306,17 +2306,6 @@ pub fn desktop_run_quantum() -> bool {
         }
         return false;
     };
-    #[cfg(feature = "gui22-test")]
-    unsafe {
-        let logged = core::ptr::addr_of_mut!(GUI22_TEST_STATE_MARKER_LOGGED)
-            .cast::<bool>()
-            .add(context);
-        if !logged.read_volatile() {
-            crate::serial::hex("GUI22|STATE-TEST|MARKER|CONTEXT|", context as u64);
-            crate::serial::hex("GUI22|STATE-TEST|MARKER|VALUE|", core::ptr::read_volatile((DATA_BASE + 224) as *const u32) as u64);
-            logged.write_volatile(true);
-        }
-    }
     let kernel_flags: u64;
     unsafe {
         core::arch::asm!("pushfq", "pop {}", "cli", out(reg) kernel_flags, options(nomem));
@@ -2335,6 +2324,17 @@ pub fn desktop_run_quantum() -> bool {
         return false;
     }
     paging::activate(resources.root);
+    #[cfg(feature = "gui22-test")]
+    unsafe {
+        let logged = core::ptr::addr_of_mut!(GUI22_TEST_STATE_MARKER_LOGGED)
+            .cast::<bool>()
+            .add(context);
+        if !logged.read_volatile() {
+            crate::serial::hex("GUI22|STATE-TEST|MARKER|CONTEXT|", context as u64);
+            crate::serial::hex("GUI22|STATE-TEST|MARKER|VALUE|", core::ptr::read_volatile((DATA_BASE + 224) as *const u32) as u64);
+            logged.write_volatile(true);
+        }
+    }
     if unsafe { exceptions::gui22_activate_ldt(context) }.is_err()
         || unsafe { exceptions::gui22_set_kernel_stack(context) }.is_err()
     {
@@ -2686,31 +2686,45 @@ fn terminate_gui22_context(
 
 #[cfg(feature = "gui22-test")]
 fn gui22_test_emit_initial_xstate(context: usize) {
+    let resources = unsafe {
+        core::ptr::addr_of!(CONTEXT_RESOURCES)
+            .cast::<ContextResources>()
+            .add(context)
+            .read_volatile()
+    };
+    if resources.kernel_root == 0 || resources.root == 0 {
+        return;
+    }
+    paging::activate(resources.root);
     let marker = unsafe { core::ptr::read_volatile((DATA_BASE + 1536) as *const u32) };
     if marker != 0x5354_4154 {
+        paging::activate(resources.kernel_root);
         return;
     }
     let state = (DATA_BASE + 1024) as *const u8;
+    let cw = unsafe { core::ptr::read_unaligned(state.cast::<u16>()) };
+    let fsw = unsafe { core::ptr::read_unaligned(state.add(2).cast::<u16>()) };
+    let ftw = unsafe { core::ptr::read_volatile(state.add(4)) };
+    let mxcsr = unsafe { core::ptr::read_unaligned(state.add(24).cast::<u32>()) };
+    let xmm0 = [
+        unsafe { core::ptr::read_unaligned(state.add(160).cast::<u64>()) },
+        unsafe { core::ptr::read_unaligned(state.add(168).cast::<u64>()) },
+    ];
+    let xmm1 = [
+        unsafe { core::ptr::read_unaligned(state.add(176).cast::<u64>()) },
+        unsafe { core::ptr::read_unaligned(state.add(184).cast::<u64>()) },
+    ];
+    paging::activate(resources.kernel_root);
     crate::serial::hex("GUI22|STATE-TEST|INITIAL|CONTEXT|", context as u64);
-    crate::serial::hex("GUI22|STATE-TEST|INITIAL|CW|", unsafe {
-        core::ptr::read_unaligned(state.cast::<u16>()) as u64
-    });
-    crate::serial::hex("GUI22|STATE-TEST|INITIAL|FSW|", unsafe {
-        core::ptr::read_unaligned(state.add(2).cast::<u16>()) as u64
-    });
-    crate::serial::hex("GUI22|STATE-TEST|INITIAL|FTW|", unsafe {
-        core::ptr::read_volatile(state.add(4)) as u64
-    });
-    crate::serial::hex("GUI22|STATE-TEST|INITIAL|MXCSR|", unsafe {
-        core::ptr::read_unaligned(state.add(24).cast::<u32>()) as u64
-    });
-    for index in 0..2 {
-        crate::serial::hex("GUI22|STATE-TEST|INITIAL|XMM0-QWORD|", unsafe {
-            core::ptr::read_unaligned(state.add(160 + index * 8).cast::<u64>())
-        });
-        crate::serial::hex("GUI22|STATE-TEST|INITIAL|XMM1-QWORD|", unsafe {
-            core::ptr::read_unaligned(state.add(176 + index * 8).cast::<u64>())
-        });
+    crate::serial::hex("GUI22|STATE-TEST|INITIAL|CW|", cw as u64);
+    crate::serial::hex("GUI22|STATE-TEST|INITIAL|FSW|", fsw as u64);
+    crate::serial::hex("GUI22|STATE-TEST|INITIAL|FTW|", ftw as u64);
+    crate::serial::hex("GUI22|STATE-TEST|INITIAL|MXCSR|", mxcsr as u64);
+    for value in xmm0 {
+        crate::serial::hex("GUI22|STATE-TEST|INITIAL|XMM0-QWORD|", value);
+    }
+    for value in xmm1 {
+        crate::serial::hex("GUI22|STATE-TEST|INITIAL|XMM1-QWORD|", value);
     }
 }
 
