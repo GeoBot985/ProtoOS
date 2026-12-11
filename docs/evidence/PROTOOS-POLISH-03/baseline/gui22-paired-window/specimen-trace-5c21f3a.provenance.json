@@ -1,0 +1,112 @@
+{
+  "build": {
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-baseline\\artifacts\\m01-bios.img",
+    "artifact_bytes": 4686848,
+    "artifact_sha256": "52b5a59357a96a32a81e17fdbbfe6ae93bc801e56defa0b859386f2f8a77a850",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui22-desktop,kernel/gui22-test"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "effective_build_features": [
+      "kernel/gui22-desktop",
+      "kernel/gui22-test"
+    ],
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-baseline\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "268f61820c686a514118e934726befb83fbb4ff78f3d235ac07f74ae6be387a6",
+    "mode": "gui22-desktop",
+    "production_source_clean": true,
+    "ramdisk_sha256": null,
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui22-desktop-build-v1",
+    "source_sha": "5c21f3acd24d7055263672016a059fa7272df1ef",
+    "source_tree": "0df6858e346a69050da9abeb89682947d44927c8",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-11T07:24:00.355907+00:00"
+  },
+  "fixture": {
+    "bytes": 8545,
+    "path": "fixtures/specimen-trace-5c21f3a.fixture.le",
+    "sha256": "1d5b349f9922f883ec75e3e8915be589a42aa1ddc4e346dd971062426004eba0"
+  },
+  "image": {
+    "bytes": 4686848,
+    "path": "specimen-trace-5c21f3a.m01-bios.img",
+    "sha256": "52b5a59357a96a32a81e17fdbbfe6ae93bc801e56defa0b859386f2f8a77a850"
+  },
+  "outputs": {
+    "serial": {
+      "bytes": 23127,
+      "path": "specimen-trace-5c21f3a.serial.log",
+      "sha256": "834d005ab38acc24a98d373df1d256686197ca66ad08f4c6c3810938e30b2cf5"
+    },
+    "stderr": {
+      "bytes": 0,
+      "path": "specimen-trace-5c21f3a.qemu.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout": {
+      "bytes": 0,
+      "path": "specimen-trace-5c21f3a.qemu.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "steps": {
+      "bytes": 10168,
+      "path": "specimen-trace-5c21f3a.steps.jsonl",
+      "sha256": "5fce7b1f9d7e372ea9f7654b7310ed9198468f4c4aa85412dbd10a9bacf1a216"
+    },
+    "validation": {
+      "path": "specimen-trace-5c21f3a.validation.json",
+      "status": "NOT RUN"
+    }
+  },
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:55379,server=on,wait=off",
+    "-serial",
+    "file:C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\baseline\\gui22-paired-window\\specimen-trace-5c21f3a.serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-drive",
+    "format=raw,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\baseline\\gui22-paired-window\\specimen-trace-5c21f3a.m01-bios.img,if=ide",
+    "-fw_cfg",
+    "name=opt/org.protoos/application,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\baseline\\gui22-paired-window\\fixtures\\specimen-trace-5c21f3a.fixture.le"
+  ],
+  "qemu_exit_code": 0,
+  "schema": "protoos-gui22-execution-provenance-v1",
+  "validator": {
+    "bytes": 39855,
+    "path": "specimen-trace-5c21f3a.validator.py",
+    "sha256": "fdca4896786527fd3112331ddfe6df77c0efd7a4b237a5e48fff05040c2050b2"
+  }
+}

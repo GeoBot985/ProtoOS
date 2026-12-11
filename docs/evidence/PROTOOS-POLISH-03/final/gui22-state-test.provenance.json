@@ -1,0 +1,112 @@
+{
+  "build": {
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-remediation\\artifacts\\m01-bios.img",
+    "artifact_bytes": 8881152,
+    "artifact_sha256": "a15835d71244c054ff1eec91745178071dd2c54c6804c270e927215df5b64947",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui22-desktop,kernel/gui22-test"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "effective_build_features": [
+      "kernel/gui22-desktop",
+      "kernel/gui22-test"
+    ],
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-remediation\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "1cfdc636059bd80888aa8f1268075b4a5e4261dc751e85cc642dddec4615650b",
+    "mode": "gui22-desktop",
+    "production_source_clean": true,
+    "ramdisk_sha256": "ea8fd0d53635bd4efb13dba168ec768a8d671be1978aeccde29c926b3931cfc6",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui22-desktop-build-v1",
+    "source_sha": "e817f1dab067a90836e946ef94fd6c6bc235f6c8",
+    "source_tree": "f6eaffde79e22d7b5d9d47116091e44b29c1b9a5",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-11T08:32:54.561804+00:00"
+  },
+  "fixture": {
+    "bytes": 8545,
+    "path": "fixtures/gui22-state-test.fixture.le",
+    "sha256": "fe7ec227aa35bd6abff43eb05be77b221aedd72490e7194a00ed4bef5c715a7c"
+  },
+  "image": {
+    "bytes": 8881152,
+    "path": "gui22-state-test.m01-bios.img",
+    "sha256": "a15835d71244c054ff1eec91745178071dd2c54c6804c270e927215df5b64947"
+  },
+  "outputs": {
+    "serial": {
+      "bytes": 430566,
+      "path": "gui22-state-test.serial.log",
+      "sha256": "29404f6fee743c4bdb7a0f67dd1662303ea345c4f022f9949aa69373688bc17a"
+    },
+    "stderr": {
+      "bytes": 0,
+      "path": "gui22-state-test.qemu.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout": {
+      "bytes": 0,
+      "path": "gui22-state-test.qemu.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "steps": {
+      "bytes": 182932,
+      "path": "gui22-state-test.steps.jsonl",
+      "sha256": "be96f134022e264e4464e7d5f701668f28692bb6524dd228f8a4c33a3ef5bebe"
+    },
+    "validation": {
+      "path": "gui22-state-test.validation.json",
+      "status": "NOT RUN"
+    }
+  },
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:54786,server=on,wait=off",
+    "-serial",
+    "file:C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\final\\gui22-state-test.serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-drive",
+    "format=raw,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\final\\gui22-state-test.m01-bios.img,if=ide",
+    "-fw_cfg",
+    "name=opt/org.protoos/application,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\final\\fixtures\\gui22-state-test.fixture.le"
+  ],
+  "qemu_exit_code": 0,
+  "schema": "protoos-gui22-execution-provenance-v1",
+  "validator": {
+    "bytes": 42219,
+    "path": "gui22-state-test.validator.py",
+    "sha256": "c8a0b333e3236591436e23155a804d6f1798db28e082c0b4720da6958792616c"
+  }
+}

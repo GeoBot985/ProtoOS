@@ -1,0 +1,56 @@
+{"detail": {"elapsed_seconds": 6.061}, "name": "desktop_ready", "serial_bytes": 16716, "status": "PASS", "step": 1, "time_monotonic": 84893.4784275}
+{"name": "qmp_connected", "serial_bytes": 16716, "status": "PASS", "step": 2, "time_monotonic": 84893.4844546}
+{"detail": [{"absolute": false, "current": true, "index": 2, "name": "QEMU PS/2 Mouse"}], "name": "qmp_active_mice", "serial_bytes": 16716, "status": "PASS", "step": 3, "time_monotonic": 84893.4852778}
+{"detail": {"elapsed_seconds": 0.214}, "name": "pointer_hmp_packet", "serial_bytes": 17050, "status": "PASS", "step": 4, "time_monotonic": 84893.7007877}
+{"detail": {"elapsed_seconds": 0.867}, "name": "pointer_hmp_packet", "serial_bytes": 17335, "status": "PASS", "step": 5, "time_monotonic": 84894.5720388}
+{"detail": {"elapsed_seconds": 0.82}, "name": "pointer_hmp_packet", "serial_bytes": 17620, "status": "PASS", "step": 6, "time_monotonic": 84895.3937601}
+{"detail": {"elapsed_seconds": 0.786}, "name": "pointer_hmp_packet", "serial_bytes": 17941, "status": "PASS", "step": 7, "time_monotonic": 84896.1816104}
+{"detail": {"elapsed_seconds": 0.768}, "name": "pointer_hmp_packet", "serial_bytes": 18226, "status": "PASS", "step": 8, "time_monotonic": 84896.951874}
+{"detail": {"elapsed_seconds": 0.887}, "name": "pointer_hmp_packet", "serial_bytes": 18547, "status": "PASS", "step": 9, "time_monotonic": 84897.8407571}
+{"detail": {"elapsed_seconds": 0.825}, "name": "pointer_hmp_packet", "serial_bytes": 18832, "status": "PASS", "step": 10, "time_monotonic": 84898.6680029}
+{"detail": {"elapsed_seconds": 0.873}, "name": "pointer_hmp_packet", "serial_bytes": 19117, "status": "PASS", "step": 11, "time_monotonic": 84899.5425988}
+{"detail": {"observed": [54, 701], "target": [54, 700]}, "name": "pointer_target_reached", "serial_bytes": 19117, "status": "PASS", "step": 12, "time_monotonic": 84899.5433047}
+{"detail": {"x": 54, "y": 700}, "name": "first_dos_launch_start_press_sent", "serial_bytes": 19117, "status": "PASS", "step": 13, "time_monotonic": 84899.5453267}
+{"detail": {"elapsed_seconds": 1.055}, "name": "first_dos_launch_start_press_dispatched", "serial_bytes": 19406, "status": "PASS", "step": 14, "time_monotonic": 84900.6006197}
+{"detail": {"x": 54, "y": 700}, "name": "first_dos_launch_start_release_sent", "serial_bytes": 19406, "status": "PASS", "step": 15, "time_monotonic": 84900.7836208}
+{"detail": {"elapsed_seconds": 0.618}, "name": "first_dos_launch_start_release_dispatched", "serial_bytes": 19633, "status": "PASS", "step": 16, "time_monotonic": 84901.4022963}
+{"detail": {"elapsed_seconds": 0.0}, "name": "first_dos_launch_menu", "serial_bytes": 19633, "status": "PASS", "step": 17, "time_monotonic": 84901.4029725}
+{"detail": {"elapsed_seconds": 0.891}, "name": "pointer_hmp_packet", "serial_bytes": 19906, "status": "PASS", "step": 18, "time_monotonic": 84902.2956378}
+{"detail": {"observed": [112, 662], "target": [112, 662]}, "name": "pointer_target_reached", "serial_bytes": 19906, "status": "PASS", "step": 19, "time_monotonic": 84902.2963102}
+{"detail": {"x": 112, "y": 662}, "name": "first_dos_launch_item_press_sent", "serial_bytes": 19906, "status": "PASS", "step": 20, "time_monotonic": 84902.2983708}
+{"detail": {"elapsed_seconds": 1.533}, "name": "first_dos_launch_item_press_dispatched", "serial_bytes": 20827, "status": "PASS", "step": 21, "time_monotonic": 84903.8321725}
+{"detail": {"x": 112, "y": 662}, "name": "first_dos_launch_item_release_sent", "serial_bytes": 20827, "status": "PASS", "step": 22, "time_monotonic": 84904.0141251}
+{"detail": {"elapsed_seconds": 1.107}, "name": "first_dos_launch_item_release_dispatched", "serial_bytes": 28672, "status": "PASS", "step": 23, "time_monotonic": 84905.1220548}
+{"detail": {"elapsed_seconds": 0.0}, "name": "first_dos_launch_window", "serial_bytes": 28672, "status": "PASS", "step": 24, "time_monotonic": 84905.1229913}
+{"detail": {"elapsed_seconds": 1.23}, "name": "pointer_hmp_packet", "serial_bytes": 28957, "status": "PASS", "step": 25, "time_monotonic": 84906.3548996}
+{"detail": {"observed": [54, 700], "target": [54, 700]}, "name": "pointer_target_reached", "serial_bytes": 28957, "status": "PASS", "step": 26, "time_monotonic": 84906.3558647}
+{"detail": {"x": 54, "y": 700}, "name": "second_dos_launch_start_press_sent", "serial_bytes": 28957, "status": "PASS", "step": 27, "time_monotonic": 84906.3574017}
+{"detail": {"elapsed_seconds": 0.992}, "name": "second_dos_launch_start_press_dispatched", "serial_bytes": 29547, "status": "PASS", "step": 28, "time_monotonic": 84907.3496017}
+{"detail": {"x": 54, "y": 700}, "name": "second_dos_launch_start_release_sent", "serial_bytes": 29848, "status": "PASS", "step": 29, "time_monotonic": 84907.5417528}
+{"detail": {"elapsed_seconds": 0.058}, "name": "second_dos_launch_start_release_dispatched", "serial_bytes": 30075, "status": "PASS", "step": 30, "time_monotonic": 84907.6004825}
+{"detail": {"elapsed_seconds": 0.0}, "name": "second_dos_launch_menu", "serial_bytes": 30075, "status": "PASS", "step": 31, "time_monotonic": 84907.6015103}
+{"detail": {"elapsed_seconds": 0.065}, "name": "pointer_hmp_packet", "serial_bytes": 30312, "status": "PASS", "step": 32, "time_monotonic": 84907.6687315}
+{"detail": {"observed": [112, 662], "target": [112, 662]}, "name": "pointer_target_reached", "serial_bytes": 30312, "status": "PASS", "step": 33, "time_monotonic": 84907.6692872}
+{"detail": {"x": 112, "y": 662}, "name": "second_dos_launch_item_press_sent", "serial_bytes": 30312, "status": "PASS", "step": 34, "time_monotonic": 84907.6710467}
+{"detail": {"elapsed_seconds": 3.812}, "name": "second_dos_launch_item_press_dispatched", "serial_bytes": 31233, "status": "PASS", "step": 35, "time_monotonic": 84911.4834287}
+{"detail": {"x": 112, "y": 662}, "name": "second_dos_launch_item_release_sent", "serial_bytes": 43138, "status": "PASS", "step": 36, "time_monotonic": 84911.6749179}
+{"detail": {"elapsed_seconds": 0.06}, "name": "second_dos_launch_item_release_dispatched", "serial_bytes": 43365, "status": "PASS", "step": 37, "time_monotonic": 84911.7350359}
+{"detail": {"elapsed_seconds": 0.0}, "name": "second_dos_launch_window", "serial_bytes": 43365, "status": "PASS", "step": 38, "time_monotonic": 84911.7355827}
+{"detail": {"elapsed_seconds": 0.0}, "name": "contained_context1_terminal", "serial_bytes": 43365, "status": "PASS", "step": 39, "time_monotonic": 84911.7359974}
+{"detail": {"elapsed_seconds": 0.062}, "name": "pointer_hmp_packet", "serial_bytes": 43650, "status": "PASS", "step": 40, "time_monotonic": 84911.8013201}
+{"detail": {"observed": [54, 700], "target": [54, 700]}, "name": "pointer_target_reached", "serial_bytes": 43650, "status": "PASS", "step": 41, "time_monotonic": 84911.8022838}
+{"detail": {"x": 54, "y": 700}, "name": "faulted_context_start_press_sent", "serial_bytes": 43650, "status": "PASS", "step": 42, "time_monotonic": 84911.8046737}
+{"detail": {"elapsed_seconds": 0.981}, "name": "faulted_context_start_press_dispatched", "serial_bytes": 44204, "status": "PASS", "step": 43, "time_monotonic": 84912.7864129}
+{"detail": {"x": 54, "y": 700}, "name": "faulted_context_start_release_sent", "serial_bytes": 44204, "status": "PASS", "step": 44, "time_monotonic": 84912.9680485}
+{"detail": {"elapsed_seconds": 0.008}, "name": "faulted_context_start_release_dispatched", "serial_bytes": 44431, "status": "PASS", "step": 45, "time_monotonic": 84912.9760678}
+{"detail": {"elapsed_seconds": 0.0}, "name": "faulted_context_menu", "serial_bytes": 44431, "status": "PASS", "step": 46, "time_monotonic": 84912.9768787}
+{"detail": {"elapsed_seconds": 0.061}, "name": "pointer_hmp_packet", "serial_bytes": 44969, "status": "PASS", "step": 47, "time_monotonic": 84913.040194}
+{"detail": {"observed": [112, 662], "target": [112, 662]}, "name": "pointer_target_reached", "serial_bytes": 44969, "status": "PASS", "step": 48, "time_monotonic": 84913.0411804}
+{"detail": {"x": 112, "y": 662}, "name": "fault_relaunch_item_press_sent", "serial_bytes": 44969, "status": "PASS", "step": 49, "time_monotonic": 84913.043078}
+{"detail": {"elapsed_seconds": 4.624}, "name": "fault_relaunch_item_press_dispatched", "serial_bytes": 50162, "status": "PASS", "step": 50, "time_monotonic": 84917.6678279}
+{"detail": {"x": 112, "y": 662}, "name": "fault_relaunch_item_release_sent", "serial_bytes": 58642, "status": "PASS", "step": 51, "time_monotonic": 84917.8675492}
+{"detail": {"elapsed_seconds": 0.059}, "name": "fault_relaunch_item_release_dispatched", "serial_bytes": 59170, "status": "PASS", "step": 52, "time_monotonic": 84917.9276975}
+{"detail": {"elapsed_seconds": 0.0}, "name": "post_fault_relaunch", "serial_bytes": 59170, "status": "PASS", "step": 53, "time_monotonic": 84917.9283465}
+{"detail": {"elapsed_seconds": 0.0}, "name": "budget_context_terminated_after_relaunch", "serial_bytes": 59170, "status": "PASS", "step": 54, "time_monotonic": 84917.9288751}
+{"detail": {"elapsed_seconds": 0.214}, "name": "surviving_peer_progress_after_budget", "serial_bytes": 59471, "status": "PASS", "step": 55, "time_monotonic": 84918.1437424}
+{"detail": {"post_fault_context1_relaunch": true, "progress_after_relaunch": 29779817, "result": "PASS", "serial_sha256": "786d6e192d42668d2bc57af2fcd3ce02ef43a5366adb4565c4ff5486b88bc4fe", "terminal_cleanup": "kernel resource cleanup marker observed", "terminal_injection": "129th DPMI request"}, "name": "post_fault_relaunch_acceptance", "serial_bytes": 59471, "status": "PASS", "step": 56, "time_monotonic": 84918.1448046}

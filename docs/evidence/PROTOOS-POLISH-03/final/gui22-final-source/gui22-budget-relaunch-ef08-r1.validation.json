@@ -1,0 +1,8 @@
+{
+  "result": "PASS",
+  "terminal_injection": "129th DPMI request",
+  "terminal_cleanup": "kernel resource cleanup marker observed",
+  "post_fault_context1_relaunch": true,
+  "progress_after_relaunch": 29779817,
+  "serial_sha256": "786d6e192d42668d2bc57af2fcd3ce02ef43a5366adb4565c4ff5486b88bc4fe"
+}

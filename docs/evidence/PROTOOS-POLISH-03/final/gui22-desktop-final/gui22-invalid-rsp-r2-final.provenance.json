@@ -1,0 +1,113 @@
+{
+  "build": {
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-remediation\\artifacts\\m01-bios.img",
+    "artifact_bytes": 8881152,
+    "artifact_sha256": "811871bfbc6921b68a8115bafa65b4f9c908ea701e105041564090d4835b1fbd",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui22-desktop,kernel/gui22-test"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "effective_build_features": [
+      "kernel/gui22-desktop",
+      "kernel/gui22-test"
+    ],
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-remediation\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "dcf05f265c40ab768a5a63b466ba977d3b575a716afc1cbbaa635776da31a317",
+    "mode": "gui22-desktop",
+    "production_source_clean": true,
+    "ramdisk_sha256": "ea8fd0d53635bd4efb13dba168ec768a8d671be1978aeccde29c926b3931cfc6",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui22-desktop-build-v1",
+    "source_sha": "1936c01cd1aed9a5081493e896f712bfc535f02b",
+    "source_tree": "7c645394e5b953f7239090be7124a4e3b2176bbc",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-11T11:25:53.397033+02:00"
+  },
+  "fixture": {
+    "bytes": 8545,
+    "path": "fixtures/gui22-invalid-rsp-r2-final.fixture.le",
+    "sha256": "d6f2091a61fc46dad63ee4561e5997f2f73f192c0d700eec9e177ced3e1b44df"
+  },
+  "image": {
+    "bytes": 8881152,
+    "path": "gui22-invalid-rsp-r2-final.m01-bios.img",
+    "sha256": "811871bfbc6921b68a8115bafa65b4f9c908ea701e105041564090d4835b1fbd"
+  },
+  "outputs": {
+    "serial": {
+      "bytes": 53904,
+      "path": "gui22-invalid-rsp-r2-final.serial.log",
+      "sha256": "25c0ea24c56df2ec50ad9221a0a1db1f4e27a634f271b68b3cb5171a3761cd68"
+    },
+    "stderr": {
+      "bytes": 0,
+      "path": "gui22-invalid-rsp-r2-final.qemu.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout": {
+      "bytes": 0,
+      "path": "gui22-invalid-rsp-r2-final.qemu.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "steps": {
+      "bytes": 9370,
+      "path": "gui22-invalid-rsp-r2-final.steps.jsonl",
+      "sha256": "72e69bd7c6dde60fc9a2b5b21974df5b640c42cbe36d2730d7287f53647b77ae"
+    },
+    "validation": {
+      "bytes": 316,
+      "path": "gui22-invalid-rsp-r2-final.validation.json",
+      "sha256": "16534dbf91ced7ae6573a64356a0b4320452599ac6fc967365d1784ae7663c94"
+    }
+  },
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:57113,server=on,wait=off",
+    "-serial",
+    "file:C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\final\\gui22-desktop-final\\gui22-invalid-rsp-r2-final.serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-drive",
+    "format=raw,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\final\\gui22-desktop-final\\gui22-invalid-rsp-r2-final.m01-bios.img,if=ide",
+    "-fw_cfg",
+    "name=opt/org.protoos/application,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\final\\gui22-desktop-final\\fixtures\\gui22-invalid-rsp-r2-final.fixture.le"
+  ],
+  "qemu_exit_code": 0,
+  "schema": "protoos-gui22-execution-provenance-v1",
+  "validator": {
+    "bytes": 42444,
+    "path": "gui22-invalid-rsp-r2-final.validator.py",
+    "sha256": "38e506c0be55b607e0a38c8948ae9b02db33ed722bbd04d624ff87f524b3bc9e"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "source_sha": "1936c01cd1aed9a5081493e896f712bfc535f02b",
+  "compile_command": [
+    "rustc",
+    "--edition",
+    "2024",
+    "--test",
+    "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\kernel\\tests\\m02_frames_host.rs",
+    "-o",
+    "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-m01\\m02-host-tests.exe"
+  ],
+  "command": [
+    "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-m01\\m02-host-tests.exe"
+  ],
+  "exit_code": 0,
+  "log_sha256": "2661ee2174630e9ef54e7933df9fbd05953e0923dcaf6ed0f723e8454558dd91"
+}

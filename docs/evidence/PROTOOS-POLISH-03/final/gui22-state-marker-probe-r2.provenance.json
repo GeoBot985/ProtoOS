@@ -1,0 +1,113 @@
+{
+  "build": {
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-remediation\\artifacts\\m01-bios.img",
+    "artifact_bytes": 8881152,
+    "artifact_sha256": "9f923071354caa830f93648ff3d90840c5f7c893ac9d2e8de8b12215d3a9e0fa",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui22-desktop,kernel/gui22-test"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "effective_build_features": [
+      "kernel/gui22-desktop",
+      "kernel/gui22-test"
+    ],
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-remediation\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "2af05e8a12802ce3dcb67233cf0fd0462f8f03085a8d3ffe97b079b61547564a",
+    "mode": "gui22-desktop",
+    "production_source_clean": true,
+    "ramdisk_sha256": "ea8fd0d53635bd4efb13dba168ec768a8d671be1978aeccde29c926b3931cfc6",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui22-desktop-build-v1",
+    "source_sha": "ffa73f4b397d0f274c18e7c2679e4505c222fa0d",
+    "source_tree": "e8c208683f89ec0bbf73d13cd77964606e5acffb",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-11T08:40:16.377139+00:00"
+  },
+  "fixture": {
+    "bytes": 8545,
+    "path": "fixtures/gui22-state-marker-probe-r2.fixture.le",
+    "sha256": "f282d8e708860a7705dd1ddb2ec2847f99374956eb59909428482fd5d5a1b025"
+  },
+  "image": {
+    "bytes": 8881152,
+    "path": "gui22-state-marker-probe-r2.m01-bios.img",
+    "sha256": "9f923071354caa830f93648ff3d90840c5f7c893ac9d2e8de8b12215d3a9e0fa"
+  },
+  "outputs": {
+    "serial": {
+      "bytes": 54360,
+      "path": "gui22-state-marker-probe-r2.serial.log",
+      "sha256": "44aaebd27d5d8852fbd55b3005dfae16649d84c27aafe0ac624bcebbb7652da3"
+    },
+    "stderr": {
+      "bytes": 0,
+      "path": "gui22-state-marker-probe-r2.qemu.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout": {
+      "bytes": 0,
+      "path": "gui22-state-marker-probe-r2.qemu.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "steps": {
+      "bytes": 9368,
+      "path": "gui22-state-marker-probe-r2.steps.jsonl",
+      "sha256": "e37865c7d49a427c8dac779aa3d11f033b0bd2cabf0323c91db54d30aa0a2777"
+    },
+    "validation": {
+      "bytes": 316,
+      "path": "gui22-state-marker-probe-r2.validation.json",
+      "sha256": "7eb0658ea25ec342d190ad3b72175f2335d750d34fea59bd8afad7d558cf546f"
+    }
+  },
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:54360,server=on,wait=off",
+    "-serial",
+    "file:C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\final\\gui22-state-marker-probe-r2.serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-drive",
+    "format=raw,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\final\\gui22-state-marker-probe-r2.m01-bios.img,if=ide",
+    "-fw_cfg",
+    "name=opt/org.protoos/application,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\final\\fixtures\\gui22-state-marker-probe-r2.fixture.le"
+  ],
+  "qemu_exit_code": 0,
+  "schema": "protoos-gui22-execution-provenance-v1",
+  "validator": {
+    "bytes": 42219,
+    "path": "gui22-state-marker-probe-r2.validator.py",
+    "sha256": "c8a0b333e3236591436e23155a804d6f1798db28e082c0b4720da6958792616c"
+  }
+}

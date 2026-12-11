@@ -1,0 +1,112 @@
+{
+  "build": {
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-baseline\\artifacts\\m01-bios.img",
+    "artifact_bytes": 4686848,
+    "artifact_sha256": "619f2be2345a19fcee07a4b548047c4d2231e5b737adf9c3eb6e1f54abb50588",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui22-desktop,kernel/gui22-test"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "effective_build_features": [
+      "kernel/gui22-desktop",
+      "kernel/gui22-test"
+    ],
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-baseline\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "a3957e37dc0e8302f96515493d008e94c3173c3d7e5e09099c98bfaa6691c862",
+    "mode": "gui22-desktop",
+    "production_source_clean": true,
+    "ramdisk_sha256": null,
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui22-desktop-build-v1",
+    "source_sha": "523785e958a8dba8e56030812051297e1bd3ba92",
+    "source_tree": "348d66bfc9a040afa2d25f7c75f1e6fc377432b0",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-11T07:19:46.876358+00:00"
+  },
+  "fixture": {
+    "bytes": 8545,
+    "path": "fixtures/diagnostic-523785e.fixture.le",
+    "sha256": "1d5b349f9922f883ec75e3e8915be589a42aa1ddc4e346dd971062426004eba0"
+  },
+  "image": {
+    "bytes": 4686848,
+    "path": "diagnostic-523785e.m01-bios.img",
+    "sha256": "619f2be2345a19fcee07a4b548047c4d2231e5b737adf9c3eb6e1f54abb50588"
+  },
+  "outputs": {
+    "serial": {
+      "bytes": 23501,
+      "path": "diagnostic-523785e.serial.log",
+      "sha256": "5a287b7e572a468c062a781bed2d3db5b3101c90197559d2dec1ab01602d25ee"
+    },
+    "stderr": {
+      "bytes": 0,
+      "path": "diagnostic-523785e.qemu.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout": {
+      "bytes": 0,
+      "path": "diagnostic-523785e.qemu.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "steps": {
+      "bytes": 10172,
+      "path": "diagnostic-523785e.steps.jsonl",
+      "sha256": "6c2008b542f16ee7ca6b6008007153f77bc4eed521958c9ad11686540b490640"
+    },
+    "validation": {
+      "path": "diagnostic-523785e.validation.json",
+      "status": "NOT RUN"
+    }
+  },
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:63233,server=on,wait=off",
+    "-serial",
+    "file:C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\baseline\\gui22-paired-window\\diagnostic-523785e.serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-drive",
+    "format=raw,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\baseline\\gui22-paired-window\\diagnostic-523785e.m01-bios.img,if=ide",
+    "-fw_cfg",
+    "name=opt/org.protoos/application,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\baseline\\gui22-paired-window\\fixtures\\diagnostic-523785e.fixture.le"
+  ],
+  "qemu_exit_code": 0,
+  "schema": "protoos-gui22-execution-provenance-v1",
+  "validator": {
+    "bytes": 39855,
+    "path": "diagnostic-523785e.validator.py",
+    "sha256": "fdca4896786527fd3112331ddfe6df77c0efd7a4b237a5e48fff05040c2050b2"
+  }
+}

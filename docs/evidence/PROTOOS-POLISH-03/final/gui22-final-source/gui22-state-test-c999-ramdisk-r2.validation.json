@@ -1,0 +1,99 @@
+{
+  "result": "PASS",
+  "profile": "desktop",
+  "tested_source_sha": "c999e0474c6a6a36a614080a3c53dd60d45e7ea2",
+  "concurrent_progress": true,
+  "context1_terminations": 20,
+  "context1_slot_reuse_launches": 19,
+  "owner_frame_zero_observations": 21,
+  "windows_opened": 23,
+  "windows_closed": 23,
+  "keyboard": {
+    "keyboard_irq_delivered": true,
+    "keyboard_event_decoded": true,
+    "focused_application_id": 4,
+    "editor_window": 258
+  },
+  "mouse": {
+    "input_marker": true,
+    "pointer_events_handled": 138,
+    "irq_bytes": 2016,
+    "queue_dropped": 0
+  },
+  "runtime_quiescent": true,
+  "serial_timer_count_unchanged_after_quiescence": true,
+  "boot_image": {
+    "path": "gui22-state-test-c999-ramdisk-r2.m01-bios.img",
+    "sha256": "26c401e0d5112d791ba471cb9802e3a178d51962dafc3fe2e717f94e9155ee07",
+    "bytes": 8881152
+  },
+  "fixture": {
+    "path": "gui22-state-test-c999-ramdisk-r2.fixture.le",
+    "sha256": "c6622248d9099b5f2881fc91e4fd886fbe7d773d8cc2ece5b7a34cce25d3336f",
+    "bytes": 8545
+  },
+  "hardware_timer_quiescence": {
+    "pit_status": 176,
+    "pit_count": 65398,
+    "pic_master_irr": 1,
+    "pic_master_imr": 249,
+    "pic_master_isr": 0,
+    "quiet_interval_seconds": 0.5
+  },
+  "qemu_host_memory": {
+    "peak_working_set_bytes": 91979776,
+    "maximum_sampled_private_bytes": 1665404928
+  },
+  "guest_static_memory_bytes": {
+    "DESKTOP_STATE_BYTES": 103704,
+    "DESKTOP_STORAGE_BYTES": 103704,
+    "EXPLORER_INSTANCE_BYTES": 4520,
+    "DOCUMENT_VIEWER_INSTANCE_BYTES": 4464,
+    "MACHINE_BYTES": 1049224,
+    "GUEST_RAM_BYTES": 1048576,
+    "ADAPTER_BYTES": 240,
+    "APPLICATION_ENUM_BYTES": 4520,
+    "APP_SLOT_BYTES": 4744,
+    "WORKSPACES": 1,
+    "IRQ_QUEUE_BYTES": 544
+  },
+  "serial_sha256": "8d096f96ce53352bd4de81feb569ff7bb68f03a8c6c78943f5edb281502a1e92",
+  "cpu_state_observations": {
+    "initial_state": {
+      "0": {
+        "observations": 1,
+        "cw": 895,
+        "mxcsr": 8064,
+        "direct_cw": 895,
+        "direct_mxcsr": 8064,
+        "x87_status": 0,
+        "x87_tag": 0,
+        "xmm0_xmm1_zero": true
+      },
+      "1": {
+        "observations": 20,
+        "cw": 895,
+        "mxcsr": 8064,
+        "direct_cw": 895,
+        "direct_mxcsr": 8064,
+        "x87_status": 0,
+        "x87_tag": 0,
+        "xmm0_xmm1_zero": true
+      }
+    },
+    "kernel_return_state": {
+      "0": {
+        "checks": 1572651,
+        "failures": 0,
+        "cw": 1919,
+        "mxcsr": 16256
+      },
+      "1": {
+        "checks": 250278,
+        "failures": 0,
+        "cw": 1919,
+        "mxcsr": 16256
+      }
+    }
+  }
+}

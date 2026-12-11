@@ -1,0 +1,113 @@
+{
+  "build": {
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-remediation\\artifacts\\m01-bios.img",
+    "artifact_bytes": 8881152,
+    "artifact_sha256": "039919c674f8be68bbfcf60a75bbd4c7580e008f7ad19b1d27714d7503251c26",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui22-desktop,kernel/gui22-test"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "effective_build_features": [
+      "kernel/gui22-desktop",
+      "kernel/gui22-test"
+    ],
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-remediation\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "482788e832c32b4a5a92847ad94531c371464a622e711ca891d25917395f8e9a",
+    "mode": "gui22-desktop",
+    "production_source_clean": true,
+    "ramdisk_sha256": "ea8fd0d53635bd4efb13dba168ec768a8d671be1978aeccde29c926b3931cfc6",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui22-desktop-build-v1",
+    "source_sha": "327e8b40c7058461c0bac6c4ae1c7ec695f913c6",
+    "source_tree": "9ed8bf791e292eb878d4a2ee9061b51c7f6a55d2",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-11T09:02:32.928668+00:00"
+  },
+  "fixture": {
+    "bytes": 8545,
+    "path": "fixtures/gui22-state-test-final.fixture.le",
+    "sha256": "c6622248d9099b5f2881fc91e4fd886fbe7d773d8cc2ece5b7a34cce25d3336f"
+  },
+  "image": {
+    "bytes": 8881152,
+    "path": "gui22-state-test-final.m01-bios.img",
+    "sha256": "039919c674f8be68bbfcf60a75bbd4c7580e008f7ad19b1d27714d7503251c26"
+  },
+  "outputs": {
+    "serial": {
+      "bytes": 1550238,
+      "path": "gui22-state-test-final.serial.log",
+      "sha256": "4a346b3b0929d4d4262df9b691e50f3efca2538bc5820a3c3b31b8736bf8ab12"
+    },
+    "stderr": {
+      "bytes": 0,
+      "path": "gui22-state-test-final.qemu.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout": {
+      "bytes": 0,
+      "path": "gui22-state-test-final.qemu.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "steps": {
+      "bytes": 183532,
+      "path": "gui22-state-test-final.steps.jsonl",
+      "sha256": "26f74443876e018f72ee324ee7fb0cc5b71cad2fdf71d6b366da400526038154"
+    },
+    "validation": {
+      "bytes": 2677,
+      "path": "gui22-state-test-final.validation.json",
+      "sha256": "44ce9b0a1431c918d547788c17e97cdc7c1900c18ae93536ae54ba5d8155dcb9"
+    }
+  },
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:50531,server=on,wait=off",
+    "-serial",
+    "file:C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\final\\gui22-state-test-final.serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-drive",
+    "format=raw,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\final\\gui22-state-test-final.m01-bios.img,if=ide",
+    "-fw_cfg",
+    "name=opt/org.protoos/application,file=C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\docs\\evidence\\PROTOOS-POLISH-03\\final\\fixtures\\gui22-state-test-final.fixture.le"
+  ],
+  "qemu_exit_code": 0,
+  "schema": "protoos-gui22-execution-provenance-v1",
+  "validator": {
+    "bytes": 42219,
+    "path": "gui22-state-test-final.validator.py",
+    "sha256": "c8a0b333e3236591436e23155a804d6f1798db28e082c0b4720da6958792616c"
+  }
+}

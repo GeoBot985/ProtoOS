@@ -1,0 +1,544 @@
+{
+  "boot_requirements": {
+    "GUI|FILESYSTEM|MOUNTED": true,
+    "GUI|FILESYSTEM|ROOT_COUNT|": true,
+    "GUI|FILESYSTEM|S01_PARSER|PASS": true,
+    "GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS": true,
+    "GUI|INPUT|IRQ|READY|PASS": true,
+    "S01|G0|ALLOCATOR|NO_ALLOCATE_OR_RELEASE|PASS": true,
+    "S01|G0|POST_CR3_BOUNDARY_READS|PASS": true
+  },
+  "build": {
+    "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-gui07\\artifacts\\m01-bios.img",
+    "artifact_bytes": 13075456,
+    "artifact_sha256": "fdbda07b9df4488b9ff6e9b64fa4a481da9bb9df7efb7bc4b5c4504ad83dfb97",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "effective_build_features": [
+      "kernel/gui"
+    ],
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-gui07\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "78aba1cf7d537df41ff3b267d42c3346f1772e4f8cf8326a3cc6493a7d673296",
+    "mode": "gui",
+    "production_source_clean": true,
+    "ramdisk_sha256": "76f7da5afb61c01d9e7f99589ae3a5f718911b0b5179472c413bec4bf359b4cd",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui-build-v1",
+    "source_sha": "1936c01cd1aed9a5081493e896f712bfc535f02b",
+    "source_tree": "7c645394e5b953f7239090be7124a4e3b2176bbc",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-11T10:17:50.933335+00:00"
+  },
+  "desktop_interactions": {
+    "calculator_result": 5,
+    "explorer_move_pixel_difference": 115018,
+    "explorer_resized_height": 421,
+    "explorer_resized_width": 677,
+    "idle_pixel_difference": 0,
+    "theme_id": 0,
+    "theme_pixel_difference": 920785
+  },
+  "document": {
+    "bytes": 3480,
+    "guest_fnv64": "cf7cafbfa76130c5",
+    "path": "DOCUMENTS/PROJECTS/PROTOOS.TXT",
+    "sha256": "f652cc6ed35e2239515ac805c7f053026906d3ce45edb5ce184f0586b3104271"
+  },
+  "editor": {
+    "final_text": "aX\\nb",
+    "screenshot": {
+      "height": 720,
+      "path": "editor-after-edit.png",
+      "sha256": "4e0be998c522e4608526d967c6977157ac011c11d117ad7cff01cbe8a7fe928a",
+      "width": 1280
+    },
+    "signals": [
+      [
+        262,
+        4,
+        1,
+        1
+      ],
+      [
+        262,
+        4,
+        1,
+        2
+      ],
+      [
+        262,
+        4,
+        1,
+        3
+      ],
+      [
+        262,
+        4,
+        3,
+        4
+      ],
+      [
+        262,
+        4,
+        1,
+        5
+      ],
+      [
+        262,
+        4,
+        4,
+        4
+      ]
+    ]
+  },
+  "filesystem_io": {
+    "bytes_read": 65024,
+    "latency": "measured with host time.perf_counter_ns from QMP input issue to guest serial marker; includes host QEMU TCG and GUI work",
+    "read_operations": 127
+  },
+  "fixture": {
+    "bytes": 8388608,
+    "path": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\gui07-fixtures-polish02\\gui07-fat16.img",
+    "sha256": "76f7da5afb61c01d9e7f99589ae3a5f718911b0b5179472c413bec4bf359b4cd"
+  },
+  "operation_latency": {
+    "clock": "Python time.perf_counter_ns on native Windows host",
+    "maximum_ms": 7627.2426,
+    "maximum_ns": 7627242600,
+    "sample_count": 52,
+    "samples": [
+      {
+        "elapsed_ns": 750125900,
+        "marker": "GUI|FILESYSTEM|PATH|DOCUMENTS"
+      },
+      {
+        "elapsed_ns": 985559600,
+        "marker": "GUI|FILESYSTEM|PATH|DOCUMENTS/PROJECTS"
+      },
+      {
+        "elapsed_ns": 582554600,
+        "marker": "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS"
+      },
+      {
+        "elapsed_ns": 7627242600,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000101"
+      },
+      {
+        "elapsed_ns": 63519800,
+        "marker": "GUI|FILESYSTEM|PATH|DOCUMENTS"
+      },
+      {
+        "elapsed_ns": 376834900,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 688949400,
+        "marker": "GUI|FILESYSTEM|DOCUMENT|OPENED|PASS"
+      },
+      {
+        "elapsed_ns": 2372823500,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 775356900,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000102"
+      },
+      {
+        "elapsed_ns": 8112100,
+        "marker": "GUI|FILESYSTEM|PATH|/"
+      },
+      {
+        "elapsed_ns": 376355100,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 686681400,
+        "marker": "GUI|FILESYSTEM|PATH|EXAMPLES"
+      },
+      {
+        "elapsed_ns": 1002214900,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 683562300,
+        "marker": "GUI|FILESYSTEM|DOCUMENT|UNSUPPORTED_TYPE"
+      },
+      {
+        "elapsed_ns": 1050332300,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 11232900,
+        "marker": "GUI|FILESYSTEM|PATH|/"
+      },
+      {
+        "elapsed_ns": 384136500,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 1368111700,
+        "marker": "GUI|FILESYSTEM|PATH|MANYFILES"
+      },
+      {
+        "elapsed_ns": 1682481700,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 63076100,
+        "marker": "GUI|FILESYSTEM|PATH|MANYFILES"
+      },
+      {
+        "elapsed_ns": 377052800,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 64825300,
+        "marker": "GUI|FILESYSTEM|PATH|MANYFILES"
+      },
+      {
+        "elapsed_ns": 382201900,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 9522600,
+        "marker": "GUI|FILESYSTEM|PATH|/"
+      },
+      {
+        "elapsed_ns": 376259500,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 185595100,
+        "marker": "GUI|START_MENU|OPEN|PASS"
+      },
+      {
+        "elapsed_ns": 2427772700,
+        "marker": "GUI|APP|OPENED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 2440466900,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 570986500,
+        "marker": "GUI|FILESYSTEM|PATH|DOCUMENTS"
+      },
+      {
+        "elapsed_ns": 1088128100,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 1252576000,
+        "marker": "GUI|WINDOW|RESTORED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 1092469100,
+        "marker": "GUI|FILESYSTEM|PATH|EXAMPLES"
+      },
+      {
+        "elapsed_ns": 1611831100,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 1427763500,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000100"
+      },
+      {
+        "elapsed_ns": 70345100,
+        "marker": "GUI|FILESYSTEM|PATH|DOCUMENTS"
+      },
+      {
+        "elapsed_ns": 799355300,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 1043348300,
+        "marker": "GUI|WINDOW|MOVED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 995888000,
+        "marker": "GUI|WINDOW|RESIZED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 892041400,
+        "marker": "GUI|WINDOW|MINIMIZED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 985610500,
+        "marker": "GUI|WINDOW|RESTORED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 998179700,
+        "marker": "GUI|THEME|CHANGED|"
+      },
+      {
+        "elapsed_ns": 692531300,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000103"
+      },
+      {
+        "elapsed_ns": 229200700,
+        "marker": "GUI|START_MENU|OPEN|PASS"
+      },
+      {
+        "elapsed_ns": 1341977600,
+        "marker": "GUI|APP|OPENED|0000000000000104"
+      },
+      {
+        "elapsed_ns": 1342924900,
+        "marker": "GUI|FILESYSTEM|RENDERED|0000000000000104"
+      },
+      {
+        "elapsed_ns": 693265600,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000104"
+      },
+      {
+        "elapsed_ns": 178484300,
+        "marker": "GUI|START_MENU|OPEN|PASS"
+      },
+      {
+        "elapsed_ns": 807970600,
+        "marker": "GUI|APP|OPENED|0000000000000105"
+      },
+      {
+        "elapsed_ns": 228153400,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000105"
+      },
+      {
+        "elapsed_ns": 169989700,
+        "marker": "GUI|START_MENU|OPEN|PASS"
+      },
+      {
+        "elapsed_ns": 575823500,
+        "marker": "GUI|APP|OPENED|0000000000000106"
+      },
+      {
+        "elapsed_ns": 381524400,
+        "marker": "GUI|WINDOW|CLOSED|0000000000000106"
+      }
+    ]
+  },
+  "pass": true,
+  "process_exit": "terminated_after_interaction_loop",
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:62734,server=on,wait=off",
+    "-serial",
+    "file:C:/Users/Geo/AppData/Local/ProtoOS/polish03-evidence-stage/PROTOOS-POLISH-03/final/gui07-rerun/serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-device",
+    "isa-debug-exit,iobase=0xf4,iosize=0x04",
+    "-drive",
+    "format=raw,file=C:/Users/Geo/AppData/Local/ProtoOS/polish03-gui07/artifacts/m01-bios.img,if=ide"
+  ],
+  "qemu_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "qemu_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "scenarios": [
+    {
+      "pass": true,
+      "scenario": "FAT navigation, two independent documents and document scrolling"
+    },
+    {
+      "pass": true,
+      "scenario": "unsupported binary rejection and 20-entry pagination"
+    },
+    {
+      "pass": true,
+      "scenario": "two native Explorer instances retain independent paths and lifecycles"
+    },
+    {
+      "pass": true,
+      "scenario": "Explorer move, resize, minimize, restore, close and reopen"
+    },
+    {
+      "pass": true,
+      "scenario": "theme switch and Calculator 2 + 3 = 5"
+    },
+    {
+      "pass": true,
+      "scenario": "native Explorer double-click and multiline Editor cursor/Delete"
+    },
+    {
+      "pass": true,
+      "scenario": "idle framebuffer remains unchanged without input"
+    }
+  ],
+  "schema": "protoos-gui07-native-v1",
+  "screenshots": {
+    "after-theme-switch": {
+      "height": 720,
+      "path": "after-theme-switch.png",
+      "sha256": "7c51e6c436d42eea8a83b4cf7776b8e8bf02fc746a5c46ddb1d71adbeb52360f",
+      "width": 1280
+    },
+    "before-theme-switch": {
+      "height": 720,
+      "path": "before-theme-switch.png",
+      "sha256": "06cf0dd4797f3c770f3b89ed80789c653e08fd6cb7b63cb44b0d9e8b6863ea0f",
+      "width": 1280
+    },
+    "calculator-result": {
+      "height": 720,
+      "path": "calculator-result.png",
+      "sha256": "9f0cc3aff1637716ccaba1b3c9620d66ba6469c3c6b7b3d6477faf3d5651565b",
+      "width": 1280
+    },
+    "desktop": {
+      "height": 720,
+      "path": "desktop.png",
+      "sha256": "e1df623610c66d1ea7ec9d661e6adfb616968364b8eec368228708a1ebee7dc9",
+      "width": 1280
+    },
+    "document-about": {
+      "height": 720,
+      "path": "document-about.png",
+      "sha256": "d4abc842714dfd35c6665b2260f4d564b0640acd775f8e13c8d1e8ecdd981571",
+      "width": 1280
+    },
+    "document-scrolled": {
+      "height": 720,
+      "path": "document-scrolled.png",
+      "sha256": "505af4aeac3682bd1c56d1f512f44b801ea76d66a0de5dec0931521a5ceebe83",
+      "width": 1280
+    },
+    "document-top": {
+      "height": 720,
+      "path": "document-top.png",
+      "sha256": "a8bb6774c99b957362b96f7a42a3f102a66696988d9ed8d82759c05a933e8e85",
+      "width": 1280
+    },
+    "editor-after-edit": {
+      "height": 720,
+      "path": "editor-after-edit.png",
+      "sha256": "4e0be998c522e4608526d967c6977157ac011c11d117ad7cff01cbe8a7fe928a",
+      "width": 1280
+    },
+    "explorer-after-move": {
+      "height": 720,
+      "path": "explorer-after-move.png",
+      "sha256": "f9edd19435eb758da7e9e1c627b20e6870726454fce5dc9fba0c81e9906284ca",
+      "width": 1280
+    },
+    "explorer-after-resize": {
+      "height": 720,
+      "path": "explorer-after-resize.png",
+      "sha256": "343d97c699cbf7e970bbf6c2ff9c196520bd611e559615ba05fa0f48cdfe9e74",
+      "width": 1280
+    },
+    "explorer-before-move": {
+      "height": 720,
+      "path": "explorer-before-move.png",
+      "sha256": "fd0e5afe313c78d4dcdf4fafc7f2e65c931cf5ca4bb379449708da824f03789d",
+      "width": 1280
+    },
+    "explorer-documents": {
+      "height": 720,
+      "path": "explorer-documents.png",
+      "sha256": "ad5058fef801ae66cb72b2c7cec54ba58482e4f47bed11b4f689f7d1cd408463",
+      "width": 1280
+    },
+    "explorer-projects": {
+      "height": 720,
+      "path": "explorer-projects.png",
+      "sha256": "ea5153240477ffc1872b69fc6826d2ca886482cda904ecef5047e37a466779ad",
+      "width": 1280
+    },
+    "explorer-reopened-root": {
+      "height": 720,
+      "path": "explorer-reopened-root.png",
+      "sha256": "54089a5c62815cd10e0060c312f88b9450dd1602e1ca90e8485c061d2db0a5f5",
+      "width": 1280
+    },
+    "explorer-restored": {
+      "height": 720,
+      "path": "explorer-restored.png",
+      "sha256": "088c97817ef2d4394f518be854b274057eb61659ef8cba78e80419252d8b5ddc",
+      "width": 1280
+    },
+    "explorer-root": {
+      "height": 720,
+      "path": "explorer-root.png",
+      "sha256": "02fef15d61941b3643f528d5d1b294150f3bb45065750b477c9927810838e2fd",
+      "width": 1280
+    },
+    "explorer-root-selection": {
+      "height": 720,
+      "path": "explorer-root-selection.png",
+      "sha256": "35f6f13d96d5b66a3926df5bd8d6f277ccd2f4431e41a788e325bfc78cfbef46",
+      "width": 1280
+    },
+    "idle-after": {
+      "height": 720,
+      "path": "idle-after.png",
+      "sha256": "68cde4523b9a0752f3310d498683df1b2b60e60227401a77604fcee2124114a4",
+      "width": 1280
+    },
+    "idle-before": {
+      "height": 720,
+      "path": "idle-before.png",
+      "sha256": "68cde4523b9a0752f3310d498683df1b2b60e60227401a77604fcee2124114a4",
+      "width": 1280
+    },
+    "many-files-page-1": {
+      "height": 720,
+      "path": "many-files-page-1.png",
+      "sha256": "ae7f42df4884b012e366dee36221bb1f800420811dda43cd90c7b4b387831ee9",
+      "width": 1280
+    },
+    "many-files-page-2": {
+      "height": 720,
+      "path": "many-files-page-2.png",
+      "sha256": "8b49bab7d9fbbce0be60f36fbe2234abcb3fbebd80141273ec330882b4a8354c",
+      "width": 1280
+    },
+    "second-explorer-after-first-close": {
+      "height": 720,
+      "path": "second-explorer-after-first-close.png",
+      "sha256": "fd0e5afe313c78d4dcdf4fafc7f2e65c931cf5ca4bb379449708da824f03789d",
+      "width": 1280
+    },
+    "unsupported-binary": {
+      "height": 720,
+      "path": "unsupported-binary.png",
+      "sha256": "95f586789b2c2627a348f6cd8f45a9941502f209d0d6d3550adcdf8b23fbcd5b",
+      "width": 1280
+    }
+  },
+  "serial_sha256": "09cdbd33007e3be80bc7f28a5b7a9cdbe48157bd2822cd4f2fe591128e430a3d",
+  "source_sha": "1936c01cd1aed9a5081493e896f712bfc535f02b",
+  "timed_out": false
+}

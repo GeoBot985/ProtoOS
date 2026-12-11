@@ -1,0 +1,113 @@
+{
+  "build": {
+    "artifact": "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\target\\gui22l-h-final-build\\artifacts\\m01-bios.img",
+    "artifact_bytes": 8881152,
+    "artifact_sha256": "26c401e0d5112d791ba471cb9802e3a178d51962dafc3fe2e717f94e9155ee07",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui22-desktop,kernel/gui22-test"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "effective_build_features": [
+      "kernel/gui22-desktop",
+      "kernel/gui22-test"
+    ],
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\target\\gui22l-h-final-build\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "8c5168556c5aee13becfe1b04b44bd6e0f43c3ae2bc2b50a18969b01b11a0f71",
+    "mode": "gui22-desktop",
+    "production_source_clean": true,
+    "ramdisk_sha256": "ea8fd0d53635bd4efb13dba168ec768a8d671be1978aeccde29c926b3931cfc6",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui22-desktop-build-v1",
+    "source_sha": "ef08b3197ec621be492f850e6f146b62ec6f29d8",
+    "source_tree": "2bd03afefdd675c9a0eca6c6de77bc49e2d1aea7",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-11T10:44:37.469871+00:00"
+  },
+  "fixture": {
+    "bytes": 8545,
+    "path": "fixtures/gui22-state-dual-pattern-ef08-r2.fixture.le",
+    "sha256": "765d1752e6acd02e677634cf87dbedf00afb9194d9fac2bc4f960ae2494a9e8d"
+  },
+  "image": {
+    "bytes": 8881152,
+    "path": "gui22-state-dual-pattern-ef08-r2.m01-bios.img",
+    "sha256": "26c401e0d5112d791ba471cb9802e3a178d51962dafc3fe2e717f94e9155ee07"
+  },
+  "outputs": {
+    "serial": {
+      "bytes": 1527250,
+      "path": "gui22-state-dual-pattern-ef08-r2.serial.log",
+      "sha256": "515a029d160c727a0c0a4cf6ebec2222bbe68216c59befd0ebc7cac78e646ac9"
+    },
+    "stderr": {
+      "bytes": 0,
+      "path": "gui22-state-dual-pattern-ef08-r2.qemu.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout": {
+      "bytes": 0,
+      "path": "gui22-state-dual-pattern-ef08-r2.qemu.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "steps": {
+      "bytes": 183556,
+      "path": "gui22-state-dual-pattern-ef08-r2.steps.jsonl",
+      "sha256": "387f8695448ffd88acf2edfd8e5588c17d1330e1883f6a6c999e53030f0e3b66"
+    },
+    "validation": {
+      "bytes": 2697,
+      "path": "gui22-state-dual-pattern-ef08-r2.validation.json",
+      "sha256": "7c718d93f61d39f9b5f9364d8fc1d89031015ea2be8698c9f93490e01aedc514"
+    }
+  },
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:58211,server=on,wait=off",
+    "-serial",
+    "file:C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-evidence-stage\\PROTOOS-POLISH-03\\final\\gui22-final-source\\gui22-state-dual-pattern-ef08-r2.serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-drive",
+    "format=raw,file=C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-evidence-stage\\PROTOOS-POLISH-03\\final\\gui22-final-source\\gui22-state-dual-pattern-ef08-r2.m01-bios.img,if=ide",
+    "-fw_cfg",
+    "name=opt/org.protoos/application,file=C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-evidence-stage\\PROTOOS-POLISH-03\\final\\gui22-final-source\\fixtures\\gui22-state-dual-pattern-ef08-r2.fixture.le"
+  ],
+  "qemu_exit_code": 0,
+  "schema": "protoos-gui22-execution-provenance-v1",
+  "validator": {
+    "bytes": 42444,
+    "path": "gui22-state-dual-pattern-ef08-r2.validator.py",
+    "sha256": "38e506c0be55b607e0a38c8948ae9b02db33ed722bbd04d624ff87f524b3bc9e"
+  }
+}

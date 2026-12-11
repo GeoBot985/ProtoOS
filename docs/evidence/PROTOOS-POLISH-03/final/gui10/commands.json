@@ -1,0 +1,48 @@
+{
+  "build": [
+    "C:\\Users\\Geo\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+    "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\tools\\kernel\\build.py",
+    "--mode",
+    "gui"
+  ],
+  "flow": [
+    "boot same-source GUI image",
+    "open DOS VGA Demo at Start row 10",
+    "interact with native Counter while guest VGA clear is sliced",
+    "verify initial guest framebuffer FNV-1a and capture screenshot",
+    "verify unfocused key isolation, then DDDDSS movement and final frame hash",
+    "send Escape and verify Mode 03h, AH=4Ch and exit 0",
+    "relaunch, wait for input, close and verify workspace release"
+  ],
+  "qemu": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:55735,server=on,wait=off",
+    "-serial",
+    "file:C:/Users/Geo/Documents/Codex/ProtoOS/docs/evidence/PROTOOS-POLISH-03/final/gui10/serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-device",
+    "isa-debug-exit,iobase=0xf4,iosize=0x04",
+    "-drive",
+    "format=raw,file=C:/Users/Geo/AppData/Local/ProtoOS/polish03-gui10/artifacts/m01-bios.img,if=ide"
+  ]
+}

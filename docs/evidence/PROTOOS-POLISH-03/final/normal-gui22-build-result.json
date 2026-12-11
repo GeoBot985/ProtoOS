@@ -1,0 +1,35 @@
+{
+  "artifact": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-gui22-normal\\artifacts\\m01-bios.img",
+  "artifact_bytes": 2589696,
+  "artifact_sha256": "1031c9e6e828e93200bb0c9def51aabe960d2a8227924024ba1586e78db69bd4",
+  "build_command": [
+    "cargo",
+    "-Z",
+    "bindeps",
+    "build",
+    "--manifest-path",
+    "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\kernel\\Cargo.toml",
+    "--locked",
+    "--release",
+    "-p",
+    "m01-image",
+    "--features",
+    "kernel/gui22-desktop"
+  ],
+  "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+  "effective_build_features": [
+    "kernel/gui22-desktop"
+  ],
+  "exit_code": 0,
+  "kernel_elf": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish03-gui22-normal\\artifacts\\kernel.elf",
+  "kernel_elf_sha256": "5c6ca149b735d3b3f4a20ccdbc34e7155194ef3aefff76cf8b9a5de8e4382be5",
+  "mode": "gui22-desktop",
+  "production_source_clean": true,
+  "ramdisk_sha256": null,
+  "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+  "schema": "protoos-gui22-desktop-build-v1",
+  "source_sha": "c999e0474c6a6a36a614080a3c53dd60d45e7ea2",
+  "source_tree": "ef3b0ff17cc59c81184873bd2d304bac98a39444",
+  "target": "x86_64-unknown-none",
+  "timestamp_utc": "2026-12-11T12:22:32.327628+02:00"
+}
