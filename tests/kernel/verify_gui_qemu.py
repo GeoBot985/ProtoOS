@@ -325,6 +325,29 @@ def start_menu_item_center(screen_height: int, index: int) -> int:
     return start_menu_top(screen_height) + 6 + index * 30 + 14
 
 
+def calculator_control_point(window: tuple[int, int, int, int], code: int,
+                              theme: str = "classic") -> tuple[int, int]:
+    """Center point for a native Calculator control in the selected theme."""
+    x, y, width, _ = window
+    title_height = 30 if theme == "classic" else 34
+    border = 2
+    cell = min((width - border * 2 - 20) // 4, 70)
+    left = x + border + (width - border * 2 - cell * 4) // 2
+    layout = {
+        7: (0, 0), 8: (0, 1), 9: (0, 2), 13: (0, 3),
+        4: (1, 0), 5: (1, 1), 6: (1, 2), 12: (1, 3),
+        1: (2, 0), 2: (2, 1), 3: (2, 2), 11: (2, 3),
+        16: (3, 0), 0: (3, 1), 15: (3, 2), 10: (3, 3),
+    }
+    if code == 14:
+        row, column, center_x_offset = 4, 0, (cell * 4 - 4) // 2
+    else:
+        row, column = layout[code]
+        center_x_offset = column * (cell + 4) + (cell - 4) // 2
+    top = y + title_height + border + 64
+    return left + center_x_offset, top + row * 29 + 12
+
+
 def counter_increment_bounds(window: tuple[int, int, int, int],
                              theme: str = "classic") -> tuple[int, int, int, int]:
     """Mirror CounterApplication::button_bounds for the selected GUI theme.
@@ -696,7 +719,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         buffer = qmp_click_at(sock, buffer, (sx, sy), (54, calculator_menu_y), 110)
         text = wait_serial(serial, "GUI|APP|OPENED|0000000000000103", proc, timeout)
         calculator2_bounds = wait_app_bounds(serial, 0x103, proc, timeout)
-        second_calc_first_digit = (calculator2_bounds[0] + 28, calculator2_bounds[1] + 90)
+        second_calc_first_digit = calculator_control_point(calculator2_bounds, 1)
         signal_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, (54, calculator_menu_y), second_calc_first_digit, 120)
         text = wait_app_signal_count(serial, len(expected_signals) + 1, proc, timeout)
@@ -706,15 +729,15 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
 
         calculator1_bounds = wait_app_bounds(serial, 0x102, proc, timeout)
         calc1_taskbar = (112 + 2 * 116 + 56, height - 20)
-        calc1_digit5 = (calculator1_bounds[0] + 40, calculator1_bounds[1] + 122)
+        calc1_digit5 = calculator_control_point(calculator1_bounds, 5)
         buffer = qmp_click_at(sock, buffer, second_calc_first_digit, calc1_taskbar, 130)
         signal_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, calc1_taskbar, calc1_digit5, 140)
-        calc1_add = (calculator1_bounds[0] + 160, calculator1_bounds[1] + 154)
+        calc1_add = calculator_control_point(calculator1_bounds, 10)
         buffer = qmp_click_at(sock, buffer, calc1_digit5, calc1_add, 150)
-        calc1_digit7 = (calculator1_bounds[0] + 160, calculator1_bounds[1] + 122)
+        calc1_digit7 = calculator_control_point(calculator1_bounds, 7)
         buffer = qmp_click_at(sock, buffer, calc1_add, calc1_digit7, 160)
-        calc1_equals = (calculator1_bounds[0] + 220, calculator1_bounds[1] + 154)
+        calc1_equals = calculator_control_point(calculator1_bounds, 14)
         buffer = qmp_click_at(sock, buffer, calc1_digit7, calc1_equals, 170)
         text = wait_app_signal_count(serial, 9, proc, timeout)
         signals = app_signals(text)
@@ -734,7 +757,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
 
         # Leave a pending 128 + operation in Calculator 1. Its later close
         # must destroy that instance without damaging Calculator 2.
-        calc1_digit8 = (calculator1_bounds[0] + 220, calculator1_bounds[1] + 122)
+        calc1_digit8 = calculator_control_point(calculator1_bounds, 8)
         buffer = qmp_click_at(sock, buffer, calc1_equals, calc1_digit8, 190)
         buffer = qmp_click_at(sock, buffer, calc1_digit8, calc1_add, 200)
         text = wait_app_signal_count(serial, 11, proc, timeout)
@@ -785,7 +808,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # closed with a pending 128 + operation. Appending 2 must therefore
         # yield 12, not inherit or complete the closed instance's arithmetic.
         calc2_taskbar = (112 + 4 * 116 + 56, taskbar_y)
-        calc2_digit2 = (calculator2_bounds[0] + 100, calculator2_bounds[1] + 90)
+        calc2_digit2 = calculator_control_point(calculator2_bounds, 2)
         buffer = qmp_click_at(sock, buffer, (calc_close_x, calc_close_y), calc2_taskbar, 300)
         calculator_continuation_offset = serial_offset(serial)
         buffer = qmp_click_at(sock, buffer, calc2_taskbar, calc2_digit2, 310)
