@@ -23,7 +23,10 @@
 - Reworked the public README with an honest v0.1.0 preview narrative, genuine release/language/CI badge endpoints, limitations, build directions and curated native QEMU screenshots.
 - Added an original ProtoOS wordmark and a 1280×640 social preview composed with a genuine 1280×720 QEMU screenshot.
 - Prepared changelog, release notes, LinkedIn-ready copy, a no-build QEMU launcher and a package builder that refuses to proceed without a root license and third-party license bundle.
-- Added a locked dependency-license inventory for all 34 registry packages in the normal GUI build graph. Strengthened the package builder to reject an empty license-text bundle.
+- Added a locked dependency-license inventory and 61 full candidate license texts for all 34 registry packages in the normal GUI build graph. The final binary-component classification and owner review remain open. Strengthened the package builder to reject an empty license-text bundle.
+- Enabled repository Actions and only the documentation, M-01, M-02, M-03 and M-04 workflows needed for release evidence. Other workflows remain disabled.
+- Corrected the release CI's Ubuntu QEMU package selection and its test fixture setup: CI installs the current Noble package revision, while runtime checks continue to require upstream QEMU 8.2.2; byte-hashed GUI22 serial fixtures retain captured line endings on Linux and Windows.
+- Applied pinned rustfmt to ten existing kernel files that failed CI. A source-to-rustfmt reproduction check confirmed these were formatter-only changes.
 - Primary package only. GUI22 is retained as bounded experimental research; no GUI22 production download is prepared because the current accepted evidence establishes test-enabled lifecycle behavior, not a clean, independently useful production demonstration.
 - The commercial Doom shareware test fixture is excluded from release contents.
 
@@ -40,11 +43,16 @@
 | Public release and tag | Not created |
 | Locked dependency inventory | 34 registry packages; captured with nightly `cargo metadata -Z bindeps`; expressions are recorded in `DEPENDENCY-LICENSE-AUDIT.md`, but exact included-component classification and full license texts still require review |
 | Release-tool syntax and whitespace | PowerShell parser and `git diff --check` passed after the package guard update |
+| Final normal GUI build | PASS at `7be6052313ceaf0449d2f3338687c45559bbe6c8`; production feature `kernel/gui`; 13,075,456-byte BIOS image; SHA-256 `3cba162b9e936219a40285c9c218b65e3edf72d16e84dce37a617c73623945fc`; accepted FAT fixture SHA-256 `76f7da5afb61c01d9e7f99589ae3a5f718911b0b5179472c413bec4bf359b4cd` |
+| GUI-07 full desktop QEMU acceptance | PASS on `7be6052313ceaf0449d2f3338687c45559bbe6c8` with native Windows QEMU 11.1; input, desktop interactions, FAT document, editor, calculator and idle stability passed; idle pixel difference 0 |
+| Hosted CI at `7be6052313ceaf0449d2f3338687c45559bbe6c8` | M-01, M-02, M-03, M-04 and documentation-integrity workflows all succeeded. Documentation integrity is not OS build/boot evidence. |
+| License-text bundle | 61 full text files for the 34 locked registry packages, indexed by crate/version and Cargo expression; full redistribution review and project-license approval remain open |
+| Package builder license gate | Expected failure: refused to build because root `LICENSE` is absent |
 
 ## Outstanding before release
 
 - Obtain owner approval for the project license and review binary redistribution rights for the bootloader/dependencies and every packaged item.
-- Classify the 34 locked registry packages by build-host versus distributed-image use; populate and review all applicable full third-party license texts and attribution.
+- Review the prepared dependency license inventory, confirm which packages require distribution notices, and approve the root project license.
 - Build the final image with the accepted, owner-authored GUI-07 demo fixture; test the extracted archive and launcher outside the checkout.
 - Run the requested final normal desktop acceptance and one relevant integrated kernel regression pass on the exact release implementation revision.
 - Run hosted CI on the exact release revision; distinguish it from native Windows/QEMU acceptance.
