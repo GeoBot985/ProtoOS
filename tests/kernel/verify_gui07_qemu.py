@@ -482,7 +482,7 @@ def main() -> None:
             serial, prior_signal_count + 4, process, TIMEOUT
         )
         calculator_signals = gui.app_signals(calculator_text)
-        if (0x105, 3, 10, 5) not in calculator_signals:
+        if (0x105, 3, 10, 2) not in calculator_signals or (0x105, 3, 14, 5) not in calculator_signals:
             raise RuntimeError(f"Calculator did not produce 2 + 3 = 5: {calculator_signals}")
         take("calculator-result")
         calc_close = (calculator_bounds[0] + calculator_bounds[2] - 14, calculator_bounds[1] + 12)
