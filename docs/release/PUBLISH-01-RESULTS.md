@@ -41,22 +41,23 @@
 | Display range | 1280×720 accepted; higher requested modes capped by the pinned BIOS boot path |
 | Public GitHub license metadata | None; no root `LICENSE` file |
 | Public release and tag | Not created |
-| Locked dependency inventory | 34 registry packages; captured with nightly `cargo metadata -Z bindeps`; expressions are recorded in `DEPENDENCY-LICENSE-AUDIT.md`, but exact included-component classification and full license texts still require review |
+| Locked dependency inventory | 34 registry packages in workspace metadata; full candidate text bundle has 61 license texts. The normal GUI image graph and preliminary build-host versus image-component classification are recorded in `DEPENDENCY-LICENSE-AUDIT.md`; owner confirmation of final redistribution scope remains open. |
 | Release-tool syntax and whitespace | PowerShell parser and `git diff --check` passed after the package guard update |
-| Final normal GUI build | PASS at `7be6052313ceaf0449d2f3338687c45559bbe6c8`; production feature `kernel/gui`; 13,075,456-byte BIOS image; SHA-256 `3cba162b9e936219a40285c9c218b65e3edf72d16e84dce37a617c73623945fc`; accepted FAT fixture SHA-256 `76f7da5afb61c01d9e7f99589ae3a5f718911b0b5179472c413bec4bf359b4cd` |
-| GUI-07 full desktop QEMU acceptance | PASS on `7be6052313ceaf0449d2f3338687c45559bbe6c8` with native Windows QEMU 11.1; input, desktop interactions, FAT document, editor, calculator and idle stability passed; idle pixel difference 0 |
-| Hosted CI at `7be6052313ceaf0449d2f3338687c45559bbe6c8` | M-01, M-02, M-03, M-04 and documentation-integrity workflows all succeeded. Documentation integrity is not OS build/boot evidence. |
-| License-text bundle | 61 full text files for the 34 locked registry packages, indexed by crate/version and Cargo expression; full redistribution review and project-license approval remain open |
+| Final normal GUI build | PASS at `bcbc94098be661132fce90bc5ae657e15727cf10`; production feature `kernel/gui`; 13,075,456-byte BIOS image; SHA-256 `3cba162b9e936219a40285c9c218b65e3edf72d16e84dce37a617c73623945fc`; accepted FAT fixture SHA-256 `76f7da5afb61c01d9e7f99589ae3a5f718911b0b5179472c413bec4bf359b4cd` |
+| GUI-07 full desktop QEMU acceptance | PASS on `bcbc94098be661132fce90bc5ae657e15727cf10` with native Windows QEMU 11.1; input, desktop interactions, FAT document, editor, calculator and idle stability passed; idle pixel difference 0 |
+| Other native QEMU acceptance at `bcbc94098be661132fce90bc5ae657e15727cf10` | GUI-10 PASS; GUI-11 PASS; GUI-20 PASS (7/7 cases); GUI-21 PASS (7/7 cases); R-11 PASS (10 cases, including negative/rollback scenarios). |
+| Host validator suite at `bcbc94098be661132fce90bc5ae657e15727cf10` | PASS, 176/176 with `S01_FIXTURE_DIR=tests/fixtures/s01`; pinned `rustfmt --check` PASS across all 36 Rust files. |
+| Release launcher at `bcbc94098be661132fce90bc5ae657e15727cf10` | PASS when run outside the checkout from a path with spaces; displayed the desktop without compiling or elevation; after QEMU closed, the original image retained SHA-256 `3cba162b9e936219a40285c9c218b65e3edf72d16e84dce37a617c73623945fc` (snapshot mode). |
+| Hosted CI at `bcbc94098be661132fce90bc5ae657e15727cf10` | M-01, M-02, M-03, M-04 and documentation-integrity workflows succeeded. M-04 run `48806304083` initially failed in an 18-boot scenario; full rerun `48806508368` passed 18 cold boots, six rollback injections, and M-01/M-02/M-03 regressions. M-01 `48806491851`, M-02 `48806498490`, M-03 `48806503627`, and documentation integrity `48803037835` succeeded. Documentation integrity is not OS build/boot evidence. |
+| License-text bundle | 61 full text files for the 34 locked registry packages, indexed by crate/version and Cargo expression; exact shipped-component classification, redistribution review and project-license approval remain open |
 | Package builder license gate | Expected failure: refused to build because root `LICENSE` is absent |
 
 ## Outstanding before release
 
-- Obtain owner approval for the project license and review binary redistribution rights for the bootloader/dependencies and every packaged item.
-- Review the prepared dependency license inventory, confirm which packages require distribution notices, and approve the root project license.
-- Build the final image with the accepted, owner-authored GUI-07 demo fixture; test the extracted archive and launcher outside the checkout.
-- Run the requested final normal desktop acceptance and one relevant integrated kernel regression pass on the exact release implementation revision.
-- Run hosted CI on the exact release revision; distinguish it from native Windows/QEMU acceptance.
-- Finish the GitHub release, tag, assets, hashes, repository description/topics and social preview after the redistribution gate passes.
+- Obtain owner approval for the project license and final redistribution scope. The preliminary graph/content inventory is prepared in `DEPENDENCY-LICENSE-AUDIT.md`.
+- After the license gate clears, package the release, test the extracted archive and launcher outside the checkout, and calculate the final release asset hashes.
+- The social-preview image file is prepared at `docs/assets/protoos-social-preview.png`; its upload through repository settings remains unconfirmed.
+- Create the v0.1.0 Educational Preview tag and GitHub release only after the redistribution gate passes; repository description/topics are set.
 - Update this ledger and `PROJECT_STATUS.md` with exact final implementation/tag SHA, test outputs, release asset hashes and URLs.
 
 The POLISH-03 evidence archive remains local to the owner machine. No public evidence link is claimed for it. No force push or history rewrite has been made.
