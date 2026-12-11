@@ -1488,6 +1488,33 @@ pub fn dispatch(frame: *mut u64) -> u64 {
     } else {
         rip >= IMAGE_BASE as u64 && rip < (IMAGE_BASE + 0x2000) as u64
     };
+    // A user-origin #GP/#PF is terminal even when its RIP or RSP is outside
+    // the normal resumable-frame bounds. Kernel-origin faults stay fail-closed.
+    if mode == Mode::Gui22
+        && active()
+        && cs as u16 == COMPAT_CODE_SELECTOR
+        && cs & 3 == 3
+        && matches!(vector, 13 | 14)
+        && (!rip_allowed || rsp < STACK_VA as u64 || rsp > STACK_TOP as u64)
+    {
+        let cr2 = if vector == 14 {
+            let value: u64;
+            unsafe { core::arch::asm!("mov {}, cr2", out(reg) value, options(nomem, nostack, preserves_flags)); }
+            value
+        } else {
+            0
+        };
+        crate::serial::hex("GUI22|CONTEXT|OUT-OF-BOUNDS-USER-FAULT|VECTOR|", vector);
+        crate::serial::hex("GUI22|CONTEXT|OUT-OF-BOUNDS-USER-FAULT|RIP|", rip);
+        crate::serial::hex("GUI22|CONTEXT|OUT-OF-BOUNDS-USER-FAULT|RSP|", rsp);
+        return terminate_gui22_context(
+            vector,
+            error,
+            unsafe { frame.add(14).read_volatile() as u32 },
+            cr2,
+            false,
+        );
+    }
     if !active()
         || cs as u16 != COMPAT_CODE_SELECTOR
         || cs & 3 != 3
@@ -1637,14 +1664,23 @@ pub fn dispatch(frame: *mut u64) -> u64 {
         return super::gui20::dispatch(frame) as u64;
     }
     if mode == Mode::Gui22 && vector == 49 {
-        return gui22_dispatch(frame) as u64;
+        if gui22_dispatch(frame) {
+            return 1;
+        }
+        return terminate_gui22_context(
+            vector,
+            error,
+            unsafe { frame.add(14).read_volatile() as u32 },
+            unsafe { core::ptr::addr_of!(LAST_CR2).read_volatile() },
+            false,
+        );
     }
     #[cfg(feature = "gui22")]
     if mode == Mode::Gui22 && user_interrupts_enabled() && (vector == 13 || vector == 14) {
         let eax = unsafe { frame.add(14).read_volatile() as u32 };
         return terminate_gui22_context(vector, error, eax, unsafe {
             core::ptr::addr_of!(LAST_CR2).read_volatile()
-        });
+        }, true);
     }
     #[cfg(feature = "gui22")]
     if mode == Mode::Gui22
@@ -1656,7 +1692,7 @@ pub fn dispatch(frame: *mut u64) -> u64 {
         }
         let cr2 = unsafe { core::ptr::addr_of!(LAST_CR2).read_volatile() };
         let eax = unsafe { frame.add(14).read_volatile() as u32 };
-        return terminate_gui22_context(vector, error, eax, cr2);
+        return terminate_gui22_context(vector, error, eax, cr2, true);
     }
     if matches!(mode, Mode::Gui21 | Mode::Gui22) && vector == 33 {
         return gui21_dispatch(frame) as u64;
@@ -2508,7 +2544,13 @@ fn terminate_gui22_kernel_requested() -> u64 {
 }
 
 #[cfg(feature = "gui22")]
-fn terminate_gui22_context(vector: u64, error: u64, eax: u32, cr2: u64) -> u64 {
+fn terminate_gui22_context(
+    vector: u64,
+    error: u64,
+    eax: u32,
+    cr2: u64,
+    validate_expected_outcome: bool,
+) -> u64 {
     let context = active_context_id();
     #[cfg(feature = "gui22-test")]
     if vector == 14
@@ -2517,10 +2559,24 @@ fn terminate_gui22_context(vector: u64, error: u64, eax: u32, cr2: u64) -> u64 {
     {
         crate::serial::line("GUI22|PREEMPT|FAULT-OBSERVED|CONTEXT-1");
     }
-    if (vector != 33 && vector != 13 && vector != 14)
+    if (vector != 33 && vector != 13 && vector != 14 && vector != 49)
         || (vector == 33 && error != 0)
-        || !gui22_validate_terminal(vector, error, eax, cr2)
     {
+        fail("GUI22 task terminal validation or DPMI cleanup failed");
+    }
+    let terminal_cleanup_valid = if validate_expected_outcome {
+        gui22_validate_terminal(vector, error, eax, cr2)
+    } else {
+        let dpmi_clean = super::gui22::cleanup();
+        let dos_clean = super::gui21::terminate_for_kernel();
+        crate::serial::line(if dpmi_clean && dos_clean {
+            "GUI22|CONTEXT|UNEXPECTED-TERMINAL-CLEANUP|PASS"
+        } else {
+            "GUI22|CONTEXT|UNEXPECTED-TERMINAL-CLEANUP|FAIL"
+        });
+        dpmi_clean && dos_clean
+    };
+    if !terminal_cleanup_valid {
         fail("GUI22 task terminal validation or DPMI cleanup failed");
     }
     let resource = unsafe {
