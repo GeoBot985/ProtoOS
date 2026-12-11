@@ -1,11 +1,13 @@
 //! Bounded GUI-07 file and read-only document models. These are private
 //! experimental application details, not a filesystem or application ABI.
 use crate::{
+    app::draw_button,
     event::{Event, Key},
     geometry::{Point, Rect},
     renderer::Surface,
     runtime::{ApplicationOutcome, ApplicationSignal},
-    theme::Theme,
+    theme::{Theme, VisualState},
+    widgets::WrappedLines,
 };
 
 pub const PAGE_CAPACITY: usize = 8;
@@ -119,6 +121,7 @@ pub struct Explorer {
     selected: Option<u8>,
     status: ExplorerStatus,
     pending_click: Option<PendingExplorerClick>,
+    select_page_edge: Option<bool>,
 }
 
 impl Explorer {
@@ -131,6 +134,7 @@ impl Explorer {
             selected: None,
             status: ExplorerStatus::Unavailable,
             pending_click: None,
+            select_page_edge: None,
         }
     }
 
@@ -262,7 +266,11 @@ impl Explorer {
         self.path[..path.len()].copy_from_slice(path);
         self.path_len = path.len() as u16;
         self.page = page;
-        self.selected = None;
+        self.selected = self
+            .select_page_edge
+            .take()
+            .map(|last| if last { page.len.saturating_sub(1) } else { 0 })
+            .filter(|_| page.len != 0);
         self.pending_click = None;
         self.status = if page.total == 0 {
             ExplorerStatus::Empty
@@ -311,18 +319,23 @@ impl Explorer {
                 pressed: true,
             } => {
                 self.pending_click = None;
-                let selected = self.selected.unwrap_or(0) as usize;
-                let next = selected
-                    .saturating_sub(1)
-                    .min(self.page.len.saturating_sub(1) as usize);
-                let changed = self.selected != Some(next as u8) && self.page.len != 0;
-                if changed {
-                    self.selected = Some(next as u8);
+                if self.page.len == 0 {
+                    return ApplicationOutcome::no_action();
                 }
-                ApplicationOutcome {
-                    state_changed: changed,
-                    view_invalidated: changed,
-                    ..ApplicationOutcome::no_action()
+                match self.selected {
+                    Some(index) if index > 0 => {
+                        self.selected = Some(index - 1);
+                        ApplicationOutcome::state_and_view_changed()
+                    }
+                    Some(0) if self.page.page > 0 => {
+                        self.select_page_edge = Some(true);
+                        self.request(SIGNAL_PAGE, self.page.page as u64 - 1)
+                    }
+                    None => {
+                        self.selected = Some(0);
+                        ApplicationOutcome::state_and_view_changed()
+                    }
+                    _ => ApplicationOutcome::no_action(),
                 }
             }
             Event::Key {
@@ -330,16 +343,26 @@ impl Explorer {
                 pressed: true,
             } => {
                 self.pending_click = None;
-                let next = (self.selected.map_or(0, |index| index as usize + 1))
-                    .min(self.page.len.saturating_sub(1) as usize);
-                let changed = self.selected != Some(next as u8) && self.page.len != 0;
-                if changed {
-                    self.selected = Some(next as u8);
+                if self.page.len == 0 {
+                    return ApplicationOutcome::no_action();
                 }
-                ApplicationOutcome {
-                    state_changed: changed,
-                    view_invalidated: changed,
-                    ..ApplicationOutcome::no_action()
+                match self.selected {
+                    Some(index) if index + 1 < self.page.len => {
+                        self.selected = Some(index + 1);
+                        ApplicationOutcome::state_and_view_changed()
+                    }
+                    Some(_)
+                        if (self.page.page as u32 + 1) * (PAGE_CAPACITY as u32)
+                            < self.page.total =>
+                    {
+                        self.select_page_edge = Some(false);
+                        self.request(SIGNAL_PAGE, self.page.page as u64 + 1)
+                    }
+                    None => {
+                        self.selected = Some(0);
+                        ApplicationOutcome::state_and_view_changed()
+                    }
+                    _ => ApplicationOutcome::no_action(),
                 }
             }
             Event::Key {
@@ -506,7 +529,7 @@ impl Explorer {
     }
     fn row_at(&self, point: Point, theme: Theme) -> Option<u8> {
         let content = content_bounds(self.bounds, theme);
-        let top = content.y + 70;
+        let top = content.y + 88;
         if point.x < content.x + 4
             || point.x >= content.x + content.width as i32 - 4
             || point.y < top
@@ -523,15 +546,65 @@ impl Explorer {
         let content = bounds;
         surface.fill_rect(content, theme.window);
         let path = core::str::from_utf8(self.current_path()).unwrap_or("/");
-        surface.text(content.x + 8, content.y + 4, "Up", theme.text);
-        surface.text(content.x + 60, content.y + 4, "Refresh", theme.text);
-        surface.text(content.x + 166, content.y + 4, "< Prev", theme.text);
-        surface.text(content.x + 220, content.y + 4, "Next >", theme.text);
+        draw_button(
+            surface,
+            Rect::new(content.x + 8, content.y + 4, 42, 26),
+            "Up",
+            theme,
+            VisualState::Normal,
+        );
+        draw_button(
+            surface,
+            Rect::new(content.x + 56, content.y + 4, 72, 26),
+            "Refresh",
+            theme,
+            VisualState::Normal,
+        );
+        draw_button(
+            surface,
+            Rect::new(content.x + 166, content.y + 4, 48, 26),
+            "Prev",
+            theme,
+            if self.page.page == 0 {
+                VisualState::Disabled
+            } else {
+                VisualState::Normal
+            },
+        );
+        draw_button(
+            surface,
+            Rect::new(content.x + 220, content.y + 4, 48, 26),
+            "Next",
+            theme,
+            if (self.page.page as u32 + 1) * PAGE_CAPACITY as u32 >= self.page.total {
+                VisualState::Disabled
+            } else {
+                VisualState::Normal
+            },
+        );
+        draw_button(
+            surface,
+            Rect::new(
+                content.x + content.width as i32 - 104,
+                content.y + 4,
+                96,
+                26,
+            ),
+            "READ-ONLY",
+            theme,
+            VisualState::Disabled,
+        );
         surface.text(content.x + 8, content.y + 36, "Location:", theme.text);
+        let mut path_buffer = [0u8; PATH_CAPACITY];
+        let path_label = clipped_path(
+            path,
+            content.width.saturating_sub(112) as usize / 6,
+            &mut path_buffer,
+        );
         surface.text(
             content.x + 86,
             content.y + 36,
-            if path.is_empty() { "/" } else { path },
+            if path.is_empty() { "/" } else { path_label },
             theme.text,
         );
         surface.fill_rect(
@@ -543,70 +616,93 @@ impl Explorer {
             ),
             theme.frame,
         );
+        surface.text(content.x + 10, content.y + 68, "TYPE", theme.text);
+        surface.text(content.x + 62, content.y + 68, "NAME", theme.text);
+        surface.text(
+            content.x + content.width as i32 - 76,
+            content.y + 68,
+            "SIZE",
+            theme.text,
+        );
+        let list_top = content.y + 88;
+        let list_bottom = content.y + content.height as i32 - 30;
+        let visible_rows = list_bottom.saturating_sub(list_top).max(0) as usize / 24;
         if self.status == ExplorerStatus::Unavailable {
             surface.text(
                 content.x + 12,
-                content.y + 82,
-                "Filesystem unavailable",
+                list_top + 8,
+                "Read-only volume unavailable",
                 theme.text,
             );
         } else if self.status == ExplorerStatus::Empty {
             surface.text(
                 content.x + 12,
-                content.y + 82,
+                list_top + 8,
                 "This folder is empty",
                 theme.text,
             );
         } else if self.status == ExplorerStatus::UnsupportedNameEncoding {
             surface.text(
                 content.x + 12,
-                content.y + 82,
+                list_top + 8,
                 "Unsupported filename encoding",
+                theme.text,
+            );
+        } else if self.status == ExplorerStatus::Error {
+            surface.text(
+                content.x + 12,
+                list_top + 8,
+                "Could not read this folder",
                 theme.text,
             );
         } else {
             for (index, entry) in self.page.entries[..self.page.len as usize]
                 .iter()
+                .take(visible_rows)
                 .enumerate()
             {
-                let y = content.y + 70 + index as i32 * 24;
+                let y = list_top + index as i32 * 24;
                 if self.selected == Some(index as u8) {
                     surface.fill_rect(
                         Rect::new(content.x + 4, y, content.width.saturating_sub(8), 22),
                         theme.focus,
                     );
                 }
+                draw_file_icon(surface, content.x + 12, y + 4, entry.is_directory, theme);
                 surface.text(
-                    content.x + 10,
+                    content.x + 34,
                     y + 3,
-                    if entry.is_directory {
-                        "[Folder]"
-                    } else {
-                        "[File]"
-                    },
+                    if entry.is_directory { "Folder" } else { "File" },
                     theme.text,
                 );
                 let mut name_bytes = [0u8; NAME_CAPACITY];
                 let name = &entry.name[..entry.name_len as usize];
                 let supported = name.iter().all(|unit| *unit <= 0x7f);
-                for (output, unit) in name_bytes.iter_mut().zip(name) {
-                    *output = if *unit <= 0x7f { *unit as u8 } else { b' ' };
-                }
-                let display_name = if supported {
-                    core::str::from_utf8(&name_bytes[..entry.name_len as usize]).unwrap_or("?")
+                let name_x = content.x + 82;
+                let size_x = content.x + content.width as i32 - 76;
+                let available = size_x.saturating_sub(name_x + 8).max(0) as usize / 6;
+                let mut label_len = 0usize;
+                if supported {
+                    let count = name.len().min(available);
+                    for unit in name.iter().take(count) {
+                        name_bytes[label_len] = *unit as u8;
+                        label_len += 1;
+                    }
+                    if name.len() > available && available >= 3 {
+                        label_len = available;
+                        name_bytes[label_len - 3..label_len].copy_from_slice(b"...");
+                    }
                 } else {
-                    "Unsupported filename encoding"
-                };
-                surface.text(content.x + 92, y + 3, display_name, theme.text);
+                    let unavailable = b"Unsupported filename encoding";
+                    label_len = unavailable.len().min(available);
+                    name_bytes[..label_len].copy_from_slice(&unavailable[..label_len]);
+                }
+                let display_name = core::str::from_utf8(&name_bytes[..label_len]).unwrap_or("");
+                surface.text(name_x, y + 3, display_name, theme.text);
                 if !entry.is_directory {
-                    let mut size = [0u8; 12];
+                    let mut size = [0u8; 16];
                     let label = format_size(entry.size, &mut size);
-                    surface.text(
-                        content.x + content.width as i32 - 68,
-                        y + 3,
-                        label,
-                        theme.text,
-                    );
+                    surface.text(size_x, y + 3, label, theme.text);
                 }
             }
         }
@@ -620,7 +716,8 @@ impl Explorer {
             theme.frame,
         );
         let first = self.page.page as u32 * PAGE_CAPACITY as u32;
-        let last = first.saturating_add(self.page.len as u32);
+        let shown = (visible_rows as u8).min(self.page.len);
+        let last = first.saturating_add(shown as u32);
         let mut footer = [0u8; 48];
         let footer_len = make_status(&mut footer, first, last, self.page.total, self.status);
         surface.text(
@@ -650,16 +747,13 @@ fn content_bounds(bounds: Rect, theme: Theme) -> Rect {
     )
 }
 
-fn format_size(size: u32, buffer: &mut [u8; 12]) -> &str {
-    let value = if size >= 1024 * 1024 {
-        size / (1024 * 1024)
+fn format_size(size: u32, buffer: &mut [u8; 16]) -> &str {
+    let (value, suffix) = if size < 1024 {
+        (size, b" B" as &[u8])
+    } else if size < 1024 * 1024 {
+        (size / 1024, b" KB" as &[u8])
     } else {
-        size / 1024
-    };
-    let suffix = if size >= 1024 * 1024 {
-        b" MB" as &[u8]
-    } else {
-        b" KB" as &[u8]
+        (size / (1024 * 1024), b" MB" as &[u8])
     };
     let mut n = value;
     let mut digits = [0u8; 10];
@@ -677,6 +771,43 @@ fn format_size(size: u32, buffer: &mut [u8; 12]) -> &str {
     }
     buffer[len..len + suffix.len()].copy_from_slice(suffix);
     core::str::from_utf8(&buffer[..len + suffix.len()]).unwrap_or("")
+}
+
+fn clipped_path<'a>(
+    path: &'a str,
+    max_chars: usize,
+    buffer: &'a mut [u8; PATH_CAPACITY],
+) -> &'a str {
+    if path.len() <= max_chars {
+        return path;
+    }
+    if max_chars < 4 {
+        return "...";
+    }
+    let suffix = &path[path.len() - (max_chars - 3)..];
+    buffer[..3].copy_from_slice(b"...");
+    buffer[3..max_chars].copy_from_slice(suffix.as_bytes());
+    core::str::from_utf8(&buffer[..max_chars]).unwrap_or("...")
+}
+
+fn draw_file_icon(surface: &mut Surface<'_>, x: i32, y: i32, directory: bool, theme: Theme) {
+    if directory {
+        surface.fill_rect(
+            Rect::new(x, y + 3, 14, 10),
+            crate::renderer::Color::rgb(220, 164, 54),
+        );
+        surface.fill_rect(
+            Rect::new(x + 1, y + 1, 6, 4),
+            crate::renderer::Color::rgb(238, 194, 88),
+        );
+        surface.stroke_rect(Rect::new(x, y + 1, 14, 12), 1, theme.frame);
+    } else {
+        surface.fill_rect(Rect::new(x + 2, y, 10, 14), crate::renderer::Color::WHITE);
+        surface.stroke_rect(Rect::new(x + 2, y, 10, 14), 1, theme.frame);
+        surface.fill_rect(Rect::new(x + 4, y + 4, 6, 1), theme.frame);
+        surface.fill_rect(Rect::new(x + 4, y + 7, 6, 1), theme.frame);
+        surface.fill_rect(Rect::new(x + 4, y + 10, 5, 1), theme.frame);
+    }
 }
 
 fn make_status(
@@ -825,24 +956,35 @@ impl DocumentViewer {
         true
     }
 
-    fn logical_line_count(&self) -> usize {
-        let lines = core::str::from_utf8(&self.text[..self.text_len as usize])
-            .unwrap_or("")
-            .lines()
-            .count();
-        lines.saturating_sub(self.skip_initial_lf as usize)
-    }
-
     fn max_scroll(&self) -> u16 {
+        let max_chars = self
+            .bounds
+            .width
+            .saturating_sub(20)
+            .checked_div(6)
+            .unwrap_or(0) as usize;
         let visible = self
             .bounds
             .height
-            .saturating_sub(92)
+            .saturating_sub(50)
             .checked_div(18)
             .unwrap_or(0) as usize;
-        self.logical_line_count()
+        self.wrapped_line_count(max_chars)
             .saturating_sub(visible)
             .min(u16::MAX as usize) as u16
+    }
+
+    fn wrapped_line_count(&self, max_chars: usize) -> usize {
+        if max_chars == 0 {
+            return 0;
+        }
+        let text = core::str::from_utf8(&self.text[..self.text_len as usize]).unwrap_or("");
+        let text = if self.skip_initial_lf {
+            text.strip_prefix('\n').unwrap_or(text)
+        } else {
+            text
+        };
+        WrappedLines::new(text, max_chars).count()
     }
 
     pub fn read_request(&self, code: u16, value: u64) -> Option<DocumentReadRequest> {
@@ -1009,18 +1151,27 @@ impl DocumentViewer {
             return;
         }
         let text = core::str::from_utf8(&self.text[..self.text_len as usize]).unwrap_or("");
-        let mut line_index = 0u16;
+        let text = if self.skip_initial_lf {
+            text.strip_prefix('\n').unwrap_or(text)
+        } else {
+            text
+        };
+        let max_chars = content.width.saturating_sub(20).checked_div(6).unwrap_or(0) as usize;
         let mut y = content.y + 32;
-        for line in text.lines() {
-            if self.skip_initial_lf && line_index == 0 {
-                line_index = line_index.saturating_add(1);
-                continue;
-            }
-            if line_index >= self.scroll && y < content.y + content.height as i32 - 10 {
-                surface.text(content.x + 8, y, line.trim_end_matches('\r'), theme.text);
+        if max_chars != 0 {
+            for line in WrappedLines::new(text, max_chars)
+                .skip(self.scroll as usize)
+                .take(
+                    content
+                        .height
+                        .saturating_sub(42)
+                        .checked_div(18)
+                        .unwrap_or(0) as usize,
+                )
+            {
+                surface.text(content.x + 8, y, line, theme.text);
                 y += 18;
             }
-            line_index = line_index.saturating_add(1);
         }
     }
     pub fn bounds(&self) -> Rect {
@@ -1050,7 +1201,7 @@ mod tests {
         let content = content_bounds(explorer.bounds, theme);
         Point {
             x: content.x + 20,
-            y: content.y + 70 + row as i32 * 24 + 4,
+            y: content.y + 88 + row as i32 * 24 + 4,
         }
     }
 
@@ -1174,7 +1325,7 @@ mod tests {
                         surface.buffer(),
                         stride,
                         client.x + 4,
-                        client.y + 70 + row as i32 * 24,
+                        client.y + 88 + row as i32 * 24,
                     ),
                     [theme.focus.r, theme.focus.g, theme.focus.b],
                     "the selected visible row must be rendered at its hit-tested coordinates"
@@ -1427,7 +1578,7 @@ mod tests {
                 pressed: true,
             });
         }
-        let maximum = content.lines().count().saturating_sub(18) as u16;
+        let maximum = viewer.max_scroll();
         assert_eq!(viewer.scroll, maximum);
         assert!(
             !viewer
@@ -1503,6 +1654,12 @@ mod tests {
             file_len,
             0,
         ));
+        for _ in 0..100 {
+            viewer.handle_event(Event::Key {
+                key: Key::Down,
+                pressed: true,
+            });
+        }
         let outcome = viewer.handle_event(Event::Key {
             key: Key::Down,
             pressed: true,

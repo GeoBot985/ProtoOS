@@ -289,10 +289,16 @@ impl Ps2Decoder {
             (false, 0x0e) => Key::Backspace,
             (false, 0x0f) => Key::Tab,
             (false, 0x1c) => Key::Enter,
+            (false, 0x47) => Key::Home,
+            (false, 0x4f) => Key::End,
+            (false, 0x53) => Key::Delete,
             (true, 0x48) => Key::Up,
             (true, 0x50) => Key::Down,
             (true, 0x4b) => Key::Left,
             (true, 0x4d) => Key::Right,
+            (true, 0x47) => Key::Home,
+            (true, 0x4f) => Key::End,
+            (true, 0x53) => Key::Delete,
             _ => match set1_character(scan) {
                 Some((lower, upper, letter)) => {
                     let shifted = self.keyboard.shift_left || self.keyboard.shift_right;
@@ -523,6 +529,37 @@ mod tests {
                 pressed: false
             })
         );
+    }
+
+    #[test]
+    fn set1_home_end_delete_are_decoded_with_and_without_extended_prefix() {
+        let mut d = Ps2Decoder::new(Rect::new(0, 0, 640, 480));
+        for (prefix, scan, expected) in [
+            (None, 0x47, Key::Home),
+            (None, 0x4f, Key::End),
+            (None, 0x53, Key::Delete),
+            (Some(0xe0), 0x47, Key::Home),
+            (Some(0xe0), 0x4f, Key::End),
+            (Some(0xe0), 0x53, Key::Delete),
+        ] {
+            if let Some(prefix) = prefix {
+                d.feed(RawInput {
+                    device: InputDevice::Keyboard,
+                    byte: prefix,
+                });
+            }
+            assert_eq!(
+                d.feed(RawInput {
+                    device: InputDevice::Keyboard,
+                    byte: scan
+                })
+                .events[0],
+                Some(Event::Key {
+                    key: expected,
+                    pressed: true
+                })
+            );
+        }
     }
     #[test]
     fn mouse_sync_sign_extension_bounds_and_button_edges_are_correct() {

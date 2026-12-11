@@ -6,6 +6,7 @@ pub enum Key {
     Escape,
     Tab,
     Backspace,
+    Delete,
     Shift,
     Control,
     Alt,
@@ -13,6 +14,8 @@ pub enum Key {
     Right,
     Up,
     Down,
+    Home,
+    End,
     Character(char),
     Unknown(u16),
 }

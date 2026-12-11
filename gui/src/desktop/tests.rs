@@ -64,7 +64,7 @@ fn explorer_pending_double_click_is_cancelled_when_desktop_focus_is_lost() {
     let bounds = desktop.windows.get(window).unwrap().bounds;
     let row = Point {
         x: bounds.x + 20,
-        y: bounds.y + Theme::BLUE.title_height as i32 + 74,
+        y: bounds.y + Theme::BLUE.title_height as i32 + 92,
     };
     let _ = click(&mut desktop, row);
     assert!(desktop.double_click_pending());
@@ -1250,7 +1250,9 @@ fn editor_text_focus_survives_switching_between_two_windows() {
             _ => panic!("window does not own an editor"),
         }
     }
-    assert_eq!(text(&desktop, first), "ac");
+    // Clicking earlier in the line moves the insertion point instead of
+    // forcing all typing to append at the end.
+    assert_eq!(text(&desktop, first), "ca");
     assert_eq!(text(&desktop, second), "b");
 }
 

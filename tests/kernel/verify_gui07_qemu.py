@@ -159,6 +159,7 @@ def main() -> None:
         text = wait_path(serial, "GUI|APP|OPENED|0000000000000100", process)
         text = wait_path(serial, "GUI|FILESYSTEM|DIRECTORY|PASS", process)
         text = wait_filesystem_render(serial, 0x100, 0, process)
+        root_bounds = gui.app_bounds_from_serial(text, 0x100)
         if "GUI|FILESYSTEM|PATH|/\r\n" not in text and "GUI|FILESYSTEM|PATH|/\n" not in text:
             raise RuntimeError("Explorer did not enumerate the FAT root")
         buffer, screenshots["explorer-root"] = screenshot(qmp, buffer, "explorer-root", 30)
@@ -223,7 +224,11 @@ def main() -> None:
         take("explorer-root-selection")
         if screenshots["explorer-root-selection"]["sha256"] == screenshots["explorer-root"]["sha256"]:
             raise RuntimeError("Explorer selection did not alter visible framebuffer pixels")
-        press("ret")
+        # Confirm the native pointer double-click path as well as keyboard
+        # selection. Two complete clicks must enter the first selected row.
+        documents_row = (root_bounds[0] + 24, root_bounds[1] + 124)
+        click(documents_row)
+        click(documents_row)
         text = wait_after("GUI|FILESYSTEM|PATH|DOCUMENTS", documents_offset)
         text = wait_filesystem_render(serial, 0x100, documents_offset, process)
         take("explorer-documents")
@@ -462,10 +467,12 @@ def main() -> None:
         click((54, menu_y + 6 + 1 * 30 + 14))
         calculator_text = wait_after("GUI|APP|OPENED|0000000000000105", calculator_start)
         calculator_bounds = gui.app_bounds_from_serial(calculator_text, 0x105)
-        calc_digit2 = (calculator_bounds[0] + 99, calculator_bounds[1] + 92)
-        calc_digit3 = (calculator_bounds[0] + 159, calculator_bounds[1] + 92)
-        calc_add = (calculator_bounds[0] + 159, calculator_bounds[1] + 156)
-        calc_equals = (calculator_bounds[0] + 219, calculator_bounds[1] + 156)
+        # The native calculator now uses a four-column, five-row control grid
+        # in its larger 360x360 window. These points target 2, 3, + and =.
+        calc_digit2 = (calculator_bounds[0] + 147, calculator_bounds[1] + 159)
+        calc_digit3 = (calculator_bounds[0] + 217, calculator_bounds[1] + 159)
+        calc_add = (calculator_bounds[0] + 295, calculator_bounds[1] + 188)
+        calc_equals = (calculator_bounds[0] + 178, calculator_bounds[1] + 217)
         prior_signal_count = len(gui.app_signals(serial.read_text(encoding="utf-8", errors="replace")))
         click(calc_digit2)
         click(calc_add)
@@ -482,6 +489,38 @@ def main() -> None:
         calc_close_offset = mark()
         click(calc_close)
         wait_after("GUI|WINDOW|CLOSED|0000000000000105", calc_close_offset)
+
+        # Exercise the upgraded native editor's multiline cursor operations
+        # and capture its visible caret/content from the guest framebuffer.
+        editor_start = mark()
+        click((54, height - 20))
+        wait_after("GUI|START_MENU|OPEN|PASS", editor_start)
+        editor_menu = (54, menu_y + 6 + 2 * 30 + 14)
+        editor_open = mark()
+        click(editor_menu)
+        editor_text = wait_after("GUI|APP|OPENED|0000000000000106", editor_open)
+        editor_bounds = gui.app_bounds_from_serial(editor_text, 0x106)
+        signal_base = len(gui.app_signals(serial.read_text(encoding="utf-8", errors="replace")))
+        for qcode in ("a", "b", "left", "x", "ret", "c", "home", "delete"):
+            press(qcode)
+        editor_text = gui.wait_app_signal_count(serial, signal_base + 6, process, TIMEOUT)
+        editor_signals = gui.app_signals(editor_text)[signal_base:]
+        expected_editor_signals = [
+            (0x106, 4, 1, 1),
+            (0x106, 4, 1, 2),
+            (0x106, 4, 1, 3),
+            (0x106, 4, 4, 4),
+            (0x106, 4, 1, 5),
+            (0x106, 4, 3, 4),
+        ]
+        if editor_signals != expected_editor_signals:
+            raise RuntimeError(f"Editor cursor/newline/Delete sequence failed: {editor_signals}")
+        take("editor-after-edit")
+        editor_close = (editor_bounds[0] + editor_bounds[2] - 14, editor_bounds[1] + 12)
+        editor_close_offset = mark()
+        click(editor_close)
+        wait_after("GUI|WINDOW|CLOSED|0000000000000106", editor_close_offset)
+
         idle_before = take("idle-before", keep_ppm=True)
         time.sleep(0.2)
         idle_after = take("idle-after", keep_ppm=True)
@@ -497,6 +536,7 @@ def main() -> None:
             {"scenario": "two native Explorer instances retain independent paths and lifecycles", "pass": True},
             {"scenario": "Explorer move, resize, minimize, restore, close and reopen", "pass": True},
             {"scenario": "theme switch and Calculator 2 + 3 = 5", "pass": True},
+            {"scenario": "native Explorer double-click and multiline Editor cursor/Delete", "pass": True},
             {"scenario": "idle framebuffer remains unchanged without input", "pass": True},
         ])
         final_text = serial.read_text(encoding="utf-8", errors="replace")
@@ -527,6 +567,7 @@ def main() -> None:
                 "GUI|WINDOW|CLOSED|0000000000000103": 1,
                 "GUI|WINDOW|CLOSED|0000000000000104": 1,
                 "GUI|WINDOW|CLOSED|0000000000000105": 1,
+                "GUI|WINDOW|CLOSED|0000000000000106": 1,
             },
         )
         result = {
@@ -540,6 +581,11 @@ def main() -> None:
             "build": build_result,
             "boot_requirements": {marker: marker in final_text for marker in required_boot},
             "document": content_open,
+            "editor": {
+                "final_text": "aX\\nb",
+                "signals": editor_signals,
+                "screenshot": screenshots["editor-after-edit"],
+            },
             "filesystem_io": {
                 "read_operations": gui.last_marker_hex(final_text, "GUI|FILESYSTEM|READ_OPERATIONS|"),
                 "bytes_read": gui.last_marker_hex(final_text, "GUI|FILESYSTEM|READ_BYTES|"),

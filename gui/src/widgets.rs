@@ -278,7 +278,7 @@ impl<'a> TextViewport<'a> {
     }
 }
 
-struct WrappedLines<'a> {
+pub(crate) struct WrappedLines<'a> {
     remaining: &'a str,
     max_chars: usize,
     trailing_empty: bool,
@@ -286,7 +286,7 @@ struct WrappedLines<'a> {
 }
 
 impl<'a> WrappedLines<'a> {
-    fn new(text: &'a str, max_chars: usize) -> Self {
+    pub(crate) fn new(text: &'a str, max_chars: usize) -> Self {
         Self {
             remaining: text,
             max_chars,

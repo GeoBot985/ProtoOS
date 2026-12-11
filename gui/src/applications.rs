@@ -131,36 +131,187 @@ pub fn definition(id: u16) -> Option<ApplicationDefinition> {
         .or_else(|| (id == DOCUMENT_VIEWER_APP_ID).then_some(DOCUMENT_VIEWER_DEFINITION))
 }
 
-/// Small bounded editor model kept outside desktop/window-management logic.
+pub const TEXT_EDITOR_CAPACITY: usize = 1024;
+
+/// Bounded, temporary plain-text editor state kept outside window management.
 pub struct TextEditorApplication {
-    bytes: [u8; 64],
+    bytes: [u8; TEXT_EDITOR_CAPACITY],
     length: usize,
+    cursor: usize,
+    anchor: Option<usize>,
 }
 impl TextEditorApplication {
     pub const fn new() -> Self {
         Self {
-            bytes: [0; 64],
+            bytes: [0; TEXT_EDITOR_CAPACITY],
             length: 0,
+            cursor: 0,
+            anchor: None,
         }
     }
     pub fn type_ascii(&mut self, character: char) -> bool {
-        if !character.is_ascii() || self.length == self.bytes.len() {
+        if !character.is_ascii() || !(character.is_ascii_graphic() || character == ' ') {
             return false;
         }
-        self.bytes[self.length] = character as u8;
-        self.length += 1;
+        self.insert_byte(character as u8)
+    }
+    pub fn newline(&mut self) -> bool {
+        self.insert_byte(b'\n')
+    }
+    fn insert_byte(&mut self, byte: u8) -> bool {
+        let (start, end) = self.selection_range().unwrap_or((self.cursor, self.cursor));
+        let next_length = self.length - (end - start) + 1;
+        if next_length > self.bytes.len() {
+            return false;
+        }
+        self.bytes.copy_within(end..self.length, start + 1);
+        self.bytes[start] = byte;
+        self.length = next_length;
+        self.cursor = start + 1;
+        self.anchor = None;
         true
     }
     pub fn backspace(&mut self) -> bool {
-        if self.length == 0 {
+        if let Some((start, end)) = self.selection_range() {
+            return self.remove_range(start, end);
+        }
+        if self.cursor == 0 {
             return false;
         }
-        self.length -= 1;
-        self.bytes[self.length] = 0;
+        self.remove_range(self.cursor - 1, self.cursor)
+    }
+    pub fn delete(&mut self) -> bool {
+        if let Some((start, end)) = self.selection_range() {
+            return self.remove_range(start, end);
+        }
+        if self.cursor >= self.length {
+            return false;
+        }
+        self.remove_range(self.cursor, self.cursor + 1)
+    }
+    fn remove_range(&mut self, start: usize, end: usize) -> bool {
+        if start >= end || end > self.length {
+            return false;
+        }
+        self.bytes.copy_within(end..self.length, start);
+        self.length -= end - start;
+        self.bytes[self.length..self.length + (end - start)].fill(0);
+        self.cursor = start;
+        self.anchor = None;
         true
     }
     pub fn text(&self) -> &str {
         core::str::from_utf8(&self.bytes[..self.length]).unwrap_or("")
+    }
+    pub fn cursor(&self) -> usize {
+        self.cursor
+    }
+    pub fn is_full(&self) -> bool {
+        self.length == self.bytes.len()
+    }
+    pub fn selection_range(&self) -> Option<(usize, usize)> {
+        let anchor = self.anchor?;
+        (anchor != self.cursor).then_some((anchor.min(self.cursor), anchor.max(self.cursor)))
+    }
+    pub fn select_all(&mut self) {
+        if self.length == 0 {
+            self.anchor = None;
+            self.cursor = 0;
+        } else {
+            self.anchor = Some(0);
+            self.cursor = self.length;
+        }
+    }
+    pub fn move_horizontal(&mut self, direction: i8, extend: bool) {
+        if !extend {
+            if let Some((start, end)) = self.selection_range() {
+                self.cursor = if direction < 0 { start } else { end };
+                self.anchor = None;
+                return;
+            }
+        }
+        let next = if direction < 0 {
+            self.cursor.saturating_sub(1)
+        } else {
+            self.cursor.saturating_add(1).min(self.length)
+        };
+        self.move_to(next, extend);
+    }
+    pub fn move_vertical(&mut self, direction: i8, extend: bool) {
+        let start = self.bytes[..self.cursor]
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .map_or(0, |index| index + 1);
+        let column = self.cursor - start;
+        let end = self.bytes[self.cursor..self.length]
+            .iter()
+            .position(|byte| *byte == b'\n')
+            .map_or(self.length, |index| self.cursor + index);
+        let target = if direction < 0 {
+            if start == 0 {
+                self.cursor
+            } else {
+                let previous_end = start - 1;
+                let previous_start = self.bytes[..previous_end]
+                    .iter()
+                    .rposition(|byte| *byte == b'\n')
+                    .map_or(0, |index| index + 1);
+                previous_start + column.min(previous_end - previous_start)
+            }
+        } else if end == self.length {
+            self.cursor
+        } else {
+            let next_start = end + 1;
+            let next_end = self.bytes[next_start..self.length]
+                .iter()
+                .position(|byte| *byte == b'\n')
+                .map_or(self.length, |index| next_start + index);
+            next_start + column.min(next_end - next_start)
+        };
+        self.move_to(target, extend);
+    }
+    pub fn move_line_edge(&mut self, to_end: bool, extend: bool) {
+        let start = self.bytes[..self.cursor]
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .map_or(0, |index| index + 1);
+        let end = self.bytes[self.cursor..self.length]
+            .iter()
+            .position(|byte| *byte == b'\n')
+            .map_or(self.length, |index| self.cursor + index);
+        self.move_to(if to_end { end } else { start }, extend);
+    }
+    pub fn move_to_line_column(&mut self, line: usize, column: usize, extend: bool) {
+        let mut start = 0;
+        for _ in 0..line {
+            let Some(next) = self.bytes[start..self.length]
+                .iter()
+                .position(|byte| *byte == b'\n')
+            else {
+                start = self.length;
+                break;
+            };
+            start += next + 1;
+        }
+        let end = self.bytes[start..self.length]
+            .iter()
+            .position(|byte| *byte == b'\n')
+            .map_or(self.length, |index| start + index);
+        self.move_to(start + column.min(end - start), extend);
+    }
+    fn move_to(&mut self, next: usize, extend: bool) {
+        if next == self.cursor {
+            if !extend {
+                self.anchor = None;
+            }
+            return;
+        }
+        if extend {
+            self.anchor.get_or_insert(self.cursor);
+        } else {
+            self.anchor = None;
+        }
+        self.cursor = next.min(self.length);
     }
 }
 impl Default for TextEditorApplication {
@@ -173,41 +324,179 @@ impl Default for TextEditorApplication {
 /// controls but owns no arithmetic state or rules.
 pub struct CalculatorApplication {
     value: i32,
-    pending: Option<i32>,
-    add_pending: bool,
+    pending: Option<(i32, CalculatorOperation)>,
+    repeated: Option<(CalculatorOperation, i32)>,
+    entering_new_value: bool,
+    negative_entry: bool,
+    error: Option<CalculatorError>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CalculatorOperation {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CalculatorError {
+    DivisionByZero,
+    Overflow,
 }
 impl CalculatorApplication {
     pub const fn new() -> Self {
         Self {
             value: 0,
             pending: None,
-            add_pending: false,
+            repeated: None,
+            entering_new_value: true,
+            negative_entry: false,
+            error: None,
         }
     }
     pub const fn value(&self) -> i32 {
         self.value
     }
+    pub const fn error(&self) -> Option<CalculatorError> {
+        self.error
+    }
     pub fn digit(&mut self, digit: u8) {
-        if digit <= 9 {
-            self.value = self.value.saturating_mul(10).saturating_add(digit as i32);
+        if digit > 9 {
+            return;
+        }
+        if self.error.is_some() {
+            self.clear();
+        }
+        let next = if self.entering_new_value {
+            Some(if self.negative_entry {
+                -(digit as i32)
+            } else {
+                digit as i32
+            })
+        } else if self.negative_entry {
+            self.value
+                .checked_mul(10)
+                .and_then(|value| value.checked_sub(digit as i32))
+        } else {
+            self.value
+                .checked_mul(10)
+                .and_then(|value| value.checked_add(digit as i32))
+        };
+        if let Some(value) = next {
+            self.value = value;
+            self.entering_new_value = false;
+        } else {
+            self.error = Some(CalculatorError::Overflow);
         }
     }
     pub fn add(&mut self) {
-        self.pending = Some(self.value);
-        self.add_pending = true;
-        self.value = 0;
+        self.set_operation(CalculatorOperation::Add);
+    }
+    pub fn subtract(&mut self) {
+        self.set_operation(CalculatorOperation::Subtract);
+    }
+    pub fn multiply(&mut self) {
+        self.set_operation(CalculatorOperation::Multiply);
+    }
+    pub fn divide(&mut self) {
+        self.set_operation(CalculatorOperation::Divide);
+    }
+    fn set_operation(&mut self, operation: CalculatorOperation) {
+        if self.error.is_some() {
+            return;
+        }
+        let left = if let Some((left, previous)) = self.pending {
+            if self.entering_new_value {
+                left
+            } else {
+                match Self::calculate(previous, left, self.value) {
+                    Ok(value) => {
+                        self.value = value;
+                        value
+                    }
+                    Err(error) => {
+                        self.error = Some(error);
+                        return;
+                    }
+                }
+            }
+        } else {
+            self.value
+        };
+        self.pending = Some((left, operation));
+        self.repeated = None;
+        self.entering_new_value = true;
+        self.negative_entry = false;
     }
     pub fn equals(&mut self) {
-        if self.add_pending {
-            self.value = self.pending.unwrap_or(0).saturating_add(self.value);
+        if self.error.is_some() {
+            return;
         }
-        self.add_pending = false;
-        self.pending = None;
+        let (left, operation, right) = if let Some((left, operation)) = self.pending {
+            let right = if self.entering_new_value {
+                left
+            } else {
+                self.value
+            };
+            (left, operation, right)
+        } else if let Some((operation, right)) = self.repeated {
+            (self.value, operation, right)
+        } else {
+            return;
+        };
+        match Self::calculate(operation, left, right) {
+            Ok(value) => {
+                self.value = value;
+                self.repeated = Some((operation, right));
+                self.pending = None;
+                self.entering_new_value = true;
+                self.negative_entry = false;
+            }
+            Err(error) => self.error = Some(error),
+        }
+    }
+    fn calculate(
+        operation: CalculatorOperation,
+        left: i32,
+        right: i32,
+    ) -> Result<i32, CalculatorError> {
+        if operation == CalculatorOperation::Divide && right == 0 {
+            return Err(CalculatorError::DivisionByZero);
+        }
+        let value = match operation {
+            CalculatorOperation::Add => left.checked_add(right),
+            CalculatorOperation::Subtract => left.checked_sub(right),
+            CalculatorOperation::Multiply => left.checked_mul(right),
+            CalculatorOperation::Divide => left.checked_div(right),
+        };
+        value.ok_or(CalculatorError::Overflow)
+    }
+    pub fn toggle_sign(&mut self) {
+        if self.error.is_some() {
+            self.clear();
+        } else if self.entering_new_value && (self.pending.is_some() || self.value == 0) {
+            self.negative_entry = !self.negative_entry;
+        } else if let Some(value) = self.value.checked_neg() {
+            self.value = value;
+            self.entering_new_value = false;
+            self.negative_entry = value < 0;
+        } else {
+            self.error = Some(CalculatorError::Overflow);
+        }
+    }
+    pub fn backspace(&mut self) {
+        if self.error.is_some() {
+            self.clear();
+        } else if !self.entering_new_value {
+            self.value /= 10;
+        }
     }
     pub fn clear(&mut self) {
         self.value = 0;
         self.pending = None;
-        self.add_pending = false;
+        self.repeated = None;
+        self.entering_new_value = true;
+        self.negative_entry = false;
+        self.error = None;
     }
 }
 impl Default for CalculatorApplication {
@@ -535,7 +824,7 @@ impl CalculatorInstance {
     pub const fn new() -> Self {
         Self {
             model: CalculatorApplication::new(),
-            bounds: Rect::new(0, 0, 380, 280),
+            bounds: Rect::new(0, 0, 360, 360),
             pressed: None,
             focused: None,
         }
@@ -593,15 +882,33 @@ impl CalculatorInstance {
                 key: Key::Character(character),
                 pressed: true,
             } => {
+                let old_value = self.model.value();
+                let old_error = self.model.error();
                 match character {
                     '0'..='9' => self.model.digit(character as u8 - b'0'),
                     '+' => self.model.add(),
+                    '-' => self.model.subtract(),
+                    '*' | 'x' | 'X' => self.model.multiply(),
+                    '/' => self.model.divide(),
                     '=' => self.model.equals(),
                     'c' | 'C' => self.model.clear(),
                     _ => return ApplicationOutcome::no_action(),
                 }
                 ApplicationOutcome {
-                    state_changed: true,
+                    state_changed: old_value != self.model.value()
+                        || old_error != self.model.error(),
+                    view_invalidated: true,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Backspace,
+                pressed: true,
+            } => {
+                let before = self.model.value();
+                self.model.backspace();
+                ApplicationOutcome {
+                    state_changed: before != self.model.value(),
                     view_invalidated: true,
                     ..ApplicationOutcome::no_action()
                 }
@@ -612,10 +919,14 @@ impl CalculatorInstance {
             } => match self.focused {
                 Some(index) => self.activate(index, theme),
                 None => {
+                    let before = self.model.value();
+                    let old_error = self.model.error();
                     self.model.equals();
                     ApplicationOutcome {
-                        state_changed: true,
-                        view_invalidated: true,
+                        state_changed: before != self.model.value()
+                            || old_error != self.model.error(),
+                        view_invalidated: before != self.model.value()
+                            || old_error != self.model.error(),
                         ..ApplicationOutcome::no_action()
                     }
                 }
@@ -652,20 +963,25 @@ impl CalculatorInstance {
             return ApplicationOutcome::no_action();
         };
         let old_value = self.model.value();
+        let old_error = self.model.error();
         match code {
             0..=9 => self.model.digit(code),
             10 => self.model.add(),
-            11 => self.model.equals(),
-            12 => self.model.clear(),
+            11 => self.model.subtract(),
+            12 => self.model.multiply(),
+            13 => self.model.divide(),
+            14 => self.model.equals(),
+            15 => self.model.clear(),
+            16 => self.model.toggle_sign(),
             _ => return ApplicationOutcome::no_action(),
         }
         ApplicationOutcome {
-            state_changed: self.model.value() != old_value || matches!(code, 10..=12),
+            state_changed: self.model.value() != old_value || self.model.error() != old_error,
             view_invalidated: true,
             action: Some(Action::Activate(code as u16)),
             signal: Some(ApplicationSignal {
                 code: code as u16,
-                value: self.model.value().max(0) as u64,
+                value: self.model.value() as i64 as u64,
             }),
             ..ApplicationOutcome::no_action()
         }
@@ -677,12 +993,35 @@ impl CalculatorInstance {
             content.x + 10,
             content.y + 10,
             content.width.saturating_sub(20),
-            28,
+            42,
         );
         surface.fill_rect(display, crate::renderer::Color::WHITE);
-        let (digits, len) = decimal_bytes(self.model.value());
-        let text = core::str::from_utf8(&digits[..len]).unwrap_or("0");
-        surface.text(display.x + 6, display.y + 9, text, theme.text);
+        surface.stroke_rect(display, 1, theme.frame);
+        if let Some(error) = self.model.error() {
+            surface.text(
+                display.x + 6,
+                display.y + 15,
+                match error {
+                    CalculatorError::DivisionByZero => "DIVIDE BY ZERO",
+                    CalculatorError::Overflow => "INTEGER OVERFLOW",
+                },
+                theme.text,
+            );
+        } else {
+            if let Some((left, operation)) = self.model.pending {
+                let (digits, len) = decimal_bytes(left);
+                let symbol = operation_symbol(operation);
+                let mut expression = [0u8; 20];
+                expression[..len].copy_from_slice(&digits[..len]);
+                expression[len] = b' ';
+                expression[len + 1] = symbol as u8;
+                let label = core::str::from_utf8(&expression[..len + 2]).unwrap_or("");
+                surface.text(display.x + 6, display.y + 4, label, theme.text);
+            }
+            let (digits, len) = decimal_bytes(self.model.value());
+            let text = core::str::from_utf8(&digits[..len]).unwrap_or("0");
+            surface.text(display.x + 6, display.y + 23, text, theme.text);
+        }
         for (index, (code, bounds)) in calculator_controls(self.bounds, theme)
             .into_iter()
             .enumerate()
@@ -690,8 +1029,12 @@ impl CalculatorInstance {
             let label = match code {
                 0..=9 => digit_label(code),
                 10 => "+",
-                11 => "=",
-                12 => "C",
+                11 => "-",
+                12 => "*",
+                13 => "/",
+                14 => "=",
+                15 => "C",
+                16 => "+/-",
                 _ => "?",
             };
             let state = if self.pressed == Some(index as u8) {
@@ -716,14 +1059,22 @@ pub struct EditorInstance {
     model: TextEditorApplication,
     bounds: Rect,
     input_focused: bool,
+    shift_down: bool,
+    control_down: bool,
+    first_line: usize,
+    first_column: usize,
 }
 
 impl EditorInstance {
     pub const fn new() -> Self {
         Self {
             model: TextEditorApplication::new(),
-            bounds: Rect::new(0, 0, 380, 280),
-            input_focused: false,
+            bounds: Rect::new(0, 0, 560, 420),
+            input_focused: true,
+            shift_down: false,
+            control_down: false,
+            first_line: 0,
+            first_column: 0,
         }
     }
 
@@ -738,19 +1089,85 @@ impl EditorInstance {
                 pressed: true,
             } => {
                 let next = editor_input_bounds(self.bounds, theme).contains(position);
-                let changed = self.input_focused != next;
+                let focus_changed = self.input_focused != next;
                 self.input_focused = next;
+                if next {
+                    let field = editor_input_bounds(self.bounds, theme);
+                    let columns = editor_columns(field);
+                    let row = position.y.saturating_sub(field.y + 6).max(0) as usize / 18;
+                    let column = position.x.saturating_sub(field.x + 6).max(0) as usize / 6;
+                    let before = self.model.cursor();
+                    self.model.move_to_line_column(
+                        self.first_line + row,
+                        self.first_column + column.min(columns.saturating_sub(1)),
+                        self.shift_down,
+                    );
+                    self.keep_cursor_visible(theme);
+                    let changed = focus_changed || self.model.cursor() != before;
+                    return ApplicationOutcome {
+                        view_invalidated: changed,
+                        ..ApplicationOutcome::no_action()
+                    };
+                }
+                ApplicationOutcome {
+                    view_invalidated: focus_changed,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Shift,
+                pressed,
+            } => {
+                let changed = self.shift_down != pressed;
+                self.shift_down = pressed;
                 ApplicationOutcome {
                     view_invalidated: changed,
                     ..ApplicationOutcome::no_action()
                 }
             }
             Event::Key {
+                key: Key::Control,
+                pressed,
+            } => {
+                self.control_down = pressed;
+                ApplicationOutcome::no_action()
+            }
+            Event::Key {
+                key: Key::Tab,
+                pressed: true,
+            } => {
+                self.input_focused = !self.input_focused;
+                ApplicationOutcome {
+                    view_invalidated: true,
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Character('a' | 'A'),
+                pressed: true,
+            } if self.input_focused && self.control_down => {
+                self.model.select_all();
+                self.keep_cursor_visible(theme);
+                ApplicationOutcome::state_and_view_changed()
+            }
+            Event::Key {
                 key: Key::Character(character),
                 pressed: true,
-            } if self.input_focused => {
+            } if self.input_focused && !self.control_down => {
                 if self.model.type_ascii(character) {
+                    self.keep_cursor_visible(theme);
                     self.edit_signal(1)
+                } else {
+                    ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Enter,
+                pressed: true,
+            } if self.input_focused => {
+                if self.model.newline() {
+                    self.keep_cursor_visible(theme);
+                    self.edit_signal(3)
                 } else {
                     ApplicationOutcome::no_action()
                 }
@@ -760,9 +1177,71 @@ impl EditorInstance {
                 pressed: true,
             } if self.input_focused => {
                 if self.model.backspace() {
+                    self.keep_cursor_visible(theme);
                     self.edit_signal(2)
                 } else {
                     ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Delete,
+                pressed: true,
+            } if self.input_focused => {
+                if self.model.delete() {
+                    self.keep_cursor_visible(theme);
+                    self.edit_signal(4)
+                } else {
+                    ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Left | Key::Right,
+                pressed: true,
+            } if self.input_focused => {
+                let direction = if matches!(event, Event::Key { key: Key::Left, .. }) {
+                    -1
+                } else {
+                    1
+                };
+                let before = self.model.cursor();
+                self.model.move_horizontal(direction, self.shift_down);
+                self.keep_cursor_visible(theme);
+                ApplicationOutcome {
+                    state_changed: before != self.model.cursor(),
+                    view_invalidated: before != self.model.cursor(),
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Up | Key::Down,
+                pressed: true,
+            } if self.input_focused => {
+                let direction = if matches!(event, Event::Key { key: Key::Up, .. }) {
+                    -1
+                } else {
+                    1
+                };
+                let before = self.model.cursor();
+                self.model.move_vertical(direction, self.shift_down);
+                self.keep_cursor_visible(theme);
+                ApplicationOutcome {
+                    state_changed: before != self.model.cursor(),
+                    view_invalidated: before != self.model.cursor(),
+                    ..ApplicationOutcome::no_action()
+                }
+            }
+            Event::Key {
+                key: Key::Home | Key::End,
+                pressed: true,
+            } if self.input_focused => {
+                let to_end = matches!(event, Event::Key { key: Key::End, .. });
+                let before = self.model.cursor();
+                self.model.move_line_edge(to_end, self.shift_down);
+                self.keep_cursor_visible(theme);
+                ApplicationOutcome {
+                    state_changed: before != self.model.cursor(),
+                    view_invalidated: before != self.model.cursor(),
+                    ..ApplicationOutcome::no_action()
                 }
             }
             Event::Key {
@@ -773,20 +1252,40 @@ impl EditorInstance {
             Event::Resize { bounds, .. } => {
                 let changed = self.bounds != bounds;
                 self.bounds = bounds;
+                self.keep_cursor_visible(theme);
                 ApplicationOutcome {
                     view_invalidated: changed,
                     ..ApplicationOutcome::no_action()
                 }
             }
             Event::InputReset => {
-                let changed = self.input_focused;
+                let changed = self.input_focused || self.shift_down || self.control_down;
                 self.input_focused = false;
+                self.shift_down = false;
+                self.control_down = false;
                 ApplicationOutcome {
                     view_invalidated: changed,
                     ..ApplicationOutcome::no_action()
                 }
             }
             _ => ApplicationOutcome::no_action(),
+        }
+    }
+
+    fn keep_cursor_visible(&mut self, theme: Theme) {
+        let field = editor_input_bounds(self.bounds, theme);
+        let columns = editor_columns(field).max(1);
+        let rows = editor_rows(field).max(1);
+        let (line, column) = editor_line_column(self.model.text().as_bytes(), self.model.cursor());
+        if line < self.first_line {
+            self.first_line = line;
+        } else if line >= self.first_line.saturating_add(rows) {
+            self.first_line = line.saturating_sub(rows - 1);
+        }
+        if column < self.first_column {
+            self.first_column = column;
+        } else if column >= self.first_column.saturating_add(columns) {
+            self.first_column = column.saturating_sub(columns - 1);
         }
     }
 
@@ -804,20 +1303,122 @@ impl EditorInstance {
 
     fn render(&self, surface: &mut Surface<'_>, content: Rect, theme: Theme) {
         surface.fill_rect(content, theme.window);
-        surface.text(
-            content.x + 12,
-            content.y + 12,
-            "Type here (ASCII demo)",
-            theme.text,
-        );
         let field = editor_input_bounds(self.bounds, theme);
         surface.fill_rect(field, crate::renderer::Color::WHITE);
         surface.stroke_rect(field, 1, theme.frame);
-        surface.text(field.x + 5, field.y + 10, self.model.text(), theme.text);
-        if self.input_focused {
-            surface.stroke_rect(field, 2, theme.focus);
+        surface.text(
+            content.x + 12,
+            content.y + 10,
+            "Temporary plain text",
+            theme.text,
+        );
+        surface.text(content.x + 220, content.y + 10, "Not saved", theme.focus);
+        let bytes = self.model.text().as_bytes();
+        let columns = editor_columns(field).max(1);
+        let rows = editor_rows(field).max(1);
+        let (cursor_line, cursor_column) = editor_line_column(bytes, self.model.cursor());
+        let selection = self.model.selection_range();
+        for row in 0..rows {
+            let line_number = self.first_line + row;
+            let Some((line_start, line_end)) = editor_line_bounds(bytes, line_number) else {
+                break;
+            };
+            let shown_start = line_start + self.first_column.min(line_end - line_start);
+            let shown_end = line_end.min(shown_start.saturating_add(columns));
+            let y = field.y + 6 + row as i32 * 18;
+            for byte_index in shown_start..shown_end {
+                let column = byte_index - line_start;
+                let x = field.x + 6 + (column - self.first_column) as i32 * 6;
+                let selected =
+                    selection.is_some_and(|(start, end)| byte_index >= start && byte_index < end);
+                if selected {
+                    surface.fill_rect(Rect::new(x, y, 6, 14), theme.focus);
+                }
+                let character =
+                    core::str::from_utf8(&bytes[byte_index..byte_index + 1]).unwrap_or("?");
+                surface.text(
+                    x,
+                    y,
+                    character,
+                    if selected {
+                        crate::renderer::Color::WHITE
+                    } else {
+                        theme.text
+                    },
+                );
+            }
+            if self.input_focused && cursor_line == line_number {
+                let cursor_x =
+                    field.x + 6 + cursor_column.saturating_sub(self.first_column) as i32 * 6;
+                if cursor_column >= self.first_column
+                    && cursor_column <= self.first_column.saturating_add(columns)
+                {
+                    surface.fill_rect(Rect::new(cursor_x, y, 2, 14), theme.focus);
+                }
+            }
         }
+        if self.input_focused {
+            surface.stroke_rect(field, 1, theme.focus);
+        }
+        let footer_y = field.y + field.height as i32 + 8;
+        surface.text(
+            content.x + 12,
+            footer_y,
+            "Enter: new line | Ctrl+A: select all | Shift+arrows: select",
+            theme.text,
+        );
+        surface.text(
+            content.x + 12,
+            footer_y + 18,
+            if self.model.is_full() {
+                "Capacity reached (1,024 bytes)"
+            } else {
+                "1,024-byte limit | Arrow keys move | No persistent Save"
+            },
+            theme.text,
+        );
     }
+}
+
+fn editor_columns(field: Rect) -> usize {
+    field.width.saturating_sub(14).checked_div(6).unwrap_or(0) as usize
+}
+
+fn editor_rows(field: Rect) -> usize {
+    field.height.saturating_sub(14).checked_div(18).unwrap_or(0) as usize
+}
+
+fn editor_line_column(bytes: &[u8], cursor: usize) -> (usize, usize) {
+    let cursor = cursor.min(bytes.len());
+    let line = bytes[..cursor]
+        .iter()
+        .filter(|byte| **byte == b'\n')
+        .count();
+    let column = bytes[..cursor]
+        .iter()
+        .rposition(|byte| *byte == b'\n')
+        .map_or(cursor, |index| cursor - index - 1);
+    (line, column)
+}
+
+fn editor_line_bounds(bytes: &[u8], line: usize) -> Option<(usize, usize)> {
+    let newline_count = bytes.iter().filter(|byte| **byte == b'\n').count();
+    if line > newline_count {
+        return None;
+    }
+    let mut start = 0;
+    for _ in 0..line {
+        let next = bytes.get(start..)?.iter().position(|byte| *byte == b'\n')?;
+        start += next + 1;
+    }
+    if start == bytes.len() {
+        return Some((start, start));
+    }
+    let end = bytes[start..]
+        .iter()
+        .position(|byte| *byte == b'\n')
+        .map_or(bytes.len(), |offset| start + offset);
+    Some((start, end))
 }
 
 impl Default for EditorInstance {
@@ -989,55 +1590,64 @@ pub fn create_dos_lab_instance() -> Result<NativeApplication, ApplicationFailure
     Ok(NativeApplication::DosLab(DosLabInstance::new()))
 }
 
-fn calculator_controls(bounds: Rect, theme: Theme) -> [(u8, Rect); 13] {
+fn calculator_controls(bounds: Rect, theme: Theme) -> [(u8, Rect); 17] {
     let content = app_content_bounds(bounds, theme);
-    let width = content.width.saturating_sub(20).min(240);
-    let cell = (width / 4).max(40);
-    let height = 28u32;
-    let top = content.y + 44;
-    let mut output = [(0, Rect::default()); 13];
-    for (index, entry) in output.iter_mut().enumerate().take(10) {
-        let row = index / 4;
-        let column = index % 4;
-        let digit = if index == 9 { 0 } else { (index + 1) as u8 };
-        *entry = (
-            digit,
+    let width = content.width.saturating_sub(20).min(280);
+    let cell = (width / 4).max(32);
+    let grid_width = cell.saturating_mul(4);
+    let left = content.x + content.width.saturating_sub(grid_width) as i32 / 2;
+    let height = 25u32;
+    let gap = 4u32;
+    let top = content.y + 64;
+    let layout: [(u8, usize, usize); 16] = [
+        (7, 0, 0),
+        (8, 0, 1),
+        (9, 0, 2),
+        (13, 0, 3),
+        (4, 1, 0),
+        (5, 1, 1),
+        (6, 1, 2),
+        (12, 1, 3),
+        (1, 2, 0),
+        (2, 2, 1),
+        (3, 2, 2),
+        (11, 2, 3),
+        (16, 3, 0),
+        (0, 3, 1),
+        (15, 3, 2),
+        (10, 3, 3),
+    ];
+    let mut output = [(0, Rect::default()); 17];
+    for (index, (code, row, column)) in layout.into_iter().enumerate() {
+        output[index] = (
+            code,
             Rect::new(
-                content.x + 10 + column as i32 * cell as i32,
-                top + row as i32 * (height as i32 + 4),
-                cell.saturating_sub(4),
+                left + column as i32 * (cell + gap) as i32,
+                top + row as i32 * (height + gap) as i32,
+                cell.saturating_sub(gap),
                 height,
             ),
         );
     }
-    output[10] = (
-        10,
+    output[16] = (
+        14,
         Rect::new(
-            content.x + 10 + 2 * cell as i32,
-            top + 2 * (height as i32 + 4),
-            cell.saturating_sub(4),
-            height,
-        ),
-    );
-    output[11] = (
-        11,
-        Rect::new(
-            content.x + 10 + 3 * cell as i32,
-            top + 2 * (height as i32 + 4),
-            cell.saturating_sub(4),
-            height,
-        ),
-    );
-    output[12] = (
-        12,
-        Rect::new(
-            content.x + 10,
-            top + 3 * (height as i32 + 4),
-            cell.saturating_sub(4),
+            left,
+            top + 4 * (height + gap) as i32,
+            grid_width.saturating_sub(gap),
             height,
         ),
     );
     output
+}
+
+fn operation_symbol(operation: CalculatorOperation) -> char {
+    match operation {
+        CalculatorOperation::Add => '+',
+        CalculatorOperation::Subtract => '-',
+        CalculatorOperation::Multiply => '*',
+        CalculatorOperation::Divide => '/',
+    }
 }
 
 fn calculator_control_at(bounds: Rect, position: Point, theme: Theme) -> Option<u8> {
@@ -1051,9 +1661,9 @@ fn editor_input_bounds(bounds: Rect, theme: Theme) -> Rect {
     let content = app_content_bounds(bounds, theme);
     Rect::new(
         content.x + 12,
-        content.y + 30,
+        content.y + 32,
         content.width.saturating_sub(24),
-        30,
+        content.height.saturating_sub(62),
     )
 }
 

@@ -33,13 +33,60 @@ fn calculator_and_editor_own_their_behavior_and_bounds() {
     calculator.digit(9);
     assert_eq!(calculator.value(), 9999);
 
+    calculator.clear();
+    calculator.digit(9);
+    calculator.subtract();
+    calculator.digit(1);
+    calculator.digit(2);
+    calculator.equals();
+    assert_eq!(calculator.error(), None);
+    assert_eq!(calculator.value(), -3);
+    calculator.toggle_sign();
+    assert_eq!(calculator.value(), 3);
+    calculator.clear();
+    calculator.digit(8);
+    calculator.multiply();
+    calculator.digit(3);
+    calculator.equals();
+    assert_eq!(calculator.value(), 24);
+    calculator.equals();
+    assert_eq!(calculator.value(), 72);
+    calculator.clear();
+    calculator.digit(7);
+    calculator.divide();
+    calculator.digit(2);
+    calculator.equals();
+    assert_eq!(calculator.value(), 3);
+    calculator.clear();
+    calculator.digit(5);
+    calculator.divide();
+    calculator.digit(0);
+    calculator.equals();
+    assert_eq!(calculator.error(), Some(CalculatorError::DivisionByZero));
+    calculator.clear();
+    calculator.toggle_sign();
+    for digit in [2, 1, 4, 7, 4, 8, 3, 6, 4, 8] {
+        calculator.digit(digit);
+    }
+    assert_eq!(calculator.value(), i32::MIN);
+    calculator.toggle_sign();
+    assert_eq!(calculator.error(), Some(CalculatorError::Overflow));
+
     let mut editor = TextEditorApplication::new();
     assert!(editor.type_ascii('A'));
+    assert!(editor.type_ascii('B'));
+    editor.move_horizontal(-1, false);
+    assert!(editor.type_ascii('C'));
+    assert_eq!(editor.text(), "ACB");
     assert!(!editor.type_ascii('λ'));
-    assert_eq!(editor.text(), "A");
     assert!(editor.backspace());
-    assert!(!editor.backspace());
-    assert_eq!(editor.text(), "");
+    assert_eq!(editor.text(), "AB");
+    assert!(editor.newline());
+    assert!(editor.type_ascii('D'));
+    editor.select_all();
+    assert_eq!(editor.selection_range(), Some((0, 4)));
+    assert!(editor.type_ascii('X'));
+    assert_eq!(editor.text(), "X");
 }
 
 #[test]
@@ -61,7 +108,11 @@ fn calculator_runtime_instances_keep_arithmetic_and_focus_independent() {
     let mut first = CalculatorInstance::new();
     let mut second = CalculatorInstance::new();
     let theme = Theme::BLUE;
-    let tap = |app: &mut CalculatorInstance, index: usize| {
+    let tap = |app: &mut CalculatorInstance, code: u8| {
+        let index = calculator_controls(app.bounds, theme)
+            .iter()
+            .position(|(candidate, _)| *candidate == code)
+            .unwrap();
         let (_, bounds) = calculator_controls(app.bounds, theme)[index];
         let position = Point {
             x: bounds.x + bounds.width as i32 / 2,
@@ -82,10 +133,10 @@ fn calculator_runtime_instances_keep_arithmetic_and_focus_independent() {
             theme,
         )
     };
-    tap(&mut first, 0); // digit 1
+    tap(&mut first, 1); // digit 1
     tap(&mut first, 10); // add
-    tap(&mut first, 1); // digit 2
-    tap(&mut first, 11); // equals
+    tap(&mut first, 2); // digit 2
+    tap(&mut first, 14); // equals
     assert_eq!(first.model.value(), 3);
     assert_eq!(second.model.value(), 0);
 
@@ -103,7 +154,7 @@ fn calculator_runtime_instances_keep_arithmetic_and_focus_independent() {
     );
     assert!(outcome.view_invalidated);
     assert_eq!(first.model.value(), 3);
-    assert_eq!(second.model.value(), 1);
+    assert_eq!(second.model.value(), 7);
 }
 
 #[test]
@@ -170,7 +221,7 @@ fn editor_runtime_instances_route_text_and_enforce_the_fixed_buffer() {
         theme,
     );
     assert!(!unsupported.state_changed);
-    for _ in 0..64 {
+    for _ in 0..TEXT_EDITOR_CAPACITY {
         first.handle_event(
             Event::Key {
                 key: Key::Character('x'),
@@ -179,7 +230,7 @@ fn editor_runtime_instances_route_text_and_enforce_the_fixed_buffer() {
             theme,
         );
     }
-    assert_eq!(first.model.text().len(), 64);
+    assert_eq!(first.model.text().len(), TEXT_EDITOR_CAPACITY);
     let overflow = first.handle_event(
         Event::Key {
             key: Key::Character('y'),
@@ -188,7 +239,7 @@ fn editor_runtime_instances_route_text_and_enforce_the_fixed_buffer() {
         theme,
     );
     assert!(!overflow.state_changed);
-    assert_eq!(first.model.text().len(), 64);
+    assert_eq!(first.model.text().len(), TEXT_EDITOR_CAPACITY);
     assert_eq!(second.model.text(), "");
 }
 
