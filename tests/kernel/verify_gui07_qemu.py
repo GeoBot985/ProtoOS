@@ -509,9 +509,9 @@ def main() -> None:
             (0x106, 4, 1, 1),
             (0x106, 4, 1, 2),
             (0x106, 4, 1, 3),
-            (0x106, 4, 4, 4),
-            (0x106, 4, 1, 5),
             (0x106, 4, 3, 4),
+            (0x106, 4, 1, 5),
+            (0x106, 4, 4, 4),
         ]
         if editor_signals != expected_editor_signals:
             raise RuntimeError(f"Editor cursor/newline/Delete sequence failed: {editor_signals}")
