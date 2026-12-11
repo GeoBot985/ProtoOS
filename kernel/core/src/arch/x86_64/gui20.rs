@@ -147,6 +147,27 @@ pub fn prepare_extended_state() -> bool {
     configured
 }
 
+/// Initialize a fresh protected context without exposing kernel or prior-task
+/// x87/SSE contents. The destination must be 16-byte aligned and at least 512
+/// bytes; the supported state is the existing FXSAVE x87/MMX/XMM/MXCSR subset.
+pub unsafe fn initialize_sanitized_extended_state(destination: *mut u8) {
+    let mxcsr_mask = unsafe {
+        core::ptr::read_unaligned(
+            core::ptr::addr_of!(GUI20_KERNEL_EXTENDED_STATE)
+                .cast::<u8>()
+                .add(28)
+                .cast::<u32>(),
+        )
+    };
+    let effective_mask = if mxcsr_mask == 0 { 0x0000_ffbf } else { mxcsr_mask };
+    unsafe {
+        core::ptr::write_bytes(destination, 0, 512);
+        core::ptr::write_unaligned(destination.cast::<u16>(), 0x037f);
+        core::ptr::write_unaligned(destination.add(24).cast::<u32>(), 0x1f80 & effective_mask);
+        core::ptr::write_unaligned(destination.add(28).cast::<u32>(), mxcsr_mask);
+    }
+}
+
 pub fn start(plan: &Plan, scenario: u32) -> bool {
     if scenario > BUDGET || plan.object_count != 2 || plan.entry_address != IMAGE_BASE {
         return false;

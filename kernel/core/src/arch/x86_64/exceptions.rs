@@ -396,6 +396,9 @@ r2_resume_compat32:
     pushfq
     pop rax
     mov qword ptr [rip + R2_SAVED_RFLAGS], rax
+    // Capture the kernel state for this exact protected entry. The matching
+    // return paths restore this snapshot after the guest/interrupt continuation.
+    fxsave64 [rip + GUI20_KERNEL_EXTENDED_STATE]
     fxrstor64 [rsi]
     mov ax, word ptr [rdx]
     mov ds, ax

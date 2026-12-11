@@ -858,7 +858,9 @@ pub fn run_mapped(
             segments.add(2).write_volatile(0);
             segments.add(3).write_volatile(0);
             core::ptr::addr_of_mut!(CONTEXT_SUSPENDED).cast::<bool>().write_volatile(true);
-            core::arch::asm!("fxsave64 [{}]", in(reg) core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>(), options(nostack, preserves_flags));
+            super::gui20::initialize_sanitized_extended_state(
+                core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>(),
+            );
             core::ptr::addr_of_mut!(ACTIVE).write_volatile(0);
             core::ptr::addr_of_mut!(GUI22_DESKTOP_HANDOFF).write_volatile(true);
             exceptions::restore_r2_vectors(snapshot);
@@ -869,10 +871,10 @@ pub fn run_mapped(
     }
     if gui22 && unsafe { core::ptr::addr_of!(GUI22_PAIR_ENABLED).read_volatile() } {
         unsafe {
-            core::arch::asm!(
-                "fxsave64 [{}]",
-                in(reg) core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>().add(512),
-                options(nostack, preserves_flags)
+            super::gui20::initialize_sanitized_extended_state(
+                core::ptr::addr_of_mut!(SUSPENDED_XSTATE)
+                    .cast::<u8>()
+                    .add(512),
             );
         }
     }
@@ -2137,10 +2139,10 @@ fn launch_gui22_desktop_context(context: usize, window: u16) -> bool {
         segments.add(1).write_volatile(USER_DATA_SELECTOR);
         segments.add(2).write_volatile(0);
         segments.add(3).write_volatile(0);
-        core::arch::asm!(
-            "fxsave64 [{}]",
-            in(reg) core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>().add(context * 512),
-            options(nostack, preserves_flags)
+        super::gui20::initialize_sanitized_extended_state(
+            core::ptr::addr_of_mut!(SUSPENDED_XSTATE)
+                .cast::<u8>()
+                .add(context * 512),
         );
         core::ptr::addr_of_mut!(CONTEXT_YIELDS).cast::<u64>().add(context).write_volatile(0);
         core::ptr::addr_of_mut!(CONTEXT_LAST_VECTOR).cast::<u64>().add(context).write_volatile(u64::MAX);
