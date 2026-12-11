@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 180" role="img" aria-labelledby="title desc">
+  <title id="title">ProtoOS</title>
+  <desc id="desc">Original ProtoOS wordmark with a blue window motif and amber cursor.</desc>
+  <rect width="900" height="180" rx="24" fill="#12304a"/>
+  <g transform="translate(34 30)">
+    <rect x="0" y="0" width="120" height="120" rx="9" fill="#e8f3fb"/>
+    <path d="M0 18a9 9 0 0 1 9-9h102a9 9 0 0 1 9 9v17H0z" fill="#3684c1"/>
+    <path d="M25 51h30v30H25zM65 51h30v30H65zM25 91h30v17H25z" fill="#b8daf1"/>
+    <path d="M65 91h39v17H65z" fill="#f2a23a"/>
+    <circle cx="17" cy="22" r="3" fill="#f2a23a"/>
+  </g>
+  <text x="188" y="108" fill="#f3f8fc" font-family="Segoe UI, Arial, sans-serif" font-size="72" font-weight="650" letter-spacing="1">ProtoOS</text>
+  <text x="193" y="143" fill="#a9c7de" font-family="Segoe UI, Arial, sans-serif" font-size="18" letter-spacing="3">A REAL OS, SMALL ENOUGH TO UNDERSTAND</text>
+</svg>

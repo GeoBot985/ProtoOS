@@ -16,6 +16,10 @@ Updated: 2026-12-11. Latest implementation baseline: `1485b262fbc343450eece64bc8
 
 Latest exact-source desktop integration revision: `61b9760ae5e14d0ae716ad0475d3107ab0d5f5e1` (GUI-07 on the same runtime sources as `1485b262fbc343450eece64bc8b4138b21ae5b26`). POLISH-04 records 112 GUI library tests, 131 DOS-console-feature GUI library tests, 176 kernel tests, native GUI/GUI-07/GUI-10/GUI-11 QEMU acceptance, GUI22 lifecycle regression and the explicit higher-resolution limit. Earlier protected-execution implementation remains at `ef08b3197ec621be492f850e6f146b62ec6f29d8`; [CLEAN-02](CLEAN-02.md) records its historical test and build counts.
 
+## v0.1.0 portfolio publication checkpoint
+
+**State: PREPARATION IN PROGRESS — PUBLIC BINARY RELEASE BLOCKED BY LICENSE APPROVAL AND REDISTRIBUTION REVIEW.** Publication work is limited to packaging, documentation, presentation and claim-specific verification. No new kernel or compatibility features are authorized. See the [publication results ledger](release/PUBLISH-01-RESULTS.md) and [release notes draft](release/RELEASE-NOTES-v0.1.0.md). Once a compliant package passes acceptance and is published, active development will be suspended at that checkpoint.
+
 ## Remediation and outstanding work
 
 | Item | Status |

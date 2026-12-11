@@ -1,106 +1,114 @@
-# ProtoOS
+<p align="center">
+  <img src="docs/assets/protoos-wordmark.svg" alt="ProtoOS" width="440">
+</p>
 
-**A real operating system, small enough to understand.**
+<h1 align="center">ProtoOS</h1>
+<p align="center"><strong>A real operating system, small enough to understand.</strong></p>
 
-ProtoOS is an original, Rust-first operating system and an educational systems-engineering project. Its purpose is to understand how operating systems work and to explore how a single human developer can manage a complex software project with AI assistance.
+<p align="center">
+  <a href="https://github.com/GeoBot985/ProtoOS/releases"><img alt="Release" src="https://img.shields.io/github/v/release/GeoBot985/ProtoOS?include_prereleases&label=release"></a>
+  <img alt="Primary language Rust" src="https://img.shields.io/github/languages/top/GeoBot985/ProtoOS">
+  <a href="https://github.com/GeoBot985/ProtoOS/actions/workflows/docs-integrity.yml"><img alt="Documentation integrity" src="https://github.com/GeoBot985/ProtoOS/actions/workflows/docs-integrity.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/GeoBot985/ProtoOS/actions/workflows/m01-qemu-regression.yml"><img alt="M-01 QEMU regression workflow" src="https://github.com/GeoBot985/ProtoOS/actions/workflows/m01-qemu-regression.yml/badge.svg?branch=main"></a>
+  <img alt="License review pending" src="https://img.shields.io/badge/license-review%20pending-d97706">
+</p>
 
-The central idea is to build an OS substantial enough to be functional, yet simple enough that a learner can still see its moving parts: booting, memory management, application execution, input, graphics, windows and filesystem access. The goal is not merely to make these features work, but to understand how they work together.
+ProtoOS is an original, Rust-first operating system and graphical desktop, developed as an educational project. It is a real x86-64 kernel booted in QEMU, not a Linux distribution or a Windows skin. The current implementation is a bounded educational preview, not a general-purpose daily-use OS.
 
-ProtoOS boots its own kernel and runs a graphical desktop in x86-64 QEMU. It is not a Linux distribution or a Windows skin. Existing components, such as the bootloader, are reused selectively where appropriate.
+> **Release preparation:** the v0.1.0 preview is being prepared. A project-wide license and binary redistribution review must be completed before a downloadable release can be published. No root-level license grant is currently present.
 
-## Try the desktop
+![ProtoOS v0.1.0 educational preview social image](docs/assets/protoos-social-preview.png)
 
-On a Windows development host with Git, PowerShell 7, Python, the pinned Rust toolchain and QEMU installed:
+## What you can explore
+
+- BIOS boot into a Rust `no_std` x86-64 kernel with memory management, interrupt handling and a software-rendered desktop.
+- A windowed shell with Start menu, taskbar, theme switching, focus, move/resize, minimize/restore and close.
+- Built-in Calculator, Text Editor, Notes Viewer, Document Viewer and File Explorer.
+- Read-only FAT-backed files and the verified DOS Hello, Console, VGA and Compatibility Lab demonstrations.
+- An experimental bounded protected DOS execution research path, documented separately from the normal desktop.
+
+The accepted QEMU display mode is 1280×720 BGR888. Higher native resolutions, real hardware and Raspberry Pi support have not been established.
+
+## Screenshots
+
+All images below are genuine 1280×720 captures from the native Windows/QEMU acceptance runs. The desktop UI is original ProtoOS artwork and bitmap rendering.
+
+| Desktop and shell | Multiple native windows |
+|---|---|
+| ![ProtoOS desktop with Start menu and taskbar](docs/screenshots/start-menu.png) | ![ProtoOS Text Editor, Notes Viewer and Calculator](docs/screenshots/multiple-native-windows.png) |
+
+| File Explorer | Alternate classic theme |
+|---|---|
+| ![ProtoOS File Explorer showing project documents](docs/screenshots/file-explorer-projects.png) | ![ProtoOS desktop in the alternate classic theme](docs/screenshots/classic-theme.png) |
+
+| Document Viewer | DOS compatibility research |
+|---|---|
+| ![ProtoOS Document Viewer showing project documentation](docs/screenshots/document-viewer.png) | DOS Hello, Console, VGA and Compatibility Lab are covered by native QEMU acceptance; their existing evidence is linked from the [POLISH-04 evidence index](docs/evidence/PROTOOS-POLISH-04/README.md). |
+
+## Try the preview
+
+The no-compilation QEMU package will be linked here after the license and redistribution gate is resolved and the release package is verified. It will contain the prebuilt BIOS image and demo data. The intended launcher requires an installed compatible QEMU; QEMU itself will not be bundled.
+
+For now, you can build from source on Windows with the pinned Rust toolchain, Python and QEMU installed:
 
 ```powershell
-git clone https://github.com/GeoBot985/ProtoOS.git
-cd ProtoOS
 pwsh -File tools/kernel/launch_desktop.ps1
 ```
 
-The launcher builds the normal GUI profile, verifies the bundled FAT16 image and opens QEMU with 256 MiB of configured guest RAM. Build artifacts and logs are stored outside the checkout by default. Close QEMU to exit. Minimum RAM requirements have not been measured.
+That development launcher builds the GUI image locally and starts QEMU with 256 MiB configured guest RAM, no guest networking and a temporary snapshot disk. The 256 MiB value is the tested configuration, not a measured minimum. See the build notes below for reproducible source builds.
 
-## What is implemented today
+## How it is put together
 
-| Component | Capability |
-| --- | --- |
-| Kernel | Boot, physical frame allocation, paging, exception handling, bounded native application loading and execution |
-| Desktop | Software rendering, Start menu, taskbar, window controls, focus, themes and keyboard/mouse input |
-| Built-in apps | Calculator, Text Editor, Counter, Notes Viewer, About, File Explorer and Document Viewer |
-| Storage | Read-only FAT16/FAT32 parsing and file reads through a RAM disk; desktop FAT16 access demonstrated |
-| DOS | Bounded instruction emulation, text console, windowed VGA demonstrations and selected DOS services |
-| Executable formats | ELF64, PE32 and LE parsing/loading work in bounded profiles |
-| Protected DOS/DPMI | Experimental two-context execution, separate address spaces, selected memory/descriptor services, timer scheduling and desktop lifecycle |
+The current BIOS image packages the feature-selected kernel from `kernel/core/`. Its implemented platform path is x86-64; the GUI profile connects framebuffer and input handling to the separate Rust `gui/` crate. That crate provides software rendering, desktop/window state and in-process built-in applications. `fat/` supplies bounded read-only FAT parsing and the GUI storage adapter serves files from the boot image's RAM disk.
 
-The normal desktop has been tested interactively after the latest source reorganisation. The protected desktop profiles were build-checked at that revision; their latest runtime acceptance predates the cleanup. These are bounded demonstrations, not claims of full DOS or Windows compatibility.
+The `dos16/` interpreter and selected protected DOS paths support specific compatibility demonstrations. GUI22 research uses a bounded two-context model and does not support distinct concurrently loaded images. It is not included as a release download in this preview. Neither the DOS work nor any Windows-inspired styling implies general DOS, Windows, Linux application or Win32 compatibility.
 
-## How we developed it
+![ProtoOS component architecture](docs/architecture/PROTOOS-COMPONENT-DIAGRAM.svg)
 
-The project is human-directed and AI-assisted. The owner defines the objectives, makes architectural decisions and sets acceptance criteria. ChatGPT assists with research, specifications and independent source/evidence review; Codex implements and tests. AI is an engineering aid, not the architectural authority.
+The [component architecture guide](docs/architecture/PROTOOS-COMPONENT-DIAGRAM.md) distinguishes the integrated desktop, feature-selected kernel paths, experimental compatibility work and verification tooling. The [development journey](docs/DEVELOPMENT_JOURNEY.md) explains the evidence-led milestones.
 
-We began with independent feasibility experiments, then established a minimal bootable kernel, integrated memory and execution foundations, storage and a desktop, and explored selected legacy application support. An independent audit prompted verification improvements and separation of runtime behaviour from test specimens. Repository consolidation and source simplification made the code easier to navigate.
+## Engineering and verification
 
-Our working cycle is **Explore → Decide → Design → Implement → Validate → Reassess**. Development now takes place directly on `main` using small tested commits, exact-source evidence and independent review where warranted. Historical experiments and bulky captures are archived rather than cluttering the active checkout.
+The owner defines project objectives, architectural decisions and acceptance requirements. AI development tools assist with research, implementation, testing and review; the owner remains the architectural authority.
 
-See [the development journey](docs/DEVELOPMENT_JOURNEY.md).
+The four desktop polish milestones improved native applications and bitmap typography, recovered and bounded protected DOS execution, corrected execution/kernel edge cases, and verified display/input behavior. Results are scoped to their recorded source revisions and QEMU configuration.
 
-## A manageable codebase
+- POLISH-04 GUI library tests: 112 default-feature tests; 131 tests with `dos-console` enabled. These are two configurations with overlapping coverage, not 243 distinct tests.
+- POLISH-04 kernel/Python regression suite: 176 tests passed with `S01_FIXTURE_DIR=tests/fixtures/s01`.
+- Native Windows/QEMU runs accepted the normal GUI, GUI-07 filesystem/application behavior, GUI-10 VGA behavior, GUI-11 DOS compatibility demonstrations and GUI22 lifecycle research at their recorded source revisions.
+- The accepted GUI-07 workload observed no idle framebuffer changes, and the specified input workload recorded zero dropped events.
+- A resolution probe confirmed 1280×720; requests above that were capped by the pinned BIOS boot path.
 
-At the December 8, 2026 cleanup baseline, the project contains approximately 35,000 physical lines of production-classified Rust (including experimental profiles and build-time Rust), of which about 11,400 belong to the GUI. The clean checkout measured 26.4 MiB excluding Git metadata, with 461 tracked files. These are source inventory and owner-reported checkout measurements, not runtime memory requirements.
+These results do not establish physical-machine compatibility, general application isolation, complete CPU-state verification, minimum RAM, power efficiency, or a rendering performance gain. QEMU host CPU samples are emulator measurements, not physical energy results. Acceptance details and hashes are in the [POLISH-04 report](docs/audit/remediation/PROTOOS-POLISH-04-RESULTS.md) and [evidence index](docs/evidence/PROTOOS-POLISH-04/README.md). The local POLISH-03 raw evidence archive remains an owner-machine archive and is not a public download.
 
-CLEAN-02 recorded 343 passing GUI test executions across three feature configurations and four successful build configurations. CLEAN-01 recorded 282 passing Python tests and one skip. These are scoped test outcomes, not a complete release certification.
+## Known limits
 
-## Direction and limitations
+- Experimental x86-64 QEMU target; no validated physical hardware or ARM64 boot.
+- Supported display configuration is 1280×720 BGR888; no native 1440p/4K claim.
+- Storage is read-only in the preview; no writable persistent filesystem.
+- Built-in applications are part of the desktop process, not separate isolated applications.
+- The native ELF convention and protected DOS contexts are bounded experiments, not a stable public application ABI or a general safety boundary for untrusted programs.
+- DOS compatibility covers selected demonstrations only; GUI22's tested register and x87/SSE subset leaves broader CPU-state findings open.
+- No Linux userspace ABI, Windows application runtime, networking or broad device support.
 
-The long-term aim is a portable, resource-conscious OS with an optional, familiar desktop, defined by stable contracts. Raspberry Pi 5 and physical x86 hardware remain future targets. Selected Wine components and Linux driver source may inform future compatibility work; a Linux userspace or wholesale Wine port is not a goal.
+## Build from source
 
-ProtoOS is experimental. Writable persistent storage, a general application ABI, distinct-image concurrent loading, broad hardware support and mature DOS/Windows compatibility are not established. Application lifecycle, CPU-state correctness and input queue remediation remain outstanding. GUI-23 remains suspended. No minimum-hardware, physical-platform or power-efficiency claim is made.
+Install the pinned Rust nightly from `rust-toolchain.toml`, Python, and a compatible QEMU release. From a clean checkout:
 
-## Documentation
+```powershell
+$env:PROTOOS_M01_SOURCE_SHA = (git rev-parse HEAD).Trim()
+$env:PROTOOS_NATIVE_WINDOWS = '1'
+python tools/kernel/build.py --mode gui
+```
 
-- [Current project status](docs/PROJECT_STATUS.md)
-- [Development journey and educational purpose](docs/DEVELOPMENT_JOURNEY.md)
-- [Component architecture diagram and reference](docs/architecture/PROTOOS-COMPONENT-DIAGRAM.md)
-- [Founding charter](docs/FOUNDING_CHARTER.md)
-- [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md)
-- [Open questions](docs/OPEN_QUESTIONS.md)
-- [Development plan](docs/DEVELOPMENT_PLAN.md)
-- [Independent review guide](docs/INDEPENDENT_REVIEW.md)
-- [Repository cleanup](docs/CLEAN-01.md) and [source simplification](docs/CLEAN-02.md)
-- [Verification remediation](docs/audit/remediation/REM-01-RESULTS.md) and [fixture separation](docs/audit/remediation/REM-02-RESULTS.md)
+For the interactive development flow, use `pwsh -File tools/kernel/launch_desktop.ps1`. The build script verifies the source SHA and the pinned compiler. The architecture map starts at [`kernel/core/src/main.rs`](kernel/core/src/main.rs); see the [source guide](docs/architecture/PROTOOS-COMPONENT-DIAGRAM.md) for subsystem pointers.
 
-Historical reports retain their original revisions and paths. Archived artifacts can be recovered using the CLEAN-01 instructions. A passing documentation check does not establish that the OS builds or boots.
+## Licensing and third-party material
 
-## Building and running
+The repository does not currently contain an approved root-level project license. Several Cargo package manifests declare package-level license expressions; these are not a substitute for an owner-approved repository-wide license decision. Binary redistribution is on hold until the bootloader/dependency texts, demo fixtures and other packaged contents have been reviewed. See [`kernel/THIRD_PARTY_NOTICES.md`](kernel/THIRD_PARTY_NOTICES.md); do not assume every file in the test tree is suitable for redistribution.
 
-- `kernel/` contains the x86-64 kernel and boot image builder.
-- `gui/` contains the desktop toolkit and native desktop applications.
-- `fat/`, `dos16/`, `elf64/`, `pe32/` and `fwcfg/` contain filesystem,
-  compatibility, executable format and firmware components.
-- `tools/kernel/` holds the build and launch entry points.
-- `tests/` holds host tests, QEMU validators and the desktop FAT fixture.
-- `docs/` holds architecture, project status and milestone records.
+## Project status
 
-On Windows, with the pinned Rust toolchain, Python and QEMU available:
+This checkpoint prepares the v0.1.0 educational preview. It is not a commitment to continue feature development. Active development will be suspended at the portfolio checkpoint after a compliant, verified release is published. Read [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md), the [founding charter](docs/FOUNDING_CHARTER.md), [architecture decisions](docs/ARCHITECTURE_DECISIONS.md), [open questions](docs/OPEN_QUESTIONS.md), [development plan](docs/DEVELOPMENT_PLAN.md) and [independent review guide](docs/INDEPENDENT_REVIEW.md) for current scope and authority.
 
-    pwsh -File tools/kernel/launch_desktop.ps1
-
-To build the headless baseline from a clean committed checkout:
-
-    $env:PROTOOS_M01_SOURCE_SHA = (git rev-parse HEAD).Trim()
-    python tools/kernel/build.py --mode baseline
-
-## Source guide
-
-Start in kernel/core/src/main.rs for boot and mode selection. The x86-64
-directory contains paging, interrupt handling and the QEMU runtime.
-kernel/image packages the BIOS image. The GUI library owns window state,
-input routing, widgets and applications. Within gui/src, desktop.rs owns
-desktop interaction, desktop/view.rs paints the scene, and applications/
-contains DOS views and application tests. The kernel GUI storage adapter
-connects File Explorer to the read-only RAM disk.
-
-The individual component crates contain the FAT reader (fat), ELF64 and
-PE32 parsers (elf64 and pe32), DOS emulation (dos16), and QEMU firmware
-configuration (fwcfg). See [CLEAN-02](docs/CLEAN-02.md) for the feature map
-and source inventory.
+See the [v0.1.0 changelog](CHANGELOG.md), [release notes](docs/release/RELEASE-NOTES-v0.1.0.md), [LinkedIn project draft](docs/release/LINKEDIN-DRAFT.md) and [publication status](docs/release/PUBLISH-01-RESULTS.md) for the checkpoint materials.
