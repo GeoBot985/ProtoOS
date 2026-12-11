@@ -1271,8 +1271,10 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         additional_ppms.append(icons_selected_ppm)
 
         icon_clear_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, (1000, 600), (1000, 600), 812)
-        wait_serial_after(serial, "GUI|WINDOW|FOCUSED|0000000000000103",
+        # Use an unobstructed desktop point so this step clears the shortcut
+        # selection instead of delivering the click to a window at (1000, 600).
+        buffer = qmp_click_at(sock, buffer, icon, (100, 600), 812)
+        wait_serial_after(serial, "GUI|INPUT|POINTER_EVENT|HANDLED|PASS",
                           icon_clear_offset, proc, timeout)
         icons_cleared_ppm = evidence / "gui-06-icons-cleared.ppm"
         buffer = qmp_screendump(sock, buffer, icons_cleared_ppm, 813)
@@ -1287,7 +1289,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # Activate the selected desktop shortcut with Enter. The bounded host
         # desktop test separately checks its timer-based double-click behavior.
         second_icon_select_offset = serial_offset(serial)
-        buffer = qmp_click_at(sock, buffer, (1000, 600), icon, 814)
+        buffer = qmp_click_at(sock, buffer, (100, 600), icon, 814)
         wait_serial_after(serial, "GUI|DESKTOP|ICON|SELECTED|0000000000000000",
                           second_icon_select_offset, proc, timeout)
         icon_launch_offset = serial_offset(serial)
