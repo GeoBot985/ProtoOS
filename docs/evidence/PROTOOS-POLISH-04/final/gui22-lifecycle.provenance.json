@@ -1,0 +1,113 @@
+{
+  "build": {
+    "artifact": "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\target\\gui22l-h-final-build\\artifacts\\m01-bios.img",
+    "artifact_bytes": 8881152,
+    "artifact_sha256": "bd56dd46e862b8a4c8086d8691343ebdb25ecfd379831582776f1538f608ce3a",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui22-desktop,kernel/gui22-test"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "effective_build_features": [
+      "kernel/gui22-desktop",
+      "kernel/gui22-test"
+    ],
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\target\\gui22l-h-final-build\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "f725325b3a94e6d6cabf7b8a0706411a2ffe2f047bd71a36f571a0140773dcd1",
+    "mode": "gui22-desktop",
+    "production_source_clean": true,
+    "ramdisk_sha256": "ea8fd0d53635bd4efb13dba168ec768a8d671be1978aeccde29c926b3931cfc6",
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui22-desktop-build-v1",
+    "source_sha": "1485b262fbc343450eece64bc8b4138b21ae5b26",
+    "source_tree": "b932e57e49bf69d85fb564c950841955a48c80af",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-11T12:25:27.696258+00:00"
+  },
+  "fixture": {
+    "bytes": 8545,
+    "path": "fixtures/polish04-shared-gui-regression-accepted-fixture.fixture.le",
+    "sha256": "aa26c1021525801c626d0aa685e57f1ce6cef550ce57f83a714cae2c049f39b2"
+  },
+  "image": {
+    "bytes": 8881152,
+    "path": "polish04-shared-gui-regression-accepted-fixture.m01-bios.img",
+    "sha256": "bd56dd46e862b8a4c8086d8691343ebdb25ecfd379831582776f1538f608ce3a"
+  },
+  "outputs": {
+    "serial": {
+      "bytes": 427438,
+      "path": "polish04-shared-gui-regression-accepted-fixture.serial.log",
+      "sha256": "e52f2229228005f9e94e8b693ffa45e186aeda847e033d0003b46cfeebc59e5f"
+    },
+    "stderr": {
+      "bytes": 0,
+      "path": "polish04-shared-gui-regression-accepted-fixture.qemu.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout": {
+      "bytes": 0,
+      "path": "polish04-shared-gui-regression-accepted-fixture.qemu.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "steps": {
+      "bytes": 181433,
+      "path": "polish04-shared-gui-regression-accepted-fixture.steps.jsonl",
+      "sha256": "0243e785b02e8f85a416b32cd985d80373acc65709ba4c8da59c7dfa0ee30d0f"
+    },
+    "validation": {
+      "bytes": 1911,
+      "path": "polish04-shared-gui-regression-accepted-fixture.validation.json",
+      "sha256": "d3ac4bd8e5082069ec241a206716bb1b17520d2e313aa8d00722e9a7068ff140"
+    }
+  },
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:51603,server=on,wait=off",
+    "-serial",
+    "file:C:/Users/Geo/AppData/Local/ProtoOS/polish04-evidence-stage/PROTOOS-POLISH-04/final/gui22-regression/polish04-shared-gui-regression-accepted-fixture.serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-drive",
+    "format=raw,file=C:/Users/Geo/AppData/Local/ProtoOS/polish04-evidence-stage/PROTOOS-POLISH-04/final/gui22-regression/polish04-shared-gui-regression-accepted-fixture.m01-bios.img,if=ide",
+    "-fw_cfg",
+    "name=opt/org.protoos/application,file=C:/Users/Geo/AppData/Local/ProtoOS/polish04-evidence-stage/PROTOOS-POLISH-04/final/gui22-regression/fixtures/polish04-shared-gui-regression-accepted-fixture.fixture.le"
+  ],
+  "qemu_exit_code": 0,
+  "schema": "protoos-gui22-execution-provenance-v1",
+  "validator": {
+    "bytes": 42444,
+    "path": "polish04-shared-gui-regression-accepted-fixture.validator.py",
+    "sha256": "38e506c0be55b607e0a38c8948ae9b02db33ed722bbd04d624ff87f524b3bc9e"
+  }
+}

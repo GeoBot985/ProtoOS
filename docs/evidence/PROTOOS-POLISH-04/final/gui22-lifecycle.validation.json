@@ -1,0 +1,61 @@
+{
+  "result": "PASS",
+  "profile": "desktop",
+  "tested_source_sha": "1485b262fbc343450eece64bc8b4138b21ae5b26",
+  "concurrent_progress": true,
+  "context1_terminations": 20,
+  "context1_slot_reuse_launches": 19,
+  "owner_frame_zero_observations": 21,
+  "windows_opened": 23,
+  "windows_closed": 23,
+  "keyboard": {
+    "keyboard_irq_delivered": true,
+    "keyboard_event_decoded": true,
+    "focused_application_id": 4,
+    "editor_window": 258
+  },
+  "mouse": {
+    "input_marker": true,
+    "pointer_events_handled": 138,
+    "irq_bytes": 2016,
+    "queue_dropped": 0
+  },
+  "runtime_quiescent": true,
+  "serial_timer_count_unchanged_after_quiescence": true,
+  "boot_image": {
+    "path": "polish04-shared-gui-regression-accepted-fixture.m01-bios.img",
+    "sha256": "bd56dd46e862b8a4c8086d8691343ebdb25ecfd379831582776f1538f608ce3a",
+    "bytes": 8881152
+  },
+  "fixture": {
+    "path": "polish04-shared-gui-regression-accepted-fixture.fixture.le",
+    "sha256": "aa26c1021525801c626d0aa685e57f1ce6cef550ce57f83a714cae2c049f39b2",
+    "bytes": 8545
+  },
+  "hardware_timer_quiescence": {
+    "pit_status": 176,
+    "pit_count": 65431,
+    "pic_master_irr": 1,
+    "pic_master_imr": 249,
+    "pic_master_isr": 0,
+    "quiet_interval_seconds": 0.5
+  },
+  "qemu_host_memory": {
+    "peak_working_set_bytes": 92315648,
+    "maximum_sampled_private_bytes": 1665736704
+  },
+  "guest_static_memory_bytes": {
+    "DESKTOP_STATE_BYTES": 103704,
+    "DESKTOP_STORAGE_BYTES": 103704,
+    "EXPLORER_INSTANCE_BYTES": 4520,
+    "DOCUMENT_VIEWER_INSTANCE_BYTES": 4464,
+    "MACHINE_BYTES": 1049224,
+    "GUEST_RAM_BYTES": 1048576,
+    "ADAPTER_BYTES": 240,
+    "APPLICATION_ENUM_BYTES": 4520,
+    "APP_SLOT_BYTES": 4744,
+    "WORKSPACES": 1,
+    "IRQ_QUEUE_BYTES": 544
+  },
+  "serial_sha256": "e52f2229228005f9e94e8b693ffa45e186aeda847e033d0003b46cfeebc59e5f"
+}

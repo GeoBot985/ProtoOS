@@ -1,0 +1,265 @@
+{
+  "image_bytes": 4686848,
+  "image_sha256": "c8f0adf4abb286b4b769481e4866058761e8b21937d88f4eb52021a5264c415c",
+  "modes": [
+    {
+      "command": [
+        "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-device",
+        "VGA,xres=1280,yres=720",
+        "-monitor",
+        "none",
+        "-qmp",
+        "tcp:127.0.0.1:54401,server=on,wait=off",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish04-evidence-stage\\PROTOOS-POLISH-04\\final\\resolution-probe\\1280x720.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-snapshot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\gui\\m01-bios.img,if=ide"
+      ],
+      "guest_reported": [
+        1280,
+        720
+      ],
+      "matches_request": true,
+      "qemu_exit_status": 0,
+      "requested": [
+        1280,
+        720
+      ],
+      "screenshot_bytes": 2764816,
+      "screenshot_sha256": "f62540ff1012219fe598354339c17d662e6e04776c845abd11d6c2afb16fdac2",
+      "selected_screenshot": [
+        1280,
+        720
+      ],
+      "serial_sha256": "e01404c48b743219541728950eff91f35ae5993163a446eb09b89a10ed5680b3",
+      "timed_out": false
+    },
+    {
+      "command": [
+        "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-device",
+        "VGA,xres=1600,yres=900",
+        "-monitor",
+        "none",
+        "-qmp",
+        "tcp:127.0.0.1:52220,server=on,wait=off",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish04-evidence-stage\\PROTOOS-POLISH-04\\final\\resolution-probe\\1600x900.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-snapshot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\gui\\m01-bios.img,if=ide"
+      ],
+      "guest_reported": [
+        1280,
+        720
+      ],
+      "matches_request": false,
+      "qemu_exit_status": 0,
+      "requested": [
+        1600,
+        900
+      ],
+      "screenshot_bytes": 2764816,
+      "screenshot_sha256": "71c77e51c2ac05ba6af52096e006b1c142bfa4d1270c6fe33b621ba6c3036ec6",
+      "selected_screenshot": [
+        1280,
+        720
+      ],
+      "serial_sha256": "9d23a3d055a54acbe88eaf678bcff22d25d4711acc01224056217a6e6bd48c15",
+      "timed_out": false
+    },
+    {
+      "command": [
+        "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-device",
+        "VGA,xres=1920,yres=1080",
+        "-monitor",
+        "none",
+        "-qmp",
+        "tcp:127.0.0.1:52223,server=on,wait=off",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish04-evidence-stage\\PROTOOS-POLISH-04\\final\\resolution-probe\\1920x1080.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-snapshot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\gui\\m01-bios.img,if=ide"
+      ],
+      "guest_reported": [
+        1280,
+        720
+      ],
+      "matches_request": false,
+      "qemu_exit_status": 0,
+      "requested": [
+        1920,
+        1080
+      ],
+      "screenshot_bytes": 2764816,
+      "screenshot_sha256": "ba09b139ed1be7954e918e0b1107e07d9bff5f2a995e4c344a4903e7a642d43f",
+      "selected_screenshot": [
+        1280,
+        720
+      ],
+      "serial_sha256": "9214e180919bd960e2381f82c38458aa820ac2c7034d9247106a45983ec8d6ef",
+      "timed_out": false
+    },
+    {
+      "command": [
+        "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-device",
+        "VGA,xres=2560,yres=1440",
+        "-monitor",
+        "none",
+        "-qmp",
+        "tcp:127.0.0.1:52225,server=on,wait=off",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish04-evidence-stage\\PROTOOS-POLISH-04\\final\\resolution-probe\\2560x1440.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-snapshot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\gui\\m01-bios.img,if=ide"
+      ],
+      "guest_reported": [
+        1280,
+        720
+      ],
+      "matches_request": false,
+      "qemu_exit_status": 0,
+      "requested": [
+        2560,
+        1440
+      ],
+      "screenshot_bytes": 2764816,
+      "screenshot_sha256": "a02bf8b0b58ca5c3f3bc074ad5625223dfde7a6ac77bcbc517279e3406e0b683",
+      "selected_screenshot": [
+        1280,
+        720
+      ],
+      "serial_sha256": "f65376551c37037757b4da0112724db818918848afb14b0025d1775a64a068cc",
+      "timed_out": false
+    },
+    {
+      "command": [
+        "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+        "-machine",
+        "pc-i440fx-8.2",
+        "-accel",
+        "tcg,thread=single",
+        "-cpu",
+        "qemu64",
+        "-smp",
+        "1,maxcpus=1",
+        "-m",
+        "256M",
+        "-display",
+        "none",
+        "-device",
+        "VGA,xres=3840,yres=2160",
+        "-monitor",
+        "none",
+        "-qmp",
+        "tcp:127.0.0.1:52228,server=on,wait=off",
+        "-serial",
+        "file:C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish04-evidence-stage\\PROTOOS-POLISH-04\\final\\resolution-probe\\3840x2160.serial.log",
+        "-nic",
+        "none",
+        "-no-reboot",
+        "-snapshot",
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x04",
+        "-drive",
+        "format=raw,file=C:\\Users\\Geo\\.cache\\protoos-m01\\artifacts\\gui\\m01-bios.img,if=ide"
+      ],
+      "guest_reported": [
+        1280,
+        720
+      ],
+      "matches_request": false,
+      "qemu_exit_status": 0,
+      "requested": [
+        3840,
+        2160
+      ],
+      "screenshot_bytes": 2764816,
+      "screenshot_sha256": "43deb2ef2eead4d9fcdcbb2a21e35b3bffc9d68e9330c439b166eea84714287f",
+      "selected_screenshot": [
+        1280,
+        720
+      ],
+      "serial_sha256": "eed119aa801af711166767200c167d54062bf407450adc08106547eb8197ea42",
+      "timed_out": false
+    }
+  ],
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "schema": "protoos-gui-resolution-probe-v1",
+  "source_sha": "1485b262fbc343450eece64bc8b4138b21ae5b26",
+  "verdict": "PARTIAL"
+}

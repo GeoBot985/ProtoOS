@@ -1,0 +1,132 @@
+{
+  "build": {
+    "artifact": "C:\\Users\\Geo\\.cache\\protoos-gui10\\artifacts\\m01-bios.img",
+    "artifact_bytes": 4686848,
+    "artifact_sha256": "c8f0adf4abb286b4b769481e4866058761e8b21937d88f4eb52021a5264c415c",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\Documents\\Codex\\ProtoOS\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "effective_build_features": [
+      "kernel/gui"
+    ],
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-gui10\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "88b780961cf564df093719c6e9c7de1bda252d9098b3130e807ffcebb612fba8",
+    "mode": "gui",
+    "production_source_clean": true,
+    "ramdisk_sha256": null,
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui-build-v1",
+    "source_sha": "1485b262fbc343450eece64bc8b4138b21ae5b26",
+    "source_tree": "b932e57e49bf69d85fb564c950841955a48c80af",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-11T12:23:50.886270+00:00"
+  },
+  "build_log_sha256": "0edda759c3e15789b28582b7057afd5d089cd719919626d2269267dd3786a375",
+  "interactions": {
+    "dos_termination": {
+      "ah08_calls": 7,
+      "ah4c_calls": 1,
+      "exit_code": 0,
+      "video_mode": 3
+    },
+    "initial_guest_square": {
+      "guest_xy": [
+        152,
+        92
+      ],
+      "screen_bbox": [
+        625,
+        360,
+        655,
+        396
+      ],
+      "vga_fnv1a64": "c1a6e98c90ae2725"
+    },
+    "minimize_restore_preserves_frame": true,
+    "moved_guest_square": {
+      "guest_xy": [
+        156,
+        94
+      ],
+      "screen_bbox": [
+        633,
+        364,
+        663,
+        401
+      ],
+      "vga_fnv1a64": "c2fbc264a3ec6725"
+    },
+    "native_counter_during_vga_clear": true,
+    "waiting_session_cancelled": true
+  },
+  "qemu_command": [
+    "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:50814,server=on,wait=off",
+    "-serial",
+    "file:C:/Users/Geo/AppData/Local/ProtoOS/polish04-evidence-stage/PROTOOS-POLISH-04/final/gui10-native/serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-device",
+    "isa-debug-exit,iobase=0xf4,iosize=0x04",
+    "-drive",
+    "format=raw,file=C:/Users/Geo/.cache/protoos-gui10/artifacts/m01-bios.img,if=ide"
+  ],
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "schema": "protoos-gui10-native-qemu-v1",
+  "screenshots": {
+    "initial": {
+      "height": 720,
+      "path": "gui-10-01-initial.png",
+      "sha256": "8ccb92ec57a4d5269edcdbb00079bce4b01e31ebbd2e41b1378124d1cb657d0a",
+      "width": 1280
+    },
+    "moved": {
+      "height": 720,
+      "path": "gui-10-02-moved.png",
+      "sha256": "bde03cf97d79e47bdd1761a8c648a3f1bf15e3d12639907acf00aa738f8c904a",
+      "width": 1280
+    },
+    "restored": {
+      "height": 720,
+      "path": "gui-10-03-restored.png",
+      "sha256": "c8b37b8bcc7d3f639d4086697f83bbba2e775dd19c1b60f45d9ce00b22dea346",
+      "width": 1280
+    }
+  },
+  "serial_bytes": 44869,
+  "serial_sha256": "a1a9f3dca5e0e7aba3e2779f40fe4c1d2af6e4bc2f56a826e1e114fbe765774f",
+  "source_sha": "1485b262fbc343450eece64bc8b4138b21ae5b26",
+  "verdict": "PASS"
+}

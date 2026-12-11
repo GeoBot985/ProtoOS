@@ -1,0 +1,579 @@
+{
+  "baseline_build": {
+    "artifact": "C:\\Users\\Geo\\.cache\\protoos-gui\\artifacts\\m01-bios.img",
+    "artifact_bytes": 2589696,
+    "artifact_sha256": "42323c45bc0df4059fa29c7af95b0dc15cd3012ade520c158d90b09d82b7f281",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\.codex\\worktrees\\polish04-baseline\\ProtoOS\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "effective_build_features": [],
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-gui\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "1d3b4f810be67c6e16e6d389d834b1c047e64d8a36e9c63b2cffb5b8becab228",
+    "mode": "baseline",
+    "production_source_clean": true,
+    "ramdisk_sha256": null,
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-m01-build-v1",
+    "source_sha": "633b3138ce82e01a5fa8653d3058a2ffb8925101",
+    "source_tree": "5b8e4a1fc9577ffde24f6e55a10ef7e98fcab4cb",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-11T12:14:31.094799+00:00"
+  },
+  "baseline_qemu": {
+    "command": [
+      "qemu-system-x86_64",
+      "-machine",
+      "pc-i440fx-8.2",
+      "-accel",
+      "tcg,thread=single",
+      "-cpu",
+      "qemu64",
+      "-smp",
+      "1,maxcpus=1",
+      "-m",
+      "256M",
+      "-display",
+      "none",
+      "-monitor",
+      "none",
+      "-serial",
+      "file:C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish04-evidence-stage\\PROTOOS-POLISH-04\\baseline\\native-gui-acceptance-equivalent\\headless.serial.log",
+      "-nic",
+      "none",
+      "-no-reboot",
+      "-device",
+      "isa-debug-exit,iobase=0xf4,iosize=0x04",
+      "-drive",
+      "format=raw,file=C:\\Users\\Geo\\.cache\\protoos-gui\\artifacts\\m01-bios.img,if=ide"
+    ],
+    "exit_code": 33,
+    "serial_bytes": 10521,
+    "serial_sha256": "dfb0ade0b9cb9293b5c64d1afcbed24647d3fd72e579b0d1b1c3bac6302d7d72",
+    "timed_out": false,
+    "validation": {
+      "all_cases_once_in_order": true,
+      "boot_exception_provenance_valid": true,
+      "completion_test_ids": [
+        2,
+        1,
+        3,
+        4
+      ],
+      "context_cr3": {
+        "A": 17043456,
+        "B": 17047552
+      },
+      "context_frames": {
+        "A": {
+          "code": 17018880,
+          "data": 17027072,
+          "stack": 17051648
+        },
+        "B": {
+          "code": 17022976,
+          "data": 17031168,
+          "stack": 17055744
+        }
+      },
+      "fault_provenance_valid": true,
+      "faults_by_test": {
+        "5": {
+          "cpl": 3,
+          "cr2": 549789380608,
+          "error": 4,
+          "vector": 14
+        },
+        "6": {
+          "cpl": 3,
+          "cr2": 549789380608,
+          "error": 6,
+          "vector": 14
+        },
+        "7": {
+          "cpl": 3,
+          "cr2": 549772603392,
+          "error": 4,
+          "vector": 14
+        },
+        "8": {
+          "cpl": 3,
+          "cr2": 549772603392,
+          "error": 6,
+          "vector": 14
+        },
+        "9": {
+          "cpl": 3,
+          "cr2": 16998400,
+          "error": 5,
+          "vector": 14
+        },
+        "10": {
+          "cpl": 3,
+          "cr2": 16998400,
+          "error": 7,
+          "vector": 14
+        },
+        "11": {
+          "cpl": 3,
+          "cr2": 16998400,
+          "error": 5,
+          "vector": 14
+        },
+        "12": {
+          "cpl": 3,
+          "cr2": 16998400,
+          "error": 7,
+          "vector": 14
+        }
+      },
+      "marker_counts": {
+        "M01|BOOT|LONG_MODE": 1,
+        "M01|BOOT|PASS": 1,
+        "M01|BOOT|SERIAL_OK": 1,
+        "M01|BOOT|START": 1,
+        "M01|CPU|GDT_TSS_IDT|PASS": 1,
+        "M01|EXCEPTION|INT3|CPL0|PASS": 1,
+        "M01|EXCEPTION|PAGE_FAULT|CPL|0000000000000000": 1,
+        "M01|EXCEPTION|PAGE_FAULT|RECOVERED|PASS": 1,
+        "M01|EXCEPTION|PAGE_FAULT|VECTOR|000000000000000e": 1,
+        "M01|MMU|CR3_SWITCHED": 1,
+        "M01|MMU|SUPERVISOR_MAP|PASS": 1,
+        "M01|TEST|01|A1|PRIVATE_READ|ALLOWED|PASS": 1,
+        "M01|TEST|02|B1|PRIVATE_READ|ALLOWED|PASS": 1,
+        "M01|TEST|03|A2|PRIVATE_WRITE|ALLOWED|PASS": 1,
+        "M01|TEST|04|B2|PRIVATE_WRITE|ALLOWED|PASS": 1,
+        "M01|TEST|05|A3|CROSS_READ|DENIED|PASS": 1,
+        "M01|TEST|06|A4|CROSS_WRITE|DENIED|PASS": 1,
+        "M01|TEST|07|B3|CROSS_READ|DENIED|PASS": 1,
+        "M01|TEST|08|B4|CROSS_WRITE|DENIED|PASS": 1,
+        "M01|TEST|09|A5|SUPERVISOR_READ|DENIED|PASS": 1,
+        "M01|TEST|10|A6|SUPERVISOR_WRITE|DENIED|PASS": 1,
+        "M01|TEST|11|B5|SUPERVISOR_READ|DENIED|PASS": 1,
+        "M01|TEST|12|B6|SUPERVISOR_WRITE|DENIED|PASS": 1,
+        "M01|TEST|SENTINELS|INTACT|PASS": 1,
+        "M01|USER|A|CODE_FRAME|": 1,
+        "M01|USER|A|CR3|": 1,
+        "M01|USER|A|DATA_FRAME|": 1,
+        "M01|USER|A|STACK_FRAME|": 1,
+        "M01|USER|B|CODE_FRAME|": 1,
+        "M01|USER|B|CR3|": 1,
+        "M01|USER|B|DATA_FRAME|": 1,
+        "M01|USER|B|STACK_FRAME|": 1,
+        "M01|USER|CONTEXTS|PREPARED": 1,
+        "M01|USER|SUPERVISOR_FRAME|": 1
+      },
+      "markers_in_order": true,
+      "pass": true,
+      "post_fault_continuation_valid": true,
+      "private_frames_distinct": true,
+      "supervisor_frame": 16998400,
+      "test_ids": [
+        "05",
+        "02",
+        "07",
+        "01",
+        "03",
+        "04",
+        "06",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12"
+      ]
+    }
+  },
+  "environment": {
+    "platform": "win32",
+    "python": "3.13.17",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+  },
+  "gui_build": {
+    "artifact": "C:\\Users\\Geo\\.cache\\protoos-gui\\artifacts\\m01-bios.img",
+    "artifact_bytes": 4686848,
+    "artifact_sha256": "586d2c816f12bc87b748e8499513d00a874642fb5fb52c9fab979f5f7ef0f2e8",
+    "build_command": [
+      "cargo",
+      "-Z",
+      "bindeps",
+      "build",
+      "--manifest-path",
+      "C:\\Users\\Geo\\.codex\\worktrees\\polish04-baseline\\ProtoOS\\kernel\\Cargo.toml",
+      "--locked",
+      "--release",
+      "-p",
+      "m01-image",
+      "--features",
+      "kernel/gui"
+    ],
+    "cargo": "cargo 1.102.0-nightly (c07ac2c4d 2026-11-06)",
+    "effective_build_features": [
+      "kernel/gui"
+    ],
+    "exit_code": 0,
+    "kernel_elf": "C:\\Users\\Geo\\.cache\\protoos-gui\\artifacts\\kernel.elf",
+    "kernel_elf_sha256": "e84ddd5b95e11dace7f49d6055eb5b59ba9b016b2031bd7e479561a81873ae49",
+    "mode": "gui",
+    "production_source_clean": true,
+    "ramdisk_sha256": null,
+    "rustc": "rustc 1.102.0-nightly (f5cedb83a 2026-11-07)\nbinary: rustc\ncommit-hash: f5cedb83a788ea9581097abc36a2a8503a7f541c\ncommit-date: 2026-11-07\nhost: x86_64-pc-windows-msvc\nrelease: 1.102.0-nightly\nLLVM version: 23.1.5",
+    "schema": "protoos-gui-build-v1",
+    "source_sha": "633b3138ce82e01a5fa8653d3058a2ffb8925101",
+    "source_tree": "5b8e4a1fc9577ffde24f6e55a10ef7e98fcab4cb",
+    "target": "x86_64-unknown-none",
+    "timestamp_utc": "2026-12-11T12:14:35.422907+00:00"
+  },
+  "gui_qemu": {
+    "command": [
+      "C:\\Program Files\\qemu\\qemu-system-x86_64.EXE",
+      "-machine",
+      "pc-i440fx-8.2",
+      "-accel",
+      "tcg,thread=single",
+      "-cpu",
+      "qemu64",
+      "-smp",
+      "1,maxcpus=1",
+      "-m",
+      "256M",
+      "-display",
+      "none",
+      "-vga",
+      "std",
+      "-monitor",
+      "none",
+      "-qmp",
+      "tcp:127.0.0.1:49393,server=on,wait=off",
+      "-serial",
+      "file:C:/Users/Geo/AppData/Local/ProtoOS/polish04-evidence-stage/PROTOOS-POLISH-04/baseline/native-gui-acceptance-equivalent/gui.serial.log",
+      "-nic",
+      "none",
+      "-no-reboot",
+      "-snapshot",
+      "-device",
+      "isa-debug-exit,iobase=0xf4,iosize=0x04",
+      "-drive",
+      "format=raw,file=C:/Users/Geo/.cache/protoos-gui/artifacts/m01-bios.img,if=ide"
+    ],
+    "exit_is_host_qmp_quit": true,
+    "final_screenshot": {
+      "path": "gui-09-final-desktop.png",
+      "sha256": "10df6b14ffac944163bc6496fc28d999b78eef061da038d7878b823b25f55180"
+    },
+    "guest_framebuffer": {
+      "bytes_per_pixel": 3,
+      "height": 720,
+      "stride_bytes": 3840,
+      "width": 1280
+    },
+    "interactions": {
+      "calculator": {
+        "closed_pending_expression": "8 +",
+        "first_expression": "5 + 7 = 12",
+        "independent_instances": true,
+        "signals": [
+          [
+            259,
+            3,
+            1,
+            1
+          ],
+          [
+            258,
+            3,
+            5,
+            5
+          ],
+          [
+            258,
+            3,
+            10,
+            5
+          ],
+          [
+            258,
+            3,
+            7,
+            7
+          ],
+          [
+            258,
+            3,
+            14,
+            12
+          ],
+          [
+            258,
+            3,
+            8,
+            8
+          ],
+          [
+            258,
+            3,
+            10,
+            8
+          ],
+          [
+            259,
+            3,
+            2,
+            12
+          ]
+        ],
+        "surviving_value_after_append_2": 12,
+        "visual_difference_pixels": 330806
+      },
+      "closed_screenshot": "gui-09-final-desktop.png",
+      "cooperative_interleaving": {
+        "mouse_irq_and_dispatch_before_completion": true,
+        "progress_after_input": 40,
+        "progress_before_input": 20
+      },
+      "counter": {
+        "closed_window": "0x100",
+        "instances": 2,
+        "move_minimize_restore": true,
+        "sibling_continued": true,
+        "signals": [
+          [
+            256,
+            6,
+            2,
+            1
+          ],
+          [
+            257,
+            6,
+            2,
+            1
+          ],
+          [
+            256,
+            6,
+            2,
+            2
+          ],
+          [
+            257,
+            6,
+            2,
+            2
+          ]
+        ],
+        "surviving_window": "0x101"
+      },
+      "drag_changed_pixels": 70152,
+      "drag_exposed_pixel_rgb": [
+        250,
+        252,
+        255
+      ],
+      "editor": {
+        "backspace": true,
+        "calculator_focus_rejected_editor_input": true,
+        "final_text_lengths": {
+          "first": 2,
+          "second": 2
+        },
+        "independent_instances": true,
+        "post_close_visual_difference_pixels": 101898,
+        "signals": [
+          [
+            260,
+            4,
+            1,
+            1
+          ],
+          [
+            260,
+            4,
+            1,
+            2
+          ],
+          [
+            260,
+            4,
+            2,
+            1
+          ],
+          [
+            261,
+            4,
+            1,
+            1
+          ],
+          [
+            260,
+            4,
+            1,
+            2
+          ],
+          [
+            261,
+            4,
+            1,
+            2
+          ],
+          [
+            260,
+            4,
+            2,
+            1
+          ],
+          [
+            260,
+            4,
+            1,
+            2
+          ]
+        ],
+        "surviving_editor_after_sibling_close": true,
+        "typed_sequences": {
+          "first": "a, b, backspace, c, backspace",
+          "second": "x, y"
+        },
+        "visual_difference_pixels": 171099
+      },
+      "final_paint_counts": {
+        "damage": 1004,
+        "full_screen": 3,
+        "idle_compose_calls": 60,
+        "pixels_written": 36912800
+      },
+      "gui05_sample_scene": {
+        "alternate_theme_id": 0,
+        "blue_theme_id": 1,
+        "bounds": {
+          "editor": [
+            16,
+            384,
+            380,
+            280
+          ],
+          "notes": [
+            450,
+            384,
+            380,
+            280
+          ]
+        },
+        "focused_window": "0x109",
+        "open_windows": [
+          "Calculator 0x103",
+          "Text Editor 0x108",
+          "Notes Viewer 0x109"
+        ],
+        "screenshots": [
+          "gui-05-desktop-blue.png",
+          "gui-05-desktop-classic.png"
+        ]
+      },
+      "gui06_desktop_interactions": {
+        "about_dialog_screenshot": "gui-06-about-dialog.png",
+        "confirmation_dialog_keyboard_response": "Tab then Enter (No)",
+        "context_menu_keyboard_navigation": true,
+        "display_information_dialog_screenshot": "gui-06-display-dialog.png",
+        "display_information_visible_pixels": 914575,
+        "independent_click_after_menu_dismissal_activated_counter": true,
+        "modal_owner_pointer_input_blocked": true,
+        "native_double_click_activation": "Counter 0x10a",
+        "outside_menu_click_dismissed_without_activating_counter": true,
+        "owner_application_resumed_after_dismissal": true,
+        "secondary_button_context_menu": true
+      },
+      "input_queue": {
+        "dropped": 0,
+        "events_processed": 491,
+        "high_water": 75
+      },
+      "memory": {
+        "desktop_state_bytes": 103704,
+        "irq_queue_bytes": 544
+      },
+      "notes_viewer": {
+        "both_instances_closed_independently": true,
+        "first_and_second_instances": true,
+        "keyboard_navigation": true,
+        "menu_registry_launch": true,
+        "minimize_restore": true,
+        "mouse_selection": {
+          "index": 1,
+          "signal": "application 7, code 10"
+        },
+        "resize_framebuffer_difference_pixels": 58198,
+        "resize_markers": 3,
+        "resized_bounds": {
+          "height": 148,
+          "width": 368
+        },
+        "scroll_framebuffer_difference_pixels": 5716,
+        "scroll_signal": 1,
+        "theme_framebuffer_difference_pixels": 909686,
+        "theme_id": 1
+      },
+      "screenshots": {
+        "gui-01-initial.png": "fc9a7b00a432e6ea9e8c10e01c5116f529c72159fba840db77d98728bb188922",
+        "gui-02-start-menu.png": "bc5c9b96ee1b9e5922702c1466af03ba1baf9808166b2fe6b65e72560d01e302",
+        "gui-02-window-moved.png": "baf07b5f2309f45187464439d0c964f9f3214466626314e1d2240566feeb01cf",
+        "gui-03-theme-changed.png": "63fa90a1f2da32307686b4bd9682d94472fc36c97b8930de12a5a0e18882fc9b",
+        "gui-05-calculator-result.png": "85f47b7cd892ad19861ca8af4d55eee2a45e74c2eb9fd76413c9a76c18960db1",
+        "gui-05-desktop-blue.png": "cc68d1a56a762b507d595054235866962c5ad46ae99231db449e7cd133f20050",
+        "gui-05-desktop-classic.png": "e3b19d3aa700a31764b1fe47cb892d48763d60f6fa1924bd2801176abcb13df4",
+        "gui-06-about-dialog.png": "a19894e431f7dcc34bfbc3a8974e18b248e90cf1ea254b668af43ca33bca0a66",
+        "gui-06-confirmation.png": "0f3d633435afccee13442876aa32914221a7f037bee53482ca9f281c0d1c6592",
+        "gui-06-display-dialog.png": "6edeead824ef15400a86e021086a448cbfc2a50f82ab22976f19fa73fe412476",
+        "gui-06-editor-text.png": "d32c68bd3ca66f82d419626f5849b0daee54b53065187032fc0399d2556c4b19",
+        "gui-08-editor-sibling.png": "49976a93b4519749f28d938348b5df002faed0cd9893aeb75d3d41854a070641",
+        "gui-09-final-desktop.png": "10df6b14ffac944163bc6496fc28d999b78eef061da038d7878b823b25f55180",
+        "gui-10-notes-before-resize.png": "334697dfada1a04ea19dad9d6d287e64d7a1b189558caa1d68944340958b9453",
+        "gui-10-notes-before-scroll.png": "2e5920199b3ecae51fa8fa963064f634c1e60d3e4c55ad69cb4130692241f110",
+        "gui-11-notes-after-resize.png": "2e5920199b3ecae51fa8fa963064f634c1e60d3e4c55ad69cb4130692241f110",
+        "gui-11-notes-after-scroll.png": "a7983bc034226c7e9ac4204f20cb3888938b372081d3052a64fa9559ab3a6b1f",
+        "gui-12-notes-theme-before.png": "dc3cdaa210ad9783139454e8e6e3851ea41b5d4b931f4f0db19c469ce6de6a31",
+        "gui-13-notes-theme-after.png": "bfbd7635fc1fed37f79f564ae6ea4a0c76cabf0a16d8a99d3fc5e8809878cc29",
+        "gui-14-notes-minimized.png": "1104418fee7327c304a767cdc372069abde5c8d5bba318f5ba564bacf5a73755",
+        "gui-15-notes-restored.png": "dc3cdaa210ad9783139454e8e6e3851ea41b5d4b931f4f0db19c469ce6de6a31"
+      },
+      "theme_changed_pixels": 920750
+    },
+    "marker_counts": {
+      "GUI|DESKTOP|READY|PASS": 1,
+      "GUI|FRAMEBUFFER|SUPERVISOR|WRITABLE|NX|PASS": 1,
+      "GUI|INPUT|IRQ|READY|PASS": 1,
+      "M01|BOOT|PASS": 1,
+      "M01|BOOT|SERIAL_OK": 1
+    },
+    "qemu_capture": {
+      "height": 720,
+      "ppm_bytes": 2764816,
+      "ppm_sha256": "a2c43f6b8e8e98655dc90c14035e62aaac018de991ae1cb020c3d2dbec5acc04",
+      "sampled_unique_rgb_colors": 21,
+      "width": 1280
+    },
+    "qmp_quit_exit_code": 0,
+    "serial_bytes": 43708,
+    "serial_sha256": "9eb8e790102eb162282e6a3403d1928835f6cc7d8f9ecd7c4f36240834e2e428",
+    "timed_out": false
+  },
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "schema": "protoos-gui-qemu-v1",
+  "screenshot": {
+    "bytes": 13391,
+    "path": "gui-09-final-desktop.png",
+    "sha256": "10df6b14ffac944163bc6496fc28d999b78eef061da038d7878b823b25f55180"
+  },
+  "source_sha": "633b3138ce82e01a5fa8653d3058a2ffb8925101",
+  "verdict": "PASS"
+}

@@ -27,3 +27,19 @@ For exact-source validation, begin with the `.provenance.json`, `.validation.jso
 The first final-source desktop attempts omitted `S01_RAMDISK_PATH`; their manifests show `ramdisk_sha256: null` and the launch-without-peer-progress timeout. They are retained as setup diagnostics, not accepted regressions. The accepted runs use FAT image SHA-256 `ea8fd0d53635bd4efb13dba168ec768a8d671be1978aeccde29c926b3931cfc6`. The final production image is `gui22-final-source/normal-gui22-production-ef08.m01-bios.img`, SHA-256 `f48db144b6e33414921b1de3d5041325ab8dd5198db7f0bb93b041184ba57df6`; it was built with only `kernel/gui22-desktop`. An early combined CPU-state run used a timer fixture without the CPU-state observation marker; the unchanged validator rejected missing raw observations. The regenerated fixture enabled both timer preemption and CPU-state capture and passed all checks.
 
 The QEMU host working-set measurements are process-level observations from the bounded run. No calibrated energy, physical-device, or general efficiency evidence is present.
+
+## Recovering the archived raw bundle
+
+The bulky original bundle is preserved in the owner machine's sibling archive at `../ProtoOS-POLISH-03-archive/PROTOOS-POLISH-03-evidence.zip`. Its SHA-256 is `4563a099bd57da0b55eaad03cea6cb3fc6bc374795904f0b63e4b4db289eac94`; it contains 1,165 files and 593,824,102 uncompressed bytes. The per-file manifest is retained here as [`ARCHIVE-MANIFEST.json`](ARCHIVE-MANIFEST.json). The ZIP passed `testzip`, and a complete extraction was checked against every manifest size and SHA-256 before raw files were removed from this active tree.
+
+To recover a separate inspection copy in PowerShell from the repository root:
+
+```powershell
+$archive = Join-Path (Split-Path (Get-Location) -Parent) 'ProtoOS-POLISH-03-archive\PROTOOS-POLISH-03-evidence.zip'
+$recovery = Join-Path (Split-Path (Get-Location) -Parent) 'ProtoOS-POLISH-03-recovered'
+Expand-Archive -LiteralPath $archive -DestinationPath $recovery
+```
+
+The extracted tree includes `docs/evidence/PROTOOS-POLISH-03/` at its original archive paths. The archive is a local owner-machine copy and is not hosted by the repository remote; transfer the ZIP and this manifest together when recovery is needed elsewhere.
+
+The active tree retains reports, source and artifact manifests, checksums, fixture inputs, validators, machine-readable validation results, and representative PNG screenshots. Large build images, raw PPM framebuffer captures, and verbose raw logs are available in the verified archive.

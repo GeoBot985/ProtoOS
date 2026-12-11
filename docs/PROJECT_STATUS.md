@@ -1,6 +1,6 @@
 # ProtoOS — Current Project Status
 
-Updated: 2026-12-11. Latest implementation baseline: `ef08b3197ec621be492f850e6f146b62ec6f29d8` (exact-source GUI22 suite, desktop lifecycle, and host regressions). This is a navigation and status record; detailed commands and artifact hashes are in the linked acceptance reports.
+Updated: 2026-12-11. Latest implementation baseline: `1485b262fbc343450eece64bc8b4138b21ae5b26` (normal desktop display polish and exact-source native QEMU acceptance). This is a navigation and status record; detailed commands and artifact hashes are in the linked acceptance reports.
 
 ## Current implementation
 
@@ -8,12 +8,13 @@ Updated: 2026-12-11. Latest implementation baseline: `ef08b3197ec621be492f850e6f
 | --- | --- |
 | Boot, memory and native execution | Integrated bounded x86-64 QEMU foundations: [M-01](milestones/M-01-KERNEL-FOUNDATION.md), [M-02](milestones/M-02-MEMORY-LIFECYCLE.md), [M-03](milestones/M-03-EXECUTION-LIFECYCLE.md), [M-04](milestones/M-04-NATIVE-APPLICATION.md). |
 | FAT | Read-only [S-01](experiments/S-01-FAT-READONLY.md); normal desktop opened TEST.TXT on supplied FAT16 fixture. |
-| Normal GUI | Builds and runs without test-only features; menu, focus, Calculator, Text Editor and Explorer smoke-tested. |
+| Normal GUI | Runs without test-only features at 1280×720; typography, menu, focus, Calculator, Text Editor, Notes and multiple-window behavior passed native QEMU acceptance. Higher requested modes remain capped by BIOS Stage 2. |
+| Display polish | [POLISH-04](audit/remediation/PROTOOS-POLISH-04-RESULTS.md) improves desktop text sizing and layout, records comparable repaint/idle evidence, and verifies 1280×720. Exact-source GUI-07 FAT Explorer/Viewer rerun is limited by missing host FAT tools and WSL `ext4.vhdx`; earlier GUI-07 evidence remains archived. |
 | Protected DOS/DPMI | [GUI-22](gui/GUI-22-IMPLEMENTATION-REPORT.md) integrated; [POLISH-03](audit/remediation/PROTOOS-POLISH-03-RESULTS.md) restored and independently verified bounded two-context execution, cleanup/reuse, CPU-state witnesses, input responsiveness and timer quiescence on QEMU. |
 | Compatibility | Bounded DOS interpreter, DOS services, executable-format and legacy execution experiments. No general compatibility claim. |
 | Physical hardware | Not verified. Raspberry Pi 5 and physical x86 remain future targets. |
 
-Latest tested implementation source revision: `ef08b3197ec621be492f850e6f146b62ec6f29d8`. [CLEAN-02](CLEAN-02.md) records 103 default, 118 DOS Hello and 122 DOS console GUI test executions, four successful build configurations and normal desktop interaction. These are not 343 distinct tests.
+Latest tested desktop source revision: `1485b262fbc343450eece64bc8b4138b21ae5b26`. POLISH-04 records 112 GUI library tests, 131 DOS-console-feature GUI library tests, 176 kernel tests, native GUI/GU10/GUI11 QEMU acceptance, GUI22 lifecycle regression and the explicit higher-resolution limit. Earlier protected-execution implementation remains at `ef08b3197ec621be492f850e6f146b62ec6f29d8`; [CLEAN-02](CLEAN-02.md) records its historical test and build counts.
 
 ## Remediation and outstanding work
 
@@ -28,7 +29,7 @@ Latest tested implementation source revision: `ef08b3197ec621be492f850e6f146b62e
 | GUI-23 | Suspended. |
 | Writable storage and general application ABI | Not established; new architectural scope requires owner approval. |
 
-See [REM-01](audit/remediation/REM-01-RESULTS.md), [REM-02](audit/remediation/REM-02-RESULTS.md), [POLISH-03 results](audit/remediation/PROTOOS-POLISH-03-RESULTS.md), [POLISH-03 evidence](evidence/PROTOOS-POLISH-03/README.md), and the [historical audit documents](https://github.com/GeoBot985/ProtoOS/tree/dabb98860c95756be9d3568d16113249affec69c/docs/audit).
+See [REM-01](audit/remediation/REM-01-RESULTS.md), [REM-02](audit/remediation/REM-02-RESULTS.md), [POLISH-03 results](audit/remediation/PROTOOS-POLISH-03-RESULTS.md), [POLISH-03 evidence](evidence/PROTOOS-POLISH-03/README.md), [POLISH-04 results](audit/remediation/PROTOOS-POLISH-04-RESULTS.md), [POLISH-04 screenshots and measurements](evidence/PROTOOS-POLISH-04/README.md), and the [historical audit documents](https://github.com/GeoBot985/ProtoOS/tree/dabb98860c95756be9d3568d16113249affec69c/docs/audit).
 
 ## Repository and workflow
 

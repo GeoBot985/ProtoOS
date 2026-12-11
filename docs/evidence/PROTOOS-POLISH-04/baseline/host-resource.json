@@ -1,0 +1,63 @@
+{
+  "schema": "protoos-polish04-qemu-host-resource-v1",
+  "tested_source_revision": "633b3138ce82e01a5fa8653d3058a2ffb8925101",
+  "image_path": "C:\\Users\\Geo\\AppData\\Local\\ProtoOS\\polish04-evidence-stage\\PROTOOS-POLISH-04\\baseline\\host-resource\\cache\\artifacts\\gui\\m01-bios.img",
+  "image_sha256": "586d2c816f12bc87b748e8499513d00a874642fb5fb52c9fab979f5f7ef0f2e8",
+  "qemu_version": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "qemu_arguments": [
+    "-machine",
+    "pc-i440fx-8.2",
+    "-accel",
+    "tcg,thread=single",
+    "-cpu",
+    "qemu64",
+    "-smp",
+    "1,maxcpus=1",
+    "-m",
+    "256M",
+    "-display",
+    "none",
+    "-vga",
+    "std",
+    "-monitor",
+    "none",
+    "-qmp",
+    "tcp:127.0.0.1:52295,server=on,wait=off",
+    "-serial",
+    "file:C:/Users/Geo/Documents/Codex/ProtoOS/docs/evidence/PROTOOS-POLISH-04/baseline/host-resource.serial.log",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-snapshot",
+    "-drive",
+    "format=raw,file=C:/Users/Geo/AppData/Local/ProtoOS/polish04-evidence-stage/PROTOOS-POLISH-04/baseline/host-resource/cache/artifacts/gui/m01-bios.img,if=ide"
+  ],
+  "guest_ram_mib": 256,
+  "framebuffer": "1280x720 BGR888",
+  "warmup_seconds": 10,
+  "idle_repaint_count": 0,
+  "workload": {
+    "relative_pointer_events": 100,
+    "idle_seconds": 10,
+    "event_interval_ms": 100
+  },
+  "measurements": [
+    {
+      "phase": "idle",
+      "wall_seconds": 10.004,
+      "process_cpu_seconds": 0.25,
+      "one_core_percent": 2.5,
+      "working_set_start_bytes": 78454784,
+      "working_set_end_bytes": 78438400
+    },
+    {
+      "phase": "active",
+      "wall_seconds": 11.178,
+      "process_cpu_seconds": 0.953,
+      "one_core_percent": 8.53,
+      "working_set_start_bytes": 78438400,
+      "working_set_end_bytes": 75628544
+    }
+  ],
+  "serial_path": "host-resource.serial.log"
+}
