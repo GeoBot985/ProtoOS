@@ -1456,6 +1456,17 @@ pub fn dispatch(frame: *mut u64) -> u64 {
     let flags = unsafe { frame.add(19).read_volatile() };
     let rsp = unsafe { frame.add(20).read_volatile() };
     let ss = unsafe { frame.add(21).read_volatile() };
+    #[cfg(feature = "gui22-test")]
+    if vector == 132 {
+        crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|APP-PC|", rip);
+        crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|EAX|", unsafe { frame.add(14).read_volatile() });
+        crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|EBX|", unsafe { frame.add(13).read_volatile() });
+        crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|ECX|", unsafe { frame.add(12).read_volatile() });
+        crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|EDX|", unsafe { frame.add(11).read_volatile() });
+        crate::serial::hex("GUI22|TEST-DIAG|TERMINAL|SERVICE-STEP|", unsafe {
+            core::ptr::read_volatile((DATA_BASE + 208) as *const u32) as u64
+        });
+    }
     let mode = mode();
     let rip_allowed = if matches!(mode, Mode::DataExec | Mode::Gui18DataExec) {
         rip == DATA_BASE as u64
