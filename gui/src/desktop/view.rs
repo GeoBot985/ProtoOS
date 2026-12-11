@@ -1,5 +1,6 @@
 //! Desktop painting and the shared geometry used for hit testing.
 use super::*;
+use crate::renderer::{TextSize, text_width};
 
 pub(super) fn draw_interactive_scene(
     surface: &mut Surface<'_>,
@@ -757,7 +758,22 @@ fn draw_start_menu(
             app_id,
             theme,
         );
-        surface.text(row.x + 34, row.y + 10, item.label, theme.text);
+        let label_x = row.x + 34;
+        let label_width = row.x + row.width as i32 - label_x - 5;
+        let size = if TextSize::Display.line_height() <= row.height as i32 - 4
+            && text_width(item.label, TextSize::Display) <= label_width.max(0) as u32
+        {
+            TextSize::Display
+        } else {
+            TextSize::Compact
+        };
+        surface.text_sized(
+            label_x,
+            row.y + ((row.height as i32 - size.line_height()).max(0) / 2),
+            item.label,
+            theme.text,
+            size,
+        );
     }
 }
 

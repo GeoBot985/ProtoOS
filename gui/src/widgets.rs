@@ -6,7 +6,7 @@
 use crate::{
     event::{Event, Key},
     geometry::{Point, Rect},
-    renderer::Surface,
+    renderer::{Surface, TextSize},
     theme::Theme,
 };
 
@@ -122,7 +122,7 @@ impl<'a> ListView<'a> {
             }
             let label = clip_chars(
                 self.items[index],
-                (bounds.width.saturating_sub(8) / 6) as usize,
+                (bounds.width.saturating_sub(8) / TextSize::Compact.advance() as u32) as usize,
             );
             surface.text(
                 bounds.x.saturating_add(4),
@@ -227,7 +227,8 @@ impl<'a> TextViewport<'a> {
             } => 1,
             _ => return false,
         };
-        let max_chars = (bounds.width.saturating_sub(8) / 6) as usize;
+        let max_chars =
+            (bounds.width.saturating_sub(8) / TextSize::Compact.advance() as u32) as usize;
         let visible_lines = self.visible_lines(bounds);
         if max_chars == 0 || visible_lines == 0 {
             return false;
@@ -253,7 +254,7 @@ impl<'a> TextViewport<'a> {
             bounds.width.saturating_sub(8),
             bounds.height.saturating_sub(8),
         );
-        let max_chars = (text_bounds.width / 6) as usize;
+        let max_chars = (text_bounds.width / TextSize::Compact.advance() as u32) as usize;
         if max_chars == 0 {
             return;
         }

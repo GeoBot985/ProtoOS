@@ -32,6 +32,51 @@ impl PixelFormat {
     }
 }
 
+/// Discrete sizes for the original built-in desktop bitmap font.
+/// `Compact` keeps the existing 6-by-8 cell used by text editing and DOS;
+/// `Display` doubles its 5-by-7 glyph pixels for prominent labels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextSize {
+    Compact,
+    Display,
+}
+
+impl TextSize {
+    pub const fn scale(self) -> i32 {
+        match self {
+            Self::Compact => 1,
+            Self::Display => 2,
+        }
+    }
+
+    pub const fn advance(self) -> i32 {
+        6 * self.scale()
+    }
+
+    pub const fn line_height(self) -> i32 {
+        8 * self.scale()
+    }
+}
+
+/// Returns the pixel width of the widest line rendered at `size`.
+pub fn text_width(text: &str, size: TextSize) -> u32 {
+    let mut widest = 0u32;
+    let mut current = 0u32;
+    for character in text.chars() {
+        if character == '\n' {
+            widest = widest.max(current);
+            current = 0;
+        } else {
+            current = current.saturating_add(size.advance() as u32);
+        }
+    }
+    widest.max(current).saturating_sub(if text.is_empty() {
+        0
+    } else {
+        size.scale() as u32
+    })
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RenderError {
     Empty,
@@ -209,10 +254,17 @@ impl<'a> Surface<'a> {
     }
 
     pub fn text(&mut self, x: i32, y: i32, text: &str, color: Color) {
-        let mut cursor = x;
+        self.text_sized(x, y, text, color, TextSize::Compact);
+    }
+
+    pub fn text_sized(&mut self, x: i32, y: i32, text: &str, color: Color, size: TextSize) {
+        let scale = size.scale();
+        let mut cursor_x = x;
+        let mut cursor_y = y;
         for character in text.chars() {
             if character == '\n' {
-                cursor = x;
+                cursor_x = x;
+                cursor_y = cursor_y.saturating_add(size.line_height());
                 continue;
             }
             let character = match character {
@@ -224,15 +276,17 @@ impl<'a> Surface<'a> {
             for (row, bits) in rows.iter().copied().enumerate() {
                 for col in 0..5 {
                     if bits & (1 << (4 - col)) != 0 {
-                        self.write_pixel(
-                            cursor.saturating_add(col as i32),
-                            y.saturating_add(row as i32),
-                            color,
-                        );
+                        let px = cursor_x.saturating_add(col as i32 * scale);
+                        let py = cursor_y.saturating_add(row as i32 * scale);
+                        if scale == 1 {
+                            self.write_pixel(px, py, color);
+                        } else {
+                            self.fill_rect(Rect::new(px, py, scale as u32, scale as u32), color);
+                        }
                     }
                 }
             }
-            cursor = cursor.saturating_add(6);
+            cursor_x = cursor_x.saturating_add(size.advance());
         }
     }
 }
@@ -280,6 +334,37 @@ impl<'a> ImageView<'a> {
 }
 
 fn glyph(character: u8) -> [u8; 7] {
+    if character.is_ascii_lowercase() {
+        return match character {
+            b'a' => [0, 14, 1, 15, 17, 19, 13],
+            b'b' => [16, 16, 30, 17, 17, 17, 30],
+            b'c' => [0, 14, 17, 16, 16, 17, 14],
+            b'd' => [1, 1, 15, 17, 17, 19, 13],
+            b'e' => [0, 14, 17, 31, 16, 17, 14],
+            b'f' => [6, 8, 30, 8, 8, 8, 8],
+            b'g' => [0, 15, 17, 17, 15, 1, 14],
+            b'h' => [16, 16, 30, 17, 17, 17, 17],
+            b'i' => [4, 0, 12, 4, 4, 4, 14],
+            b'j' => [2, 0, 6, 2, 2, 18, 12],
+            b'k' => [16, 16, 18, 20, 24, 20, 18],
+            b'l' => [12, 4, 4, 4, 4, 4, 14],
+            b'm' => [0, 26, 21, 21, 21, 21, 21],
+            b'n' => [0, 30, 17, 17, 17, 17, 17],
+            b'o' => [0, 14, 17, 17, 17, 17, 14],
+            b'p' => [0, 30, 17, 17, 30, 16, 16],
+            b'q' => [0, 15, 17, 17, 15, 1, 1],
+            b'r' => [0, 22, 25, 16, 16, 16, 16],
+            b's' => [0, 15, 16, 14, 1, 1, 30],
+            b't' => [8, 8, 30, 8, 8, 9, 6],
+            b'u' => [0, 17, 17, 17, 17, 19, 13],
+            b'v' => [0, 17, 17, 17, 17, 10, 4],
+            b'w' => [0, 17, 17, 21, 21, 21, 10],
+            b'x' => [0, 17, 10, 4, 10, 17, 17],
+            b'y' => [0, 17, 17, 17, 15, 1, 14],
+            b'z' => [0, 31, 2, 4, 8, 16, 31],
+            _ => unreachable!(),
+        };
+    }
     match character.to_ascii_uppercase() {
         b'A' => [14, 17, 17, 31, 17, 17, 17],
         b'B' => [30, 17, 17, 30, 17, 17, 30],
@@ -403,5 +488,54 @@ mod tests {
         s.text(0, 0, "A", Color::WHITE);
         assert_eq!(&s.buffer()[0..3], &[40, 50, 60]);
         assert_eq!(&s.buffer()[3..6], &[255, 255, 255]);
+    }
+
+    #[test]
+    fn discrete_text_sizes_and_multiline_measurement_match_rendering() {
+        assert_eq!(TextSize::Compact.advance(), 6);
+        assert_eq!(TextSize::Compact.line_height(), 8);
+        assert_eq!(TextSize::Display.advance(), 12);
+        assert_eq!(TextSize::Display.line_height(), 16);
+        assert_eq!(text_width("Hi", TextSize::Compact), 11);
+        assert_eq!(text_width("Hi", TextSize::Display), 22);
+        assert_eq!(text_width("a\nlong", TextSize::Compact), 23);
+
+        let mut compact = [0; 32 * 8 * 3];
+        let mut display = [0; 32 * 16 * 3];
+        Surface::new(&mut compact, 32, 8, 96, PixelFormat::Rgb888)
+            .unwrap()
+            .text(0, 0, "A", Color::WHITE);
+        Surface::new(&mut display, 32, 16, 96, PixelFormat::Rgb888)
+            .unwrap()
+            .text_sized(0, 0, "A", Color::WHITE, TextSize::Display);
+        for y in 0..7usize {
+            for x in 0..5usize {
+                let on = compact[(y * 32 + x) * 3] != 0;
+                for yy in 0..2usize {
+                    for xx in 0..2usize {
+                        assert_eq!(display[((y * 2 + yy) * 32 + x * 2 + xx) * 3] != 0, on,);
+                    }
+                }
+            }
+        }
+
+        let mut mixed_case = [0; 12 * 8 * 3];
+        let mut upper_case = [0; 12 * 8 * 3];
+        Surface::new(&mut mixed_case, 12, 8, 36, PixelFormat::Rgb888)
+            .unwrap()
+            .text(0, 0, "ProtoOS", Color::WHITE);
+        Surface::new(&mut upper_case, 12, 8, 36, PixelFormat::Rgb888)
+            .unwrap()
+            .text(0, 0, "PROTOOS", Color::WHITE);
+        assert_ne!(mixed_case, upper_case);
+    }
+
+    #[test]
+    fn text_newline_advances_by_selected_font_line_height() {
+        let mut buffer = [0; 12 * 24 * 3];
+        let mut surface = Surface::new(&mut buffer, 12, 24, 36, PixelFormat::Rgb888).unwrap();
+        surface.text_sized(0, 0, "A\nA", Color::WHITE, TextSize::Compact);
+        assert!(buffer[..12 * 8 * 3].iter().any(|byte| *byte != 0));
+        assert!(buffer[12 * 8 * 3..].iter().any(|byte| *byte != 0));
     }
 }

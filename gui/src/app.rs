@@ -1,7 +1,7 @@
 use crate::{
     event::{Event, Key},
     geometry::Rect,
-    renderer::{Color, Surface},
+    renderer::{Color, Surface, TextSize, text_width},
     theme::{Theme, VisualState},
 };
 
@@ -508,12 +508,6 @@ pub fn draw_window_frame(
         Rect::new(inner.x, inner.y, inner.width, theme.title_height),
         title_color,
     );
-    surface.text(
-        inner.x + 10,
-        inner.y + ((theme.title_height.saturating_sub(7)) / 2) as i32,
-        title,
-        Color::WHITE,
-    );
     let close = Rect::new(
         bounds
             .x
@@ -522,6 +516,21 @@ pub fn draw_window_frame(
         bounds.y.saturating_add(4),
         18,
         18,
+    );
+    let title_width = close.x.saturating_sub(inner.x).saturating_sub(12).max(0) as u32;
+    let title_size = if theme.title_height >= TextSize::Display.line_height() as u32
+        && text_width(title, TextSize::Display) <= title_width
+    {
+        TextSize::Display
+    } else {
+        TextSize::Compact
+    };
+    surface.text_sized(
+        inner.x + 10,
+        inner.y + ((theme.title_height as i32 - title_size.line_height()).max(0) / 2),
+        title,
+        Color::WHITE,
+        title_size,
     );
     surface.fill_rect(close, theme.button);
     surface.stroke_rect(close, 1, theme.frame);
@@ -544,9 +553,20 @@ pub fn draw_button(
             theme.frame
         },
     );
-    let text_x = bounds.x + ((bounds.width as i32 - (label.len() as i32 * 6 - 1)).max(0)) / 2;
-    let text_y = bounds.y + ((bounds.height as i32 - 7).max(0)) / 2;
-    surface.text(text_x, text_y, label, theme.text);
+    let inner_width = bounds.width.saturating_sub(8);
+    let inner_height = bounds.height.saturating_sub(4);
+    let size = if text_width(label, TextSize::Display) <= inner_width
+        && TextSize::Display.line_height() as u32 <= inner_height
+    {
+        TextSize::Display
+    } else {
+        TextSize::Compact
+    };
+    let text_width = text_width(label, size) as i32;
+    let text_height = size.line_height();
+    let text_x = bounds.x + ((bounds.width as i32 - text_width).max(0)) / 2;
+    let text_y = bounds.y + ((bounds.height as i32 - text_height).max(0)) / 2;
+    surface.text_sized(text_x, text_y, label, theme.text, size);
 }
 
 #[cfg(test)]

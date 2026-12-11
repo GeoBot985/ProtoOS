@@ -4,7 +4,7 @@ use crate::{
     app::draw_button,
     event::{Event, Key},
     geometry::{Point, Rect},
-    renderer::Surface,
+    renderer::{Surface, TextSize},
     runtime::{ApplicationOutcome, ApplicationSignal},
     theme::{Theme, VisualState},
     widgets::WrappedLines,
@@ -598,7 +598,7 @@ impl Explorer {
         let mut path_buffer = [0u8; PATH_CAPACITY];
         let path_label = clipped_path(
             path,
-            content.width.saturating_sub(112) as usize / 6,
+            content.width.saturating_sub(112) as usize / TextSize::Compact.advance() as usize,
             &mut path_buffer,
         );
         surface.text(
@@ -680,7 +680,8 @@ impl Explorer {
                 let supported = name.iter().all(|unit| *unit <= 0x7f);
                 let name_x = content.x + 82;
                 let size_x = content.x + content.width as i32 - 76;
-                let available = size_x.saturating_sub(name_x + 8).max(0) as usize / 6;
+                let available = size_x.saturating_sub(name_x + 8).max(0) as usize
+                    / TextSize::Compact.advance() as usize;
                 let mut label_len = 0usize;
                 if supported {
                     let count = name.len().min(available);

@@ -5,7 +5,7 @@ use crate::{
     event::{Event, Key},
     file_explorer::{DocumentViewer, Explorer},
     geometry::{Point, Rect},
-    renderer::Surface,
+    renderer::{Surface, TextSize},
     runtime::{ApplicationFailure, ApplicationOutcome, ApplicationSignal, RuntimeApplication},
     theme::{Theme, VisualState},
     widgets::{ListView, TextViewport, WidgetEvent},
@@ -1095,7 +1095,8 @@ impl EditorInstance {
                     let field = editor_input_bounds(self.bounds, theme);
                     let columns = editor_columns(field);
                     let row = position.y.saturating_sub(field.y + 6).max(0) as usize / 18;
-                    let column = position.x.saturating_sub(field.x + 6).max(0) as usize / 6;
+                    let column = position.x.saturating_sub(field.x + 6).max(0) as usize
+                        / TextSize::Compact.advance() as usize;
                     let before = self.model.cursor();
                     self.model.move_to_line_column(
                         self.first_line + row,
@@ -1328,11 +1329,15 @@ impl EditorInstance {
             let y = field.y + 6 + row as i32 * 18;
             for byte_index in shown_start..shown_end {
                 let column = byte_index - line_start;
-                let x = field.x + 6 + (column - self.first_column) as i32 * 6;
+                let x =
+                    field.x + 6 + (column - self.first_column) as i32 * TextSize::Compact.advance();
                 let selected =
                     selection.is_some_and(|(start, end)| byte_index >= start && byte_index < end);
                 if selected {
-                    surface.fill_rect(Rect::new(x, y, 6, 14), theme.focus);
+                    surface.fill_rect(
+                        Rect::new(x, y, TextSize::Compact.advance() as u32, 14),
+                        theme.focus,
+                    );
                 }
                 let character =
                     core::str::from_utf8(&bytes[byte_index..byte_index + 1]).unwrap_or("?");
@@ -1348,8 +1353,10 @@ impl EditorInstance {
                 );
             }
             if self.input_focused && cursor_line == line_number {
-                let cursor_x =
-                    field.x + 6 + cursor_column.saturating_sub(self.first_column) as i32 * 6;
+                let cursor_x = field.x
+                    + 6
+                    + cursor_column.saturating_sub(self.first_column) as i32
+                        * TextSize::Compact.advance();
                 if cursor_column >= self.first_column
                     && cursor_column <= self.first_column.saturating_add(columns)
                 {
@@ -1381,7 +1388,11 @@ impl EditorInstance {
 }
 
 fn editor_columns(field: Rect) -> usize {
-    field.width.saturating_sub(14).checked_div(6).unwrap_or(0) as usize
+    field
+        .width
+        .saturating_sub(14)
+        .checked_div(TextSize::Compact.advance() as u32)
+        .unwrap_or(0) as usize
 }
 
 fn editor_rows(field: Rect) -> usize {
