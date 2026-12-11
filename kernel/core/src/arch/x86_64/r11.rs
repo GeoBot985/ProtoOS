@@ -52,7 +52,6 @@ static mut GUI22_TEST_KERNEL_OBSERVED: Gui22StateTestXstate = Gui22StateTestXsta
 #[cfg(feature = "gui22-test")]
 static mut GUI22_TEST_KERNEL_STATE_ENABLED: bool = false;
 #[cfg(feature = "gui22-test")]
-static mut GUI22_TEST_KERNEL_STATE_SUMMARY_LOGGED: bool = false;
 #[cfg(feature = "gui22-test")]
 static mut GUI22_TEST_KERNEL_STATE_CHECKS: [u64; 2] = [0; 2];
 #[cfg(feature = "gui22-test")]
@@ -762,7 +761,6 @@ pub fn run_mapped(
             #[cfg(feature = "gui22-test")]
             {
                 core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_ENABLED).write_volatile(false);
-                core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_SUMMARY_LOGGED).write_volatile(false);
                 core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_CHECKS).write_volatile([0; 2]);
                 core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_FAILURES).write_volatile([0; 2]);
                 core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_LAST_CW).write_volatile([0; 2]);
@@ -2317,21 +2315,6 @@ pub fn desktop_run_quantum() -> bool {
         }
     }
     let Some(context) = selected else {
-        #[cfg(feature = "gui22-test")]
-        unsafe {
-            if core::ptr::addr_of!(GUI22_TEST_KERNEL_STATE_ENABLED).read_volatile()
-                && !core::ptr::addr_of!(GUI22_TEST_KERNEL_STATE_SUMMARY_LOGGED).read_volatile()
-            {
-                for id in 0..2 {
-                    crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|CONTEXT|", id as u64);
-                    crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|CHECKS|", core::ptr::addr_of!(GUI22_TEST_KERNEL_STATE_CHECKS).cast::<u64>().add(id).read_volatile());
-                    crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|FAILURES|", core::ptr::addr_of!(GUI22_TEST_KERNEL_STATE_FAILURES).cast::<u64>().add(id).read_volatile());
-                    crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|CW|", core::ptr::addr_of!(GUI22_TEST_KERNEL_STATE_LAST_CW).cast::<u16>().add(id).read_volatile() as u64);
-                    crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|MXCSR|", core::ptr::addr_of!(GUI22_TEST_KERNEL_STATE_LAST_MXCSR).cast::<u32>().add(id).read_volatile() as u64);
-                }
-                core::ptr::addr_of_mut!(GUI22_TEST_KERNEL_STATE_SUMMARY_LOGGED).write_volatile(true);
-            }
-        }
         return false;
     };
     let kernel_flags: u64;
@@ -2494,6 +2477,11 @@ pub fn desktop_run_quantum() -> bool {
                 saved = in(reg) core::ptr::addr_of!(GUI22_TEST_KERNEL_XSTATE),
                 options(nostack, preserves_flags)
             );
+            crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|CONTEXT|", context as u64);
+            crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|CHECKS|", checks.read_volatile());
+            crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|FAILURES|", failures.read_volatile());
+            crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|CW|", cw as u64);
+            crate::serial::hex("GUI22|STATE-TEST|KERNEL-RETURN|MXCSR|", mxcsr as u64);
         }
     }
     super::m03::gui22_desktop_timer_stop();
@@ -2553,6 +2541,8 @@ pub fn desktop_run_quantum() -> bool {
 #[cfg(feature = "gui22")]
 fn terminate_gui22_kernel_requested() -> u64 {
     let context = active_context_id();
+    #[cfg(feature = "gui22-test")]
+    gui22_test_emit_initial_xstate(context);
     if !super::gui21::terminate_for_kernel() || !super::gui22::cleanup() {
         fail("GUI22 kernel termination could not reclaim DOS/DPMI resources");
     }
