@@ -4,7 +4,7 @@
 
 Improved the existing native applications without changing kernel architecture, permanent application contracts, or the filesystem contract. The main work is a navigable, read-only File Explorer; a bounded multiline temporary Text Editor; clearer wrapping in the read-only document viewer; and a four-operation integer Calculator with explicit errors.
 
-The application source was validated in native Windows-hosted QEMU at 1280×720. The broad desktop/DOS acceptance passed at source revision `45e12615dd9842a6b93fc74de4eca9a57ace827c`; the FAT-backed GUI-07 run passed at `810c10f4351447b16a5daa663a0a37dfffff396d`. Production GUI sources did not change between those revisions. The report and screenshots are documentation-only additions after the tested source.
+The application source was validated in native Windows-hosted QEMU at 1280×720. The broad desktop/DOS and FAT-backed GUI-07 acceptances both passed at source revision `b41761657da79f8b87dfa733a34c70e828ba94b8`.
 
 ## Before and after captures
 
@@ -65,13 +65,17 @@ Changed paths across the task commits:
 - `tests/kernel/verify_gui07r_qemu.py`
 - `tests/kernel/verify_gui07_unavailable.py`
 - `tests/kernel/verify_gui_qemu.py`
+- `tests/kernel/test_verify_gui07_qemu.py`
+- `tests/kernel/test_verify_gui07r.py`
+- `docs/gui/PROTOOS-POLISH-02-NATIVE-APPLICATION-REPORT.md`
+- `docs/gui/evidence/protoos-polish02/*.png`
 
 ## Validation
 
 - `cargo test --manifest-path gui/Cargo.toml` — **109 passed, 0 failed** (doc tests: 0).
 - `python -m pytest tests/kernel/test_verify_gui_qemu.py tests/kernel/test_verify_gui07_qemu.py tests/kernel/test_verify_gui07r.py -q` — **24 passed**.
-- `python tests/kernel/verify_gui07_qemu.py` — **PASS** on native Windows with QEMU 11.1, GUI/FAT16 fixture hash `76f7da5afb61c01d9e7f99589ae3a5f718911b0b5179472c413bec4bf359b4cd`. Exercised navigation, page changes, two independent Explorers and viewers, document reads and scroll, unsupported binary rejection, double-click, Calculator 2+3=5, and the Editor's caret/newline/Delete sequence. QEMU's idle framebuffer difference was 0 pixels.
-- `python tests/kernel/verify_gui_qemu.py` — **PASS** at revision `45e12615dd9842a6b93fc74de4eca9a57ace827c`; native baseline and GUI boots, windows, taskbar, themes, Notes, Calculator, Editor, and existing DOS flows passed. Guest input queue dropped **0** events; the captured guest framebuffer was 1280×720.
+- `python tests/kernel/verify_gui07_qemu.py` — **PASS** at `b41761657da79f8b87dfa733a34c70e828ba94b8` on native Windows with QEMU 11.1, GUI/FAT16 fixture hash `76f7da5afb61c01d9e7f99589ae3a5f718911b0b5179472c413bec4bf359b4cd`. Exercised navigation, page changes, two independent Explorers and viewers, document reads and scroll, unsupported binary rejection, double-click, Calculator 2+3=5, and the Editor's caret/newline/Delete sequence. QEMU's idle framebuffer difference was 0 pixels.
+- `python tests/kernel/verify_gui_qemu.py` — **PASS** at the same revision; native baseline and GUI boots, windows, taskbar, themes, Notes, Calculator, Editor, and existing DOS flows passed. Guest input queue dropped **0** events; the captured guest framebuffer was 1280×720.
 - Baseline versions of both native QEMU acceptance flows also passed before application changes.
 - No release was created or published. No kernel/boot architecture or main boot path code was changed. **QEMU boot path: validated by the GUI and baseline boot cases above.**
 
