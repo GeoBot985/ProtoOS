@@ -9,7 +9,7 @@ POLISH-04 desktop comparison and acceptance evidence. The exact normal-GUI imple
 - `final/resolution-probe.json` records the five requested resolution probes.
 - `final/gui10-native-qemu.json` and `final/gui11-native-qemu.json` record focused native DOS regressions.
 - `final/gui22-lifecycle.validation.json` and its provenance record the accepted 20-cycle GUI22 run with the final desktop source.
-- `../PROTOOS-POLISH-03/final/gui07/explorer-root.png` and `document-top.png` are earlier accepted GUI-07 application output. They predate the POLISH-04 source and are retained as historical evidence, not represented as exact-source POLISH-04 screenshots.
+- `final/gui07-native-run/result.json` records exact-source GUI-07 FAT navigation, two Explorer instances, document opening/scrolling, editor input, themes, Calculator, pagination, idle stability, and clean shutdown. Its full run screenshot set and serial trace are beside the result.
 
 ### Final screenshots
 
@@ -20,6 +20,10 @@ POLISH-04 desktop comparison and acceptance evidence. The exact normal-GUI imple
 ![Final multi-window desktop](final/multiple-windows-blue.png)
 
 ![Final Text Editor](final/text-editor.png)
+
+![Final File Explorer](final/explorer-root.png)
+
+![Final Document Viewer](final/document-viewer-about.png)
 
 The matching baseline images use the same filenames under `baseline/`. `classic-theme.png` shows the other accepted visual theme in both sets. There is no higher-resolution image because the probe did not activate a higher mode.
 
@@ -37,4 +41,4 @@ The single warmed host sample used QEMU 11.1.0, TCG single-thread, 256 MiB, 1 vC
 
 Only 1280×720 was verified as available. Requests for 1600×900, 1920×1080, 2560×1440 and 3840×2160 each returned 1280×720. The pinned BIOS Stage-2 code caps VBE selection at 1280×720; the current boot path does not consume the configured higher maximum. No graphics-driver or bootloader architecture was changed. A future mode increase needs a separately reviewed bootloader configuration change and renewed memory/VRAM bounds evidence.
 
-The exact-source GUI-07 FAT integration could not be rerun in this environment: native `mkfs.fat`/`mtools` are absent, and WSL could not start because its `ext4.vhdx` is missing. Existing GUI-07 Explorer/Viewer QEMU evidence and screenshots remain available under POLISH-03; POLISH-04's host tests and exact-source desktop tests passed, but there is no new-source Explorer/Viewer screenshot in this set.
+The exact-source GUI-07 FAT integration passed at repository revision `61b9760ae5e14d0ae716ad0475d3107ab0d5f5e1`. The 8 MiB fixture was recovered from the prior POLISH-03 GUI-07 BIOS image and its SHA-256 matched the previous build record (`76f7da5afb61c01d9e7f99589ae3a5f718911b0b5179472c413bec4bf359b4cd`). Its image, manifest, and expected host payloads are retained under `final/gui07-fixture/`. To rerun, set `GUI07_FIXTURE_DIR` to that folder and run `python tests/kernel/verify_gui07_qemu.py` with the native Windows QEMU environment configured. The screenshots above are from this current-source QEMU run.

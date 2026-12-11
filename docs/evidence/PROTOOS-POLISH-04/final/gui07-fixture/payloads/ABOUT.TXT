@@ -1,0 +1,2 @@
+Actual document bytes from the guest FAT16 volume.
+Second line.

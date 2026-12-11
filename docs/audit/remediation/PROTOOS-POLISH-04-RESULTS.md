@@ -23,7 +23,7 @@ The reproducible QEMU host sample is in [`baseline/host-resource.json`](../../ev
 
 The resolution probe reports `1280×720 → 1280×720` and each request for 1600×900, 1920×1080, 2560×1440, and 3840×2160 also returned 1280×720. The limit is in the pinned BIOS Stage-2 VBE selection, which caps the chosen mode at 1280×720 and does not currently consume the configured larger maximum. No higher mode was enabled or claimed. A future resolution change needs an approved bootloader configuration adjustment and a renewed VRAM/framebuffer bounds check.
 
-The screenshot set is under [`docs/evidence/PROTOOS-POLISH-04/`](../../evidence/PROTOOS-POLISH-04/): clean desktop, Start menu, multi-window desktop, Editor, and representative themes at baseline and final source. No screenshots were upscaled. The existing POLISH-03 Explorer and Document Viewer screenshots remain available as prior-source output. A new exact-source GUI-07 FAT integration/screenshots run was blocked because the expected native `mkfs.fat`/mtools utilities are absent and WSL could not start: `ext4.vhdx` is missing. Host GUI coverage passed, but this is a test-evidence limitation for final-source Explorer/document rendering.
+The screenshot set is under [`docs/evidence/PROTOOS-POLISH-04/`](../../evidence/PROTOOS-POLISH-04/): clean desktop, Start menu, multi-window desktop, Editor, themes, File Explorer, and Document Viewer. No screenshots were upscaled. The exact-source GUI-07 test and screenshots ran at repository revision `61b9760ae5e14d0ae716ad0475d3107ab0d5f5e1`, after the evidence-only commit. Its recovered 8 MiB FAT16 fixture matched the prior provenance SHA-256 `76f7da5afb61c01d9e7f99589ae3a5f718911b0b5179472c413bec4bf359b4cd`; image, manifest, and expected payloads are retained in the POLISH-04 evidence directory for repeat runs.
 
 ## Validation
 
@@ -32,11 +32,11 @@ The screenshot set is under [`docs/evidence/PROTOOS-POLISH-04/`](../../evidence/
 - `cargo test --manifest-path gui/Cargo.toml --lib --features dos-console` — PASS, 131 tests.
 - With `S01_FIXTURE_DIR=tests/fixtures/s01`: `python -m unittest discover -s tests/kernel -p "test_*.py"` — PASS, 176 tests.
 - Native Windows QEMU normal GUI acceptance at the exact final runtime source — PASS, including keyboard/mouse, move/resize/focus, menus/themes, application instances, Notes, dialogs, context menu, native double-click activation, zero queue drops, and clean QMP quit.
+- `verify_gui07_qemu.py` — PASS at source `61b9760ae5e14d0ae716ad0475d3107ab0d5f5e1`: FAT root/folder navigation, two independent Explorers, two distinct documents with scroll, unsupported binary rejection, 20-entry pagination, Explorer move/resize/minimize/restore/close/reopen, theme switch, Calculator result 5, multiline Editor cursor/Delete, unchanged idle framebuffer, and clean termination. The framebuffer stayed 1280×720.
 - `verify_gui10_qemu.py` — PASS. VGA guest rendering/movement/minimize-restore and DOS session termination verified.
 - `verify_gui11_qemu.py` — PASS. DOS lab programs, document editor, graphics, unsupported opcode handling, and fresh relaunch verified.
 - GUI22 final-source 20-cycle QEMU lifecycle — PASS with the accepted regenerated fixture and FAT image SHA `ea8fd0d53635bd4efb13dba168ec768a8d671be1978aeccde29c926b3931cfc6`: 20 protected-context terminations, 19 slot reuses, 23 windows opened/closed, no dropped input, runtime quiescence and stable timer count after quiescence.
 - Resolution probe — PARTIAL by design: 1280×720 verified; the four higher requests remained capped at 1280×720.
-- GUI-07 native FAT/Explorer integration — NOT RERUN on this exact source because its fixture-generation environment is unavailable as described above. POLISH-03's earlier accepted run and screenshots remain retained.
 - `git diff --check` — PASS; Git reported only the normal LF-to-CRLF conversion notice for the edited README.
 
 ## POLISH-03 evidence retention

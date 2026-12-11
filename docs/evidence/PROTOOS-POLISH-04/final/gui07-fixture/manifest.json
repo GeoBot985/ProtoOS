@@ -1,0 +1,31 @@
+{
+  "document": "DOCUMENTS/PROJECTS/PROTOOS.TXT",
+  "document_bytes": 3480,
+  "document_sha256": "f652cc6ed35e2239515ac805c7f053026906d3ce45edb5ce184f0586b3104271",
+  "filesystem": "FAT16",
+  "generator_tools": {
+    "mcopy": "recovered from exact prior POLISH-03 build",
+    "mkfs.fat": "recovered from exact prior POLISH-03 build",
+    "mmd": "recovered from exact prior POLISH-03 build"
+  },
+  "image": "gui07-fat16.img",
+  "image_bytes": 8388608,
+  "image_sha256": "76f7da5afb61c01d9e7f99589ae3a5f718911b0b5179472c413bec4bf359b4cd",
+  "incomplete_utf8_eof_bytes": 4097,
+  "incomplete_utf8_eof_document": "PAGINATION/MULTI/INCOMPLETE.TXT",
+  "large_document": "EXAMPLES/LARGE.TXT",
+  "large_document_bytes": 13320,
+  "large_document_sha256": "9faf6deedc8f08a8e873f1987469cabddce85f3958a0695b86225c250a6d22a8",
+  "large_document_source": "generated-default",
+  "page_reset_multi_child": "PAGINATION/MULTI",
+  "page_reset_multi_child_entries": 9,
+  "page_reset_parent": "PAGINATION",
+  "page_reset_parent_entries": 9,
+  "page_reset_small_child": "PAGINATION/SMALL",
+  "page_reset_small_child_entries": 3,
+  "pagination_directory": "MANYFILES",
+  "pagination_entries": 20,
+  "recovered_from_image_sha256": "fdbda07b9df4488b9ff6e9b64fa4a481da9bb9df7efb7bc4b5c4504ad83dfb97",
+  "schema": "protoos-gui07-fat-fixture-v1",
+  "source_volume_offset": 3127808
+}
