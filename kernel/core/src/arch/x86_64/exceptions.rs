@@ -209,7 +209,7 @@ unsafe extern "C" {
     #[cfg(feature = "r2")]
     fn r2_enter_compat32(entry: u32, stack: u32, selector: u16);
     #[cfg(feature = "gui22")]
-    fn r2_enter_compat32_flags(entry: u32, stack: u32, selector: u16, flags: u64);
+    fn r2_enter_compat32_flags(entry: u32, stack: u32, selector: u16, flags: u64, xstate: *const u8);
     #[cfg(feature = "r2")]
     fn r2_resume_compat32(frame: *const u64, xstate: *const u8, segments: *const u16);
     #[cfg(feature = "gui22")]
@@ -462,6 +462,7 @@ r2_switch_compat32:
 .global r2_enter_compat32
 r2_enter_compat32:
     mov ecx, 0x2
+    xor r8d, r8d
     jmp r2_enter_compat32_flags
 
 .global r2_enter_compat32_flags
@@ -481,6 +482,15 @@ r2_enter_compat32_flags:
     pushfq
     pop rax
     mov qword ptr [rip + R2_SAVED_RFLAGS], rax
+    .if {gui20_xstate}
+        test r8, r8
+        jz .Lr2_no_initial_xstate
+        // Preserve the exact kernel entry state, then restore the fresh
+        // protected context's sanitized FXSAVE image before its first iret.
+        fxsave64 [rip + GUI20_KERNEL_EXTENDED_STATE]
+        fxrstor64 [r8]
+.Lr2_no_initial_xstate:
+    .endif
     mov ax, 0x1b
     mov ds, ax
     mov es, ax
@@ -1203,8 +1213,13 @@ pub unsafe fn enter_r2_compat32(entry: u32, stack: u32, selector: u16) {
 }
 
 #[cfg(feature = "gui22")]
-pub unsafe fn enter_gui22_compat32_preemptible(entry: u32, stack: u32, selector: u16) {
-    unsafe { r2_enter_compat32_flags(entry, stack, selector, 0x202) }
+pub unsafe fn enter_gui22_compat32_preemptible(
+    entry: u32,
+    stack: u32,
+    selector: u16,
+    xstate: *const u8,
+) {
+    unsafe { r2_enter_compat32_flags(entry, stack, selector, 0x202, xstate) }
 }
 
 #[cfg(feature = "r2")]

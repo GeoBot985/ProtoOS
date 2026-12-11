@@ -69,9 +69,9 @@ pub unsafe fn enter_r11(entry: u32, stack: u32) {
 }
 
 #[cfg(feature = "gui22")]
-pub unsafe fn enter_r11_preemptible(entry: u32, stack: u32) {
+pub unsafe fn enter_r11_preemptible(entry: u32, stack: u32, xstate: *const u8) {
     unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(1) };
-    unsafe { exceptions::enter_gui22_compat32_preemptible(entry, stack, COMPAT_CODE) };
+    unsafe { exceptions::enter_gui22_compat32_preemptible(entry, stack, COMPAT_CODE, xstate) };
     unsafe { core::ptr::addr_of_mut!(R2_ACTIVE).write_volatile(0) };
 }
 

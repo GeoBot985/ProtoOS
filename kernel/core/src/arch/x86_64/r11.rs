@@ -917,6 +917,12 @@ pub fn run_mapped(
         unsafe {
             core::arch::asm!("cli", options(nomem, nostack));
         }
+        #[cfg(feature = "gui22")]
+        unsafe {
+            super::gui20::initialize_sanitized_extended_state(
+                core::ptr::addr_of_mut!(SUSPENDED_XSTATE).cast::<u8>(),
+            );
+        }
         start_preemption_timer(false);
         crate::serial::line("GUI22|PREEMPT|KERNEL-SERVICES|INTERRUPTS-MASKED|PASS");
         unsafe { enter_preemptible_image(plan.entry_address, STACK_TOP - 16) };
@@ -1375,7 +1381,11 @@ fn stop_preemption_timer() {
 unsafe fn enter_preemptible_image(entry: u32, stack: u32) {
     #[cfg(feature = "gui22")]
     unsafe {
-        r2::enter_r11_preemptible(entry, stack)
+        r2::enter_r11_preemptible(
+            entry,
+            stack,
+            core::ptr::addr_of!(SUSPENDED_XSTATE).cast::<u8>(),
+        )
     };
     #[cfg(not(feature = "gui22"))]
     unsafe {
