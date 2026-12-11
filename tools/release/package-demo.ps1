@@ -65,7 +65,11 @@ $sourceSha = (& git -C $repo rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $sourceSha -notmatch '^[0-9a-f]{40}$') {
     throw 'Unable to determine the source revision.'
 }
-if ((& git -C $repo status --porcelain).Trim()) {
+$workingTree = (& git -C $repo status --porcelain | Out-String).Trim()
+if ($LASTEXITCODE -ne 0) {
+    throw 'Unable to determine whether the checkout is clean.'
+}
+if ($workingTree) {
     throw 'Build and package from a clean checkout.'
 }
 
