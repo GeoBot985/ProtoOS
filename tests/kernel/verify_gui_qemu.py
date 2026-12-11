@@ -1301,7 +1301,9 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # The outside click dismisses the context menu and must not activate
         # the Counter control underneath. A second independent click must.
         counter_signals_before_dismissal = len(app_signals(text))
-        buffer = qmp_click_at(sock, buffer, context, counter_button, 821)
+        # The live pointer was left at the screenshot position above; use its
+        # actual origin so relative PS/2 motion lands on the counter button.
+        buffer = qmp_click_at(sock, buffer, (1000, 600), counter_button, 821)
         time.sleep(0.15)
         text = serial.read_text(encoding="utf-8", errors="replace")
         if len(app_signals(text)) != counter_signals_before_dismissal:
