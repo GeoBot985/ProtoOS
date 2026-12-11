@@ -1293,6 +1293,69 @@ mod tests {
     }
 
     #[test]
+    fn explorer_keyboard_selection_crosses_page_edges_in_both_directions() {
+        let mut explorer = Explorer::new();
+        let mut first_page = page_with_files(PAGE_CAPACITY);
+        first_page.total = 10;
+        assert!(explorer.apply_page(b"", first_page));
+        for _ in 0..PAGE_CAPACITY {
+            explorer.handle_event(
+                Event::Key {
+                    key: Key::Down,
+                    pressed: true,
+                },
+                Theme::BLUE,
+            );
+        }
+        assert_eq!(explorer.selected, Some((PAGE_CAPACITY - 1) as u8));
+        let next = explorer.handle_event(
+            Event::Key {
+                key: Key::Down,
+                pressed: true,
+            },
+            Theme::BLUE,
+        );
+        assert_eq!(next.signal.unwrap().code, SIGNAL_PAGE);
+        assert_eq!(next.signal.unwrap().value, 1);
+
+        let mut second_page = Page::EMPTY;
+        second_page.total = 10;
+        second_page.page = 1;
+        for index in 8..10 {
+            assert!(second_page.push(Entry::from_utf16(&[b'A' as u16 + index], 1, false).unwrap()));
+        }
+        assert!(explorer.apply_page(b"", second_page));
+        assert_eq!(explorer.selected, Some(0));
+
+        let previous = explorer.handle_event(
+            Event::Key {
+                key: Key::Up,
+                pressed: true,
+            },
+            Theme::BLUE,
+        );
+        assert_eq!(previous.signal.unwrap().code, SIGNAL_PAGE);
+        assert_eq!(previous.signal.unwrap().value, 0);
+        assert!(explorer.apply_page(b"", first_page));
+        assert_eq!(explorer.selected, Some((PAGE_CAPACITY - 1) as u8));
+    }
+
+    #[test]
+    fn document_viewer_scroll_range_includes_wrapped_long_lines() {
+        let mut viewer = DocumentViewer::new();
+        viewer.set_bounds(Rect::new(0, 0, 160, 104));
+        assert!(viewer.set_document("long.txt", &[b'X'; 100]));
+        assert_eq!(viewer.max_scroll(), 2);
+        for _ in 0..5 {
+            viewer.handle_event(Event::Key {
+                key: Key::Down,
+                pressed: true,
+            });
+        }
+        assert_eq!(viewer.scroll, 2);
+    }
+
+    #[test]
     fn compositor_client_bounds_align_explorer_rows_and_toolbar_in_both_themes() {
         for theme in [Theme::BLUE, Theme::CLASSIC] {
             let full_bounds = Rect::new(8, 8, 520, 380);
