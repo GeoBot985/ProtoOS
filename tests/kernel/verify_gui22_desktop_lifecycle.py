@@ -428,14 +428,17 @@ def main() -> int:
             content = run.wait("faulted_context_menu", lambda t: t.count("GUI|START_MENU|OPEN|PASS") > menu_count, 5)
             opened = run.text().count("GUI|APP|OPENED|")
             menu_y = height - 40 - (12 * 30 + 14)
+            # The budget specimen makes 129 calls immediately after it enters
+            # CPL3. Capture the baseline before dispatching relaunch so a fast
+            # terminal event cannot arrive before the observer is armed.
+            prior_budget = run.text().count("GUI22|BUDGET|EXHAUSTED|CONTAINED")
+            prior_terminated = run.text().count("GUI22|CONTEXT|TERMINATED|0000000000000001")
             run.click(112, menu_y + 26 + 11 * 30, "fault_relaunch_item")
             run.wait("post_fault_relaunch", lambda t: (
                 t.count("GUI22|DESKTOP|DYNAMIC-LAUNCH|CONTEXT|0000000000000001") > old_launches
                 and t.count("GUI|APP|OPENED|") > opened
             ), 10)
             if args.phase == "budget-relaunch":
-                prior_budget = run.text().count("GUI22|BUDGET|EXHAUSTED|CONTAINED")
-                prior_terminated = run.text().count("GUI22|CONTEXT|TERMINATED|0000000000000001")
                 run.wait("budget_context_terminated_after_relaunch", lambda t: (
                     t.count("GUI22|BUDGET|EXHAUSTED|CONTAINED") > prior_budget
                     and t.count("GUI22|CONTEXT|TERMINATED|0000000000000001") > prior_terminated
