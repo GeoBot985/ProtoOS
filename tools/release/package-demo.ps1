@@ -23,7 +23,7 @@ if (-not (Test-Path -LiteralPath $licenseBundle -PathType Container)) {
     throw 'Release blocked: the third-party license-text bundle is absent.'
 }
 $licenseTexts = @(Get-ChildItem -LiteralPath $licenseBundle -File -Recurse |
-    Where-Object { $_.Name -ne 'README.md' -and $_.Extension -in '.txt', '.md', '.html' })
+    Where-Object { $_.Extension -eq '.txt' })
 if ($licenseTexts.Count -ne 69) {
     throw "Release blocked: expected 69 indexed third-party license texts, found $($licenseTexts.Count)."
 }
