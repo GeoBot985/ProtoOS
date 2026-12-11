@@ -27,7 +27,6 @@ Published assets:
 - `tools/release/package-demo.ps1` completed successfully. Its release image is the accepted 1280×720 BIOS image. The image size/hash match the exact-source build result.
 - The published ZIP and sidecar were downloaded using `gh release download`; downloaded ZIP SHA-256 matched the sidecar, and GitHub reported the same SHA-256 asset digest. The downloaded archive was extracted to a separate directory. `SHA256SUMS.txt` matched the extracted image, all required launcher/license/readme files were present, and all 69 indexed third-party `.txt` license texts were present.
 - The actual `Launch-ProtoOS.cmd` from the downloaded package was run outside the checkout and without compilation or elevation. QEMU opened the ProtoOS desktop; the Welcome and Quick Settings windows and built-in app shortcuts were visible. The packaged image hash remained unchanged after the run. The launcher uses a snapshot disk, 256 MiB guest RAM, and `-nic none`; it does not access a physical disk. QEMU is an external host prerequisite and is not bundled. 256 MiB is the tested configuration, not a measured minimum.
-- Local package copy: `C:\Users\Geo\Documents\ProtoOS v0.1.0 Published Download\ProtoOS-v0.1.0-QEMU-Demo.zip`.
 
 ## License and redistribution review
 
@@ -56,9 +55,9 @@ The tag source also passed documentation integrity (run `48833953307`). Hosted C
 
 - Final release implementation GUI-11 standalone acceptance on `cfd564d`: **PASS**, production `kernel/gui` feature, QEMU 11.1.0. The evidence includes interactive DOS input and exit, seven Graphics.COM frame updates, expected unsupported-opcode failure, fresh relaunch, native Counter responsiveness during DOS, and clean source attribution.
 - At runtime-equivalent source `d48695c`, existing native validators passed: GUI-07, GUI-10, GUI-20 (7/7), GUI-21 (7/7), and R-11 (10 cases, including negative/rollback scenarios). The `kernel/`, `core/` and `gui/` runtime paths are unchanged through tagged source `1647673`.
-- Host Python validation suite: 176 passed with `S01_FIXTURE_DIR=tests/fixtures/s01` at `d48695c`; focused M-04 validator tests: 18 passed after the event-order correction. M-04 hosted regression passed on `cfd564d`, including cold-boot and rollback coverage.
+- Host Python validation suite: **176 passed at exact tagged source `1647673`** with `S01_FIXTURE_DIR=tests/fixtures/s01`; focused M-04 validator tests: 18 passed after the event-order correction. M-04 hosted regression passed on `cfd564d`, including cold-boot and rollback coverage.
 - GUI library tests: 112 passed with default features and 131 passed with `dos-console`, at `d48695c`.
-- Pinned `rustfmt --check`: passed for 36 Rust files at `d48695c`; no Rust source changed through the tag.
+- Pinned `rustfmt --check --edition 2024`: passed on all 36 tracked `kernel/` Rust files at the tag-equivalent source; the tagged `kernel/` tree is identical on main. A broader `cargo fmt --all --check` could not load the kernel workspace because its artifact dependency manifests require `-Z bindeps`; direct `rustfmt` over all 77 tracked `.rs` files encounters an existing integration-test module whose source is included from another directory. No broader formatting pass is claimed.
 - The exact tagged source was rebuilt by the release package command, which completed successfully with `kernel/gui` and the expected output hash. No new test framework was introduced.
 - A prior attempt to run a nonexistent local `tools/release/verify-doc-integrity.ps1` was not a valid check. The successful authoritative documentation-integrity result is the hosted Actions run listed above.
 
@@ -79,4 +78,5 @@ GUI22 remains documented experimental research and has no downloadable package. 
 - Repository description and 12 requested topics were confirmed through GitHub. The original social-preview image is retained at `docs/assets/protoos-social-preview.png` (1280×640). The GitHub settings upload control did not expose a usable local-file selection in the browser session. Manual configuration is therefore still needed for that optional preview: open repository **Settings → General → Social preview → Edit → Upload an image**, select `docs/assets/protoos-social-preview.png`, then save.
 - [LinkedIn-ready material](LINKEDIN-DRAFT.md) includes title, short/long descriptions, eight skills, repository/release links, three recommended screenshots and captions. It is prepared for the owner and was **not posted**, as required.
 - The POLISH-03 raw evidence archive remains local to the owner machine; no public archive link is claimed.
+- A targeted search of the current checkout and reachable Git history found no common high-confidence credential markers (cloud keys, GitHub tokens, API-key prefixes, Slack tokens or private-key headers). Historical source documentation does contain Windows host paths for reproduction/evidence; those paths are not in the downloadable package.
 - Active development is suspended at v0.1.0. Future work remains in the existing plan as possibilities, not commitments. No further feature milestone is authorized by this release.
