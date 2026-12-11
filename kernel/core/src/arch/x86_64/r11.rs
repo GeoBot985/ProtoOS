@@ -2361,6 +2361,18 @@ pub fn desktop_run_quantum() -> bool {
     if cpu_state_test {
         let cw = 0x077fu16;
         let mxcsr = 0x3f80u32;
+        let initial_state = unsafe {
+            core::ptr::addr_of!(SUSPENDED_XSTATE)
+                .cast::<u8>()
+                .add(context * 512)
+        };
+        crate::serial::hex("GUI22|STATE-TEST|INITIAL-IMAGE|CONTEXT|", context as u64);
+        crate::serial::hex("GUI22|STATE-TEST|INITIAL-IMAGE|CW|", unsafe {
+            core::ptr::read_unaligned(initial_state.cast::<u16>()) as u64
+        });
+        crate::serial::hex("GUI22|STATE-TEST|INITIAL-IMAGE|MXCSR|", unsafe {
+            core::ptr::read_unaligned(initial_state.add(24).cast::<u32>()) as u64
+        });
         unsafe {
             core::arch::asm!(
                 "fxsave64 [{saved}]",
