@@ -196,6 +196,9 @@ def main() -> None:
         pointer = lab_run_point(bounds)
         request += 2
         text = wait_marker(serial, "GUI|DOS11|STATUS|WAITING", proc)
+        # The serial stream writes STATUS before SPECIMEN; wait for the identity
+        # record as well so a fast QEMU run cannot observe the previous specimen.
+        text = wait_marker(serial, "GUI|DOS11|SPECIMEN|0000000000000002", proc)
         if marker(text, "GUI|DOS11|SPECIMEN|") != 2:
             raise RuntimeError("Interactive.COM was not selected")
         instructions = marker(text, "GUI|DOS11|INSTRUCTIONS|")
