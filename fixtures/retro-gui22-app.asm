@@ -16,6 +16,9 @@ org 0
 %ifndef GUI22_TIMER_PREEMPT
 %define GUI22_TIMER_PREEMPT 0
 %endif
+%ifndef GUI22_USER_FAULT_KIND
+%define GUI22_USER_FAULT_KIND 0
+%endif
 
 entry:
     mov esi, 0                    ; R10 synthetic LE relocation witness (fixup at +1)
@@ -364,8 +367,16 @@ entry:
     jae .timer_fault
     jmp .timer_cpu_bound
 .timer_fault:
+%if GUI22_USER_FAULT_KIND = 1
+    mov eax, 0x60000000
+    jmp eax                          ; out-of-image CPL3 instruction-fetch #PF
+%elif GUI22_USER_FAULT_KIND = 2
+    mov esp, 0x60000000
+    mov eax, [esp]                   ; CPL3 #PF with an invalid saved user RSP
+%else
     mov eax, [0x60000000]         ; controlled CPL3 #PF with DPMI/LDT state live
     jmp failed
+%endif
 %endif
 
 %if GUI22_YIELD_COUNT > 0
