@@ -36,7 +36,7 @@ The project is developed through explicit human-owned goals and architecture dec
 
 1. `docs/screenshots/start-menu.png` — “ProtoOS desktop shell running in QEMU: Start menu, taskbar and original window chrome.”
 2. `docs/screenshots/multiple-native-windows.png` — “Three built-in ProtoOS applications open together: Text Editor, Notes Viewer and Calculator.”
-3. `docs/screenshots/file-explorer-projects.png` — “File Explorer reading project documents from the preview’s read-only FAT volume.”
+3. `docs/screenshots/dos-hello.png` — “A DOS Hello demonstration running in a window inside the ProtoOS desktop.”
 
 ## Suggested post
 

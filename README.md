@@ -45,7 +45,11 @@ All images below are genuine 1280×720 captures from the native Windows/QEMU acc
 |---|---|
 | ![ProtoOS Document Viewer showing project documentation](docs/screenshots/document-viewer.png) | ![ProtoOS desktop showing the Welcome and Quick Settings windows](docs/screenshots/desktop-clean.png) |
 
-The native DOS Hello, Console, VGA and Compatibility Lab demonstrations are covered by QEMU acceptance; their existing evidence is linked from the [POLISH-04 evidence index](docs/evidence/PROTOOS-POLISH-04/README.md). A separate production screenshot for DOS execution is not included in this gallery.
+| DOS Hello demonstration |
+|---|
+| ![Hello.COM running inside the ProtoOS DOS Compatibility Lab](docs/screenshots/dos-hello.png) |
+
+The DOS Hello image above is a genuine capture from the normal GUI-11 profile; the native DOS Hello, Console, VGA and Compatibility Lab demonstrations are covered by QEMU acceptance. See the [POLISH-04 evidence index](docs/evidence/PROTOOS-POLISH-04/README.md) for the broader acceptance record.
 
 ## Try the preview
 
