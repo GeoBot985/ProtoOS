@@ -794,14 +794,14 @@ impl NotesViewerInstance {
         self.viewport.render(surface, text, theme);
         surface.text_sized(
             list.x,
-            list.y.saturating_sub(12),
+            list.y.saturating_sub(20),
             "Notes",
             theme.text,
             TextSize::Display,
         );
         surface.text_sized(
             text.x,
-            text.y.saturating_sub(12),
+            text.y.saturating_sub(20),
             "Selected note",
             theme.text,
             TextSize::Display,
