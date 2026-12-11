@@ -35,7 +35,10 @@ impl DosLabInstance {
     }
 
     pub fn append_protected_output(&mut self, bytes: &[u8]) -> usize {
-        let available = self.protected_output.len().saturating_sub(self.protected_output_len);
+        let available = self
+            .protected_output
+            .len()
+            .saturating_sub(self.protected_output_len);
         let copied = available.min(bytes.len());
         self.protected_output[self.protected_output_len..self.protected_output_len + copied]
             .copy_from_slice(&bytes[..copied]);
@@ -195,7 +198,11 @@ impl DosLabInstance {
                 if byte == b'\r' {
                     continue;
                 }
-                let ch = if byte.is_ascii_graphic() || byte == b' ' { byte } else { b'?' };
+                let ch = if byte.is_ascii_graphic() || byte == b' ' {
+                    byte
+                } else {
+                    b'?'
+                };
                 surface.text(
                     x,
                     y,
@@ -207,7 +214,9 @@ impl DosLabInstance {
                     y += 14;
                     x = display.x + 8;
                 }
-                if y > display.y + display.height as i32 - 14 { break; }
+                if y > display.y + display.height as i32 - 14 {
+                    break;
+                }
             }
         } else if let Some(session) = self.session.as_ref() {
             let mut x = display.x + 8;
