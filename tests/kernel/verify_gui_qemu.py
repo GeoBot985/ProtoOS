@@ -993,7 +993,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         notes_first_bounds = wait_app_bounds(serial, 0x106, proc, timeout)
         notes_first = {"window_id": "0x106", "opened_from_registry": True}
 
-        notes_list_first = (notes_first_bounds[0] + 32, notes_first_bounds[1] + 73)
+        # Notes reserves a 20 px heading band above the list and viewport.
+        notes_list_first = (notes_first_bounds[0] + 32, notes_first_bounds[1] + 93)
         notes_signal_count = len(app_signals(serial.read_text(encoding="utf-8", errors="replace")))
         buffer = qmp_click_at(sock, buffer, (54, notes_menu_y), notes_list_first, 590)
         text = wait_app_signal_count(serial, notes_signal_count + 1, proc, timeout)
@@ -1042,7 +1043,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         notes_scroll_offset = serial_offset(serial)
         # Focus the content pane with a native click after resize; the list
         # remains the default keyboard target until this click.
-        notes_text_pane = (notes_first_bounds[0] + 260, notes_first_bounds[1] + 84)
+        notes_text_pane = (notes_first_bounds[0] + 260, notes_first_bounds[1] + 104)
         notes_after_resize_pointer = (notes_resize_corner[0], notes_resize_corner[1] - 184)
         buffer = qmp_click_at(sock, buffer, notes_after_resize_pointer, notes_text_pane, 640)
         buffer = qmp_events(sock, buffer, [key_event("down", True)], 650)
