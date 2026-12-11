@@ -1291,7 +1291,8 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         # point above them, rather than a coordinate that may target an app.
         context = (850, 300)
         context_refresh_item = (context[0] + 15, context[1] + 21)
-        icon_counter_widget = counter_increment_bounds(icon_counter_bounds, "blue")
+        # The earlier GUI-05 interaction leaves the desktop in Classic theme.
+        icon_counter_widget = counter_increment_bounds(icon_counter_bounds, "classic")
         counter_button = (icon_counter_widget[0] + icon_counter_widget[2] // 2,
                           icon_counter_widget[1] + icon_counter_widget[3] // 2)
         context_offset = serial_offset(serial)
