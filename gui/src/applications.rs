@@ -669,12 +669,15 @@ impl NotesViewerInstance {
     fn panes(&self, theme: Theme) -> (Rect, Rect) {
         let content = app_content_bounds(self.bounds, theme);
         let gap = theme.spacing as i32;
+        let heading_height = TextSize::Display.line_height() + 4;
         let list_width = (content.width / 3).clamp(92, 156);
         let inner = Rect::new(
             content.x + gap,
-            content.y + gap,
+            content.y + gap + heading_height,
             content.width.saturating_sub((gap * 2) as u32),
-            content.height.saturating_sub((gap * 2) as u32),
+            content
+                .height
+                .saturating_sub((gap * 2) as u32 + heading_height as u32),
         );
         let list = Rect::new(inner.x, inner.y, list_width.min(inner.width), inner.height);
         let text_x = list.x.saturating_add(list.width as i32).saturating_add(gap);
@@ -794,14 +797,14 @@ impl NotesViewerInstance {
         self.viewport.render(surface, text, theme);
         surface.text_sized(
             list.x,
-            list.y.saturating_sub(20),
+            list.y.saturating_sub(TextSize::Display.line_height() + 4),
             "Notes",
             theme.text,
             TextSize::Display,
         );
         surface.text_sized(
             text.x,
-            text.y.saturating_sub(20),
+            text.y.saturating_sub(TextSize::Display.line_height() + 4),
             "Selected note",
             theme.text,
             TextSize::Display,
