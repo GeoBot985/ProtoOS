@@ -2277,6 +2277,13 @@ pub fn desktop_run_quantum() -> bool {
         return false;
     }
     paging::activate(resources.root);
+    #[cfg(feature = "gui22-test")]
+    unsafe {
+        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|DATA-YIELD-COUNT|", core::ptr::read_volatile((DATA_BASE + 176) as *const u32) as u64);
+        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|DATA-PREEMPTION-KIND|", core::ptr::read_volatile((DATA_BASE + 180) as *const u32) as u64);
+        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|DATA-PROGRESS|", core::ptr::read_volatile((DATA_BASE + 184) as *const u32) as u64);
+        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|DATA-ENTRY-CONTEXT|", core::ptr::read_volatile((DATA_BASE + 200) as *const u32) as u64);
+    }
     if unsafe { exceptions::gui22_activate_ldt(context) }.is_err()
         || unsafe { exceptions::gui22_set_kernel_stack(context) }.is_err()
     {
@@ -2339,6 +2346,9 @@ pub fn desktop_run_quantum() -> bool {
         };
         crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|RIP|", unsafe { saved_frame.add(17).read_volatile() });
         crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|RFLAGS|", unsafe { saved_frame.add(19).read_volatile() });
+        crate::serial::hex("GUI22|TEST-DIAG|QUANTUM|RETURN|EAX|", unsafe {
+            core::ptr::addr_of!(LAST_EAX).read_volatile() as u64
+        });
     }
     super::m03::gui22_desktop_timer_stop();
     unsafe {
