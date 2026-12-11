@@ -489,11 +489,12 @@ fn draw_managed_window(
     let content = content_bounds(w.bounds, theme);
     match w.id {
         WELCOME => {
-            surface.text(
+            surface.text_sized(
                 content.x + 16,
-                content.y + 20,
-                "WELCOME TO PROTOOS",
+                content.y + 16,
+                "Welcome to ProtoOS",
                 theme.text,
+                TextSize::Display,
             );
             surface.text(
                 content.x + 16,
@@ -521,7 +522,13 @@ fn draw_managed_window(
             );
         }
         SETTINGS => {
-            surface.text(content.x + 14, content.y + 20, "APPEARANCE", theme.text);
+            surface.text_sized(
+                content.x + 14,
+                content.y + 18,
+                "Appearance",
+                theme.text,
+                TextSize::Display,
+            );
             let b = Rect::new(content.x + 14, content.y + 42, content.width.min(190), 30);
             draw_button(
                 surface,
@@ -539,11 +546,12 @@ fn draw_managed_window(
             );
         }
         ABOUT => {
-            surface.text(
+            surface.text_sized(
                 content.x + 14,
-                content.y + 18,
-                "PROTOOS DESKTOP",
+                content.y + 16,
+                "ProtoOS desktop",
                 theme.text,
+                TextSize::Display,
             );
             surface.text(
                 content.x + 14,

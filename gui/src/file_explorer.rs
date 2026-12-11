@@ -4,7 +4,7 @@ use crate::{
     app::draw_button,
     event::{Event, Key},
     geometry::{Point, Rect},
-    renderer::{Surface, TextSize},
+    renderer::{Surface, TextSize, text_width},
     runtime::{ApplicationOutcome, ApplicationSignal},
     theme::{Theme, VisualState},
     widgets::WrappedLines,
@@ -616,13 +616,26 @@ impl Explorer {
             ),
             theme.frame,
         );
-        surface.text(content.x + 10, content.y + 68, "TYPE", theme.text);
-        surface.text(content.x + 62, content.y + 68, "NAME", theme.text);
-        surface.text(
+        surface.text_sized(
+            content.x + 10,
+            content.y + 68,
+            "Type",
+            theme.text,
+            TextSize::Display,
+        );
+        surface.text_sized(
+            content.x + 62,
+            content.y + 68,
+            "Name",
+            theme.text,
+            TextSize::Display,
+        );
+        surface.text_sized(
             content.x + content.width as i32 - 76,
             content.y + 68,
-            "SIZE",
+            "Size",
             theme.text,
+            TextSize::Display,
         );
         let list_top = content.y + 88;
         let list_bottom = content.y + content.height as i32 - 30;
@@ -681,7 +694,7 @@ impl Explorer {
                 let name_x = content.x + 82;
                 let size_x = content.x + content.width as i32 - 76;
                 let available = size_x.saturating_sub(name_x + 8).max(0) as usize
-                    / TextSize::Compact.advance() as usize;
+                    / TextSize::Display.advance() as usize;
                 let mut label_len = 0usize;
                 if supported {
                     let count = name.len().min(available);
@@ -699,7 +712,7 @@ impl Explorer {
                     name_bytes[..label_len].copy_from_slice(&unavailable[..label_len]);
                 }
                 let display_name = core::str::from_utf8(&name_bytes[..label_len]).unwrap_or("");
-                surface.text(name_x, y + 3, display_name, theme.text);
+                surface.text_sized(name_x, y + 3, display_name, theme.text, TextSize::Display);
                 if !entry.is_directory {
                     let mut size = [0u8; 16];
                     let label = format_size(entry.size, &mut size);
@@ -1135,10 +1148,16 @@ impl DocumentViewer {
         let content = bounds;
         surface.fill_rect(content, theme.window);
         let name = core::str::from_utf8(&self.name[..self.name_len as usize]).unwrap_or("Document");
-        surface.text(content.x + 8, content.y + 6, name, theme.text);
+        let name_size = if text_width(name, TextSize::Display) <= content.width.saturating_sub(120)
+        {
+            TextSize::Display
+        } else {
+            TextSize::Compact
+        };
+        surface.text_sized(content.x + 8, content.y + 4, name, theme.text, name_size);
         surface.text(
             content.x + content.width as i32 - 90,
-            content.y + 6,
+            content.y + 8,
             "Read-only",
             theme.text,
         );
@@ -1157,7 +1176,12 @@ impl DocumentViewer {
         } else {
             text
         };
-        let max_chars = content.width.saturating_sub(20).checked_div(6).unwrap_or(0) as usize;
+        let line_step = TextSize::Display.line_height() as u32 + 4;
+        let max_chars = content
+            .width
+            .saturating_sub(20)
+            .checked_div(TextSize::Display.advance() as u32)
+            .unwrap_or(0) as usize;
         let mut y = content.y + 32;
         if max_chars != 0 {
             for line in WrappedLines::new(text, max_chars)
@@ -1166,12 +1190,12 @@ impl DocumentViewer {
                     content
                         .height
                         .saturating_sub(42)
-                        .checked_div(18)
+                        .checked_div(line_step)
                         .unwrap_or(0) as usize,
                 )
             {
-                surface.text(content.x + 8, y, line, theme.text);
-                y += 18;
+                surface.text_sized(content.x + 8, y, line, theme.text, TextSize::Display);
+                y += line_step as i32;
             }
         }
     }

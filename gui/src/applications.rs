@@ -792,12 +792,19 @@ impl NotesViewerInstance {
         let (list, text) = self.panes(theme);
         self.list.render(surface, list, theme);
         self.viewport.render(surface, text, theme);
-        surface.text(list.x, list.y.saturating_sub(12), "Notes", theme.text);
-        surface.text(
+        surface.text_sized(
+            list.x,
+            list.y.saturating_sub(12),
+            "Notes",
+            theme.text,
+            TextSize::Display,
+        );
+        surface.text_sized(
             text.x,
             text.y.saturating_sub(12),
             "Selected note",
             theme.text,
+            TextSize::Display,
         );
         if self.content_focused {
             surface.stroke_rect(text, 2, theme.focus);
@@ -1096,7 +1103,7 @@ impl EditorInstance {
                     let columns = editor_columns(field);
                     let row = position.y.saturating_sub(field.y + 6).max(0) as usize / 18;
                     let column = position.x.saturating_sub(field.x + 6).max(0) as usize
-                        / TextSize::Compact.advance() as usize;
+                        / TextSize::Display.advance() as usize;
                     let before = self.model.cursor();
                     self.model.move_to_line_column(
                         self.first_line + row,
@@ -1307,13 +1314,20 @@ impl EditorInstance {
         let field = editor_input_bounds(self.bounds, theme);
         surface.fill_rect(field, crate::renderer::Color::WHITE);
         surface.stroke_rect(field, 1, theme.frame);
-        surface.text(
+        surface.text_sized(
             content.x + 12,
-            content.y + 10,
+            content.y + 6,
             "Temporary plain text",
             theme.text,
+            TextSize::Display,
         );
-        surface.text(content.x + 220, content.y + 10, "Not saved", theme.focus);
+        surface.text_sized(
+            content.x + content.width as i32 - 110,
+            content.y + 6,
+            "Not saved",
+            theme.focus,
+            TextSize::Display,
+        );
         let bytes = self.model.text().as_bytes();
         let columns = editor_columns(field).max(1);
         let rows = editor_rows(field).max(1);
@@ -1330,18 +1344,23 @@ impl EditorInstance {
             for byte_index in shown_start..shown_end {
                 let column = byte_index - line_start;
                 let x =
-                    field.x + 6 + (column - self.first_column) as i32 * TextSize::Compact.advance();
+                    field.x + 6 + (column - self.first_column) as i32 * TextSize::Display.advance();
                 let selected =
                     selection.is_some_and(|(start, end)| byte_index >= start && byte_index < end);
                 if selected {
                     surface.fill_rect(
-                        Rect::new(x, y, TextSize::Compact.advance() as u32, 14),
+                        Rect::new(
+                            x,
+                            y,
+                            TextSize::Display.advance() as u32,
+                            TextSize::Display.line_height() as u32,
+                        ),
                         theme.focus,
                     );
                 }
                 let character =
                     core::str::from_utf8(&bytes[byte_index..byte_index + 1]).unwrap_or("?");
-                surface.text(
+                surface.text_sized(
                     x,
                     y,
                     character,
@@ -1350,17 +1369,21 @@ impl EditorInstance {
                     } else {
                         theme.text
                     },
+                    TextSize::Display,
                 );
             }
             if self.input_focused && cursor_line == line_number {
                 let cursor_x = field.x
                     + 6
                     + cursor_column.saturating_sub(self.first_column) as i32
-                        * TextSize::Compact.advance();
+                        * TextSize::Display.advance();
                 if cursor_column >= self.first_column
                     && cursor_column <= self.first_column.saturating_add(columns)
                 {
-                    surface.fill_rect(Rect::new(cursor_x, y, 2, 14), theme.focus);
+                    surface.fill_rect(
+                        Rect::new(cursor_x, y, 2, TextSize::Display.line_height() as u32),
+                        theme.focus,
+                    );
                 }
             }
         }
@@ -1391,7 +1414,7 @@ fn editor_columns(field: Rect) -> usize {
     field
         .width
         .saturating_sub(14)
-        .checked_div(TextSize::Compact.advance() as u32)
+        .checked_div(TextSize::Display.advance() as u32)
         .unwrap_or(0) as usize
 }
 
