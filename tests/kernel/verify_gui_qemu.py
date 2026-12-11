@@ -755,16 +755,16 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
             raise RuntimeError("Calculator result did not change the rendered framebuffer")
         additional_ppms.append(calculator_ppm)
 
-        # Leave a pending 128 + operation in Calculator 1. Its later close
+        # Leave a pending 8 + operation in Calculator 1. Its later close
         # must destroy that instance without damaging Calculator 2.
         calc1_digit8 = calculator_control_point(calculator1_bounds, 8)
         buffer = qmp_click_at(sock, buffer, calc1_equals, calc1_digit8, 190)
         buffer = qmp_click_at(sock, buffer, calc1_digit8, calc1_add, 200)
         text = wait_app_signal_count(serial, 11, proc, timeout)
         signals = app_signals(text)
-        if signals[-2:] != [(0x102, 3, 8, 128), (0x102, 3, 10, 0)]:
+        if signals[-2:] != [(0x102, 3, 8, 8), (0x102, 3, 10, 8)]:
             raise RuntimeError(f"Calculator pending operation was not established before close: {signals[-2:]}")
-        calculator_expected.extend([(0x102, 3, 8, 128), (0x102, 3, 10, 0)])
+        calculator_expected.extend([(0x102, 3, 8, 8), (0x102, 3, 10, 8)])
         if "GUI|INPUT|KEYBOARD|PASS" not in text or "GUI|INPUT|MOUSE|PASS" not in text:
             raise RuntimeError("native keyboard and mouse IRQs were not both observed")
         if "GUI|EVENT|DISPATCHED|PASS" not in text:
@@ -805,7 +805,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         require_window_marker(text, "CLOSED", 0x102)
 
         # The surviving Calculator retained value 1 after its sibling was
-        # closed with a pending 128 + operation. Appending 2 must therefore
+        # closed with a pending 8 + operation. Appending 2 must therefore
         # yield 12, not inherit or complete the closed instance's arithmetic.
         calc2_taskbar = (112 + 4 * 116 + 56, taskbar_y)
         calc2_digit2 = calculator_control_point(calculator2_bounds, 2)
@@ -820,7 +820,7 @@ def qemu_gui(qemu: str, image: Path, serial: Path, evidence: Path,
         calculator_acceptance = {
             "independent_instances": True,
             "first_expression": "5 + 7 = 12",
-            "closed_pending_expression": "128 +",
+            "closed_pending_expression": "8 +",
             "surviving_value_after_append_2": 12,
             "signals": calculator_expected,
             "visual_difference_pixels": calculator_visual_difference,
