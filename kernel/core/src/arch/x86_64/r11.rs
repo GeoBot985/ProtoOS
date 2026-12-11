@@ -2185,6 +2185,7 @@ fn launch_gui22_desktop_context(context: usize, window: u16) -> bool {
         core::ptr::addr_of_mut!(GUI22_DESKTOP_OUTPUT_LEN).cast::<usize>().add(context).write_volatile(0);
         core::ptr::addr_of_mut!(GUI22_PROGRESS).cast::<u32>().add(context).write_volatile(0);
         core::ptr::addr_of_mut!(GUI22_STATE_WITNESSED).cast::<bool>().add(context).write_volatile(false);
+        #[cfg(feature = "gui22-test")]
         core::ptr::addr_of_mut!(GUI22_DESKTOP_QUIESCENT_REPORTED).write_volatile(false);
         core::ptr::addr_of_mut!(GUI22_DESKTOP_NEXT).write_volatile(context);
     }
@@ -2265,6 +2266,7 @@ pub fn desktop_runtime_active() -> bool {
             .add(1)
             .read_volatile()
     };
+    #[cfg(feature = "gui22-test")]
     if !active
         && unsafe { core::ptr::addr_of!(GUI22_DESKTOP_HANDOFF).read_volatile() }
         && !unsafe { core::ptr::addr_of!(GUI22_DESKTOP_QUIESCENT_REPORTED).read_volatile() }
