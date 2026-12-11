@@ -359,24 +359,77 @@ entry:
     mov dword [DATA_BASE + 184], 0
     mov ax, [DATA_BASE + 88]
     mov fs, ax
-    mov edi, 0x51a2c0de
-    mov ebp, 0x3e11b00b
+    cmp dword [DATA_BASE + 200], 1
+    je .timer_context1_state
+    mov ebx, 0x51a2c0de
+    mov edi, 0x3e11b00b
+    mov ebp, 0x6d337a19
     fld1
-    fld1
-    mov eax, 0x6d337a19
+    fldpi
+    mov eax, 0x2468ace0
     movd xmm0, eax
+    mov eax, 0x13579bdf
+    movd xmm1, eax
+    jmp .timer_state_ready
+.timer_context1_state:
+    mov ebx, 0x51a2c0df
+    mov edi, 0x3e11b00c
+    mov ebp, 0x6d337a1a
+    fldln2
+    fldl2e
+    mov eax, 0x2468ace1
+    movd xmm0, eax
+    mov eax, 0x13579bde
+    movd xmm1, eax
+.timer_state_ready:
 .timer_cpu_bound:
     inc dword [DATA_BASE + 184]
-    cmp edi, 0x51a2c0de
+    cmp dword [DATA_BASE + 200], 1
+    je .timer_check_context1_state
+    cmp ebx, 0x51a2c0de
     jne failed
-    cmp ebp, 0x3e11b00b
+    cmp edi, 0x3e11b00b
     jne failed
-    cmp dword [fs:4], 0x6d337a19
-    jne failed
-    fcomi st0, st1
+    cmp ebp, 0x6d337a19
     jne failed
     movd eax, xmm0
-    cmp eax, 0x6d337a19
+    cmp eax, 0x2468ace0
+    jne failed
+    movd eax, xmm1
+    cmp eax, 0x13579bdf
+    jne failed
+    fldpi
+    fcomip st0, st1
+    jne failed
+    fxch st1
+    fld1
+    fcomip st0, st1
+    jne failed
+    fxch st1
+    jmp .timer_check_state_ready
+.timer_check_context1_state:
+    cmp ebx, 0x51a2c0df
+    jne failed
+    cmp edi, 0x3e11b00c
+    jne failed
+    cmp ebp, 0x6d337a1a
+    jne failed
+    movd eax, xmm0
+    cmp eax, 0x2468ace1
+    jne failed
+    movd eax, xmm1
+    cmp eax, 0x13579bde
+    jne failed
+    fldl2e
+    fcomip st0, st1
+    jne failed
+    fxch st1
+    fldln2
+    fcomip st0, st1
+    jne failed
+    fxch st1
+.timer_check_state_ready:
+    cmp dword [fs:4], 0x6d337a19
     jne failed
     cmp esp, 0x40020ff0
     jne failed
