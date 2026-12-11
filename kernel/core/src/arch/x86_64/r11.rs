@@ -1492,6 +1492,7 @@ pub fn dispatch(frame: *mut u64) -> u64 {
     };
     // A user-origin #GP/#PF is terminal even when its RIP or RSP is outside
     // the normal resumable-frame bounds. Kernel-origin faults stay fail-closed.
+    #[cfg(feature = "gui22")]
     if mode == Mode::Gui22
         && active()
         && cs as u16 == COMPAT_CODE_SELECTOR
@@ -1665,6 +1666,7 @@ pub fn dispatch(frame: *mut u64) -> u64 {
     if mode == Mode::Gui20 {
         return super::gui20::dispatch(frame) as u64;
     }
+    #[cfg(feature = "gui22")]
     if mode == Mode::Gui22 && vector == 49 {
         if gui22_dispatch(frame) {
             return 1;
