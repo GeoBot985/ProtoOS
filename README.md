@@ -95,11 +95,12 @@ These results do not establish physical-machine compatibility, general applicati
 
 ## Build from source
 
-Install the pinned Rust nightly from `rust-toolchain.toml`, Python, and a compatible QEMU release. From a clean checkout:
+Install the pinned Rust nightly from [`kernel/rust-toolchain.toml`](kernel/rust-toolchain.toml), Python, and a compatible QEMU release. From a clean checkout, point the normal GUI build at the checked-in demo FAT volume:
 
 ```powershell
 $env:PROTOOS_M01_SOURCE_SHA = (git rev-parse HEAD).Trim()
 $env:PROTOOS_NATIVE_WINDOWS = '1'
+$env:S01_RAMDISK_PATH = (Resolve-Path 'tests/fixtures/desktop/fat-volume.img').Path
 python tools/kernel/build.py --mode gui
 ```
 
