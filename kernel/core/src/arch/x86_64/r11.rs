@@ -1477,6 +1477,12 @@ pub fn dispatch(frame: *mut u64) -> u64 {
         });
     }
     let mode = mode();
+    #[cfg(feature = "gui22-test")]
+    if mode == Mode::Gui22 {
+        crate::serial::hex("GUI22|TEST-DIAG|DISPATCH|VECTOR|", vector);
+        crate::serial::hex("GUI22|TEST-DIAG|DISPATCH|RIP|", rip);
+        crate::serial::hex("GUI22|TEST-DIAG|DISPATCH|EAX|", unsafe { frame.add(14).read_volatile() });
+    }
     let rip_allowed = if matches!(mode, Mode::DataExec | Mode::Gui18DataExec) {
         rip == DATA_BASE as u64
     } else {
