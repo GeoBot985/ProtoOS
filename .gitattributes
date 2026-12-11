@@ -27,3 +27,5 @@ docs/gui/evidence/gui-18/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-e
 # GUI-19 captures source-pinned QEMU evidence with byte-level SHA-256 entries.
 docs/gui/evidence/gui-19/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
 docs/integration/evidence/gui-consolidate-01g/** -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
+# GUI22 validator fixtures include serial-log byte hashes; retain captured CRLF bytes on every host.
+tests/fixtures/gui22-profiles/**/*.serial.log -text whitespace=-blank-at-eol,-blank-at-eof,cr-at-eol
