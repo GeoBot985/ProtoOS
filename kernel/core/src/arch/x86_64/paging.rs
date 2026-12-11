@@ -625,9 +625,15 @@ pub unsafe fn copy_physical_frame(source: u64, destination: u64) -> Result<(), &
         return Err("physical frame copy outside guest RAM");
     }
     let offset = unsafe { core::ptr::addr_of!(PHYSICAL_OFFSET).read_volatile() };
-    let source_end = offset.checked_add(source + PAGE_SIZE).ok_or("source frame copy overflow")?;
-    let destination_end = offset.checked_add(destination + PAGE_SIZE).ok_or("destination frame copy overflow")?;
-    let limit = offset.checked_add(GUEST_RAM).ok_or("physical-memory view overflow")?;
+    let source_end = offset
+        .checked_add(source + PAGE_SIZE)
+        .ok_or("source frame copy overflow")?;
+    let destination_end = offset
+        .checked_add(destination + PAGE_SIZE)
+        .ok_or("destination frame copy overflow")?;
+    let limit = offset
+        .checked_add(GUEST_RAM)
+        .ok_or("physical-memory view overflow")?;
     if offset == 0 || source_end > limit || destination_end > limit {
         return Err("physical-memory view unavailable for frame copy");
     }

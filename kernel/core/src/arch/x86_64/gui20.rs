@@ -159,7 +159,11 @@ pub unsafe fn initialize_sanitized_extended_state(destination: *mut u8) {
                 .cast::<u32>(),
         )
     };
-    let effective_mask = if mxcsr_mask == 0 { 0x0000_ffbf } else { mxcsr_mask };
+    let effective_mask = if mxcsr_mask == 0 {
+        0x0000_ffbf
+    } else {
+        mxcsr_mask
+    };
     unsafe {
         core::ptr::write_bytes(destination, 0, 512);
         core::ptr::write_unaligned(destination.cast::<u16>(), 0x037f);
@@ -257,10 +261,8 @@ pub fn dispatch(frame: *mut u64) -> bool {
         crate::serial::hex("GUI20|FAULT|CPL|", cs & 3);
         crate::serial::hex("GUI20|FAULT|CR3|", cr3);
         crate::serial::hex("GUI20|FAULT|RFLAGS|", flags);
-        crate::serial::hex(
-            "GUI20|FAULT|EAX|",
-            unsafe { read_slot(frame, 14) } as u32 as u64,
-        );
+        crate::serial::hex("GUI20|FAULT|EAX|", unsafe { read_slot(frame, 14) } as u32
+            as u64);
         crate::serial::hex("GUI20|FAULT|ESI|", unsafe { read_slot(frame, 9) } as u32
             as u64);
     }

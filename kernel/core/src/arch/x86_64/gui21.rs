@@ -6,7 +6,7 @@ use protoos_gui21_model::{
 };
 
 use super::r10::le32::{IMAGE_BASE, OBJECT_SLOT_BYTES, Plan};
-use super::{r10, r11, fat_ramdisk};
+use super::{fat_ramdisk, r10, r11};
 
 pub const POSITIVE: u32 = 0;
 pub const RECOVERABLE_ERRORS: u32 = 1;
@@ -108,7 +108,11 @@ impl State {
 
 static mut STATES: [State; 2] = [State::new(), State::new()];
 fn state_ptr() -> *mut State {
-    unsafe { core::ptr::addr_of_mut!(STATES).cast::<State>().add(r11::active_context_id()) }
+    unsafe {
+        core::ptr::addr_of_mut!(STATES)
+            .cast::<State>()
+            .add(r11::active_context_id())
+    }
 }
 fn report_storage_parser_use() {
     let state = unsafe { &mut *state_ptr() };
@@ -258,9 +262,15 @@ pub fn dispatch(frame: *mut u64) -> bool {
         0x4c => {
             let exit_code = unsafe { slot(frame, RAX) as u8 };
             state.calls.complete(true);
-            crate::serial::hex("GUI21|CALL|EAX-OUT|", unsafe { slot(frame, RAX) } & 0xffff_ffff);
+            crate::serial::hex(
+                "GUI21|CALL|EAX-OUT|",
+                unsafe { slot(frame, RAX) } & 0xffff_ffff,
+            );
             crate::serial::hex("GUI21|CALL|AX-OUT|", unsafe { slot(frame, RAX) } & 0xffff);
-            crate::serial::hex("GUI21|CALL|BX-OUT|", unsafe { slot(frame, RBX) } & 0xffff_ffff);
+            crate::serial::hex(
+                "GUI21|CALL|BX-OUT|",
+                unsafe { slot(frame, RBX) } & 0xffff_ffff,
+            );
             crate::serial::hex("GUI21|CALL|CF-OUT|", unsafe { slot(frame, RFLAGS) } & 1);
             crate::serial::hex("GUI21|TERM|REQUEST-EXIT-STATUS|", exit_code as u64);
             close_all(state, TerminalKind::DosExit, exit_code);
@@ -272,9 +282,15 @@ pub fn dispatch(frame: *mut u64) -> bool {
             crate::serial::line("GUI21|SERVICE|UNSUPPORTED-FUNCTION|RECOVERABLE");
         }
     }
-    crate::serial::hex("GUI21|CALL|EAX-OUT|", unsafe { slot(frame, RAX) } & 0xffff_ffff);
+    crate::serial::hex(
+        "GUI21|CALL|EAX-OUT|",
+        unsafe { slot(frame, RAX) } & 0xffff_ffff,
+    );
     crate::serial::hex("GUI21|CALL|AX-OUT|", unsafe { slot(frame, RAX) } & 0xffff);
-    crate::serial::hex("GUI21|CALL|BX-OUT|", unsafe { slot(frame, RBX) } & 0xffff_ffff);
+    crate::serial::hex(
+        "GUI21|CALL|BX-OUT|",
+        unsafe { slot(frame, RBX) } & 0xffff_ffff,
+    );
     crate::serial::hex("GUI21|CALL|CF-OUT|", unsafe { slot(frame, RFLAGS) } & 1);
     true
 }
@@ -418,11 +434,7 @@ fn service_read(frame: *mut u64) {
     let requested = unsafe { slot(frame, RCX) as u32 } as usize;
     let destination = unsafe { slot(frame, RDX) as u32 };
     let owner = r11::expected_cr3();
-    let handle = match unsafe {
-        (*state_ptr())
-            .handles
-            .get(handle_number, owner)
-    } {
+    let handle = match unsafe { (*state_ptr()).handles.get(handle_number, owner) } {
         Ok(handle) => handle,
         Err(_) => {
             complete_error(frame, DOS_ERR_INVALID_HANDLE);
@@ -520,13 +532,7 @@ fn service_read(frame: *mut u64) {
 
 fn service_close(frame: *mut u64) {
     let handle = unsafe { slot(frame, RBX) as u16 };
-    if unsafe {
-        (*state_ptr())
-            .handles
-            .close(handle, r11::expected_cr3())
-    }
-    .is_err()
-    {
+    if unsafe { (*state_ptr()).handles.close(handle, r11::expected_cr3()) }.is_err() {
         complete_error(frame, DOS_ERR_INVALID_HANDLE);
         crate::serial::line("GUI21|SERVICE|3E|INVALID-OR-CLOSED-HANDLE");
         return;
@@ -587,7 +593,10 @@ fn validate_destination(address: u32, length: usize) -> Result<(), SpanError> {
             start: stack_start,
             end: r11::stack_top(),
         },
-        Region { start: r10::R11_DYNAMIC_BASE, end: r10::R11_DYNAMIC_END },
+        Region {
+            start: r10::R11_DYNAMIC_BASE,
+            end: r10::R11_DYNAMIC_END,
+        },
     ];
     validate_span(address, length, &regions, true, |page| {
         r10::r11_leaf_pte(page)
@@ -606,7 +615,10 @@ fn validate_source(address: u32, length: usize) -> Result<(), SpanError> {
             start: r11::stack_low(),
             end: r11::stack_top(),
         },
-        Region { start: r10::R11_DYNAMIC_BASE, end: r10::R11_DYNAMIC_END },
+        Region {
+            start: r10::R11_DYNAMIC_BASE,
+            end: r10::R11_DYNAMIC_END,
+        },
     ];
     validate_span(address, length, &regions, false, |page| {
         r10::r11_leaf_pte(page)
@@ -666,7 +678,9 @@ fn close_all(state: &mut State, kind: TerminalKind, exit_code: u8) {
 #[cfg(feature = "gui22")]
 pub fn terminate_for_kernel() -> bool {
     let state = unsafe { &mut *state_ptr() };
-    if !state.active || state.terminated { return false; }
+    if !state.active || state.terminated {
+        return false;
+    }
     close_all(state, TerminalKind::InvalidExecutionState, 0xe7);
     state.handles.open_count() == 0 && state.terminated && !state.active
 }
@@ -709,8 +723,11 @@ pub fn validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
             unsafe { core::ptr::read_volatile(xstate.add(168).cast::<u32>()) },
             unsafe { core::ptr::read_volatile(xstate.add(172).cast::<u32>()) },
         ];
-        if witness != XSTATE_WITNESS || gpr_witness != GPR_WITNESS || empty_witness != 0x454d_5054
-            || x87_tag == 0 || mxcsr != 0x3f80
+        if witness != XSTATE_WITNESS
+            || gpr_witness != GPR_WITNESS
+            || empty_witness != 0x454d_5054
+            || x87_tag == 0
+            || mxcsr != 0x3f80
             || xmm0 != [0x1122_3344, 0x5566_7788, 0x99aa_bbcc, 0xddee_ff00]
         {
             crate::serial::line("GUI21|XSTATE|APPLICATION-COMPARISON|FAIL");
@@ -734,7 +751,9 @@ pub fn validate_terminal(vector: u64, error: u64, eax: u32) -> bool {
 /// happen at any point, including while one or more DOS files are open.
 pub fn validate_gui22_fault() -> bool {
     let state = unsafe { &mut *state_ptr() };
-    if !state.active { return false; }
+    if !state.active {
+        return false;
+    }
     let open = state.handles.open_count();
     close_all(state, TerminalKind::InvalidExecutionState, 0xe6);
     crate::serial::hex("GUI21|HANDLE|ABNORMAL-AUTO-CLOSED|", open as u64);

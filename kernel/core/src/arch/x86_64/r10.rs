@@ -36,382 +36,454 @@ pub const R11_DYNAMIC_END: u32 = IMAGE_BASE + 0x20_0000;
 
 fn context_index() -> usize {
     #[cfg(feature = "gui22")]
-    { return super::r11::active_context_id(); }
+    {
+        return super::r11::active_context_id();
+    }
     #[cfg(not(feature = "gui22"))]
-    { 0 }
+    {
+        0
+    }
 }
 
-fn root_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(ROOTS).cast::<Table>().add(context_index()).cast::<u64>() } }
-fn pdpt_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(PDPTS).cast::<Table>().add(context_index()).cast::<u64>() } }
-fn pd_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(PDS).cast::<Table>().add(context_index()).cast::<u64>() } }
-fn pt_table() -> *mut u64 { unsafe { core::ptr::addr_of_mut!(PTS).cast::<Table>().add(context_index()).cast::<u64>() } }
+fn root_table() -> *mut u64 {
+    unsafe {
+        core::ptr::addr_of_mut!(ROOTS)
+            .cast::<Table>()
+            .add(context_index())
+            .cast::<u64>()
+    }
+}
+fn pdpt_table() -> *mut u64 {
+    unsafe {
+        core::ptr::addr_of_mut!(PDPTS)
+            .cast::<Table>()
+            .add(context_index())
+            .cast::<u64>()
+    }
+}
+fn pd_table() -> *mut u64 {
+    unsafe {
+        core::ptr::addr_of_mut!(PDS)
+            .cast::<Table>()
+            .add(context_index())
+            .cast::<u64>()
+    }
+}
+fn pt_table() -> *mut u64 {
+    unsafe {
+        core::ptr::addr_of_mut!(PTS)
+            .cast::<Table>()
+            .add(context_index())
+            .cast::<u64>()
+    }
+}
 
 pub fn run(kernel_root: u64, ramdisk_len: u64) -> ! {
     loop {
-    #[cfg(feature = "gui22")]
-    {
-        static mut EXECUTION_ORDINAL: u8 = 0;
-        let ordinal = unsafe {
-            let count = &mut *core::ptr::addr_of_mut!(EXECUTION_ORDINAL);
-            *count = count.saturating_add(1);
-            *count
-        };
-        if ordinal > 2 {
-            crate::serial::line("GUI22|LIFECYCLE|TWO-EXECUTIONS|PASS");
-            crate::exit_qemu(0x10)
-        }
-        if !super::r11::select_context((ordinal - 1) as usize) {
-            fail("GUI-22 execution context selection failed")
-        }
-        crate::serial::hex("GUI22|LIFECYCLE|EXECUTION|", ordinal as u64);
-    }
-    #[cfg(not(feature = "r11"))]
-    crate::serial::line("R10|START");
-    #[cfg(feature = "r11")]
-    crate::serial::line("R11|START");
-    let input = match unsafe { super::m04::read_r3_payload() } {
-        Ok(bytes) => bytes,
-        Err(_) => fail("fw_cfg test image unavailable"),
-    };
-    #[cfg(not(feature = "r11"))]
-    crate::serial::hex("R10|INPUT|BYTES|", input.len() as u64);
-    #[cfg(feature = "r11")]
-    crate::serial::hex("R11|INPUT|BYTES|", input.len() as u64);
-    let plan = match le32::parse(input) {
-        Ok(p) => p,
-        Err(e) => reject(e),
-    };
-    #[cfg(not(feature = "r11"))]
-    crate::serial::line("R10|LE|SUPPORTED-SUBSET|PASS");
-    #[cfg(feature = "r11")]
-    crate::serial::line("R11|LE|SUPPORTED-SUBSET|PASS");
-    crate::serial::hex("R10|OBJECTS|COUNT|", plan.object_count as u64);
-    crate::serial::hex(
-        "R10|RESOURCE|STAGING-BYTES|",
-        core::mem::size_of::<[[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS]>() as u64,
-    );
-    crate::serial::hex("R10|PAGES|COUNT|", plan.page_count as u64);
-    crate::serial::hex("R10|FIXUPS|COUNT|", plan.fixup_count as u64);
-    crate::serial::hex("R10|FIXUPS|RECORDS|", plan.fixup_record_count as u64);
-
-    // All fallible address translation for the private root is completed
-    // before acquiring image frames, so a table setup error cannot leak them.
-    let root = root_table();
-    let pdpt = pdpt_table();
-    let pd = pd_table();
-    let pt = pt_table();
-    for t in [root, pdpt, pd, pt] {
-        unsafe { core::ptr::write_bytes(t, 0, 512) }
-    }
-    let table_phys = [
-        physical(unsafe { core::ptr::addr_of!(ROOTS).cast::<Table>().add(context_index()) } as u64),
-        physical(unsafe { core::ptr::addr_of!(PDPTS).cast::<Table>().add(context_index()) } as u64),
-        physical(unsafe { core::ptr::addr_of!(PDS).cast::<Table>().add(context_index()) } as u64),
-        physical(unsafe { core::ptr::addr_of!(PTS).cast::<Table>().add(context_index()) } as u64),
-    ];
-    paging::seed_supervisor_entries(root);
-    #[cfg(feature = "r11")]
-    unsafe {
-        pdpt.write_volatile(match paging::supervisor_identity_pdpt_entry_zero() {
-            Ok(entry) => entry,
-            Err(_) => fail("R11 supervisor identity mapping unavailable"),
-        });
-    }
-    unsafe {
-        root.write_volatile(table_phys[1] | PRESENT | WRITABLE | USER);
-        pdpt.add(1)
-            .write_volatile(table_phys[2] | PRESENT | WRITABLE | USER);
-        pd.write_volatile(table_phys[3] | PRESENT | WRITABLE | USER);
-    }
-    let root_phys = table_phys[0];
-
-    let before = memory::counts();
-    let mut leases: [Option<Lease>; MAX_PAGES] = [None; MAX_PAGES];
-    for i in 0..plan.page_count {
         #[cfg(feature = "gui22")]
-        let frame_owner = super::r11::active_context_id() as u8 + 1;
-        #[cfg(not(feature = "gui22"))]
-        let frame_owner = 1;
-        let lease = match memory::acquire(frame_owner) {
-            Ok((l, _, _)) => l,
-            Err(_) => {
-                cleanup(&leases, kernel_root);
-                fail("bounded image frame acquisition failed")
+        {
+            static mut EXECUTION_ORDINAL: u8 = 0;
+            let ordinal = unsafe {
+                let count = &mut *core::ptr::addr_of_mut!(EXECUTION_ORDINAL);
+                *count = count.saturating_add(1);
+                *count
+            };
+            if ordinal > 2 {
+                crate::serial::line("GUI22|LIFECYCLE|TWO-EXECUTIONS|PASS");
+                crate::exit_qemu(0x10)
             }
-        };
-        leases[i] = Some(lease);
-    }
-    crate::serial::line("R10|OBJECTS|ALLOCATED|PASS");
-    unsafe {
-        core::ptr::write_bytes(
-            core::ptr::addr_of_mut!(STAGING).cast::<u8>(),
-            0,
-            core::mem::size_of::<[[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS]>(),
-        )
-    };
-    for page in &plan.pages[..plan.page_count] {
-        if page.initialized_len == 0 {
-            continue;
+            if !super::r11::select_context((ordinal - 1) as usize) {
+                fail("GUI-22 execution context selection failed")
+            }
+            crate::serial::hex("GUI22|LIFECYCLE|EXECUTION|", ordinal as u64);
         }
-        let start = page.file_offset as usize;
-        let end = match start.checked_add(page.initialized_len as usize) {
-            Some(v) => v,
-            None => {
-                cleanup(&leases, kernel_root);
-                fail("page source overflow")
-            }
+        #[cfg(not(feature = "r11"))]
+        crate::serial::line("R10|START");
+        #[cfg(feature = "r11")]
+        crate::serial::line("R11|START");
+        let input = match unsafe { super::m04::read_r3_payload() } {
+            Ok(bytes) => bytes,
+            Err(_) => fail("fw_cfg test image unavailable"),
         };
-        let source = match input.get(start..end) {
-            Some(v) => v,
-            None => {
-                cleanup(&leases, kernel_root);
-                fail("page source out of bounds after plan")
-            }
+        #[cfg(not(feature = "r11"))]
+        crate::serial::hex("R10|INPUT|BYTES|", input.len() as u64);
+        #[cfg(feature = "r11")]
+        crate::serial::hex("R11|INPUT|BYTES|", input.len() as u64);
+        let plan = match le32::parse(input) {
+            Ok(p) => p,
+            Err(e) => reject(e),
         };
-        let obj = page.object as usize - 1;
-        let target = page.object_offset as usize;
-        unsafe {
-            core::ptr::copy_nonoverlapping(
-                source.as_ptr(),
-                core::ptr::addr_of_mut!(STAGING[obj])
-                    .cast::<u8>()
-                    .add(target),
-                source.len(),
-            )
-        };
-    }
-    #[cfg(feature = "r11")]
-    if super::r11::seed_test_pointer(&plan, core::ptr::addr_of_mut!(STAGING)).is_err() {
-        cleanup(&leases, kernel_root);
-        fail("R11 supervisor-sentinel test setup failed")
-    }
-    crate::serial::line("R10|COPY|INITIALIZED|PASS");
-    let expected_initialized = if cfg!(feature = "gui18") { 12288 } else { 8192 };
-    let expected_zero = if cfg!(feature = "gui18") { 4096 } else { 8192 };
-    if plan.initialized_bytes != expected_initialized || plan.zero_bytes != expected_zero {
-        cleanup(&leases, kernel_root);
-        fail("specimen initialized/zero counts differ")
-    }
-    for page in &plan.pages[..plan.page_count] {
-        let obj = page.object as usize - 1;
-        let start = page.object_offset as usize;
-        let end = start + page.logical_len as usize;
-        let bytes = unsafe {
-            core::slice::from_raw_parts(
-                core::ptr::addr_of!(STAGING[obj]).cast::<u8>().add(start),
-                page.logical_len as usize,
-            )
-        };
-        if page.kind == 3 || page.initialized_len < page.logical_len {
-            if bytes[page.initialized_len as usize..]
-                .iter()
-                .any(|b| *b != 0)
-            {
-                cleanup(&leases, kernel_root);
-                fail("LE zero-fill mismatch")
-            }
-        }
-        if end > MAX_IMAGE_BYTES {
-            cleanup(&leases, kernel_root);
-            fail("object staging bounds exceeded")
-        }
-    }
-    crate::serial::hex(
-        "R10|MEMORY|INITIALIZED-BYTES|",
-        plan.initialized_bytes as u64,
-    );
-    crate::serial::hex("R10|MEMORY|ZERO-BYTES|", plan.zero_bytes as u64);
-    crate::serial::line("R10|ZERO-FILL|PASS");
+        #[cfg(not(feature = "r11"))]
+        crate::serial::line("R10|LE|SUPPORTED-SUBSET|PASS");
+        #[cfg(feature = "r11")]
+        crate::serial::line("R11|LE|SUPPORTED-SUBSET|PASS");
+        crate::serial::hex("R10|OBJECTS|COUNT|", plan.object_count as u64);
+        crate::serial::hex(
+            "R10|RESOURCE|STAGING-BYTES|",
+            core::mem::size_of::<[[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS]>() as u64,
+        );
+        crate::serial::hex("R10|PAGES|COUNT|", plan.page_count as u64);
+        crate::serial::hex("R10|FIXUPS|COUNT|", plan.fixup_count as u64);
+        crate::serial::hex("R10|FIXUPS|RECORDS|", plan.fixup_record_count as u64);
 
-    // Parser has validated every fixup and overlap before the first patch.
-    let mut patches = [(0u8, 0u32, 0u32, FixupKind::Offset32); MAX_FIXUPS];
-    let mut patch_count = 0usize;
-    for f in &plan.fixups[..plan.fixup_count] {
-        let value = match f.kind {
-            FixupKind::Offset32 => match IMAGE_BASE
-                .checked_add(
-                    (f.target_object as u32 - 1)
-                        .checked_mul(OBJECT_SLOT_BYTES)
-                        .unwrap_or(u32::MAX),
-                )
-                .and_then(|base| base.checked_add(f.target_offset))
-            {
+        // All fallible address translation for the private root is completed
+        // before acquiring image frames, so a table setup error cannot leak them.
+        let root = root_table();
+        let pdpt = pdpt_table();
+        let pd = pd_table();
+        let pt = pt_table();
+        for t in [root, pdpt, pd, pt] {
+            unsafe { core::ptr::write_bytes(t, 0, 512) }
+        }
+        let table_phys = [
+            physical(unsafe {
+                core::ptr::addr_of!(ROOTS)
+                    .cast::<Table>()
+                    .add(context_index())
+            } as u64),
+            physical(unsafe {
+                core::ptr::addr_of!(PDPTS)
+                    .cast::<Table>()
+                    .add(context_index())
+            } as u64),
+            physical(unsafe {
+                core::ptr::addr_of!(PDS)
+                    .cast::<Table>()
+                    .add(context_index())
+            } as u64),
+            physical(unsafe {
+                core::ptr::addr_of!(PTS)
+                    .cast::<Table>()
+                    .add(context_index())
+            } as u64),
+        ];
+        paging::seed_supervisor_entries(root);
+        #[cfg(feature = "r11")]
+        unsafe {
+            pdpt.write_volatile(match paging::supervisor_identity_pdpt_entry_zero() {
+                Ok(entry) => entry,
+                Err(_) => fail("R11 supervisor identity mapping unavailable"),
+            });
+        }
+        unsafe {
+            root.write_volatile(table_phys[1] | PRESENT | WRITABLE | USER);
+            pdpt.add(1)
+                .write_volatile(table_phys[2] | PRESENT | WRITABLE | USER);
+            pd.write_volatile(table_phys[3] | PRESENT | WRITABLE | USER);
+        }
+        let root_phys = table_phys[0];
+
+        let before = memory::counts();
+        let mut leases: [Option<Lease>; MAX_PAGES] = [None; MAX_PAGES];
+        for i in 0..plan.page_count {
+            #[cfg(feature = "gui22")]
+            let frame_owner = super::r11::active_context_id() as u8 + 1;
+            #[cfg(not(feature = "gui22"))]
+            let frame_owner = 1;
+            let lease = match memory::acquire(frame_owner) {
+                Ok((l, _, _)) => l,
+                Err(_) => {
+                    cleanup(&leases, kernel_root);
+                    fail("bounded image frame acquisition failed")
+                }
+            };
+            leases[i] = Some(lease);
+        }
+        crate::serial::line("R10|OBJECTS|ALLOCATED|PASS");
+        unsafe {
+            core::ptr::write_bytes(
+                core::ptr::addr_of_mut!(STAGING).cast::<u8>(),
+                0,
+                core::mem::size_of::<[[u8; MAX_IMAGE_BYTES]; MAX_OBJECTS]>(),
+            )
+        };
+        for page in &plan.pages[..plan.page_count] {
+            if page.initialized_len == 0 {
+                continue;
+            }
+            let start = page.file_offset as usize;
+            let end = match start.checked_add(page.initialized_len as usize) {
                 Some(v) => v,
                 None => {
                     cleanup(&leases, kernel_root);
-                    fail("relocation address overflow")
+                    fail("page source overflow")
                 }
-            },
-            FixupKind::Selector16 => {
-                #[cfg(feature = "r11")]
-                {
-                    match super::r11::selector_for_object(f.target_object) {
-                        Some(selector) => selector as u32,
-                        None => {
-                            cleanup(&leases, kernel_root);
-                            fail("selector relocation target has no feature-local assignment")
-                        }
-                    }
+            };
+            let source = match input.get(start..end) {
+                Some(v) => v,
+                None => {
+                    cleanup(&leases, kernel_root);
+                    fail("page source out of bounds after plan")
                 }
-                #[cfg(not(feature = "r11"))]
+            };
+            let obj = page.object as usize - 1;
+            let target = page.object_offset as usize;
+            unsafe {
+                core::ptr::copy_nonoverlapping(
+                    source.as_ptr(),
+                    core::ptr::addr_of_mut!(STAGING[obj])
+                        .cast::<u8>()
+                        .add(target),
+                    source.len(),
+                )
+            };
+        }
+        #[cfg(feature = "r11")]
+        if super::r11::seed_test_pointer(&plan, core::ptr::addr_of_mut!(STAGING)).is_err() {
+            cleanup(&leases, kernel_root);
+            fail("R11 supervisor-sentinel test setup failed")
+        }
+        crate::serial::line("R10|COPY|INITIALIZED|PASS");
+        let expected_initialized = if cfg!(feature = "gui18") { 12288 } else { 8192 };
+        let expected_zero = if cfg!(feature = "gui18") { 4096 } else { 8192 };
+        if plan.initialized_bytes != expected_initialized || plan.zero_bytes != expected_zero {
+            cleanup(&leases, kernel_root);
+            fail("specimen initialized/zero counts differ")
+        }
+        for page in &plan.pages[..plan.page_count] {
+            let obj = page.object as usize - 1;
+            let start = page.object_offset as usize;
+            let end = start + page.logical_len as usize;
+            let bytes = unsafe {
+                core::slice::from_raw_parts(
+                    core::ptr::addr_of!(STAGING[obj]).cast::<u8>().add(start),
+                    page.logical_len as usize,
+                )
+            };
+            if page.kind == 3 || page.initialized_len < page.logical_len {
+                if bytes[page.initialized_len as usize..]
+                    .iter()
+                    .any(|b| *b != 0)
                 {
                     cleanup(&leases, kernel_root);
-                    fail("selector relocation is available only in the R11 experiment")
+                    fail("LE zero-fill mismatch")
                 }
             }
-        };
-        patches[patch_count] = (f.source_object, f.source_offset, value, f.kind);
-        patch_count += 1;
-    }
-    for &(obj, off, value, kind) in &patches[..patch_count] {
-        let start = off as usize;
-        let bytes = value.to_le_bytes();
-        let width = kind.width() as usize;
-        unsafe {
-            core::ptr::copy_nonoverlapping(
-                bytes.as_ptr(),
-                core::ptr::addr_of_mut!(STAGING[obj as usize - 1])
-                    .cast::<u8>()
-                    .add(start),
-                width,
-            )
+            if end > MAX_IMAGE_BYTES {
+                cleanup(&leases, kernel_root);
+                fail("object staging bounds exceeded")
+            }
         }
-    }
-    crate::serial::line("R10|RELOCATIONS|APPLIED|PASS");
+        crate::serial::hex(
+            "R10|MEMORY|INITIALIZED-BYTES|",
+            plan.initialized_bytes as u64,
+        );
+        crate::serial::hex("R10|MEMORY|ZERO-BYTES|", plan.zero_bytes as u64);
+        crate::serial::line("R10|ZERO-FILL|PASS");
 
+        // Parser has validated every fixup and overlap before the first patch.
+        let mut patches = [(0u8, 0u32, 0u32, FixupKind::Offset32); MAX_FIXUPS];
+        let mut patch_count = 0usize;
+        for f in &plan.fixups[..plan.fixup_count] {
+            let value = match f.kind {
+                FixupKind::Offset32 => match IMAGE_BASE
+                    .checked_add(
+                        (f.target_object as u32 - 1)
+                            .checked_mul(OBJECT_SLOT_BYTES)
+                            .unwrap_or(u32::MAX),
+                    )
+                    .and_then(|base| base.checked_add(f.target_offset))
+                {
+                    Some(v) => v,
+                    None => {
+                        cleanup(&leases, kernel_root);
+                        fail("relocation address overflow")
+                    }
+                },
+                FixupKind::Selector16 => {
+                    #[cfg(feature = "r11")]
+                    {
+                        match super::r11::selector_for_object(f.target_object) {
+                            Some(selector) => selector as u32,
+                            None => {
+                                cleanup(&leases, kernel_root);
+                                fail("selector relocation target has no feature-local assignment")
+                            }
+                        }
+                    }
+                    #[cfg(not(feature = "r11"))]
+                    {
+                        cleanup(&leases, kernel_root);
+                        fail("selector relocation is available only in the R11 experiment")
+                    }
+                }
+            };
+            patches[patch_count] = (f.source_object, f.source_offset, value, f.kind);
+            patch_count += 1;
+        }
+        for &(obj, off, value, kind) in &patches[..patch_count] {
+            let start = off as usize;
+            let bytes = value.to_le_bytes();
+            let width = kind.width() as usize;
+            unsafe {
+                core::ptr::copy_nonoverlapping(
+                    bytes.as_ptr(),
+                    core::ptr::addr_of_mut!(STAGING[obj as usize - 1])
+                        .cast::<u8>()
+                        .add(start),
+                    width,
+                )
+            }
+        }
+        crate::serial::line("R10|RELOCATIONS|APPLIED|PASS");
 
-    for i in 0..plan.page_count {
-        let page = plan.pages[i];
-        let object = &plan.objects[page.object as usize - 1];
-        let va = IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
-        let slot = ((va >> 12) & 0x1ff) as usize;
-        let lease = leases[i].unwrap();
-        let phys = lease.frame as u64 * PAGE_SIZE;
-        let mut pte = phys | PRESENT | USER;
-        if object.flags & 2 != 0 {
-            pte |= WRITABLE
+        for i in 0..plan.page_count {
+            let page = plan.pages[i];
+            let object = &plan.objects[page.object as usize - 1];
+            let va =
+                IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
+            let slot = ((va >> 12) & 0x1ff) as usize;
+            let lease = leases[i].unwrap();
+            let phys = lease.frame as u64 * PAGE_SIZE;
+            let mut pte = phys | PRESENT | USER;
+            if object.flags & 2 != 0 {
+                pte |= WRITABLE
+            }
+            if object.flags & 4 == 0 {
+                pte |= NX
+            }
+            let obj_idx = page.object as usize - 1;
+            let off = page.object_offset as usize;
+            let bytes = unsafe {
+                core::slice::from_raw_parts(
+                    core::ptr::addr_of!(STAGING[obj_idx]).cast::<u8>().add(off),
+                    page.logical_len as usize,
+                )
+            };
+            if unsafe { paging::copy_to_physical(phys, bytes) }.is_err() {
+                cleanup(&leases, kernel_root);
+                fail("leased frame copy failed")
+            }
+            unsafe { pt.add(slot).write_volatile(pte) };
+            if memory::mark_mapped(lease, true).is_err() {
+                cleanup(&leases, kernel_root);
+                fail("frame mapping ownership update failed")
+            }
+            crate::serial::hex("R10|MAP|VIRTUAL|", va as u64);
+            crate::serial::hex("R10|MAP|LEAF-PTE|", pte);
         }
-        if object.flags & 4 == 0 {
-            pte |= NX
-        }
-        let obj_idx = page.object as usize - 1;
-        let off = page.object_offset as usize;
-        let bytes = unsafe {
-            core::slice::from_raw_parts(
-                core::ptr::addr_of!(STAGING[obj_idx]).cast::<u8>().add(off),
-                page.logical_len as usize,
-            )
-        };
-        if unsafe { paging::copy_to_physical(phys, bytes) }.is_err() {
+        if cfg!(feature = "r10-fail-after-acquire") {
             cleanup(&leases, kernel_root);
-            fail("leased frame copy failed")
-        }
-        unsafe { pt.add(slot).write_volatile(pte) };
-        if memory::mark_mapped(lease, true).is_err() {
-            cleanup(&leases, kernel_root);
-            fail("frame mapping ownership update failed")
-        }
-        crate::serial::hex("R10|MAP|VIRTUAL|", va as u64);
-        crate::serial::hex("R10|MAP|LEAF-PTE|", pte);
-    }
-    if cfg!(feature = "r10-fail-after-acquire") {
-        cleanup(&leases, kernel_root);
-        if memory::counts() != before {
-            fail("injected mapped-image cleanup leaked frames")
-        }
-        crate::serial::line("R10|NEGATIVE|CLEANUP|NO-LEAK|PASS");
-        crate::serial::line("R10|RESULT|PASS");
-        crate::exit_qemu(0x10)
-    }
-    if !permissions_valid(root, pdpt, pd, pt, &plan, &leases) {
-        cleanup(&leases, kernel_root);
-        fail("final effective user mapping permissions invalid")
-    }
-    crate::serial::line("R10|MAPPING|PRIVATE-USER-RANGE|PASS");
-    crate::serial::line("R10|PERMISSIONS|CODE-RX-DATA-RW-NX|PASS");
-    #[cfg(all(feature = "gui22", feature = "gui22-test-yield-100"))]
-    let yield_count = 100;
-    #[cfg(all(feature = "gui22", feature = "gui22-test", not(feature = "gui22-test-yield-100")))]
-    let yield_count = unsafe {
-        core::ptr::addr_of!(STAGING[1]).cast::<u8>().add(176).cast::<u32>().read_unaligned()
-    };
-    #[cfg(all(feature = "gui22", feature = "gui22-test-yield-100"))]
-    let preemption_kind = 0;
-    #[cfg(all(feature = "gui22", feature = "gui22-test", not(feature = "gui22-test-yield-100")))]
-    let preemption_kind = unsafe {
-        core::ptr::addr_of!(STAGING[1]).cast::<u8>().add(180).cast::<u32>().read_unaligned()
-    };
-    #[cfg(not(all(feature = "gui22", feature = "gui22-test")))]
-    let yield_count = 0;
-    #[cfg(not(all(feature = "gui22", feature = "gui22-test")))]
-    let preemption_kind = 0;
-    #[cfg(feature = "r11")]
-    super::r11::run_mapped(plan, &leases, kernel_root, root_phys, before, yield_count, preemption_kind);
-    #[cfg(feature = "gui22")]
-    {
-        paging::activate(kernel_root);
-        crate::serial::line("GUI22|LIFECYCLE|KERNEL-CONTINUATION|PASS");
-        if yield_count > 0 || preemption_kind > 0 {
-            #[cfg(feature = "gui")]
-            super::gui::run(kernel_root, ramdisk_len);
-            #[cfg(not(feature = "gui"))]
-            crate::serial::line("GUI22|LIFECYCLE|TWO-EXECUTIONS|PASS");
-            #[cfg(not(feature = "gui"))]
+            if memory::counts() != before {
+                fail("injected mapped-image cleanup leaked frames")
+            }
+            crate::serial::line("R10|NEGATIVE|CLEANUP|NO-LEAK|PASS");
+            crate::serial::line("R10|RESULT|PASS");
             crate::exit_qemu(0x10)
         }
-        // `run_mapped` returns only after validating the CPL3 terminal trap,
-        // reclaiming DPMI resources, and releasing the image and stack frames.
-        // The enclosing loop starts a fresh load after complete reclamation.
-        continue;
-    }
-    #[cfg(not(feature = "r11"))]
-    paging::activate(root_phys);
-    #[cfg(not(feature = "r11"))]
-    let entry = plan.entry_address as *const u8;
-    #[cfg(not(feature = "r11"))]
-    let entry_ok = unsafe { core::slice::from_raw_parts(entry, 8) } == b"R10-NOEX";
-    #[cfg(not(feature = "r11"))]
-    let mut relocated = patch_count == 2
-        && patches[..patch_count].contains(&(1, 4094, IMAGE_BASE + OBJECT_SLOT_BYTES + 8))
-        && patches[..patch_count].contains(&(2, 20, IMAGE_BASE + OBJECT_SLOT_BYTES + 40));
-    #[cfg(not(feature = "r11"))]
-    for &(obj, off, value) in &patches[..patch_count] {
-        let va = IMAGE_BASE + ((obj as u32 - 1) * OBJECT_SLOT_BYTES) + off;
-        let bytes = va as *const u8;
-        let actual = unsafe {
-            u32::from_le_bytes([
-                core::ptr::read_volatile(bytes),
-                core::ptr::read_volatile(bytes.add(1)),
-                core::ptr::read_volatile(bytes.add(2)),
-                core::ptr::read_volatile(bytes.add(3)),
-            ])
-        };
-        if actual != value {
-            relocated = false
+        if !permissions_valid(root, pdpt, pd, pt, &plan, &leases) {
+            cleanup(&leases, kernel_root);
+            fail("final effective user mapping permissions invalid")
         }
-    }
-    #[cfg(not(feature = "r11"))]
-    let zero_va = IMAGE_BASE + OBJECT_SLOT_BYTES + LE_PAGE as u32;
-    #[cfg(not(feature = "r11"))]
-    let zero_ok = unsafe { core::slice::from_raw_parts(zero_va as *const u8, LE_PAGE) }
-        .iter()
-        .all(|b| *b == 0);
-    paging::activate(kernel_root);
-    #[cfg(not(feature = "r11"))]
-    if !entry_ok || !relocated || !zero_ok {
+        crate::serial::line("R10|MAPPING|PRIVATE-USER-RANGE|PASS");
+        crate::serial::line("R10|PERMISSIONS|CODE-RX-DATA-RW-NX|PASS");
+        #[cfg(all(feature = "gui22", feature = "gui22-test-yield-100"))]
+        let yield_count = 100;
+        #[cfg(all(
+            feature = "gui22",
+            feature = "gui22-test",
+            not(feature = "gui22-test-yield-100")
+        ))]
+        let yield_count = unsafe {
+            core::ptr::addr_of!(STAGING[1])
+                .cast::<u8>()
+                .add(176)
+                .cast::<u32>()
+                .read_unaligned()
+        };
+        #[cfg(all(feature = "gui22", feature = "gui22-test-yield-100"))]
+        let preemption_kind = 0;
+        #[cfg(all(
+            feature = "gui22",
+            feature = "gui22-test",
+            not(feature = "gui22-test-yield-100")
+        ))]
+        let preemption_kind = unsafe {
+            core::ptr::addr_of!(STAGING[1])
+                .cast::<u8>()
+                .add(180)
+                .cast::<u32>()
+                .read_unaligned()
+        };
+        #[cfg(not(all(feature = "gui22", feature = "gui22-test")))]
+        let yield_count = 0;
+        #[cfg(not(all(feature = "gui22", feature = "gui22-test")))]
+        let preemption_kind = 0;
+        #[cfg(feature = "r11")]
+        super::r11::run_mapped(
+            plan,
+            &leases,
+            kernel_root,
+            root_phys,
+            before,
+            yield_count,
+            preemption_kind,
+        );
+        #[cfg(feature = "gui22")]
+        {
+            paging::activate(kernel_root);
+            crate::serial::line("GUI22|LIFECYCLE|KERNEL-CONTINUATION|PASS");
+            if yield_count > 0 || preemption_kind > 0 {
+                #[cfg(feature = "gui")]
+                super::gui::run(kernel_root, ramdisk_len);
+                #[cfg(not(feature = "gui"))]
+                crate::serial::line("GUI22|LIFECYCLE|TWO-EXECUTIONS|PASS");
+                #[cfg(not(feature = "gui"))]
+                crate::exit_qemu(0x10)
+            }
+            // `run_mapped` returns only after validating the CPL3 terminal trap,
+            // reclaiming DPMI resources, and releasing the image and stack frames.
+            // The enclosing loop starts a fresh load after complete reclamation.
+            continue;
+        }
+        #[cfg(not(feature = "r11"))]
+        paging::activate(root_phys);
+        #[cfg(not(feature = "r11"))]
+        let entry = plan.entry_address as *const u8;
+        #[cfg(not(feature = "r11"))]
+        let entry_ok = unsafe { core::slice::from_raw_parts(entry, 8) } == b"R10-NOEX";
+        #[cfg(not(feature = "r11"))]
+        let mut relocated = patch_count == 2
+            && patches[..patch_count].contains(&(1, 4094, IMAGE_BASE + OBJECT_SLOT_BYTES + 8))
+            && patches[..patch_count].contains(&(2, 20, IMAGE_BASE + OBJECT_SLOT_BYTES + 40));
+        #[cfg(not(feature = "r11"))]
+        for &(obj, off, value) in &patches[..patch_count] {
+            let va = IMAGE_BASE + ((obj as u32 - 1) * OBJECT_SLOT_BYTES) + off;
+            let bytes = va as *const u8;
+            let actual = unsafe {
+                u32::from_le_bytes([
+                    core::ptr::read_volatile(bytes),
+                    core::ptr::read_volatile(bytes.add(1)),
+                    core::ptr::read_volatile(bytes.add(2)),
+                    core::ptr::read_volatile(bytes.add(3)),
+                ])
+            };
+            if actual != value {
+                relocated = false
+            }
+        }
+        #[cfg(not(feature = "r11"))]
+        let zero_va = IMAGE_BASE + OBJECT_SLOT_BYTES + LE_PAGE as u32;
+        #[cfg(not(feature = "r11"))]
+        let zero_ok = unsafe { core::slice::from_raw_parts(zero_va as *const u8, LE_PAGE) }
+            .iter()
+            .all(|b| *b == 0);
+        paging::activate(kernel_root);
+        #[cfg(not(feature = "r11"))]
+        if !entry_ok || !relocated || !zero_ok {
+            cleanup(&leases, kernel_root);
+            fail("mapped image content verification failed")
+        }
+        crate::serial::line("R10|RELOCATIONS|VERIFIED|PASS");
+        crate::serial::line("R10|ENTRY|VALIDATED-NOT-EXECUTED|PASS");
+        crate::serial::line("R10|APP|EXECUTION|NOT-STARTED");
         cleanup(&leases, kernel_root);
-        fail("mapped image content verification failed")
-    }
-    crate::serial::line("R10|RELOCATIONS|VERIFIED|PASS");
-    crate::serial::line("R10|ENTRY|VALIDATED-NOT-EXECUTED|PASS");
-    crate::serial::line("R10|APP|EXECUTION|NOT-STARTED");
-    cleanup(&leases, kernel_root);
-    if memory::counts() != before {
-        fail("successful image cleanup accounting mismatch")
-    }
-    crate::serial::line("R10|CLEANUP|NO-LEAK|PASS");
-    crate::serial::line("R10|RESULT|PASS");
-    crate::exit_qemu(0x10)
+        if memory::counts() != before {
+            fail("successful image cleanup accounting mismatch")
+        }
+        crate::serial::line("R10|CLEANUP|NO-LEAK|PASS");
+        crate::serial::line("R10|RESULT|PASS");
+        crate::exit_qemu(0x10)
     }
 }
 
@@ -466,19 +538,22 @@ pub fn prepare_gui22_peer(
         physical(destination_pt as u64),
     ];
     for physical in table_physical {
-        if physical == 0 { return Err("GUI-22 peer page-table physical address unavailable"); }
+        if physical == 0 {
+            return Err("GUI-22 peer page-table physical address unavailable");
+        }
     }
     // GUI-22's bounded image lies under PML4[0]/PDPT[1]/PD[0].
     unsafe {
-        destination_root.cast::<u64>().write_volatile(
-            table_physical[1] | PRESENT | WRITABLE | USER,
-        );
-        destination_pdpt.cast::<u64>().add(1).write_volatile(
-            table_physical[2] | PRESENT | WRITABLE | USER,
-        );
-        destination_pd.cast::<u64>().write_volatile(
-            table_physical[3] | PRESENT | WRITABLE | USER,
-        );
+        destination_root
+            .cast::<u64>()
+            .write_volatile(table_physical[1] | PRESENT | WRITABLE | USER);
+        destination_pdpt
+            .cast::<u64>()
+            .add(1)
+            .write_volatile(table_physical[2] | PRESENT | WRITABLE | USER);
+        destination_pd
+            .cast::<u64>()
+            .write_volatile(table_physical[3] | PRESENT | WRITABLE | USER);
     }
     // The source may already own DPMI pages at its first yield. Never inherit
     // either its stack mapping or any dynamic arena PTE into the peer context.
@@ -530,7 +605,9 @@ pub fn prepare_gui22_peer(
         let offset = page.object_offset as usize;
         let bytes = unsafe {
             core::slice::from_raw_parts(
-                core::ptr::addr_of!(PEER_STAGING[object_index]).cast::<u8>().add(offset),
+                core::ptr::addr_of!(PEER_STAGING[object_index])
+                    .cast::<u8>()
+                    .add(offset),
                 page.logical_len as usize,
             )
         };
@@ -603,7 +680,8 @@ pub fn prepare_gui22_fresh(
                 .map_err(|_| "GUI-22 supervisor identity map unavailable")?,
         );
         root.write_volatile(table_phys[1] | PRESENT | WRITABLE | USER);
-        pdpt.add(1).write_volatile(table_phys[2] | PRESENT | WRITABLE | USER);
+        pdpt.add(1)
+            .write_volatile(table_phys[2] | PRESENT | WRITABLE | USER);
         pd.write_volatile(table_phys[3] | PRESENT | WRITABLE | USER);
     }
     let root_phys = table_phys[0];
@@ -636,11 +714,19 @@ pub fn prepare_gui22_fresh(
             return Err("GUI-22 fresh launch image copy failed");
         }
         let mut pte = phys | PRESENT | USER;
-        if object.flags & 2 != 0 { pte |= WRITABLE; }
-        if object.flags & 4 == 0 { pte |= NX; }
-        unsafe { pt.add(slot).write_volatile(pte); }
+        if object.flags & 2 != 0 {
+            pte |= WRITABLE;
+        }
+        if object.flags & 4 == 0 {
+            pte |= NX;
+        }
+        unsafe {
+            pt.add(slot).write_volatile(pte);
+        }
         if memory::mark_mapped(lease, true).is_err() {
-            unsafe { pt.add(slot).write_volatile(0); }
+            unsafe {
+                pt.add(slot).write_volatile(0);
+            }
             let _ = memory::release(lease);
             leases[index] = None;
             rollback_gui22_fresh(plan, pt, &leases, None, kernel_root, root_phys);
@@ -682,13 +768,17 @@ fn rollback_gui22_fresh(
         let page = plan.pages[index];
         let va = IMAGE_BASE + ((page.object as u32 - 1) * OBJECT_SLOT_BYTES) + page.object_offset;
         let slot = ((va >> 12) & 0x1ff) as usize;
-        unsafe { pt.add(slot).write_volatile(0); }
+        unsafe {
+            pt.add(slot).write_volatile(0);
+        }
         let _ = memory::mark_mapped(lease, false);
         let _ = memory::release(lease);
     }
     if let Some(stack) = stack {
         let slot = ((R11_STACK_VA >> 12) & 0x1ff) as usize;
-        unsafe { pt.add(slot).write_volatile(0); }
+        unsafe {
+            pt.add(slot).write_volatile(0);
+        }
         let _ = memory::mark_mapped(stack, false);
         let _ = memory::release(stack);
     }
@@ -696,13 +786,11 @@ fn rollback_gui22_fresh(
 }
 
 #[cfg(feature = "gui22")]
-fn rollback_gui22_peer(
-    plan: &Plan,
-    peer_pt: *mut u64,
-    peer_leases: &[Option<Lease>; MAX_PAGES],
-) {
+fn rollback_gui22_peer(plan: &Plan, peer_pt: *mut u64, peer_leases: &[Option<Lease>; MAX_PAGES]) {
     for index in (0..plan.page_count).rev() {
-        let Some(lease) = peer_leases[index] else { continue };
+        let Some(lease) = peer_leases[index] else {
+            continue;
+        };
         let va = IMAGE_BASE
             + ((plan.pages[index].object as u32 - 1) * OBJECT_SLOT_BYTES)
             + plan.pages[index].object_offset;
@@ -727,12 +815,16 @@ pub fn map_r11_dynamic_page(va: u32, lease: Lease) -> Result<(), &'static str> {
     if unsafe { leaf.read_volatile() } & PRESENT != 0 {
         return Err("dynamic user address already mapped");
     }
-    unsafe { leaf.write_volatile((lease.frame as u64 * PAGE_SIZE) | PRESENT | USER | WRITABLE | NX) };
+    unsafe {
+        leaf.write_volatile((lease.frame as u64 * PAGE_SIZE) | PRESENT | USER | WRITABLE | NX)
+    };
     if memory::mark_mapped(lease, true).is_err() {
         unsafe { leaf.write_volatile(0) };
         return Err("dynamic frame mapping ownership update failed");
     }
-    unsafe { core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags)) };
+    unsafe {
+        core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags))
+    };
     Ok(())
 }
 
@@ -749,9 +841,13 @@ pub fn unmap_r11_dynamic_page(va: u32, lease: Lease) -> Result<(), &'static str>
     let expected = (lease.frame as u64 * PAGE_SIZE) | PRESENT | USER | WRITABLE | NX;
     // Hardware sets Accessed and Dirty when CPL3 touches a live mapping. Those
     // architecturally maintained bits do not change which frame is leased.
-    if old & !((1 << 5) | (1 << 6)) != expected { return Err("dynamic mapping does not match owned frame lease"); }
+    if old & !((1 << 5) | (1 << 6)) != expected {
+        return Err("dynamic mapping does not match owned frame lease");
+    }
     unsafe { leaf.write_volatile(0) };
-    unsafe { core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags)) };
+    unsafe {
+        core::arch::asm!("invlpg [{}]", in(reg) va as u64, options(nostack, preserves_flags))
+    };
     memory::mark_mapped(lease, false).map_err(|_| "dynamic frame unmap accounting failed")?;
     memory::release(lease).map_err(|_| "dynamic frame release failed")
 }
@@ -770,8 +866,11 @@ pub fn r11_leaf_pte(va: u32) -> u64 {
 
 #[cfg(feature = "r11")]
 pub fn r11_dynamic_page_matches(va: u32, lease: Lease) -> bool {
-    if va < R11_DYNAMIC_BASE || va >= R11_DYNAMIC_END || va & 0xfff != 0
-        || memory::validate_unmap(lease).is_err() {
+    if va < R11_DYNAMIC_BASE
+        || va >= R11_DYNAMIC_END
+        || va & 0xfff != 0
+        || memory::validate_unmap(lease).is_err()
+    {
         return false;
     }
     let pt = unsafe { pt_table() as *const u64 };

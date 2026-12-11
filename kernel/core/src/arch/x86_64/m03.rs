@@ -1378,8 +1378,7 @@ fn acknowledge_timer() {
 pub const GUI22_QUANTUM_MS: u16 = 10;
 
 #[cfg(feature = "gui22")]
-pub const GUI22_PIT_DIVISOR: u16 =
-    ((PIT_INPUT_HZ as u64 * GUI22_QUANTUM_MS as u64) / 1000) as u16;
+pub const GUI22_PIT_DIVISOR: u16 = ((PIT_INPUT_HZ as u64 * GUI22_QUANTUM_MS as u64) / 1000) as u16;
 
 #[cfg(feature = "gui22")]
 pub fn gui22_timer_start() {

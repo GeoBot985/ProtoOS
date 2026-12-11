@@ -209,7 +209,13 @@ unsafe extern "C" {
     #[cfg(feature = "r2")]
     fn r2_enter_compat32(entry: u32, stack: u32, selector: u16);
     #[cfg(feature = "gui22")]
-    fn r2_enter_compat32_flags(entry: u32, stack: u32, selector: u16, flags: u64, xstate: *const u8);
+    fn r2_enter_compat32_flags(
+        entry: u32,
+        stack: u32,
+        selector: u16,
+        flags: u64,
+        xstate: *const u8,
+    );
     #[cfg(feature = "r2")]
     fn r2_resume_compat32(frame: *const u64, xstate: *const u8, segments: *const u16);
     #[cfg(feature = "gui22")]
@@ -1060,19 +1066,31 @@ pub unsafe fn restore_r2_vectors(snapshot: R2IdtSnapshot) {
 /// user code can address entries only through checked DPMI selectors.
 #[cfg(feature = "gui22")]
 pub unsafe fn gui22_load_ldt(context: usize) -> Result<(), &'static str> {
-    if context >= 2 { return Err("GUI-22 context index out of range"); }
+    if context >= 2 {
+        return Err("GUI-22 context index out of range");
+    }
     let gdt = core::ptr::addr_of_mut!(GDT).cast::<u64>();
-    let ldt = unsafe { core::ptr::addr_of_mut!(GUI22_LDTS).cast::<u64>().add(context * 16) };
+    let ldt = unsafe {
+        core::ptr::addr_of_mut!(GUI22_LDTS)
+            .cast::<u64>()
+            .add(context * 16)
+    };
     unsafe { core::ptr::write_bytes(ldt, 0, 16) };
     let base = ldt as u64;
     let limit = (core::mem::size_of::<[u64; 16]>() - 1) as u64;
-    let low = (limit & 0xffff) | ((base & 0x00ff_ffff) << 16) | (0x82 << 40)
-        | (((limit >> 16) & 0xf) << 48) | (((base >> 24) & 0xff) << 56);
+    let low = (limit & 0xffff)
+        | ((base & 0x00ff_ffff) << 16)
+        | (0x82 << 40)
+        | (((limit >> 16) & 0xf) << 48)
+        | (((base >> 24) & 0xff) << 56);
     let gdt_index = 8 + context * 2;
     unsafe { gdt.add(gdt_index).write_volatile(low) };
     // Expand the active descriptor-table limit before LLDT uses selector 0x40.
     unsafe { gdt.add(gdt_index + 1).write_volatile(base >> 32) };
-    let gdtr = DescriptorPointer { limit: 12 * 8 - 1, base: gdt as u64 };
+    let gdtr = DescriptorPointer {
+        limit: 12 * 8 - 1,
+        base: gdt as u64,
+    };
     unsafe { asm!("lgdt [{}]", in(reg) &gdtr, options(readonly, nostack, preserves_flags)) };
     let selector = 0x40u16 + (context as u16) * 0x10;
     unsafe { asm!("lldt {0:x}", in(reg) selector, options(nostack, preserves_flags)) };
@@ -1081,7 +1099,9 @@ pub unsafe fn gui22_load_ldt(context: usize) -> Result<(), &'static str> {
 
 #[cfg(feature = "gui22")]
 pub unsafe fn gui22_activate_ldt(context: usize) -> Result<(), &'static str> {
-    if context >= 2 { return Err("GUI-22 context index out of range"); }
+    if context >= 2 {
+        return Err("GUI-22 context index out of range");
+    }
     let selector = 0x40u16 + context as u16 * 0x10;
     unsafe { asm!("lldt {0:x}", in(reg) selector, options(nostack, preserves_flags)) };
     Ok(())
@@ -1089,28 +1109,44 @@ pub unsafe fn gui22_activate_ldt(context: usize) -> Result<(), &'static str> {
 
 #[cfg(feature = "gui22")]
 pub fn gui22_ldt_storage_address(context: usize) -> Option<u64> {
-    if context >= 2 { return None; }
-    Some(unsafe { core::ptr::addr_of!(GUI22_LDTS).cast::<u64>().add(context * 16) as u64 })
+    if context >= 2 {
+        return None;
+    }
+    Some(unsafe {
+        core::ptr::addr_of!(GUI22_LDTS)
+            .cast::<u64>()
+            .add(context * 16) as u64
+    })
 }
 
 #[cfg(feature = "gui22")]
 pub fn gui22_ldt_read(context: usize, index: usize) -> Option<u64> {
-    if context >= 2 || index == 0 || index >= 16 { return None; }
-    let ldt = core::ptr::addr_of!(GUI22_LDTS).cast::<u64>().wrapping_add(context * 16);
+    if context >= 2 || index == 0 || index >= 16 {
+        return None;
+    }
+    let ldt = core::ptr::addr_of!(GUI22_LDTS)
+        .cast::<u64>()
+        .wrapping_add(context * 16);
     Some(unsafe { ldt.add(index).read_volatile() })
 }
 
 #[cfg(feature = "gui22")]
 pub fn gui22_ldt_write(context: usize, index: usize, raw: u64) -> bool {
-    if context >= 2 || index == 0 || index >= 16 { return false; }
-    let ldt = core::ptr::addr_of_mut!(GUI22_LDTS).cast::<u64>().wrapping_add(context * 16);
+    if context >= 2 || index == 0 || index >= 16 {
+        return false;
+    }
+    let ldt = core::ptr::addr_of_mut!(GUI22_LDTS)
+        .cast::<u64>()
+        .wrapping_add(context * 16);
     unsafe { ldt.add(index).write_volatile(raw) };
     true
 }
 
 #[cfg(feature = "gui22")]
 pub fn gui22_unload_ldt(context: usize) {
-    if context >= 2 { return; }
+    if context >= 2 {
+        return;
+    }
     let active: u16;
     unsafe { asm!("sldt {0:x}", out(reg) active, options(nostack, preserves_flags)) };
     let selector = 0x40u16 + context as u16 * 0x10;
@@ -1124,31 +1160,43 @@ pub fn gui22_unload_ldt(context: usize) {
 }
 
 #[cfg(feature = "gui22")]
-pub fn gui22_clear_loaded_selector(selector:u16, frame:*mut u64) {
+pub fn gui22_clear_loaded_selector(selector: u16, frame: *mut u64) {
     let selector = selector & !3;
-    unsafe { asm!(
-        "mov ax, ds", "and ax, 0xfffc", "cmp ax, di", "jne 2f", "xor ax, ax", "mov ds, ax", "2:",
-        "mov ax, es", "and ax, 0xfffc", "cmp ax, di", "jne 3f", "xor ax, ax", "mov es, ax", "3:",
-        "mov ax, fs", "and ax, 0xfffc", "cmp ax, di", "jne 4f", "xor ax, ax", "mov fs, ax", "4:",
-        "mov ax, gs", "and ax, 0xfffc", "cmp ax, di", "jne 5f", "xor ax, ax", "mov gs, ax", "5:",
-        in("di") selector, out("ax") _, options(nostack)
-    ) };
+    unsafe {
+        asm!(
+            "mov ax, ds", "and ax, 0xfffc", "cmp ax, di", "jne 2f", "xor ax, ax", "mov ds, ax", "2:",
+            "mov ax, es", "and ax, 0xfffc", "cmp ax, di", "jne 3f", "xor ax, ax", "mov es, ax", "3:",
+            "mov ax, fs", "and ax, 0xfffc", "cmp ax, di", "jne 4f", "xor ax, ax", "mov fs, ax", "4:",
+            "mov ax, gs", "and ax, 0xfffc", "cmp ax, di", "jne 5f", "xor ax, ax", "mov gs, ax", "5:",
+            in("di") selector, out("ax") _, options(nostack)
+        )
+    };
     // SS is part of the saved IRET context on a privilege transition. The live
     // kernel SS is not the application's selector, so update the saved slot.
-    unsafe { if !frame.is_null() && ((frame.add(21).read_volatile() as u16) & !3) == selector { frame.add(21).write_volatile(0); } }
+    unsafe {
+        if !frame.is_null() && ((frame.add(21).read_volatile() as u16) & !3) == selector {
+            frame.add(21).write_volatile(0);
+        }
+    }
 }
 
 #[cfg(feature = "gui22")]
-pub fn gui22_reload_selector(selector:u16, frame:*mut u64) {
+pub fn gui22_reload_selector(selector: u16, frame: *mut u64) {
     let selector = selector & !3;
-    unsafe { asm!(
-        "mov ax, ds", "and ax, 0xfffc", "cmp ax, di", "jne 2f", "mov ds, di", "2:",
-        "mov ax, es", "and ax, 0xfffc", "cmp ax, di", "jne 3f", "mov es, di", "3:",
-        "mov ax, fs", "and ax, 0xfffc", "cmp ax, di", "jne 4f", "mov fs, di", "4:",
-        "mov ax, gs", "and ax, 0xfffc", "cmp ax, di", "jne 5f", "mov gs, di", "5:",
-        in("di") selector, out("ax") _, options(nostack)
-    ) };
-    unsafe { if !frame.is_null() && ((frame.add(21).read_volatile() as u16) & !3) == selector { frame.add(21).write_volatile((selector | 3) as u64); } }
+    unsafe {
+        asm!(
+            "mov ax, ds", "and ax, 0xfffc", "cmp ax, di", "jne 2f", "mov ds, di", "2:",
+            "mov ax, es", "and ax, 0xfffc", "cmp ax, di", "jne 3f", "mov es, di", "3:",
+            "mov ax, fs", "and ax, 0xfffc", "cmp ax, di", "jne 4f", "mov fs, di", "4:",
+            "mov ax, gs", "and ax, 0xfffc", "cmp ax, di", "jne 5f", "mov gs, di", "5:",
+            in("di") selector, out("ax") _, options(nostack)
+        )
+    };
+    unsafe {
+        if !frame.is_null() && ((frame.add(21).read_volatile() as u16) & !3) == selector {
+            frame.add(21).write_volatile((selector | 3) as u64);
+        }
+    }
 }
 
 #[cfg(feature = "r11")]
@@ -1236,8 +1284,12 @@ pub unsafe fn gui22_set_switch_target(frame: *const u64, xstate: *const u8, segm
 
 #[cfg(feature = "gui22")]
 pub unsafe fn gui22_set_kernel_stack(context: usize) -> Result<u64, &'static str> {
-    if context >= 2 { return Err("GUI-22 kernel-stack context index out of range"); }
-    let stack = core::ptr::addr_of_mut!(GUI22_KERNEL_STACKS).cast::<Stack>().add(context);
+    if context >= 2 {
+        return Err("GUI-22 kernel-stack context index out of range");
+    }
+    let stack = core::ptr::addr_of_mut!(GUI22_KERNEL_STACKS)
+        .cast::<Stack>()
+        .add(context);
     let bytes = stack.cast::<u8>();
     unsafe {
         core::ptr::write_bytes(bytes, 0xa5, 64);

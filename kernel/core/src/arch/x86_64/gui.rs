@@ -370,16 +370,24 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
         let diagnostic_tick = GUI22_INPUT_DIAGNOSTIC_TICK.fetch_add(1, Ordering::Relaxed);
         if diagnostic_tick % 100 == 0 {
             crate::serial::hex("GUI22|DESKTOP|INPUT-QUEUE-DROPPED|", INPUT.dropped() as u64);
-            crate::serial::hex("GUI22|DESKTOP|INPUT-QUEUE-HIGH-WATER|", INPUT.high_water() as u64);
+            crate::serial::hex(
+                "GUI22|DESKTOP|INPUT-QUEUE-HIGH-WATER|",
+                INPUT.high_water() as u64,
+            );
             unsafe { asm!("cli", options(nomem, nostack)) };
             let status = inb(0x64);
             let master_mask = inb(0x21);
             let slave_mask = inb(0xa1);
-            outb(0x20, 0x0a); outb(0xa0, 0x0a);
-            let master_irr = inb(0x20); let slave_irr = inb(0xa0);
-            outb(0x20, 0x0b); outb(0xa0, 0x0b);
-            let master_isr = inb(0x20); let slave_isr = inb(0xa0);
-            outb(0x20, 0x0a); outb(0xa0, 0x0a);
+            outb(0x20, 0x0a);
+            outb(0xa0, 0x0a);
+            let master_irr = inb(0x20);
+            let slave_irr = inb(0xa0);
+            outb(0x20, 0x0b);
+            outb(0xa0, 0x0b);
+            let master_isr = inb(0x20);
+            let slave_isr = inb(0xa0);
+            outb(0x20, 0x0a);
+            outb(0xa0, 0x0a);
             unsafe { asm!("sti", options(nomem, nostack)) };
             crate::serial::hex("GUI22|DIAG|I8042-STATUS|", status as u64);
             crate::serial::hex("GUI22|DIAG|MASTER-IMR|", master_mask as u64);
@@ -425,9 +433,14 @@ pub fn run(_kernel_root: u64, ramdisk_len: u64) -> ! {
                     let mut routed_output = false;
                     for context in 0..2 {
                         let mut output = [0u8; 512];
-                        let length = crate::arch::x86_64::r11::desktop_output_drain(context, &mut output);
-                        if length == 0 { continue; }
-                        if let Some(raw_window) = crate::arch::x86_64::r11::desktop_window_for_context(context) {
+                        let length =
+                            crate::arch::x86_64::r11::desktop_output_drain(context, &mut output);
+                        if length == 0 {
+                            continue;
+                        }
+                        if let Some(raw_window) =
+                            crate::arch::x86_64::r11::desktop_window_for_context(context)
+                        {
                             routed_output |= desktop.append_protected_dos_output(
                                 protoos_gui::window::WindowId(raw_window),
                                 &output[..length],
@@ -478,9 +491,11 @@ fn handle_event(
     };
     #[cfg(all(feature = "gui22", feature = "gui"))]
     let key_target = match &event {
-        Event::Key { pressed: true, .. } => desktop
-            .focused()
-            .and_then(|window| desktop.application_id(window).map(|application| (window, application))),
+        Event::Key { pressed: true, .. } => desktop.focused().and_then(|window| {
+            desktop
+                .application_id(window)
+                .map(|application| (window, application))
+        }),
         _ => None,
     };
     #[cfg(feature = "gui22")]
@@ -725,11 +740,17 @@ fn handle_event(
                             desktop.handle(Event::Close { window: id.0 }),
                             Some(DesktopNotice::WindowClosed(closed)) if closed == id
                         ) {
-                            crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|THIRD-CONTEXT-REJECTED|FAIL");
-                            fail("GUI22 could not close an unowned third protected application window");
+                            crate::serial::line(
+                                "GUI22|DESKTOP|DYNAMIC-LAUNCH|THIRD-CONTEXT-REJECTED|FAIL",
+                            );
+                            fail(
+                                "GUI22 could not close an unowned third protected application window",
+                            );
                         }
                         crate::serial::hex("GUI|WINDOW|CLOSED|", id.0 as u64);
-                        crate::serial::line("GUI22|DESKTOP|DYNAMIC-LAUNCH|THIRD-CONTEXT-REJECTED|PASS");
+                        crate::serial::line(
+                            "GUI22|DESKTOP|DYNAMIC-LAUNCH|THIRD-CONTEXT-REJECTED|PASS",
+                        );
                     }
                     #[cfg(feature = "gui22")]
                     if crate::arch::x86_64::r11::desktop_window_for_context(0) == Some(id.0)
@@ -812,7 +833,10 @@ fn handle_event(
     #[cfg(all(feature = "gui22", feature = "gui"))]
     if let Some((window, application)) = key_target {
         crate::serial::hex("GUI22|DESKTOP|KEYBOARD-ROUTE|WINDOW|", window.0 as u64);
-        crate::serial::hex("GUI22|DESKTOP|KEYBOARD-ROUTE|APPLICATION|", application as u64);
+        crate::serial::hex(
+            "GUI22|DESKTOP|KEYBOARD-ROUTE|APPLICATION|",
+            application as u64,
+        );
     }
 }
 

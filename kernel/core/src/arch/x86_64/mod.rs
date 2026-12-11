@@ -1,6 +1,15 @@
 pub mod boot;
 pub mod contexts;
 pub mod exceptions;
+#[cfg(any(
+    feature = "gui",
+    feature = "s01",
+    feature = "s01-mbr",
+    feature = "s01-negative",
+    feature = "s01-mbr-negative",
+    feature = "gui21"
+))]
+pub mod fat_ramdisk;
 #[cfg(feature = "gui")]
 pub mod gui;
 #[cfg(feature = "gui20-module")]
@@ -32,15 +41,6 @@ pub mod r6;
 pub mod r7;
 #[cfg(feature = "r8")]
 pub mod r8;
-#[cfg(any(
-    feature = "gui",
-    feature = "s01",
-    feature = "s01-mbr",
-    feature = "s01-negative",
-    feature = "s01-mbr-negative",
-    feature = "gui21"
-))]
-pub mod fat_ramdisk;
 #[cfg(any(
     feature = "gui",
     feature = "s01-g0",
