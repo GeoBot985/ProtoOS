@@ -2718,6 +2718,8 @@ fn gui22_test_emit_initial_xstate(context: usize) {
     let fsw = unsafe { core::ptr::read_unaligned(state.add(2).cast::<u16>()) };
     let ftw = unsafe { core::ptr::read_volatile(state.add(4)) };
     let mxcsr = unsafe { core::ptr::read_unaligned(state.add(24).cast::<u32>()) };
+    let direct_cw = unsafe { core::ptr::read_unaligned((DATA_BASE + 2048) as *const u16) };
+    let direct_mxcsr = unsafe { core::ptr::read_unaligned((DATA_BASE + 2052) as *const u32) };
     let xmm0 = [
         unsafe { core::ptr::read_unaligned(state.add(160).cast::<u64>()) },
         unsafe { core::ptr::read_unaligned(state.add(168).cast::<u64>()) },
@@ -2732,6 +2734,8 @@ fn gui22_test_emit_initial_xstate(context: usize) {
     crate::serial::hex("GUI22|STATE-TEST|INITIAL|FSW|", fsw as u64);
     crate::serial::hex("GUI22|STATE-TEST|INITIAL|FTW|", ftw as u64);
     crate::serial::hex("GUI22|STATE-TEST|INITIAL|MXCSR|", mxcsr as u64);
+    crate::serial::hex("GUI22|STATE-TEST|INITIAL|DIRECT-CW|", direct_cw as u64);
+    crate::serial::hex("GUI22|STATE-TEST|INITIAL|DIRECT-MXCSR|", direct_mxcsr as u64);
     for value in xmm0 {
         crate::serial::hex("GUI22|STATE-TEST|INITIAL|XMM0-QWORD|", value);
     }

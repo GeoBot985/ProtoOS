@@ -33,7 +33,8 @@ def validate_state_test_observations(text: str) -> dict[str, object]:
     if not initial or not kernel:
         raise ValueError("missing raw protected-state observations")
 
-    required_initial = {"CONTEXT", "CW", "FSW", "FTW", "MXCSR", "XMM0-QWORD", "XMM1-QWORD"}
+    required_initial = {"CONTEXT", "CW", "FSW", "FTW", "MXCSR", "DIRECT-CW", "DIRECT-MXCSR",
+                        "XMM0-QWORD", "XMM1-QWORD"}
     by_context: dict[int, list[dict[str, int]]] = {0: [], 1: []}
     for row in initial:
         context = row["CONTEXT"]
@@ -43,7 +44,8 @@ def validate_state_test_observations(text: str) -> dict[str, object]:
             raise ValueError(f"incomplete initial-state record for context {context}")
         xmm_zero = (row.get("XMM0-QWORD_VALUES") == [0, 0]
                     and row.get("XMM1-QWORD_VALUES") == [0, 0])
-        if (row["CW"], row["FSW"], row["FTW"], row["MXCSR"]) != (0x037F, 0, 0, 0x1F80) or not xmm_zero:
+        if (row["CW"], row["FSW"], row["FTW"], row["MXCSR"], row["DIRECT-CW"],
+            row["DIRECT-MXCSR"]) != (0x037F, 0, 0, 0x1F80, 0x037F, 0x1F80) or not xmm_zero:
             raise ValueError(f"context {context} began with non-sanitized x87/SSE state: {row}")
         by_context[context].append(row)
     if any(not rows for rows in by_context.values()):
@@ -64,7 +66,8 @@ def validate_state_test_observations(text: str) -> dict[str, object]:
         raise ValueError("kernel x87/SSE return state was not checked for both protected contexts")
     return {
         "initial_state": {str(context): {"observations": len(rows), "cw": 0x037F,
-                                          "mxcsr": 0x1F80, "x87_status": 0,
+                                          "mxcsr": 0x1F80, "direct_cw": 0x037F,
+                                          "direct_mxcsr": 0x1F80, "x87_status": 0,
                                           "x87_tag": 0, "xmm0_xmm1_zero": True}
                           for context, rows in by_context.items()},
         "kernel_return_state": {str(context): {"checks": sum(row["CHECKS"] for row in rows),

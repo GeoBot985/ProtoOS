@@ -7,7 +7,8 @@ def sample() -> str:
     rows = []
     for context in (0, 1):
         for key, value in (("CONTEXT", context), ("CW", 0x037F), ("FSW", 0), ("FTW", 0),
-                           ("MXCSR", 0x1F80), ("XMM0-QWORD", 0), ("XMM0-QWORD", 0),
+                           ("MXCSR", 0x1F80), ("DIRECT-CW", 0x037F), ("DIRECT-MXCSR", 0x1F80),
+                           ("XMM0-QWORD", 0), ("XMM0-QWORD", 0),
                            ("XMM1-QWORD", 0), ("XMM1-QWORD", 0)):
             rows.append(f"GUI22|STATE-TEST|INITIAL|{key}|{value:016x}")
     for context in (0, 1):

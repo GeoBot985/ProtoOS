@@ -35,6 +35,8 @@ entry:
     mov [DATA_BASE + 200], eax    ; test-only entry register distinguishes paired runs
 %if GUI22_CPU_STATE_TEST
     fxsave [DATA_BASE + 1024]     ; capture the actual initial protected x87/SSE state
+    fnstcw [DATA_BASE + 2048]     ; independent direct x87 control-word witness
+    stmxcsr [DATA_BASE + 2052]    ; independent direct SSE control/status witness
     mov dword [DATA_BASE + 1536], 0x53544154
 %endif
     cmp eax, 1
