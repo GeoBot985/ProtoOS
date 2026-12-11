@@ -22,10 +22,10 @@ The tested display mode is 1280×720 BGR888. The project has not established phy
 
 ## Source and verification
 
-The release implementation and tag will be listed with exact commit IDs on the GitHub release page. Native Windows/QEMU acceptance and automated checks are documented in the repository's POLISH-04 results and evidence index.
+The `v0.1.0` release tag identifies the exact source revision used for this distribution. Native Windows/QEMU acceptance and automated checks are documented in the repository's [POLISH-04 results](https://github.com/GeoBot985/ProtoOS/blob/v0.1.0/docs/audit/remediation/PROTOOS-POLISH-04-RESULTS.md) and [evidence index](https://github.com/GeoBot985/ProtoOS/blob/v0.1.0/docs/evidence/PROTOOS-POLISH-04/README.md). The hosted M-01, M-02, M-03 and M-04 regression workflows passed on the tagged revision; the documentation-integrity workflow checks documents only, not OS build or boot behavior.
 
 ## Redistribution and licensing
 
 ## License and acknowledgements
 
-ProtoOS-authored code is licensed under the MIT License in `LICENSE`, approved by the project owner. Third-party components retain their original licenses. The distribution includes the applicable full license texts and attribution in `THIRD_PARTY_LICENSES/` and `THIRD_PARTY_NOTICES.md`. QEMU is a separate host prerequisite and is not included.
+ProtoOS-authored code is licensed under the MIT License in `LICENSE`, approved by the project owner on 2026-12-11. Third-party components retain their original licenses. The distribution includes the indexed full license texts and attribution in `THIRD_PARTY_LICENSES/` and `THIRD_PARTY_NOTICES.md`. QEMU is a separate host prerequisite and is not included. The commercial Doom shareware fixture and GUI22 experimental package are excluded.

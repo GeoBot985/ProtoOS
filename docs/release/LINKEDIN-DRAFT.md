@@ -1,6 +1,6 @@
 # LinkedIn project material — ProtoOS v0.1.0
 
-Draft for owner use after the public release is available. Do not post automatically.
+Draft for owner use. Do not post automatically.
 
 ## Project title
 
@@ -48,4 +48,4 @@ ProtoOS is a human-directed, AI-assisted project: I define its goals, architectu
 
 Project: https://github.com/GeoBot985/ProtoOS
 
-Release link to add after publication: https://github.com/GeoBot985/ProtoOS/releases/tag/v0.1.0
+Release: https://github.com/GeoBot985/ProtoOS/releases/tag/v0.1.0
